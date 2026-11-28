@@ -4,7 +4,7 @@ Project: delphside/dark-portal#7 *#5 WP B Del 2 of 5: consumable profiles* · ty
 
 ## 1. Rules
 
-Taken from the design documents at 0d66927 (app 0.1.0),
+Taken from the design documents at d41b8c1 (app 0.1.0),
 delphside/dark-portal#7's body and its Decisions table. The documents are drafts
 for delphside/dark-portal#7's design. The first version took them at 47c862a. A
 rule, condition, outcome or approach item marked *changed*, after its ID or
@@ -64,7 +64,7 @@ proposed (G63).
 | PR3 | The probe runs from `dp-probe@.timer` at 12:05 UTC daily, not persistent, so a host down at 12:05 gets no catch-up run, under a 5 min run time limit (the unit's `RuntimeMaxSec`) and with `Restart=no`. Its two requests take the *HTTP timeout* setting for other requests, 10 s. Its final line carries `total_seconds`, as every job's does. | 5.2.1; 5.4.1; 5.3.2 |
 | BC9 | A snapshot that is too small (*The conditions under BC3, BC4, BC9 and BC11*) makes the hour a gap. The error is fatal `SNAPSHOT_TOO_SMALL`, *unexpected*, exit `70`, with nothing in bronze: `listings`, `share`, `previous_listings`, `previous_hour` (the last two absent where there is no earlier hour) and `refused_in_a_row` (absent for an empty snapshot). | 5.2.1 *When Blizzard's response changes*, *When it fails*; 5.4.1 |
 | BC10 | An auction ID that appears more than once in the snapshot makes the hour a gap: fatal `SNAPSHOT_ID_REPEATED`, *unexpected*, exit `70`, with nothing in bronze: `repeated` (the count of IDs repeated) and `first_ids` (the lowest of them, as many as the *repeated IDs named* setting, 5). A bronze file written by an earlier version of `dp collect`, restored or not, that holds a repeated ID is still H11's. | 5.2.1; 5.4.1 |
-| BC11 | A real drop (*The conditions under BC3, BC4, BC9 and BC11*) is collected, with the warning `SNAPSHOT_SHRANK` (`hour`, `listings`, `previous_listings`, `previous_hour`, `share`, `run`), and is the yardstick for the hours after it. Each refusal is recorded in `state/snapshot-refused.json`, which holds only the *refusal run* (the consecutive hours collected and refused) ending at the latest refusal and is deleted when an hour is kept. Proposed (G63). | 5.2.1 *A real drop*; 5.4.1 |
+| BC11 | A real drop (*The conditions under BC3, BC4, BC9 and BC11*) is collected, with the warning `SNAPSHOT_SHRANK` (`hour`, `listings`, `previous_listings`, `previous_hour`, `share`, `run`), and is the yardstick for the hours after it. Each refusal is recorded in `state/snapshot-refused.json`, which holds only the *refusal run* (the consecutive hours collected and refused) ending at the latest refusal and is deleted when an hour is kept. A rerun of an hour the record holds keeps the hours before it, holds the hour once, and counts once towards the *smallest snapshot run*. Proposed (G63). | 5.2.1 *A real drop*; 5.4.1 |
 | BC12 | A bronze file of an earlier hour that cannot be read is skipped, with the warning `PREVIOUS_HOUR_UNREADABLE` (`file` and `compared_with`, the hour used where there is one): the snapshot is judged against the latest earlier hour that can be read, or none. The warning is on the report whether the hour is kept or refused. DuckDB failing to open to read the earlier hours' files is fatal `PREVIOUS_HOUR_READ_FAILED`, *technical, fundamental*, exit `2`. Proposed (G63). | 5.2.1 *A real drop*, *When it fails* |
 | BC13 | The record of refused snapshots is written to a temporary file of the run's own and renamed into place. A record that cannot be written fails the run as `LOCAL_IO_FAILED`, *technical, fundamental*, exit `2`; its report keeps the refusal's account (whichever of `refused_reason` (the reason code), `listings`, `previous_listings`, `previous_hour`, `share` and `refused_in_a_row` are present) and the run's warnings. A record that exists and cannot be read or parsed starts the refusal run again, with the warning `REFUSED_RECORD_UNREADABLE` (`detail`). `dp daily` removes a `state/snapshot-refused.json.*.tmp` file that nothing has touched for the daily run time limit plus the temporary file margin (167 min), and only such files, never the record or another file in `state/`. | 5.2.1 *A real drop*; 5.4.2 *Expiry* |
 | H0 | *changed*: `dp hourly` runs `collect`, `items`, `transform` and `export`, in that order, and runs the last three whatever `collect` returned. Each can be run alone. It exits with `collect`'s exit where that is not `0`; otherwise `3` where a later step failed; otherwise `0`. Where the lock is held past the lock wait the later steps do not run, and the exit is `collect`'s where that is not `0`, otherwise `75`. | 5.1.1; 5.2.1 *When it fails* |
@@ -141,6 +141,12 @@ proposed (G63).
   hours collected and refused: an hour of normal size, or a missed hour, ends
   the refusal run. An empty snapshot is never kept as a real drop, and neither
   counts nor ends the refusal run.
+- BC11, a rerun of an hour the record already holds: the refusal run before it
+  is the entries before that hour, which the record keeps, and the hour is held
+  once, still marked empty where it was. A rerun that is still small has the
+  same `refused_in_a_row` as the first attempt and can reach the *smallest
+  snapshot run*; one of normal size, or kept as a real drop, clears the record
+  as any other hour does.
 
 ### Checked for contradiction
 
@@ -526,7 +532,11 @@ proposed (G63).
   normal size in the refusal run: ends it · D54.5 a missed hour in the refusal
   run: ends it · D54.6 an empty snapshot: never kept as a real drop · D54.7
   small, empty, small, small: the fourth is kept, the empty hour having neither
-  counted nor ended the refusal run.
+  counted nor ended the refusal run · D54.8 a rerun of a refused hour that is
+  still small: the same `refused_in_a_row` as the first attempt, the earlier
+  hours of the refusal run kept, the hour held once in the record · D54.9 the
+  hour refused twice and a third hour small: the rerun counts once, so the third
+  is kept as a real drop.
 - **D55, an earlier hour's file unreadable** (complete; proposed, G63): D55.1
   the latest earlier file unreadable and the one before it readable: judged
   against that one, `PREVIOUS_HOUR_UNREADABLE` with `file` and `compared_with` ·
@@ -649,7 +659,7 @@ proposed (G63).
 | O100 | Fatal `SNAPSHOT_TOO_SMALL`, *unexpected*, exit `70`, with `listings`, `previous_listings`, `previous_hour`, `share` and `refused_in_a_row` as BC9 says. No bronze or temporary file; the hour is a gap. |
 | O101 | A snapshot at or over the share, or the first hour collected with a listing, is collected: exit `0`, no warning. |
 | O102 | Fatal `SNAPSHOT_ID_REPEATED`, *unexpected*, exit `70`, with `repeated` and `first_ids` (the lowest, at most 5). No file. |
-| O103 | The refused hours of a refusal run carry `refused_in_a_row`; the third is collected, exit `0`, with `SNAPSHOT_SHRANK`, the record deleted, and is the yardstick from then on. |
+| O103 | The refused hours of a refusal run carry `refused_in_a_row`, a rerun of a refused hour the same as its first attempt; the third is collected, exit `0`, with `SNAPSHOT_SHRANK`, the record deleted, and is the yardstick from then on. |
 | O104 | `PREVIOUS_HOUR_UNREADABLE` with `file` and `compared_with` where there is one, the snapshot judged against the hour used, on the report kept or refused; DuckDB failing to open to read the earlier hours is `PREVIOUS_HOUR_READ_FAILED`, exit `2`. |
 | O105 | A record that cannot be written: `LOCAL_IO_FAILED`, exit `2`, no bronze file, the refusal's account and the warnings kept. A record that cannot be read: `REFUSED_RECORD_UNREADABLE`, the refusal run starts again. |
 | O106 | `dp daily` removes a stale temporary file of the record, and keeps a young one, the record and the folder's other files. |
@@ -781,7 +791,7 @@ The datasets are in part 8.
 | S91 | The probe's unit | D49 | O99 |
 | S92 | A tiny or empty snapshot (TD-X) | D52, D42.10 | O100, O101 |
 | S93 | A repeated auction ID | D53 | O102 |
-| S94 | A real drop (TD-X) | D54 | O100, O103 |
+| S94 | A real drop, and a rerun of a refused hour (TD-X) | D54 | O100, O103 |
 | S95 | An earlier hour's file unreadable (TD-X) | D55 | O104 |
 | S96 | The record of refused snapshots | D56.1–2 | O105 |
 | S97 | The record's temporary files swept by `dp daily` | D56.3 | O106 |
@@ -1380,7 +1390,9 @@ deadline, the day close bound and the item fetch's end. The seam is
     `previous_listings` 10, `previous_hour` h10, `run` 3, the record deleted;
     h14 of 3: kept, no warning. Variants: an hour of 10 between the small ones,
     and a missed hour between them, end the refusal run; small, empty, small,
-    small keeps the fourth; an empty snapshot alone is never kept.
+    small keeps the fourth; an empty snapshot alone is never kept; h11 refused
+    twice after h10 refused, `refused_in_a_row` 2 both times and two hours in
+    the record, and h12 of 3 then collected as a real drop.
   - h08 held with 10 listings, h09 missed and h10's file not Parquet: h11 of 3
     listings is refused against h08 with `PREVIOUS_HOUR_UNREADABLE`,
     `compared_with` h08; with no readable file the snapshot is kept; a folder
@@ -1777,6 +1789,10 @@ proposed, G63.
   D54.6)
 - `an_empty_hour_is_stepped_over_and_neither_counts_nor_ends_the_run`
   (`src/collect/tests.rs`; D54.7)
+- `a_rerun_of_a_refused_hour_keeps_the_run_before_it` (`src/collect/tests.rs`;
+  D54.8)
+- `an_hour_refused_twice_still_counts_once_towards_a_real_drop`
+  (`src/collect/tests.rs`; D54.9)
 - `an_unreadable_latest_file_falls_back_to_the_one_before_with_a_warning`
   (`src/collect/tests.rs`; D55.1, D55.3 for a kept hour)
 - `with_no_readable_earlier_file_there_is_no_yardstick` (`src/collect/tests.rs`;
