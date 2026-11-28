@@ -4,14 +4,16 @@ Project: delphside/dark-portal#7 *#5 WP B Del 2 of 5: consumable profiles* · ty
 
 ## 1. Rules
 
-Taken from the design documents at 85a8f1a (app 0.1.0),
+Taken from the design documents at 792c461 (app 0.1.0),
 delphside/dark-portal#7's body and its Decisions table. The documents are drafts
 for delphside/dark-portal#7's design. The first version took them at 47c862a. A
 rule, condition, outcome or approach item marked *changed*, after its ID or
 label, took a new meaning from what the build settled; a new ID is one the build
 added; the earlier wording is in git history. Decision 13 of
 delphside/dark-portal#7 added R11, BC1 to BC8 and PR1 to PR3, and changed C5,
-C9, EV-5, H3, H11, REF, U1 and X4.
+C9, EV-5, H3, H11, REF, U1 and X4. The owner's answer of 2026-11-28 to G43
+and G44 added BC9 to BC13 and changed H11, K6, X3 and X4; BC11 and BC12 are
+built to recommendations, with the owner's cards pending (G63).
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -60,6 +62,11 @@ C9, EV-5, H3, H11, REF, U1 and X4.
 | PR1 | `dp probe` reads the `last-modified` of bronze's snapshot of the hour before, takes a token of its own and asks for the snapshot with `If-Modified-Since` that time. A `304` means nothing is newer. A `200` is read for its `last-modified` header and its body is dropped unread. A `last-modified` later than the collected one by less than 50 min (the expected refresh interval's start) is `REFRESH_MORE_OFTEN`: `hour` (the hour before, whose file it compared), `collected_last_modified` and `latest_last_modified`. Later by 50 min or more, or not later, raises nothing. | 5.2.1 *The refresh probe*; 5.4.1 |
 | PR2 | `dp probe` writes nothing, takes no lock and so waits for none, caches no token, and never fails or retries. A file that is there but unreadable, a token it cannot take, a request to Blizzard that fails or a `200` without a `last-modified` is `PROBE_FAILED` (`cause`, `cause_message`), with exit `0`. Where the hour before's file is not there, it compares nothing, asks Blizzard nothing and raises no warning. | 5.2.1 *The refresh probe*; 5.1.1 |
 | PR3 | The probe runs from `dp-probe@.timer` at 12:05 UTC daily, not persistent, so a host down at 12:05 gets no catch-up run, under a 5 min run time limit (the unit's `RuntimeMaxSec`) and with `Restart=no`. Its two requests take the *HTTP timeout* setting for other requests, 10 s. Its final line carries `total_seconds`, as every job's does. | 5.2.1; 5.4.1; 5.3.2 |
+| BC9 | A snapshot with no listings, or with fewer than the *smallest snapshot* share (50%) of the listings of the last hour bronze holds that can be read, makes the hour a gap: exactly the share is kept, and with no such hour any snapshot with a listing is kept. An empty snapshot is always a gap. The error is fatal `SNAPSHOT_TOO_SMALL`, *unexpected*, exit `70`, with nothing in bronze: `listings`, `previous_listings` and `previous_hour` (both absent where there is no earlier hour), `share`, and `refused_in_a_row` (absent for an empty snapshot). | 5.2.1 *When Blizzard's response changes*, *When it fails*; 5.4.1 |
+| BC10 | An auction ID that appears more than once in the snapshot makes the hour a gap: fatal `SNAPSHOT_ID_REPEATED`, *unexpected*, exit `70`, with nothing in bronze: `repeated` (the count of IDs repeated) and `first_ids` (the lowest of them, as many as the *repeated IDs named* setting, 5). A bronze file made otherwise that holds a repeated ID is still H11's. | 5.2.1; 5.4.1 |
+| BC11 | A real drop: after the *smallest snapshot run* (3) of hours in a row each refused as `SNAPSHOT_TOO_SMALL`, the last is collected, with the warning `SNAPSHOT_SHRANK` (`hour`, `listings`, `previous_listings`, `previous_hour`, `share`, `run`), and is the yardstick for the hours after it. *In a row* means consecutive hours collected and refused: an hour of normal size, or a missed hour, ends the run. An empty snapshot is never kept as a real drop, and neither counts nor ends the run. Each refusal is recorded in `state/snapshot-refused.json`, which holds only the run ending at the latest refusal and is deleted when an hour is kept. Built to the recommendation, the owner's card pending (G63). | 5.2.1 *A real drop*; 5.4.1 |
+| BC12 | A bronze file of an earlier hour that cannot be read is skipped, with the warning `PREVIOUS_HOUR_UNREADABLE` (`file`, and `compared_with`, the hour used, where there is one): the snapshot is judged against the latest earlier hour that can be read, or none. The warning is on the report whether the hour is kept or refused. DuckDB failing to open to read the earlier hours' files is fatal `PREVIOUS_HOUR_READ_FAILED`, *technical, fundamental*, exit `2`. Built to the recommendation, the owner's card pending (G63). | 5.2.1 *A real drop*, *When it fails* |
+| BC13 | The record of refused snapshots is written to a temporary file of the run's own and renamed into place. A record that cannot be written fails the run as `LOCAL_IO_FAILED`, *technical, fundamental*, exit `2`, with the refusal's own account and the run's warnings kept on the report. A record that exists and cannot be read or parsed starts the run again, with the warning `REFUSED_RECORD_UNREADABLE` (`detail`). `dp daily` removes a `state/snapshot-refused.json.*.tmp` file that nothing has touched for the daily run time limit plus the temporary file margin (167 min), and never the record or another file of the folder. | 5.2.1 *A real drop*; 5.4.2 *Expiry* |
 | H0 | *changed*: `dp hourly` runs `collect`, `items`, `transform` and `export`, in that order, and runs the last three whatever `collect` returned. Each can be run alone. It exits with `collect`'s exit where that is not `0`; otherwise `3` where a later step failed; otherwise `0`. Where the lock is held past the lock wait the later steps do not run, and the exit is `collect`'s where that is not `0`, otherwise `75`. | 5.1.1; 5.2.1 *When it fails* |
 | H1 | *changed*: every `dp` subcommand that writes takes the VM-wide lock (`DP_LOCK_FILE`), whether a timer or a person starts it. It waits up to 10 minutes, then exits `75`. `dp collect` takes it only to rename its file, so polling holds no lock; `dp hourly` then holds it, without release, from that rename through `export`. Where `collect` took none (its hour was collected already, or it failed first), `dp hourly` takes it for `items`. An ad hoc query, which waits on delphside/dark-portal#51 *Ad hoc query on the host* and is not built at 85a8f1a, takes no lock and is bounded by `DP_ADHOC_MEMORY_LIMIT` and `DP_ADHOC_THREADS`. | 5.1.1; 5.2.1; 5.4.1 |
 | H2 | *changed*: the pivot is the bronze file. A snapshot error ends `dp collect` with its exit; an `items`, `transform` or `export` error is logged with its type and, under `dp hourly`, gives that step exit `3`. Run alone, `dp transform` and `dp export` exit by a fatal error's type, `dp export` `3` for an error it carried on past and `dp items` `3` for a failure after its first request. | 5.1.1; 5.2.1 *When it fails* |
@@ -71,7 +78,7 @@ C9, EV-5, H3, H11, REF, U1 and X4.
 | H8 | *changed*: `dp daily` retries itself on exit `75`, with no unit restarting it (`Restart=no`): after the daily retry interval (15 min, from the end of one attempt to the start of the next), for as long as the next attempt would start before the earlier of 03:00 UTC on the day the run started and the daily retries span (130 min) after the run's start. It exits with the last attempt's status, so `75` where the retries ran out; a start at or after 03:00 UTC, such as a persistent timer's catch-up, makes one attempt. The hourly unit does not restart either; its next timer start is its retry. | 5.1.1 *Restarts and recovery*; 5.4.1; delphside/dark-portal#7 decision 12 (owner, 2026-11-26) |
 | H9 | A reboot loses no hour that can still be fetched: a run missed while the host was down starts when it is back, and `dp collect` takes the current hour as C0 fixes it. | 5.1.1 *Restarts and recovery*; 5.2.1 |
 | H10 | *changed*: one hourly processing bound, 5 min, covers the `transform` and `export` of an hour together, and a run over it is logged as a warning. A run's own work (opening the lake, the reference rebuild, the export's table rewrites and `profiles.sql`) counts against the bound, shared equally across the hours the run processed. `dp transform` or `dp export` run alone counts its own time against the same bound. | 5.4.1 |
-| H11 | *changed*: a bronze file that is unreadable (`BRONZE_HOUR_UNREADABLE`), or holds a repeated ID, a null or another hour than its name (`BRONZE_HOUR_INVALID`), is unexpected: `dp transform` stops at that hour, keeping the hours before it, and every run stops there until the file is repaired; run alone it exits `70`. A time left that is not a band is BC2's. | 5.2.1 *When it fails* |
+| H11 | *changed*: a bronze file that is unreadable (`BRONZE_HOUR_UNREADABLE`), or holds a repeated ID, a null or another hour than its name (`BRONZE_HOUR_INVALID`), is unexpected: `dp transform` stops at that hour, keeping the hours before it, and every run stops there until the file is repaired; run alone it exits `70`. A time left that is not a band is BC2's. `dp collect` refuses a repeated ID before it reaches bronze (BC10), so only a file made otherwise has one. | 5.2.1 *When it fails* |
 | TM | Every job's final line carries `total_seconds` and each step's seconds, for the steps the run reached (it got to the step, whether the step ran, was skipped or was left; a close that fails is reached but has no `close_seconds`): for `dp hourly`, `collect_seconds`, `items_seconds`, `transform_seconds` and `export_seconds`; for `dp daily`, `close_seconds`, `export_seconds`, `push_seconds`, `expiry_seconds`, `temporary_seconds` and `items_retry_seconds`, with `attempts`, the count; a single-step command carries its total. A step the run never reached has no key, never null or `0`: under `dp hourly` where the lock is held past the wait, only `collect_seconds` and the total; under `dp daily` every step after the close has its key once the close has ended, one skipped or left included, which shows a time near zero, and only the total and `attempts` where the run ends before. The step times are the last attempt's, and `total_seconds` the whole run's. | 5.3.2 *What the timings are for*; owner, 2026-11-26 |
 | U1 | *changed*: the units: the hourly timer starts at :35 UTC and the daily at 00:50 UTC, both persistent; the probe timer starts at 12:05 UTC and is not persistent; the three services have `Restart=no`; `RuntimeMaxSec` is 55 min for the hourly (the item fetch's end, 50 min after the start, and the 5 min bound) and 165 min for the daily (the 130 min retries span, the 10 min lock wait, the 15 min day close bound and the 10 min after-close allowance), each derived from 5.4.1's settings, and 5 min for the probe, its run time limit. `systemctl list-timers 'dp-*'` shows three timers. `dp-run` run by hand while its job's run is live exits `75`; with the lock file missing, a `DP_ENV_FILE` that names no environment or a stopped container holding the name, the run by hand exits `2`, and `dp-run` never makes the lock file. A unit that shows `failed` is a run that did not complete; a run over its limit is stopped, and the next timer start repeats what it left. | 5.3.2 *When a job fails*, *Install the units*, *`dp-run`'s exit statuses*; 5.4.1; 5.1.1 |
 | P1 | *changed*: the profile view has a row for each item with an `item_hour` row at the latest hour: every commodity listed then (about 10,500) and each whose listings all ended in that hour. The view is filterable by name, class and subclass. | 5.2.3 *Which items*; 5.4.2 *Views and macros*; delphside/dark-portal#7 decision 3 |
@@ -91,8 +98,8 @@ C9, EV-5, H3, H11, REF, U1 and X4.
 | P15 | `hourly_history` gives each `item_hour` row with the item's name, `daily_summary` each `item_day` row with the item's name, and `held_hour` the hours gold holds with their span. | 5.4.2 *Views and macros* |
 | X1 | Exit `0`: done, with at most warnings. | 1.10; 5.2.1 |
 | X2 | Exit `75`: a timeout, 429, 502, 503 or 504 when the retry window closes; `last-modified` still before the current hour when it closes; `last-modified` in the hour after the current one, the current hour a gap; the lock wait running out. | 5.2.1 *When it fails* |
-| X3 | *changed*: exit `2`: a new token refused (401), including after a cached one was refused; 403 or 404 on the snapshot; a `last-modified` whose hour is two or more after the current one; disk full; another file in the data folder that cannot be read or written (`LOCAL_IO_FAILED`); the lake that cannot be opened (`LAKE_UNAVAILABLE`) in `dp transform` or `dp export` run alone; DuckDB out of memory (`OUT_OF_MEMORY`) in `dp transform` run alone, in opening or migrating the lake in `dp export` run alone, and in `dp daily` before its pivot (DX). | 5.2.1 *When it fails*; 5.1.1 *Restarts and recovery* |
-| X4 | *changed*: exit `70`: Blizzard answers 400, 500 or another status, a body the parser cannot use (`SNAPSHOT_BODY_UNUSABLE`), or no `last-modified`; a needed field missing, of another kind or moved (`SNAPSHOT_SHAPE_CHANGED`, BC3); a value the column cannot hold (`SNAPSHOT_VALUE_UNEXPECTED`, BC4); DuckDB failing to write a bronze file in `dp collect` (`BRONZE_WRITE_FAILED`, out of memory included); in `dp items` before its first request, DuckDB failing to open its store for the responses (`BRONZE_WRITE_FAILED`) or to read bronze (`BRONZE_READ_FAILED`); in `dp transform` run alone, a fatal unexpected error, such as a failure of the lake (`LAKE_FAILED`) or a bronze file error (H11); in `dp export` run alone, an unexpected error in opening or migrating the lake (`LAKE_FAILED`). | 5.2.1 |
+| X3 | *changed*: exit `2`: a new token refused (401), including after a cached one was refused; 403 or 404 on the snapshot; a `last-modified` whose hour is two or more after the current one; disk full; DuckDB failing to open to read the earlier hours' bronze files in `dp collect` (`PREVIOUS_HOUR_READ_FAILED`, BC12); another file in the data folder that cannot be read or written, the record of refused snapshots included (`LOCAL_IO_FAILED`, BC13); the lake that cannot be opened (`LAKE_UNAVAILABLE`) in `dp transform` or `dp export` run alone; DuckDB out of memory (`OUT_OF_MEMORY`) in `dp transform` run alone, in opening or migrating the lake in `dp export` run alone, and in `dp daily` before its pivot (DX). | 5.2.1 *When it fails*; 5.1.1 *Restarts and recovery* |
+| X4 | *changed*: exit `70`: Blizzard answers 400, 500 or another status, a body the parser cannot use (`SNAPSHOT_BODY_UNUSABLE`), or no `last-modified`; a needed field missing, of another kind or moved (`SNAPSHOT_SHAPE_CHANGED`, BC3); a value the column cannot hold (`SNAPSHOT_VALUE_UNEXPECTED`, BC4); a snapshot with no listings or too few (`SNAPSHOT_TOO_SMALL`, BC9); a repeated auction ID (`SNAPSHOT_ID_REPEATED`, BC10); DuckDB failing to write a bronze file in `dp collect` (`BRONZE_WRITE_FAILED`, out of memory included); in `dp items` before its first request, DuckDB failing to open its store for the responses (`BRONZE_WRITE_FAILED`) or to read bronze (`BRONZE_READ_FAILED`); in `dp transform` run alone, a fatal unexpected error, such as a failure of the lake (`LAKE_FAILED`) or a bronze file error (H11); in `dp export` run alone, an unexpected error in opening or migrating the lake (`LAKE_FAILED`). | 5.2.1 |
 | X5 | *changed*: exit `3`: under `dp hourly`, an item lookup (401 included, 404 not), the transform or the export failed after the pivot; run alone, `dp items` where an item lookup fails or DuckDB fails to write the item responses after its first request, and `dp export` where it carried on past an error, out of memory in reading the committed hours, rewriting `item_day` or `item`, or writing an hour included. | 5.2.1 |
 | X6 | Before the pivot a failure leaves no temporary or partial file. Usage errors exit `64`; a signal is unexpected; errors are 1.10's result object; a business error is logged at `INFO`, a technical one at `WARN`. | 1.10 |
 | DX | *changed*: `dp daily`'s pivot is the day's commit. It exits `75` where the lock is held past the wait, the day before cannot yet be closed or too little time is left before the daily deadline to close; `2` where a technical, fundamental error stops it before the pivot, such as `LAKE_UNAVAILABLE`, a full disk, or DuckDB out of memory in opening the lake, migrating it, loading the profiles or the close; `70` on an unexpected error there; `3` where the export, a push, a deletion, the clearing of temporary files or an item retry fails after it, or is left because the daily deadline passed, which the next run repeats; otherwise `0`, an item answering 404 again included. | 5.1.1 *Restarts and recovery*; 5.4.2 *The daily deadline* |
@@ -101,7 +108,7 @@ C9, EV-5, H3, H11, REF, U1 and X4.
 | K3 | `dp daily` deletes export hour files older than the hourly keep. | 5.4.2 *Expiry* |
 | K4 | `dp daily` asks again for each item whose latest response is a 404. | 5.1.1; 5.2.1 *Item data* |
 | K5 | The push: what the bucket holds is what `state/bucket-pushed.txt` records, a first line naming the bucket (`DP_BUCKET`), then one host path to a line, each recorded once its push has succeeded; a record of another bucket, or without the line, is read as empty, so nothing is taken to be in this bucket and no host snapshot is deleted on it. Each object is one HTTPS `PUT` to the write-only pre-authenticated URL in `DP_BUCKET_ACCESS_FILE` (read only where `DP_BUCKET` is set), which is a secret. A blip (C8, with the bucket's `Retry-After`) is asked again after the backoff, up to 3 attempts for one object in a run, each upload bounded at 5 min; an object put after being asked again is a warning (`PUSHED_AFTER_RETRIES`, named in `objects_pushed_after_retries`) and the run exits `0`. A 500 or any other unexpected status is that object's own error and the push carries on; a bronze file that cannot be read on the host is skipped the same way; both exit `3`. What every later object would meet, a bucket still down after the attempts or the access refused (`BUCKET_ACCESS_REFUSED`), ends the push, and the error says how many objects were left. | 5.4.2 *The bucket*; 5.3.2 *The bucket's access*; 5.4.1; 1.10; delphside/dark-portal#7 decision 10 (owner, 2026-11-26) |
-| K6 | `dp daily` removes the `*.tmp` files a killed run left in bronze, except one a running run may still be writing: a file is stale only after its work's end plus the lock wait plus the temporary file margin (2 min). A snapshot's work ends at the close of the retry window of the hour in its name plus the snapshot HTTP timeout; an item run's, at the end of its fetch. Every DuckDB connection spills to a folder of its own, `state/duckdb-tmp/<pid>-<16 hex random>`, which the job removes when the connection closes; `dp daily` removes one that nothing has touched for the daily run time limit plus the temporary file margin (167 min). | 5.4.2 *Expiry*, *The lake*; 5.4.1 |
+| K6 | *changed*: `dp daily` removes the `*.tmp` files a killed run left in bronze, except one a running run may still be writing: a file is stale only after its work's end plus the lock wait plus the temporary file margin (2 min). A snapshot's work ends at the close of the retry window of the hour in its name plus the snapshot HTTP timeout; an item run's, at the end of its fetch. Every DuckDB connection spills to a folder of its own, `state/duckdb-tmp/<pid>-<16 hex random>`, which the job removes when the connection closes; `dp daily` removes one that nothing has touched for the daily run time limit plus the temporary file margin (167 min), as it does a `state/snapshot-refused.json.*.tmp` file (BC13). | 5.4.2 *Expiry*, *The lake*; 5.4.1 |
 | DL | *changed*: `dp daily` holds the lock from its start. The daily deadline is the lock wait before the next hourly run starts (01:25 for an attempt that takes the lock at any time from 00:50 to 01:34). After the close the order is the export, the push, the deletions, the stale temporary files, then asking again for items. The deadline gates the push; the lake's row deletion, its file clean-up following once it has started; and asking again for the items that answered 404: past it none starts, and a push never starts an attempt or a wait that could end after it; each left is one error saying what and how many, and the run exits `3`. The export runs past the deadline, and so do the deletion of export hour files (K3), the deletion of host bronze snapshots (K2) and the clearing of stale temporary files and spill folders (K6). The daily after-close allowance (10 min) is the time for these and for the lake's row deletion, with its file clean-up, once started. The export is timed (`export_seconds`), and only the daily run time limit (165 min) bounds it: an export still running when the run reaches that limit is stopped, and the next run repeats it. The close is timed: over the day close bound (15 min) it is a warning (`DAY_CLOSE_OVER_BOUND`) and is not aborted. An attempt holding the lock with less than the day close bound plus the allowance, 25 min, before its deadline closes nothing, releases the lock and exits `75` (`DAILY_TOO_LATE_TO_CLOSE`); one with that or more closes. | 5.4.2 *The daily deadline*; 5.4.1; 5.1.1 |
 | DC | A day is closed where `meta.day_closed` has a row for it or `item_day` has rows for it, as in a lake rebuilt with `item_day` restored: such a day is never recomputed, and the close only records it in `meta.day_closed`, in the transaction of the days it closes. `meta.day_closed` records every day closed, one with no item row included. A day whose 00:00 is past the hourly keep but whose later hours are in the lake is closed. A closable day never closed with no hour left (every hour past the hourly keep) cannot be closed: `dp daily` warns naming it (`DAY_EXPIRED_UNCLOSED`), lists it in `days_expired_unclosed` and records it in `meta.day_expired` in the close's transaction, so the warning is given once. An hour of the day before neither processed nor a gap stops the run before it does anything else, exit `75`. The run's report is a warning whenever any warning was raised in it (`DAY_EXPIRED_UNCLOSED`, `DAY_CLOSE_OVER_BOUND` or `PUSHED_AFTER_RETRIES`), logged as it is raised, and an error where a step failed. | 5.4.2 *gold*, *meta*; 5.1.1 *Data layers* |
 | E1 | *changed*: `dp export` writes, each under a temporary name then renamed: a `price_level_hour` and an `item_hour` file per committed hour within the hourly keep that the export lacks, oldest first (an hour with no rows has a file with the columns and no rows); `item_day.parquet` and `item.parquet` rewritten only where the table differs from the file; `profiles.sql` rewritten only where its text differs. A run with nothing new writes nothing. It removes any `*.tmp` file a killed run left, under the lock. A copy taken mid-run may be uneven; the next copy levels it. | 5.4.2 *The export*; 5.1.1; delphside/dark-portal#7 decision 8 |
@@ -204,9 +211,10 @@ C9, EV-5, H3, H11, REF, U1 and X4.
   D17.2 k hours behind · D17.3 hour already processed · D17.4 a failure part-way
   through an hour · D17.5 the latest hour not yet collected, no later snapshot
   held · D17.6 an hour missing between two held · D17.7 a bronze file unreadable
-  · D17.8 one holding a repeated ID · D17.9 one holding a null · D17.10 one
-  holding another hour than its name · D17.11 *changed*: one holding an unknown
-  time left: processed with a warning, not invalid (D39.15).
+  · D17.8 *changed*: one holding a repeated ID, made otherwise than by collect,
+  which refuses it (BC10) · D17.9 one holding a null · D17.10 one holding
+  another hour than its name · D17.11 *changed*: one holding an unknown time
+  left: processed with a warning, not invalid (D39.15).
 - **D18, `dp hourly`'s path and exit** (complete): D18.1 a fresh collection,
   every step 0 · D18.2 collect exits 0 at step 1 · D18.3 collect exits 75, 2 or
   70, later steps 0 · D18.4 collect exits 75 and a later step fails · D18.5
@@ -405,15 +413,15 @@ C9, EV-5, H3, H11, REF, U1 and X4.
   `true` · D41.3 `null` · D41.4 `[]` · D41.5 `{}`, each in `id`, `item.id`,
   `quantity` and `unit_price` · D41.6 text of 40 bytes where a number is needed:
   `SNAPSHOT_SHAPE_CHANGED`, not `SNAPSHOT_VALUE_UNEXPECTED`.
-- **D42, the structure** (not complete: G43): D42.1 `item` an array · D42.2
-  `item` a text · D42.3 `item.id` moved (`item: {"ref": {"id": 1}}`): field
-  `item.id` · D42.4 `auctions` missing · D42.5 `auctions` renamed
-  (`commodities`) · D42.6 `auctions` an object, null or a number · D42.7 a
-  listing a number, text, array or null: `auctions[]` · D42.8 the body valid
-  JSON that is not an object, for example an array or a number: `$`, `listings`
-  0 · D42.9 the body not JSON, or cut off mid-listing: `SNAPSHOT_BODY_UNUSABLE`,
-  exit `70` · D42.10 `auctions: []` (G43) · D42.11 two faults in one body: the
-  first in stream order is reported.
+- **D42, the structure** (complete): D42.1 `item` an array · D42.2 `item` a text
+  · D42.3 `item.id` moved (`item: {"ref": {"id": 1}}`): field `item.id` · D42.4
+  `auctions` missing · D42.5 `auctions` renamed (`commodities`) · D42.6
+  `auctions` an object, null or a number · D42.7 a listing a number, text, array
+  or null: `auctions[]` · D42.8 the body valid JSON that is not an object, for
+  example an array or a number: `$`, `listings` 0 · D42.9 the body not JSON, or
+  cut off mid-listing: `SNAPSHOT_BODY_UNUSABLE`, exit `70` · D42.10 *changed*:
+  `auctions: []`: an empty snapshot, always a gap (BC9, D52.1, D52.2) · D42.11
+  two faults in one body: the first in stream order is reported.
 - **D43, numbers** (complete): D43.1 `quantity` 1 and `unit_price` 1: kept ·
   D43.2 `quantity` 0, `unit_price` 0: a gap · D43.3 -1 in each numeric field ·
   D43.4 1.5 in each · D43.5 `quantity` and `item.id` at 4,294,967,295: kept;
@@ -482,6 +490,46 @@ C9, EV-5, H3, H11, REF, U1 and X4.
   listed, exit `0` · D51.3 a warning and a later step failing: exit `3`, the
   warnings still listed · D51.4 no warnings: none listed · D51.5 a code raised
   twice: named once in the `warnings` metadata, both warnings kept in the list.
+- **D52, size against the last readable held hour** (complete): D52.1 an empty
+  snapshot with an earlier hour held: `SNAPSHOT_TOO_SMALL`, `listings` 0,
+  `refused_in_a_row` absent · D52.2 the same with no earlier hour: still a gap ·
+  D52.3 one listing under the share: a gap; exactly the share: kept · D52.4 the
+  first hour collected, with one listing: kept · D52.5 a changed *smallest
+  snapshot* setting moves the threshold, and `share` quotes it · D52.6 the
+  metadata: `listings`, `previous_listings`, `previous_hour`, `share` and
+  `refused_in_a_row` · D52.7 compared with the latest hour held, whatever hours
+  were missed · D52.8 a file of a later hour than the one collected is no
+  yardstick · D52.9 exit `70`, no bronze file and no temporary file.
+- **D53, a repeated auction ID** (complete): D53.1 one ID repeated:
+  `SNAPSHOT_ID_REPEATED`, `repeated` 1, `first_ids` that ID · D53.2 several:
+  `repeated` their count, the lowest five named · D53.3 none repeated: kept ·
+  D53.4 exit `70`, nothing written · D53.5 a bronze file made otherwise that
+  holds a repeated ID: `BRONZE_HOUR_INVALID` (D17.8).
+- **D54, a real drop** (complete; built to the recommendation, G63): D54.1 two
+  small hours in a row: each `SNAPSHOT_TOO_SMALL`, `refused_in_a_row` 1 then 2,
+  the record written · D54.2 the third small hour in a row: collected, exit `0`,
+  `SNAPSHOT_SHRANK` with `listings`, `previous_listings`, `previous_hour` and
+  `run` 3, the record deleted · D54.3 the hour after it at the same size: kept
+  with no warning, since the kept hour is the yardstick · D54.4 an hour of
+  normal size in the run: ends it · D54.5 a missed hour in the run: ends it ·
+  D54.6 an empty snapshot: never kept as a real drop · D54.7 small, empty,
+  small, small: the fourth is kept, the empty hour having neither counted nor
+  ended the run.
+- **D55, an earlier hour's file unreadable** (complete; built to the
+  recommendation, G63): D55.1 the latest earlier file unreadable and the one
+  before it readable: judged against that one, `PREVIOUS_HOUR_UNREADABLE` with
+  `file` and `compared_with` · D55.2 none readable: no yardstick, any snapshot
+  with a listing kept, the warning without `compared_with` · D55.3 the warning
+  on the report whether the hour is kept or refused · D55.4 DuckDB failing to
+  open to read the earlier hours: `PREVIOUS_HOUR_READ_FAILED`, exit `2`.
+- **D56, the record of refused snapshots** (complete): D56.1 a record that
+  cannot be written (a folder where it belongs): `LOCAL_IO_FAILED`, exit `2`, no
+  bronze file, the refusal's `refused_reason`, `listings`, `previous_listings`
+  and `refused_in_a_row` and the run's warnings kept · D56.2 a record that
+  exists and cannot be read or parsed: `REFUSED_RECORD_UNREADABLE`, the run
+  starts again · D56.3 `dp daily` with a stale
+  `state/snapshot-refused.json.*.tmp`, a young one, the record and another file
+  of `state/`: only the stale temporary file removed.
 
 ## 3. Outcomes
 
@@ -559,7 +607,7 @@ C9, EV-5, H3, H11, REF, U1 and X4.
 | O70 | `meta.day_closed` has a row for each closed day (empty days and `item_day`-only days included), written in the close's transaction; a day held in `item_day` is never recomputed; `meta.day_expired` has a row for a day warned of, so the warning (`DAY_EXPIRED_UNCLOSED`) is given once. |
 | O71 | The run's report is a warning where any of `DAY_EXPIRED_UNCLOSED`, `DAY_CLOSE_OVER_BOUND` or `PUSHED_AFTER_RETRIES` was raised, logged as raised, and an error where a step failed. |
 | O72 | The push is as K5 says: the record holds a path once its push succeeded; an object put after retries is a warning and exit `0`; an object's own failure is exit `3` with the others pushed; refused access ends the push and says how many were left; the URL is in no log. |
-| O73 | A stale `*.tmp` or spill folder is removed; one younger than its threshold is kept, as are a running job's. |
+| O73 | *changed*: a stale `*.tmp`, spill folder or temporary file of the refused record is removed; one younger than its threshold is kept, as are a running job's. |
 | O74 | The job's final line holds `total_seconds` and the seconds of each step the run reached, and `attempts` for `dp daily`, the keys by case as D35 says; the step times are the last attempt's, `total_seconds` the whole run's (D35.2). |
 | O75 | *changed*: `reference.item` holds the values REF says: `purchase_price` as given, 0 included, null only where absent or of another type; `vendor_sells` null; nothing written where the rebuild equals the table. |
 | O76 | The units are as U1 says; a status passes through `dp-run` as the job's own, and docker's own statuses map as 5.3.2 lists; a run by hand while its job is live exits `75`. |
@@ -586,6 +634,13 @@ C9, EV-5, H3, H11, REF, U1 and X4.
 | O97 | No `ITEM_FIELD_MISSING` for an answer the last build already read, or for a 404. |
 | O98 | Each warning is a `WARN` line with its code and is listed in the report's `warnings` with its metadata, in the order raised; the `warnings` metadata names each code once; `dp hourly` lists its steps'. The exit is `0` unless something else failed, and then it is the failure's, with the warnings still listed. |
 | O99 | The probe's unit: 12:05 UTC daily, not persistent, `Restart=no`, `RuntimeMaxSec` 5 min; three timers listed. |
+| O100 | Fatal `SNAPSHOT_TOO_SMALL`, *unexpected*, exit `70`, with `listings`, `previous_listings`, `previous_hour`, `share` and `refused_in_a_row` as BC9 says. No bronze or temporary file; the hour is a gap. |
+| O101 | A snapshot at or over the share, or the first hour collected with a listing, is collected: exit `0`, no warning. |
+| O102 | Fatal `SNAPSHOT_ID_REPEATED`, *unexpected*, exit `70`, with `repeated` and `first_ids` (the lowest, at most 5). No file. |
+| O103 | The refused hours of a real drop carry `refused_in_a_row`; the third is collected, exit `0`, with `SNAPSHOT_SHRANK`, the record deleted, and is the yardstick from then on. |
+| O104 | `PREVIOUS_HOUR_UNREADABLE` with `file` and `compared_with` where there is one, the snapshot judged against the hour used, on the report kept or refused; DuckDB failing to open to read the earlier hours is `PREVIOUS_HOUR_READ_FAILED`, exit `2`. |
+| O105 | A record that cannot be written: `LOCAL_IO_FAILED`, exit `2`, no bronze file, the refusal's account and the warnings kept. A record that cannot be read: `REFUSED_RECORD_UNREADABLE`, the run starts again. |
+| O106 | `dp daily` removes a stale temporary file of the record, and keeps a young one, the record and the folder's other files. |
 
 ## 4. Matrix
 
@@ -712,6 +767,12 @@ The datasets are in part 8.
 | S89 | Item responses lacking a path (TD-W, TD-W2) | D50 | O96, O97 |
 | S90 | Warnings on the run's report | D51 | O98 |
 | S91 | The probe's unit | D49 | O99 |
+| S92 | A tiny or empty snapshot (TD-X) | D52, D42.10 | O100, O101 |
+| S93 | A repeated auction ID | D53 | O102 |
+| S94 | A real drop (TD-X) | D54 | O100, O103 |
+| S95 | An earlier hour's file unreadable (TD-X) | D55 | O104 |
+| S96 | The record of refused snapshots | D56.1–2 | O105 |
+| S97 | The record's temporary files swept by `dp daily` | D56.3 | O106 |
 
 ## 6. Refusals and successes
 
@@ -742,6 +803,7 @@ The datasets are in part 8.
 | S71: access refused, exit 3 | a renewed URL, and the next run pushes |
 | S76: an item left after three blips | the next run fetches it |
 | S80 to S83: the hour is a gap, exit 70 | the next hour's sound snapshot is collected, exit 0; the lost hour is in `meta.gap` with `HOUR_MISSED` |
+| S92 to S94: the hour is a gap, exit 70 | the next hour's sound snapshot is collected, exit 0; the lost hour is in `meta.gap` with `HOUR_MISSED` |
 | S79: a 33-byte time left, exit 70 | a 32-byte one is kept, exit 0, with `TIME_LEFT_UNKNOWN` |
 | S88: `PROBE_FAILED`, exit 0 | the probe with Blizzard answering gets a `304`, no warning |
 
@@ -753,7 +815,7 @@ The datasets are in part 8.
 | R2 | S11, S42, S43, S60, S62; UT3, UT4; PD2, PD6 |
 | R7 | S40, S41, S48; UT2; PD3 |
 | R8v | S1, S2, S41; UT3; PD4 |
-| R11 | S78–S90; TT13; PD7; TT14 as a report |
+| R11 | S78–S90, S92–S96; TT13; PD7; TT14 as a report |
 | T1 | S17 |
 | T2 | S1, S11, S12, S14 |
 | TR | S1, S2 |
@@ -794,6 +856,11 @@ The datasets are in part 8.
 | PR1 | S87; TT13 |
 | PR2 | S87, S88 |
 | PR3 | S88, S91; TT11 |
+| BC9 | S92, S94 |
+| BC10 | S93 |
+| BC11 | S94 |
+| BC12 | S95 |
+| BC13 | S96, S97 |
 | H0 | S36, S67, S77, S80, S90 |
 | H1 | S31, S32, S36, S44, S56, S58, S67 |
 | H2 | S27, S29, S34, S36, S45 |
@@ -805,7 +872,7 @@ The datasets are in part 8.
 | H8 | S44, S60, S68; TT8 |
 | H9 | S57; TT10 |
 | H10 | S63; TT1, TT3 |
-| H11 | S65, S79 |
+| H11 | S65, S79, S93 |
 | TM | S73; TT3 |
 | U1 | S75, S91; TT11 |
 | P1 | S29, S48; UT1 |
@@ -825,8 +892,8 @@ The datasets are in part 8.
 | P15 | S48 |
 | X1 | S7, S22, S28, S78, S84, S87, S88 |
 | X2 | S21, S23, S31, S61 |
-| X3 | S25, S27, S51, S52, S77 |
-| X4 | S26, S77, S80–S83 |
+| X3 | S25, S27, S51, S52, S77, S95, S96 |
+| X4 | S26, S77, S80–S83, S92–S94 |
 | X5 | S29, S34, S45, S77 |
 | X6 | S27, S50 |
 | DX | S44, S54, S59, S60, S68, S69, S77 |
@@ -835,7 +902,7 @@ The datasets are in part 8.
 | K3 | S42, S45 |
 | K4 | S54 |
 | K5 | S71; TT8 |
-| K6 | S72 |
+| K6 | S72, S97 |
 | DL | S69; TT8, TT11 |
 | DC | S70 |
 | E1 | S33, S45; TT7 |
@@ -936,6 +1003,12 @@ The datasets are in part 8.
 | S89 | BC8, REF, R11 |
 | S90 | BC1, H0, R11 |
 | S91 | PR3, U1, C9 |
+| S92 | BC9, X4, R11 |
+| S93 | BC10, H11, X4, R11 |
+| S94 | BC9, BC11, X4, R11 |
+| S95 | BC12, X3, R11 |
+| S96 | BC13, X3, R11 |
+| S97 | BC13, K6 |
 
 ## 8. Approach
 
@@ -967,8 +1040,10 @@ The datasets are in part 8.
 - **[AUTO] Blizzard's changes and the probe**: D38 to D48, D50 and D51 are
   integration against the Blizzard stub on the injected clock, the parser also
   by component tests on constructed bodies. D39.10 to D39.14 and D45 seed bronze
-  or silver directly, as TD-E and TD-K do. D49.1, D49.3 and D49.5 read the unit
-  and the timer against 5.4.1, beside
+  or silver directly, as TD-E and TD-K do. D52 to D56 are integration against
+  the stub on the injected clock, with bronze held by seeding, the size and
+  repeated-ID checks also as component tests on the parser; D56.3 runs the daily
+  job. D49.1, D49.3 and D49.5 read the unit and the timer against 5.4.1, beside
   `units_have_restart_no_and_the_settings_run_time_limits`. The injected clock
   also covers the probe's hour before. Its timeout is tested with
   `Blizzard::with_timeouts` at 100 ms against a delayed stub, and the 10 s as
@@ -1282,6 +1357,27 @@ deadline, the day close bound and the item fetch's end. The seam is
 - **TD-W2.** Seven new answers, 1311 to 1317, lacking `item_subclass`: one
   warning, `items` 7, five named, the lowest IDs whatever the order the answers
   came in.
+- **TD-X, size, drops and unreadable files.** Hour h10 held with 10 listings,
+  then:
+  - an empty snapshot at h11, with h10 held and with no hour held: a gap; 4
+    listings (under half) a gap, 5 (exactly half) kept; a first hour of 1
+    listing kept; the share setting moved to 60% and 61% against 60 of 100.
+  - h10 held with 10, h11 and h12 of 3 listings: refused, `refused_in_a_row` 1
+    and 2, the record written; h13 of 3: collected with `SNAPSHOT_SHRANK`,
+    `listings` 3, `previous_listings` 10, `previous_hour` h10, `run` 3, the
+    record deleted; h14 of 3: kept, no warning. Variants: an hour of 10 between
+    the small ones, and a missed hour between them, end the run; empty, small,
+    small, small keeps the fourth; an empty snapshot alone is never kept.
+  - h08 held with 10 listings and h10's file not Parquet: h11 of 3 listings is
+    refused against h08 with `PREVIOUS_HOUR_UNREADABLE`, `compared_with` h08;
+    with no readable file the snapshot is kept; a folder where the record
+    belongs gives `LOCAL_IO_FAILED`, and an unparseable record
+    `REFUSED_RECORD_UNREADABLE`.
+  - repeated IDs: one ID twice; six IDs each twice, `repeated` 6 and the lowest
+    five named.
+  - `dp daily` with `state/snapshot-refused.json.*.tmp` files untouched for 167
+    min and a second, and for 1 s, with the record and `blizzard-token.json.tmp`
+    as old as the first: only the first is removed.
 
 **[UT] on E4**, the owner's moves, from delphside/dark-portal#7's checkboxes:
 
@@ -1567,8 +1663,8 @@ condition marked partial is covered in part, and says what is left.
   D42.7)
 - `snapshot_structure_changed_is_a_gap_naming_the_path` (D42.3, D42.5)
 - `a_body_the_parser_cannot_use_is_a_format_error` (D42.9)
-- `an_empty_auction_house_is_no_rows` (D42.10: pins today's behaviour only; no
-  rule until G43 is answered)
+- `an_empty_auctions_list_parses_to_no_listings_and_the_hour_check_refuses_it`
+  (D42.10: the parse half, the refusal being D52.1 and D52.2)
 - `two_faults_in_one_body_report_the_first_in_stream_order` (D42.11)
 
 **D43:**
@@ -1628,6 +1724,47 @@ condition marked partial is covered in part, and says what is left.
   (D51.3)
 - `warnings_leave_a_failed_report_as_it_failed` (D51.3, D51.4)
 - `a_code_raised_twice_is_named_once_and_each_warning_is_kept` (D51.5)
+
+### Tiny and repeated-ID snapshots
+
+D53.5 is
+`invalid_bronze_hour_stops_the_transform_with_exit_70_keeping_earlier_hours`,
+under Scheduling. D54 and D55 are built to the recommendations, G63.
+
+- `an_empty_snapshot_is_a_gap_whether_or_not_an_earlier_hour_is_held` (D42.10,
+  D52.1, D52.2, D52.6, D52.9)
+- `an_empty_snapshot_with_an_earlier_hour_is_a_gap_exit_70` (D52.1)
+- `an_empty_snapshot_with_no_earlier_hour_is_still_a_gap` (D52.2)
+- `a_snapshot_just_under_the_share_is_a_gap_and_exactly_the_share_is_kept`
+  (D52.3)
+- `a_snapshot_under_half_the_last_held_hour_is_a_gap_and_half_is_kept` (D52.3,
+  D52.6)
+- `a_tiny_first_hour_is_kept` (D52.4)
+- `a_tiny_first_hour_is_collected` (D52.4)
+- `a_changed_setting_moves_the_threshold_and_the_message_quotes_it` (D52.5)
+- `the_snapshot_is_compared_with_the_latest_hour_held_whatever_hours_were_missed`
+  (D52.7)
+- `a_newer_file_than_the_hour_collected_is_not_a_yardstick` (D52.8)
+- `one_repeated_auction_id_is_a_gap_naming_it` (D53.1)
+- `several_repeated_ids_are_counted_and_the_lowest_five_named` (D53.2)
+- `no_repeated_id_keeps_the_hour` (D53.3)
+- `a_repeated_auction_id_is_a_gap_with_its_own_code_and_nothing_is_written`
+  (D53.4)
+- `the_third_small_hour_in_a_row_is_kept_as_a_real_drop_and_is_the_new_yardstick`
+  (D54.1 to D54.3)
+- `an_hour_of_normal_size_or_a_missed_hour_ends_the_run` (D54.4, D54.5)
+- `an_empty_snapshot_is_never_kept_as_a_real_drop` (D54.6)
+- `an_empty_hour_is_stepped_over_and_neither_counts_nor_ends_the_run` (D54.7)
+- `an_unreadable_latest_file_falls_back_to_the_one_before_with_a_warning`
+  (D55.1, D55.3 for a kept hour)
+- `with_no_readable_earlier_file_there_is_no_yardstick` (D55.2)
+- `opening_duckdb_failing_while_reading_the_previous_hour_is_its_own_failure`
+  (D55.4)
+- `a_record_that_cannot_be_written_fails_the_run_as_local_io_failed` (D56.1,
+  D55.3 for a refused hour)
+- `a_record_that_cannot_be_read_is_a_warning_and_the_run_starts_again` (D56.2)
+- `daily_removes_a_stale_temporary_file_of_the_refused_record_and_keeps_a_young_one`
+  (D56.3)
 
 ### The refresh probe
 
@@ -1961,6 +2098,9 @@ covers it:
 - G59, the probe with Blizzard unreachable: `src/probe.rs` tests it (D48.3).
 - G61, a failed file clean-up repeated: TT12 runs DuckLake and checks it (K1,
   D24.6).
+- G43, an empty or tiny snapshot: 5.2.1 and 5.4.1's *smallest snapshot* make it
+  a gap (BC9, D52, D42.10).
+- G44, a repeated auction ID: 5.2.1 makes it a gap at collect (BC10, D53).
 - G62, the unknown band: 5.2.1 *Which listings can be kept* qualifies it to a
   listing with no posting hour, as 5.2.2 does (D39.10, D39.11).
 
@@ -1971,6 +2111,5 @@ The gaps open now; none blocks the test design, and each says why:
 | G28 E3 to E6 are not yet built (delphside/dark-portal#11) | [AUTO], [UT] and [TT] have nowhere to run. | delphside/dark-portal#11's packages land first. | Designed; delphside/dark-portal#7's Development waits on delphside/dark-portal#11. |
 | G29 "Lower bound" | Not directly observable. | Accept the structural tests (`listing_posted_and_bought_between_snapshots_shows_in_no_flow`, floor ≤ estimate). | Inherent. |
 | G35 `vendor_sells` true and false (until R5) | No code can set the flag until R5's setter exists, so `true` and `false` have no source to test through. | Build R5's setter (stage 3). | Only the column's type and the null for every item are tested now (D23.4). |
-| G43 an empty `auctions: []` | Blizzard serves an empty array: every live listing reads as sold, the partial hour R11 forbids. | The owner decides, and 5.2.1 says, whether an empty, or implausibly small, snapshot is a gap. | Today's behaviour is tested as written until the owner decides: D42.10 has only `an_empty_auction_house_is_no_rows`. |
-| G44 a repeated auction ID from Blizzard | It is still `BRONZE_HOUR_INVALID` at the transform and stops every run until the file is repaired, where R11 would make it a gap at collect. | The owner decides whether 5.2.1 gives it a collect-time code. | Today's behaviour is tested as written until the owner decides: H11 as it stands. |
 | G60 `ad_hoc_query_takes_no_lock_and_uses_its_own_limits` has no test (H1, H7, O43, S32) | An ad hoc query that took the lock, or ran without its `DP_ADHOC_*` limits, would pass. | The decision of delphside/dark-portal#51 *Ad hoc query on the host*; if the query is built, it carries the tests of H7's ad hoc half and O43 (S32). | The ad hoc query is not built in delphside/dark-portal#7 (5.1.1 and 5.4.1 at 85a8f1a). |
+| G63 the owner's cards on the real drop and the unreadable earlier hour are pending | The tests of BC11 (the run of 3, `SNAPSHOT_SHRANK`) and BC12 (`PREVIOUS_HOUR_UNREADABLE`) assert the recommendations, and would fail if the owner chooses otherwise. | The owner answers the cards; 5.2.1 and 5.4.1's *smallest snapshot run*, proposed there, are settled and the tests follow. | Built to the recommendations at 792c461; tested as built. |
