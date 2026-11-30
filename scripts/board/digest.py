@@ -420,8 +420,9 @@ _NONE = re.compile(r"^\s*(?:-\s*)?R(\d+)\s+(?:none\b|—\s*none material\b)")
 _NO_FINDING = re.compile(r"none(?:\s+material\b.*)?", re.I | re.S)
 # A trailing parenthesised note on an owner's line: `not reviewed (rules agreed)`.
 _NOTES = re.compile(r"(?:\s*\([^)]*\))+\s*$")
-# A no-finding phrase, its bracketed notes, then a dash and more.
-_OWNER_NO_FINDING_THEN_NOTE = re.compile(r"(?:none|not reviewed|reviewed\s*[,—]\s*none)(?:\s*\([^)]*\))*\s—", re.I)
+# A no-finding phrase, then a note in any form and a dash: `not reviewed, rule
+# agreed — x`. A rule text opening `none` reads so too, and is reported.
+_OWNER_NO_FINDING_THEN_NOTE = re.compile(_OWNER_NO_FINDING.pattern + r"\b.*\s—", re.I)
 # The owner's finding, `<rule> — <finding>` after `owner —`: only this is counted.
 _OWNER_FINDING = re.compile(r"\S.*?\s—\s*\S")
 # `minor` on a finding line: a finding line is material, so minor findings stay
@@ -617,6 +618,8 @@ class RoundCount:
             elif m := _OWNER.match(line):
                 if _owner_kind(m.group(1)) == "finding":
                     self.owner += self._weight(m.group(1))
+                else:
+                    self.unread_counts += len(_COUNT_ANY.findall(m.group(1)))
             elif _NONE.match(line):
                 self.unread_counts += bool(_COUNT_ANY.search(line))
         return self
@@ -867,15 +870,15 @@ def _uncosted(lines: list[str]) -> list[str]:
 
 
 def _repeated_costs(lines: list[str]) -> list[str]:
-    """A cost line written the same, figure for figure, in two blocks of a
-    record (its own lines and a `####` heading's, or two headings'), which the
-    digest counts twice."""
+    """A cost line with a figure in k written the same, figure for figure, in
+    two blocks of a record (its own lines and a `####` heading's, or two
+    headings'), which the digest counts twice."""
     seen: dict[str, list[str]] = {}
     block = "the record's own lines"
     for line in lines:
         if m := _HEADING4.match(line):
             block = m.group(1)
-        elif _COST.match(line):
+        elif (c := _COST.match(line)) and _TOKENS.search(c.group(1)):
             key = " ".join(line.strip().lstrip("- ").split())
             if block not in seen.setdefault(key, []):
                 seen[key].append(block)

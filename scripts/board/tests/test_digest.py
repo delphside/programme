@@ -1509,7 +1509,7 @@ class RecordProblems(Cases):
         self.expect("only the doc: line", ["the record has rounds and no heading and no doc: line"], found)
 
 
-class W49Fixes(Cases):
+class RecordedOnOwnerFormsCostRepeatsAndMinor(Cases):
     """The W49 digest's lesson 3 and the owner's two rules of 2026-11-30: a
     record kept on another pull request, an owner line in neither of 1.1's
     forms, a cost line written under two headings and minor findings on a
@@ -1545,10 +1545,15 @@ class W49Fixes(Cases):
         self.expect("the finding form still counts", 1, RoundCount().add("- owner — 1.5 *x* — y").owner)
         for line in ("owner — not reviewed — rule agreed in the chat", "owner — change agreed (see 1.5 — x)",
                      "owner — reviewed — none — a later note", "owner — not reviewed (agreed) — x",
-                     "owner — Not reviewed — x"):
+                     "owner — Not reviewed — x", "owner — not reviewed, rule agreed — later",
+                     "owner — not reviewed: rule agreed — x", "owner — none yet — x"):
             self.expect(line, 0, RoundCount().add("- " + line).owner)
         for line in ("owner — reviewed — none", "owner — none", "owner — reviewed, none (rules agreed)"):
             self.expect(line + " is none", 0, RoundCount().add("- " + line).owner)
+        for line in ("owner — 1.5 —", "owner — — y", "owner — 1.5—y"):
+            self.expect(line + " is no finding", 0, RoundCount().add("- " + line).owner)
+        c = RoundCount().add("- owner — change agreed (count two)")
+        self.expect("a count marker on a line that is no finding is not read", (0, 1), (c.owner, c.unread_counts))
         self.expect("a finding in brackets counts", 1, RoundCount().add("- owner — 1.5 — (a missing link)").owner)
         self.expect("with a count", 2, RoundCount().add("- owner — 1.5 *x* — y (count 2)").owner)
 
@@ -1572,6 +1577,10 @@ class W49Fixes(Cases):
         record_own = "- R1 cost: reader 5k; truth 6k\n\n" + block.format("a") + "- owner — none"
         self.expect("the record's own and a heading's", 1,
                     len([p for p in self.problems(record_own) if "twice" in p]))
+        spaced = text.replace("- R1 cost: reader 5k; truth 6k\n\n#### docs/b", "- R1 cost: reader 5k;  truth 6k\n\n#### docs/b")
+        self.expect("spacing apart", 1, len([p for p in self.problems(spaced) if "twice" in p]))
+        no_k = text.replace("reader 5k; truth 6k", "2 agents")
+        self.expect("a line with no figure in k", [], [p for p in self.problems(no_k) if "twice" in p])
         fenced = text.replace(block.format("b"), "```text\n" + block.format("b") + "```\n")
         self.expect("the check ignores a fenced example", [], [p for p in self.problems(fenced) if "twice" in p])
 
@@ -1584,6 +1593,10 @@ class W49Fixes(Cases):
         self.expect("none material with a minor note is fine", [],
                     [p for p in self.problems(good.replace("- R2 none", "- R2 reader — none material (minor: a typo)"))
                      if "minor" in p])
+        self.expect("a fenced example is fine", [],
+                    [p for p in self.problems(good + "\n\n```text\n- R1 reader — x — a typo (minor)\n```") if "minor" in p])
+        self.expect("a fenced owner example is fine", [],
+                    [p for p in self.problems(good + "\n\n```text\n- owner — change agreed\n```") if "owner line" in p])
         self.expect("a second reviewer's minor grade is fine", [],
                     [p for p in self.problems(good.replace("x — y", "x — y (also truth, minor)")) if "minor" in p])
         self.expect("a word holding minor is fine", [],
