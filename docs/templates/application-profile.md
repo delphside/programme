@@ -55,8 +55,8 @@ at the root of the application's repository.
 ## Environments
 
 In the order a change reaches them. For a URL that is not fixed, the
-technical profile gives a default, the script to source and the variable it
-sets, or only the variable.
+technical profile gives *either a default, or the script to source and the
+variable it sets, or only the variable*.
 
 | Environment | Purpose | URL |
 | --- | --- | --- |

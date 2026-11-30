@@ -8,7 +8,7 @@
 The brake's two measures, what landed, what was deleted, and anything decided
 that the owner might have decided differently. #382 asked for an issue comment
 a week; since 2026-09-27 it is a report file, the `weekly-digest` activity in
-the programme's docs/1.11, under CLAUDE.md's rule for reports the programme produces on a
+the programme's docs/1.4, whose report docs/1.11 defines, under CLAUDE.md's rule for reports the programme produces on a
 cadence. Owner: the file, not the comment, so the series outlives #382.
 
 Three of the four parts are derived from git and the board. The fourth is a

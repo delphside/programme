@@ -65,4 +65,5 @@ The owner reads the month's sent and received counts, and the busiest day's,
 in Resend's dashboard, whose count does not show whether received mail is
 included ([`TLE_CP_2026_10.md`](TLE_CP_2026_10.md)). Mail past the day's 100,
 inbound included, stops the game's verification and invitation emails for the
-rest of the day.
+rest of the day. Where the dashboard leaves it unclear, the owner records
+the count as shown and notes that received mail may be in it.

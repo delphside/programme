@@ -12,7 +12,7 @@
 - A work package that delegates its lessons writes `Delegated to #<parent>`
   under `## Lessons learnt` and no review.
 
-**Findings**: they go to the next weekly digest, and a finding that needs a
+**Findings**: Claude takes them to the next weekly digest, and a finding that needs a
 change is raised as
 [1.2](../1.2-change-lifecycle.md#where-a-possible-change-goes) says.
 

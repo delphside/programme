@@ -100,7 +100,8 @@ the fit's relative root mean square error (RRMSE):
 `--write` generates a chart per metric: bars for what was measured, a
 regression line projected forward and the ceiling marked.
 
-One cell per chart in its `charts/` folder. The names below are placeholders:
+One cell per chart in its `charts/` folder. The names in this example are
+placeholders:
 
 | | |
 | --- | --- |
@@ -109,7 +110,7 @@ One cell per chart in its `charts/` folder. The names below are placeholders:
 
 | | |
 | --- | --- |
-| | |
+| *chart of one metric* | *chart of another metric* |
 
 <!--
 Then say what it means, which the table cannot:

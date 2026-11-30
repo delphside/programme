@@ -12,7 +12,8 @@ records/2.1.
   rows.
 - A 3.n.5 keeps the design authority row, the release manager and
   environments manager row, and the security row (the controls only), and
-  leaves the others to 2.2; 1.7 *Who holds each role* says who holds them.
+  leaves the others to 2.2, as
+  [records/2.2](../../records/2.2-roles.md) shows.
 - Release manager and environments manager are one row while one holder holds
   both.
 - Security's policy is 2.2's.
@@ -44,7 +45,7 @@ The owner threads and what each holds design authority for:
 | --- | --- | --- | --- |
 | *name* | *workstreams from the workstream register, or none* | *permanent, for a project's life or on call* | *cloud or local* |
 
-**The coordinator starts each on-call authority** when:
+*Who* starts each on-call authority when:
 
 - *a condition*
 
