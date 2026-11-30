@@ -228,6 +228,8 @@ def answer(what, data):
 if "mutation" in query:
     sys.exit(9)
 if "ProjectV2SingleSelectField" in query:
+    if os.environ.get("FIELD_ABSENT"):
+        answer("field", {"node": {"fields": {"nodes": []}}})
     answer("field", {"node": {"fields": {"nodes": [{"id": "F", "name": "PR State",
         "options": [{"id": "o" + n, "name": n} for n in
                     ("Drafting", "Awaiting review", "Approved", "Merged", "Closed")]}]}}})
@@ -284,8 +286,14 @@ class TheCommandsExitStatuses(Cases):
     def test_a_read_that_fails_exits_2(self):
         field = self.check(GH_FAIL="field")
         self.expect("the PR State field unreadable exits 2", 2, field.returncode)
+        self.expect("and says GitHub refused", True,
+                    "GitHub refused" in field.stderr)
+        self.expect("not that the field is missing", False,
+                    "no 'PR State' field" in field.stderr)
+        absent = self.check(FIELD_ABSENT="1")
+        self.expect("the PR State field absent exits 2", 2, absent.returncode)
         self.expect("and says so", True,
-                    "no 'PR State' field on the project" in field.stderr)
+                    "no 'PR State' field on the project" in absent.stderr)
         self.expect("the pull requests unreadable exits 2", 2,
                     self.check(GH_FAIL="prs").returncode)
         self.expect("the board unreadable exits 2", 2,
