@@ -6,7 +6,9 @@ The body of a release's dependency update project.
 - the rule and the title;
 - the fields;
 - what changes from release to release;
-- what a row needing a test this template lacks adds.
+- what a row needing a test this template lacks adds;
+- what the `Technical tests` heading says where the application has no
+  rehearsal environment.
 
 <!--
 Claude copies only the fenced block into the project's body when raising it.
@@ -31,9 +33,8 @@ Fixed wording, which the tooling reads. The headings:
 literal `Functional user tests — Preview`, so that heading keeps `Preview`.
 
 The text after the dash in `Technical tests` names the rehearsal environment
-from the application's `3.n.6` (Tile Lite Elite's is Rehearsal), or says
-there is none, as
-[1.2 §2.2.1](../1.2-change-lifecycle.md#221-business-as-usual-updates) says.
+from the application's `3.n.6` (Tile Lite Elite's is Rehearsal), or is
+*none*, as 1.2 §2.2.1 says.
 -->
 
 ````markdown

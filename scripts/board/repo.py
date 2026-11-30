@@ -183,8 +183,8 @@ class Commits:
         if number in self.released.closes:
             return "released"
         # **The milestone is the delivery evidence, with or without commits.**
-        # docs/4.3.3: the deploy is what closes an issue, and the milestone means
-        # "in production". A package split out of its parent after the work
+        # The programme's docs/1.2 §2.5: the deploy settles the milestone, and the
+        # milestone means "in production". A package split out of its parent after the work
         # landed has no commits of its own and is still shipped -- #362 read as
         # `not started` at Post-deployment on milestone 0.8.0, which R7 caught
         # by disagreeing with `status.sh`.

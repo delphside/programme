@@ -22,7 +22,8 @@ A parent project with change documents has a folder here, named
 
 Dark Portal's change documents follow
 [Tile Lite Elite's conventions](../../tile-lite-elite/3.1.7-changes/README.md#conventions),
-with the `5.x` documents in place of the `4.x`. Dark Portal has no `5.x`
-documents yet, so its agreed design is in the folder
+with the `5.x` documents in place of the `4.x`, and one exception: until Dark
+Portal has `5.x` documents, its whole agreed design lives in the folder
 [`5-dark-portal-v1/`](5-dark-portal-v1/) and the body of
-delphside/dark-portal#5 *MAIN PROJECT: Dark Portal v1*.
+delphside/dark-portal#5 *MAIN PROJECT: Dark Portal v1*, and moves into the
+`5.x` documents as the code lands.

@@ -33,8 +33,9 @@ or worktree the agent works in, and how other repositories are read.*
 
 ## Already checked
 
-*The points earlier rounds settled, copied from their reports (1.1, "How a
-review runs", step 7).*
+*The points earlier rounds settled and how each was settled, a point that
+swung back and forth included, copied from their reports (1.1, "How a review
+runs", step 7).*
 
 ## Agreed but not yet written down
 

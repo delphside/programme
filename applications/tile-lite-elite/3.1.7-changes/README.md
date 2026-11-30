@@ -11,7 +11,8 @@ migration does. Where each kind of document goes, and when it changes, is
 - [workstreams/](workstreams/README.md): a folder per workstream, and in it a
   folder per parent project.
 - `releases/<version>/user-testing.md`: a release's testing record, whose place
-  1.2 §2.4 leaves to this README.
+  [1.2 §2.4](../../../docs/1.2-change-lifecycle.md#which-document-goes-where)
+  leaves to this README.
 - The grandfathered documents at the top level, listed in
   [3.1.6](../3.1.6-profile.md#grandfathered-change-documents):
   [0.6.0-user-testing.md](0.6.0-user-testing.md),

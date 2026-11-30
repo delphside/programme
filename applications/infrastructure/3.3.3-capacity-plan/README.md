@@ -1,8 +1,8 @@
 # 3.3.3 Infrastructure capacity plans
 
 Infrastructure has no capacity plan of its own yet. No host is shared between
-applications, so each application's plan carries its own host against its
-ceiling, and this folder indexes them. The form is the
+applications, so each application's plan carries its own hosts against their
+ceilings, and this folder indexes them. The form is the
 [capacity plan template](../../../docs/templates/capacity-plan.md), and who
 writes and reviews each plan is the `capacity-plan` activity in
 [1.4](../../../docs/1.4-programme-activities.md).
