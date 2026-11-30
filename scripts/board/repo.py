@@ -141,11 +141,10 @@ class Commits:
     def shipped_milestones(self) -> frozenset[str]:
         """Milestones a release tag (`release.tag_prefix`) exists for, so they are demonstrably out.
 
-        docs/4.3.3: *"`Closes #N` fires when the commit reaches the default
-        branch — written, not shipped. So commits say `Refs #N`, and the
-        milestone means 'in production' — the deploy is what closes them."*
-        That makes the milestone, not the commit, the delivery evidence for
-        anything taking the release route.
+        A release is tagged when it is made (the programme's docs/1.2 *Making the
+        release*), and its milestone lists what it carries, so the milestone, not
+        the commit, is the delivery evidence for anything taking the release route.
+        A tag means made, which may be before it is deployed.
         """
         tags = {t.removeprefix(_tag_prefix()) for t in release_tags()}
         for prefix in _history_prefixes():
@@ -183,8 +182,8 @@ class Commits:
         if number in self.released.closes:
             return "released"
         # **The milestone is the delivery evidence, with or without commits.**
-        # The programme's docs/1.2 §2.5: the deploy settles the milestone, and the
-        # milestone means "in production". A package split out of its parent after the work
+        # A release's tag and its milestone say what it carries (the programme's
+        # docs/1.2 *Making the release*). A package split out of its parent after the work
         # landed has no commits of its own and is still shipped -- #362 read as
         # `not started` at Post-deployment on milestone 0.8.0, which R7 caught
         # by disagreeing with `status.sh`.

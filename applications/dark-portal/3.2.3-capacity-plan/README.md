@@ -56,9 +56,7 @@ The memory limits are DuckDB's `memory_limit` setting.
 | — Docker images | | | |
 
 The first row is `dark-portal-nonprod`'s, whose VM takes part of the account's
-Always Free A1 allowance; its shape is in
-[6.3.4](https://github.com/delphside/infrastructure/blob/main/docs/6.3.4-hosts.md#the-hosts).
-The rest are account-wide.
+Always Free A1 allowance. The rest are account-wide.
 
 | Resource | Consumed | Ceiling | Headroom |
 | --- | --- | --- | --- |
