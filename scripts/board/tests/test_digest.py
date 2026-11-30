@@ -356,7 +356,7 @@ class DocumentReviews(Cases):
     def test_a_round_or_owner_with_nothing_is_not_counted(self):
         c = RoundCount().add("- R3 reader — none\n- R3 none\n- owner — not reviewed")
         self.expect("nothing", ({}, 0), (dict(c.by_reviewer), c.owner))
-        self.expect("an owner finding counts", 1, RoundCount().add("- owner — a wrong link").owner)
+        self.expect("an owner finding counts", 1, RoundCount().add("- owner — 1.5 *x* — a wrong link").owner)
 
     def test_the_missed_share_and_the_cost_are_counts(self):
         c = RoundCount().add(self.ROUNDS + "\n- R1 cost: reader 60k, 80%; truth 90.5k, 75%")
@@ -1494,11 +1494,11 @@ class RecordProblems(Cases):
 
     def test_a_record_s_none_round_is_costed_by_its_documents(self):
         doc = "- doc: docs/{0}.md; type rule; words 1; change applied; lines 0; places 0; last review never; terms added 0\n"
-        block = ("#### docs/{0}.md\n" + doc + "- R1 reader — x — y\n- R1 cost: reader 5k; truth 6k\n"
-                 "- R2 cost: reader 6k; truth 7k\n\n")
-        text = "- R2 none\n\n" + block.format("a") + block.format("b") + "- owner — reviewed, none"
+        block = ("#### docs/{0}.md\n" + doc + "- R1 reader — x — y\n- R1 cost: reader {1}k; truth 6k\n"
+                 "- R2 cost: reader {1}k; truth 7k\n\n")
+        text = "- R2 none\n\n" + block.format("a", 5) + block.format("b", 8) + "- owner — reviewed, none"
         self.expect("none", [], [p for p in self.problems(text) if "cost line" in p])
-        self.has(text.replace("- R2 cost: reader 6k; truth 7k\n", ""), "no cost line for round R2")
+        self.has(re.sub(r"- R2 cost: reader \dk; truth 7k\n", "", text), "no cost line for round R2")
 
     def test_a_heading_in_a_code_fence_is_not_flagged(self):
         text = self.GOOD + "\n\n```text\n### not a heading\n```"
@@ -1507,6 +1507,80 @@ class RecordProblems(Cases):
     def test_programme_229_reads_but_has_no_doc_line(self):
         found = record_problems("## Review rounds\n\n" + PR229)
         self.expect("only the doc: line", ["the record has rounds and no heading and no doc: line"], found)
+
+
+class W49Fixes(Cases):
+    """The W49 digest's lesson 3 and the owner's two rules of 2026-11-30: a
+    record kept on another pull request, an owner line in neither of 1.1's
+    forms, a cost line written under two headings and minor findings on a
+    finding line."""
+
+    DOC = "- doc: docs/{0}.md; type rule; words 1; change applied; lines 0; places 0; last review never; terms added 0\n"
+
+    def problems(self, text):
+        return record_problems(record(text))
+
+    def test_recorded_on_another_pull_request_counts_nothing_and_is_not_unparsed(self):
+        prs = [pr(1, "Recorded on delphside/programme#261"),
+               pr(2, "- Recorded on delphside/tile-lite-elite#642: one review of both")]
+        self.expect("not a record of its own", [], review_rounds(prs))
+        self.expect("not unparsed", [], unparsed(prs))
+        self.expect("not unrecorded", [], unrecorded(prs))
+
+    def test_recorded_on_is_accepted_by_the_check(self):
+        self.expect("bare", [], record_problems("## Review rounds\n\nRecorded on delphside/programme#261"))
+        self.expect("with a reason", [],
+                    record_problems("## Review rounds\n\n- Recorded on o/p#2: one review of both pull requests"))
+
+    def test_recorded_on_without_owner_repo_and_number_is_warned(self):
+        for bad in ("Recorded on #261", "Recorded on programme#261", "Recorded on the other pull request"):
+            found = record_problems("## Review rounds\n\n" + bad)
+            self.expect(bad, True, any("Recorded on" in p for p in found))
+            self.expect(bad + ": listed as unparsed", [("o/p", 1, "a change")], unparsed([pr(1, bad)]))
+
+    def test_an_owner_line_in_neither_form_is_no_finding(self):
+        for line in ("owner — rule wording agreed in the chat", "owner — change agreed in the chat"):
+            self.expect(line, 0, RoundCount().add("- R1 reader — x — y\n- " + line).owner)
+        self.expect("the finding form still counts", 1, RoundCount().add("- owner — 1.5 *x* — y").owner)
+
+    def test_an_owner_line_in_neither_form_is_warned(self):
+        good = RecordProblems.GOOD
+        for line in ("owner — rule wording agreed in the chat", "owner — change agreed in the chat"):
+            found = [p for p in self.problems(good.replace("owner — not reviewed", line)) if "owner line" in p]
+            self.expect(line, 1, len(found))
+        for line in ("owner — not reviewed", "owner — reviewed, none", "owner — not reviewed (rule agreed in the chat)",
+                     "owner — 1.5 *x* — y", "owner — 1.5 *x* — y (after merge, 2026-11-20)"):
+            self.expect(line, [], [p for p in self.problems(good.replace("owner — not reviewed", line))
+                                   if "owner line" in p])
+
+    def test_a_cost_line_written_under_two_headings_is_warned(self):
+        block = "#### docs/{0}.md\n" + self.DOC + "- R1 reader — x — y\n- R1 cost: reader 5k; truth 6k\n\n"
+        text = block.format("a") + block.format("b") + "- owner — none"
+        self.expect("once", 1, len([p for p in self.problems(text) if "cost line" in p and "twice" in p]))
+        other = text.replace("reader 5k; truth 6k\n\n#### docs/b", "reader 7k; truth 6k\n\n#### docs/b")
+        self.expect("different figures", [], [p for p in self.problems(other) if "twice" in p])
+        record_own = "- R1 cost: reader 5k; truth 6k\n\n" + block.format("a") + "- owner — none"
+        self.expect("the record's own and a heading's", 1,
+                    len([p for p in self.problems(record_own) if "twice" in p]))
+        fenced = text.replace(block.format("b"), "```text\n" + block.format("b") + "```\n")
+        self.expect("a fenced example is not counted", [], [p for p in self.problems(fenced) if "twice" in p])
+
+    def test_minor_on_a_finding_line_is_warned(self):
+        good = RecordProblems.GOOD
+        for line in ("- R1 reader — x — minor findings: a, b, c (count 3)", "- R1 reader — x — a typo (minor)"):
+            found = [p for p in self.problems(good.replace("- R1 reader — x — y", line)) if "minor" in p]
+            self.expect(line, 1, len(found))
+        self.expect("none material with a minor note is fine", [],
+                    [p for p in self.problems(good.replace("- R2 none", "- R2 reader — none material (minor: a typo)"))
+                     if "minor" in p])
+        self.expect("a word holding minor is fine", [],
+                    [p for p in self.problems(good.replace("x — y", "x — the minority rule")) if "minor" in p])
+
+    def test_programme_262_and_261_cases(self):
+        # #262: five minor findings on one finding line, counted as five material.
+        text = RecordProblems.GOOD.replace("- R1 reader — x — y",
+                                           "- R1 truth — 1.5 — minor findings: a; b; c; d; e (count 5)")
+        self.expect("warned", True, any("minor" in p for p in self.problems(text)))
 
 
 if __name__ == "__main__":
