@@ -420,6 +420,8 @@ _NONE = re.compile(r"^\s*(?:-\s*)?R(\d+)\s+(?:none\b|—\s*none material\b)")
 _NO_FINDING = re.compile(r"none(?:\s+material\b.*)?", re.I | re.S)
 # A trailing parenthesised note on an owner's line: `not reviewed (rules agreed)`.
 _NOTES = re.compile(r"(?:\s*\([^)]*\))+\s*$")
+# A no-finding phrase, its bracketed notes, then a dash and more.
+_OWNER_NO_FINDING_THEN_NOTE = re.compile(r"(?:none|not reviewed|reviewed\s*[,—]\s*none)(?:\s*\([^)]*\))*\s—", re.I)
 # The owner's finding, `<rule> — <finding>` after `owner —`: only this is counted.
 _OWNER_FINDING = re.compile(r"\S.*?\s—\s*\S")
 # `minor` on a finding line: a finding line is material, so minor findings stay
@@ -501,13 +503,16 @@ def _owner_kind(rest: str) -> str:
     """What an owner line says after `owner —`: `none` (reviewed and found
     nothing, or did not review), `finding` (`<rule> — <finding>`), or `other`,
     a form 1.1 does not give, which is no finding."""
-    plain = _NOTES.sub("", rest.strip())
-    if _OWNER_NO_FINDING.fullmatch(plain):
+    rest = rest.strip()
+    if _OWNER_NO_FINDING.fullmatch(_NOTES.sub("", rest)):
         return "none"
-    # `not reviewed — a note` says no finding, with a note in a form 1.1 does not give.
-    if _OWNER_NO_FINDING.fullmatch(re.split(r"\s—\s", plain, maxsplit=1)[0].strip()):
+    # `not reviewed — a note`, `reviewed — none — a note`: no finding, with a
+    # note in a form 1.1 does not give.
+    if _OWNER_NO_FINDING_THEN_NOTE.match(rest):
         return "other"
-    return "finding" if _OWNER_FINDING.match(plain) else "other"
+    # The dash that splits rule from finding is outside brackets: `change agreed
+    # (see 1.5 — x)` has none, and `1.5 — (a missing link)` has one.
+    return "finding" if _OWNER_FINDING.match(re.sub(r"\([^)]*\)", "(…)", rest)) else "other"
 
 
 @dataclass

@@ -112,7 +112,8 @@ semver. A package upgrade and a reboot are two deliveries
 ## Before merging
 
 Where a repository runs the *Review record* check, Claude reads its report
-before merging a pull request, whatever its route
+before merging a pull request, whatever its route, and corrects the *Review
+rounds* record until the check reports nothing
 ([1.1 *The review record*](../../../docs/1.1-programme-tooling.md#the-review-record)).
 
 ## An emergency

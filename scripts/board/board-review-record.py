@@ -17,9 +17,9 @@ heading that is not `####`, a document with no `doc:` line, `doc:` fields it
 does not read, a round with no cost line, a finding by a reviewer its round's
 cost line gives no figure for, several `doc:` lines with no `####` heading, a
 finding naming a reviewer the digest does not know, no owner line, an owner
-line in neither of docs/1.1's forms, `minor` on a finding line, a cost line
-written the same in two blocks, and cost figures or `(count …)` markers it does
-not read.
+line in neither of docs/1.1's forms, `minor` on a finding line outside an
+`(also …)` marker, a cost line written the same in two blocks, and cost
+figures or `(count …)` markers it does not read.
 
 A check run to report, so it exits 0 whatever it finds (docs/1.10):
 
