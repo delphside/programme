@@ -13,7 +13,9 @@ Refuses (exit 2) when:
   - the project has no `PR State` single-select field
     -> "board-pr-state: no 'PR State' field on the project — nothing to sync"
   - the project's fields cannot be read, such as for a token GitHub refuses
-    -> "board-pr-state: GitHub refused: ... — nothing to sync"
+    -> "board-pr-state: <why the read failed> — nothing to sync", such as
+       "GitHub refused: ...", "GitHub did not answer: ..." or
+       "GitHub returned no JSON: ..."
   - the pull requests or the board cannot be read
     -> "board-pr-state: could not read ..."
 

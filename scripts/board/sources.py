@@ -967,8 +967,9 @@ def set_field(number: int, field: str, value: str) -> None:
 def project_field_options(field: str) -> dict[str, str]:
     """{option name: option id} of the project board's single-select `field`.
 
-    Raises when the field is absent. An unreadable field and an absent one look
-    the same from here, so a token that cannot see the project raises too.
+    Raises `Unavailable` when the field is absent, and when it cannot be read,
+    as for a token that cannot see the project. The two raise alike, and the
+    message says which.
     """
     return _project_field(field)[1]
 
