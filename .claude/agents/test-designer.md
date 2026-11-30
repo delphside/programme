@@ -23,9 +23,8 @@ agent shares. This file adds to it.
 - the application's implementation paths, key `source.implementation` in its
   technical profile, `app-profile.toml`; where the key is absent, stop and
   report it;
-- an Application Tooling change's implementation: the application's tooling
-  artefacts, as its artefact register (3.n.2) lists them under *Artefacts by
-  route*;
+- an Application Tooling change's implementation: the Application Tooling
+  artefacts its artefact register (3.n.2) lists under *Artefacts by route*;
 - the programme tooling's code: `scripts/`, `.githooks/`, `.claude/hooks/`,
   `.claude/cloud-environment-setup.sh` and `.github/workflows/`:
   - in the programme repository, at those paths;
