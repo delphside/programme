@@ -19,10 +19,6 @@ Inside each folder, a folder per parent project that has documents of its own,
 named `<issue>-<name>`: the parent project's issue number and a kebab-case
 name
 ([1.2 §2.4](../../../../docs/1.2-change-lifecycle.md#24-where-a-document-lives-about-the-work-or-a-product-of-it)).
-The documents at the top level of a workstream's folder stay where they are,
-outside the layout. One is
-[`benchmark-run-runbook.md`](capacity-planning/benchmark-run-runbook.md), the
-live procedure of the `benchmark-run` activity.
 
 **The folder makes the writer choose the workstream when a document is
 created**, while the answer is still cheap.
