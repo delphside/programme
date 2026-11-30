@@ -1543,10 +1543,13 @@ class W49Fixes(Cases):
         for line in ("owner — rule wording agreed in the chat", "owner — change agreed in the chat"):
             self.expect(line, 0, RoundCount().add("- R1 reader — x — y\n- " + line).owner)
         self.expect("the finding form still counts", 1, RoundCount().add("- owner — 1.5 *x* — y").owner)
-        for line in ("owner — not reviewed — rule agreed in the chat", "owner — change agreed (see 1.5 — x)"):
+        for line in ("owner — not reviewed — rule agreed in the chat", "owner — change agreed (see 1.5 — x)",
+                     "owner — reviewed — none — a later note", "owner — not reviewed (agreed) — x",
+                     "owner — Not reviewed — x"):
             self.expect(line, 0, RoundCount().add("- " + line).owner)
         for line in ("owner — reviewed — none", "owner — none", "owner — reviewed, none (rules agreed)"):
             self.expect(line + " is none", 0, RoundCount().add("- " + line).owner)
+        self.expect("a finding in brackets counts", 1, RoundCount().add("- owner — 1.5 — (a missing link)").owner)
         self.expect("with a count", 2, RoundCount().add("- owner — 1.5 *x* — y (count 2)").owner)
 
     def test_an_owner_line_in_neither_form_is_warned(self):
@@ -1570,7 +1573,7 @@ class W49Fixes(Cases):
         self.expect("the record's own and a heading's", 1,
                     len([p for p in self.problems(record_own) if "twice" in p]))
         fenced = text.replace(block.format("b"), "```text\n" + block.format("b") + "```\n")
-        self.expect("a fenced example is not counted", [], [p for p in self.problems(fenced) if "twice" in p])
+        self.expect("the check ignores a fenced example", [], [p for p in self.problems(fenced) if "twice" in p])
 
     def test_minor_on_a_finding_line_is_warned(self):
         good = RecordProblems.GOOD
