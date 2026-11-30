@@ -422,7 +422,9 @@ _NO_FINDING = re.compile(r"none(?:\s+material\b.*)?", re.I | re.S)
 _NOTES = re.compile(r"(?:\s*\([^)]*\))+\s*$")
 # The owner's finding, `<rule> — <finding>` after `owner —`: only this is counted.
 _OWNER_FINDING = re.compile(r"\S.*?\s—\s*\S")
-# `minor` on a finding line: a finding line is material, so minor findings stay out.
+# `minor` on a finding line: a finding line is material, so minor findings stay
+# out. An `(also truth, minor)` marker, where only the second reviewer graded
+# it minor, is left out of the search.
 _MINOR = re.compile(r"\bminor\b", re.I)
 # `- doc: docs/1.2.md; type rule; words 16946; …`, the document's inputs.
 _DOC = re.compile(r"^\s*(?:-\s+)?doc:(.*)$")
@@ -499,9 +501,13 @@ def _owner_kind(rest: str) -> str:
     """What an owner line says after `owner —`: `none` (reviewed and found
     nothing, or did not review), `finding` (`<rule> — <finding>`), or `other`,
     a form 1.1 does not give, which is no finding."""
-    if _OWNER_NO_FINDING.fullmatch(_NOTES.sub("", rest.strip())):
+    plain = _NOTES.sub("", rest.strip())
+    if _OWNER_NO_FINDING.fullmatch(plain):
         return "none"
-    return "finding" if _OWNER_FINDING.match(rest.strip()) else "other"
+    # `not reviewed — a note` says no finding, with a note in a form 1.1 does not give.
+    if _OWNER_NO_FINDING.fullmatch(re.split(r"\s—\s", plain, maxsplit=1)[0].strip()):
+        return "other"
+    return "finding" if _OWNER_FINDING.match(plain) else "other"
 
 
 @dataclass
@@ -868,7 +874,8 @@ def _repeated_costs(lines: list[str]) -> list[str]:
             key = " ".join(line.strip().lstrip("- ").split())
             if block not in seen.setdefault(key, []):
                 seen[key].append(block)
-    return [f"a cost line is written twice, under {' and '.join(blocks)}, and the digest counts it twice: {key}"
+    return [f"a cost line is written twice, under {' and '.join(blocks)}, and the digest counts it twice; "
+            f"a run over several documents is written once, before the first heading: {key}"
             for key, blocks in seen.items() if len(blocks) > 1]
 
 
@@ -878,7 +885,8 @@ def record_problems(body: str) -> list[str]:
     run to report (`board-review-record.py`), built on the parser the digest
     reads with, so what it reports is what the digest would miss.
 
-    A section opening `None owed` has nothing to read."""
+    A section opening `None owed`, or `Recorded on <owner>/<repo>#<N>` for a
+    review recorded in full on that pull request, has nothing to read."""
     text = without_footers(section(body, "Review rounds"))
     if not text:
         return ["there is no Review rounds section, or it is empty"]
@@ -922,7 +930,7 @@ def record_problems(body: str) -> list[str]:
                             f"or `<rule> — <finding>`) is not counted: {line.strip()}")
     for line in unfenced:
         if (m := _FINDING.match(line)) and not _NO_FINDING.fullmatch(m["text"].strip()) \
-                and _MINOR.search(m["marks"] + " " + m["text"]):
+                and _MINOR.search(_ALSO.sub("", m["marks"] + " " + m["text"])):
             problems.append("a finding line says minor, but every finding line counts as material, "
                             f"so minor findings stay out of the record: {line.strip()}")
     problems += _repeated_costs(unfenced)
