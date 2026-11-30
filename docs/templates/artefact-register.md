@@ -1,12 +1,12 @@
 <!-- markdownlint-disable-file MD041 -->
 <!--
 The instance is an application's artefact register, 3.n.2, a programme record
-that changes on main. The owning document is docs/1.3, "The generic assets, and
-an application's instances"; the rule is docs/1.2 §2.13 (naming, and what
+that changes on main. The owning document is docs/1.3, *The generic assets, and
+an application's instances*; the rule is docs/1.2 §2.13 (naming, and what
 counts as an artefact) and §2.15 (route).
 
 1. Copy this to `applications/<application>/3.n.2-artefacts.md`, once, when the
-   programme takes the application on.
+   programme takes the application on. `<application>` is its folder name.
 2. Replace the italic text, and each `n`, with the application's own.
 3. Add a section for each place the application's artefacts live outside git,
    and leave out the Exit statuses and Not yet recorded sections when they have
@@ -41,7 +41,7 @@ answer here.
 | Production Release | *its artefacts on this route* |
 | Application Tooling | *its artefacts on this route* |
 | Docs and Programme Tooling | *its artefacts on this route* |
-| Other | *its artefacts on this route, host maintenance excepted, which is linked to Infrastructure's register* |
+| Other | *its artefacts on this route* |
 
 ## *Where they live: a host, a cloud provider, a hosted service*
 
@@ -49,7 +49,7 @@ answer here.
 
 | Artefact | Route | What it is | Why it is not in the repository |
 | --- | --- | --- | --- |
-| *canonical name ([1.2 §2.13](../../docs/1.2-change-lifecycle.md#213-the-impacted-artefacts-and-why-they-are-listed-early))* | *Production Release or Other; Other, host maintenance in Infrastructure's register only* | *what it does* | *a secret, a console setting, a copy made by a deploy* |
+| *canonical name ([1.2 §2.13](../../docs/1.2-change-lifecycle.md#213-the-impacted-artefacts-and-why-they-are-listed-early))* | *its route* | *what it does* | *a secret, a console setting, a copy made by a deploy* |
 
 ## Exit statuses in *Application's* scripts
 

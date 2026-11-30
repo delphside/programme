@@ -371,7 +371,7 @@ the error's body to stdout, as it prints a success's. A panic is caught in
   a problem, with a row in the problem register
   ([1.11](../../../../../../docs/1.11-continual-improvement.md#the-problem-register)).
   A problem accepted without a fix, R5's known error, is a row whose
-  *Initiative* says there is none, as 1.4 allows.
+  *Initiative* says there is none, as 1.11 allows.
 
 **The server takes no new action on its own.** Restarting a component from
 inside the process, or degrading a feature, would be a design of its own, and

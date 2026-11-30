@@ -25,15 +25,14 @@ generic assets, and an application's instances".
 
 In Environments, each name is an `[environments.<name>]` table in the technical
 profile, whose `env` variables override a URL given here. A URL that is not
-fixed is written without backticks, saying why. In Grandfathered change
-documents, the reason for the rule is that GitHub does not follow a rename and
-issue comments point at the documents.
+fixed is written without backticks, saying why.
 -->
 
 # 3.n.6 *Application* profile
 
-*One line: what the application is.* The technical profile is `app-profile.toml`
-at the root of [its repository](https://github.com/owner/repository/blob/main/app-profile.toml).
+*One line: what the application is.* The technical profile is
+[`app-profile.toml`](https://github.com/owner/repository/blob/main/app-profile.toml)
+at the root of the application's repository.
 
 ## Identity
 
@@ -55,9 +54,9 @@ at the root of [its repository](https://github.com/owner/repository/blob/main/ap
 
 ## Environments
 
-In the order a change reaches them. *The technical profile gives a URL that is
-not fixed as its default, as the script to source and the variable it sets, or
-as only the variable that sets it.*
+In the order a change reaches them. For a URL that is not fixed, the
+technical profile gives a default, the script to source and the variable it
+sets, or only the variable.
 
 | Environment | Purpose | URL |
 | --- | --- | --- |

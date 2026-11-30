@@ -10,11 +10,12 @@ records/2.1.
 
 - Keep the title for the record being written, and omit a table that has no
   rows.
-- Which roles an application holds is 1.7 *Who holds each role*: a 3.n.5
-  keeps those rows and leaves the others to 2.2.
+- A 3.n.5 keeps the design authority row, the release manager and
+  environments manager row, and the security row (the controls only), and
+  leaves the others to 2.2; 1.7 *Who holds each role* says who holds them.
 - Release manager and environments manager are one row while one holder holds
   both.
-- In a 3.n.5 the security row holds the controls only: 2.2 holds the policy.
+- Security's policy is 2.2's.
 - Link any 2.2 holder you name.
 -->
 
@@ -43,12 +44,12 @@ The owner threads and what each holds design authority for:
 | --- | --- | --- | --- |
 | *name* | *workstreams from the workstream register, or none* | *permanent, for a project's life or on call* | *cloud or local* |
 
+**The coordinator starts each on-call authority** when:
+
+- *a condition*
+
 For each on-call authority:
 
 | Authority | Its documents | Its skill |
 | --- | --- | --- |
 | *name* | *the document sections that define it* | *the skill of that authority, or none yet* |
-
-When each on-call authority is started:
-
-- *the thread starts the on-call authority when: condition*

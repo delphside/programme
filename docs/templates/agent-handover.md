@@ -1,10 +1,8 @@
 <!-- markdownlint-disable-file MD041 -->
 <!--
-The handover Claude gives a subagent at launch, as its prompt. The rule for
-every agent's handover is in .claude/agents-common.md, and for review rounds in
-docs/1.1, "Claude's tooling", step 2. The agent's definition in
-.claude/agents/, with .claude/agents-common.md, holds what holds for every run;
-this holds what is particular to one job.
+The handover Claude gives a subagent at launch, as its prompt. The rule is in
+docs/1.1, *What makes a good agent task*, and for review rounds *How a review
+runs*. The agent's definition covers every run; this covers one job.
 
 Fill every heading, writing "None" where one does not apply, so the agent
 reads every heading as answered. Keep the headings exactly as written: the
@@ -20,7 +18,7 @@ documentation or tests.*
 
 *What finishes it, as checks the agent can run or read: the requirements it
 meets, the tests that pass, the documents that say so. Each names the check
-and how it is proved: a Done when of "keeps the same exit statuses" adds "and
+and how it is proved: a *Done when* of "keeps the same exit statuses" adds "and
 a test proves it". For a review, the questions answered.*
 
 ## Subject
@@ -35,8 +33,8 @@ or worktree the agent works in, and how other repositories are read.*
 
 ## Already checked
 
-*The points earlier rounds settled, copied from their reports (1.1, "Claude's
-tooling", step 7).*
+*The points earlier rounds settled, copied from their reports (1.1, *How a
+review runs*, step 7).*
 
 ## Agreed but not yet written down
 

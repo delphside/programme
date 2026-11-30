@@ -10,9 +10,7 @@ migration does. Where each kind of document goes, and when it changes, is
 
 - [workstreams/](workstreams/README.md): a folder per workstream, and in it a
   folder per parent project.
-- `releases/<version>/user-testing.md`: a release's testing record, created
-  with the first release record
-  ([1.2 §2.4](../../../docs/1.2-change-lifecycle.md#which-document-goes-where)).
+- `releases/<version>/user-testing.md`: a release's testing record.
 - The grandfathered documents at the top level, listed in
   [3.1.6](../3.1.6-profile.md#grandfathered-change-documents):
   [0.6.0-user-testing.md](0.6.0-user-testing.md),
@@ -21,7 +19,7 @@ migration does. Where each kind of document goes, and when it changes, is
 
 ## What a parent project's folder holds
 
-- Design documents: the transition, as above.
+- Design documents: the transition, as the opening paragraph describes.
 - The test approach, and a test design specification for the tests it
   produces, from the
   [test design specification template](../../../docs/templates/test-design-specification.md).

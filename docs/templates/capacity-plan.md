@@ -42,7 +42,7 @@ Where a planned bound, such as a job that deletes old rows, is still to be
 built, name the issue that owns it.
 -->
 
-*The resource, the mechanism, and the issue that owns any bound still to be
+*The resource, the mechanism and the issue that owns any bound still to be
 built.*
 
 ## What would have to change before a ceiling is reached
@@ -99,13 +99,17 @@ the fit's relative root mean square error (RRMSE):
 <!--
 `--write` generates a chart per metric: bars for what was measured, a
 regression line projected forward and the ceiling marked.
--->
 
-One cell per chart in its `charts/` folder. The names are placeholders:
+One cell per chart in its `charts/` folder. The names below are placeholders:
 
 | | |
 | --- | --- |
 | ![metric one](charts/metric-one.svg) | ![metric two](charts/metric-two.svg) |
+-->
+
+| | |
+| --- | --- |
+| | |
 
 <!--
 Then say what it means, which the table cannot:
@@ -122,7 +126,7 @@ Then say what it means, which the table cannot:
   would change that.
 -->
 
-*Which rows are moving, when each reaches its ceiling, and whether to act.*
+*Which rows are moving, when each reaches its ceiling and whether to act.*
 
 ## Transaction thresholds and throttle limits
 
@@ -149,7 +153,7 @@ threshold disagrees with the limits configured:
 | 3. workload threshold (transactions/s) | |
 | 4. peak, at the service level | |
 | 5. spike allowance | |
-| 6. throttle limits, which follow | see below |
+| 6. throttle limits, which follow | in the next table |
 
 | Limit | Derived | Configured | Agree? |
 | --- | --- | --- | --- |

@@ -27,7 +27,7 @@ Actor: Claude's local session.
   `~/.ssh/oracle_tile_lite_elite_rehearsal` that `rehearsal-target.sh` names.
 - A pending reboot can wait: a kernel waiting to load leaves move timing
   unchanged, and the row records the hypervisor's steal time.
-- A VM just rebooted waits five minutes, so its containers settle.
+- After a VM reboots, wait five minutes so its containers settle.
 
 ```bash
 cd ~/tile-lite-elite/projectdev
@@ -48,7 +48,8 @@ machine's and rehearsal's.
 Check that:
 
 - it exits 0 (`echo "exit $?"` shows it);
-- it prints `==> recorded to crates/server-game/examples/engine_timing_results.csv`;
+- it prints
+  `==> recorded to crates/server-game/examples/engine_timing_results.csv`;
 - it prints the rehearsal row beside the last one for the same host.
 
 If a check fails, stop and paste the output into the thread or issue that asked
@@ -82,9 +83,9 @@ else
 fi
 ```
 
-On "no row", paste `$OUT` into the thread or issue that asked for the run.
-
-The per-move rows go beside step 1's.
+The block writes the run's per-move rows to
+`crates/server-game/examples/moves/`, beside step 1's. On "no row", paste the
+contents of `$OUT` into the thread or issue that asked for the run.
 
 ```bash
 tail -1 crates/server-game/examples/engine_timing_results.csv
@@ -109,8 +110,14 @@ git diff --no-color crates/server-game/examples/engine_timing_results.csv
 ```
 
 The owner pastes the three added rows into the thread or issue that asked for
-the run, and runs `rm -f "$OUT"`. Claude commits them by pull request as
-[keeping the results rows](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.10-benchmarking.md#keeping-the-results-rows)
+the run, then removes the temporary output:
+
+```bash
+rm -f "$OUT"
+```
+
+Claude commits the rows as
+[4.3.10 *Keeping the results rows*](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.10-benchmarking.md#keeping-the-results-rows)
 says, and logs the activity.
 
 The per-move files under `crates/server-game/examples/moves/` stay uncommitted

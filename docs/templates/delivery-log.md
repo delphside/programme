@@ -32,7 +32,7 @@ before it, if there is one.*
 
 | ID | Released (UTC) | Deployed (UTC) | Kind | Where | What | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
-| *the release version, or the date (`YYYY.MM.DD-n`) for any other delivery* | *`YYYY-MM-DD`: for a release, when it was made; otherwise when it was applied* | *`YYYY-MM-DD`: when it reached its users; `—` until a release is deployed, otherwise the same date as Released* | *a Kind from the comment* | *the environment, service or repository it is for* | *each project and its delivery, and what it changed; for a release, a citation of its release record and any deploy gate set aside, with its reason* | *an Outcome from the comment* |
+| *the release version, or the date (`YYYY.MM.DD-n`) for any other delivery* | *`YYYY-MM-DD`: for a release, when it was made; otherwise when it was applied* | *`YYYY-MM-DD`: when it reached its users; `—` for a release until it is deployed; for any other delivery, the Released date* | *a Kind from the comment* | *the environment, service or repository it is for* | *each project and its delivery, and what it changed; for a release, a citation of its release record and any deploy gate set aside, with its reason* | *an Outcome from the comment* |
 
 ## What each delivery found or left outside git
 
