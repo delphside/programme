@@ -10,10 +10,10 @@ field is wrong. The ladder is `sources.pr_state`; which pull requests need
 adding or correcting, and why, is `programme/scripts/board/pr_sync.py`.
 
 Refuses (exit 2) when:
-  - the project has no `PR State` single-select field, or it cannot be read
+  - the project has no `PR State` single-select field
     -> "board-pr-state: no 'PR State' field on the project — nothing to sync"
-    An unreadable field and an absent one look the same from here, so a token
-    that cannot see the project lands in this message too.
+  - the project's fields cannot be read, such as for a token GitHub refuses
+    -> "board-pr-state: GitHub refused: ... — nothing to sync"
   - the pull requests or the board cannot be read
     -> "board-pr-state: could not read ..."
 
@@ -71,9 +71,10 @@ def main(argv: list[str]) -> int:
     reviewer = os.environ.get("PR_REVIEWER") or profile.programme_file().string("accounts.owner")
     try:
         project_field_options(PR_STATE)
-    except Unavailable:
-        print(f"{NAME}: no '{PR_STATE}' field on the project — nothing to sync",
-              file=sys.stderr)
+    except Unavailable as exc:
+        # An absent field and a refused read raise alike; the message says
+        # which, so a token GitHub refuses is not reported as a missing field.
+        print(f"{NAME}: {exc} — nothing to sync", file=sys.stderr)
         return 2
     try:
         drifts = pr_sync.plan(pull_requests(), board_pull_requests(PR_STATE))
