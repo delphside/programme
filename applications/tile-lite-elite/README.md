@@ -1,15 +1,13 @@
 # Tile Lite Elite (application 1)
 
-A multiplayer word-tile game, in production. Where its parts are:
+The programme's records about Tile Lite Elite; what the application is, and
+its status, are in its [profile](3.1.6-profile.md). Where its parts are:
 
 - code and its own documents (`4.x`):
   [`delphside/tile-lite-elite`](https://github.com/delphside/tile-lite-elite)
-- issues: the programme board, Tile Lite Elite view
+- issues: the programme board's Tile Lite Elite view
+  ([1.6](../../docs/1.6-github-project-board.md))
 - the programme's records about it: this folder
-
-The numbering is in
-[1.5](../../docs/1.5-writing-documents.md#each-range-covers-one-scope), and the
-list of applications in [2.1](../../records/2.1-applications.md).
 
 | Record | Document |
 | --- | --- |
@@ -20,3 +18,7 @@ list of applications in [2.1](../../records/2.1-applications.md).
 | 3.1.5 | [role holders](3.1.5-roles.md) |
 | 3.1.6 | [application profile](3.1.6-profile.md), which the programme's tooling reads |
 | 3.1.7 | [change documents](3.1.7-changes/README.md) |
+
+The numbering is in
+[1.5](../../docs/1.5-writing-documents.md#each-range-covers-one-scope), and the
+list of applications in [2.1](../../records/2.1-applications.md).

@@ -369,7 +369,7 @@ the error's body to stdout, as it prints a success's. A panic is caught in
   ([1.8](../../../../../../docs/1.8-service-desk.md#how-a-request-arrives)).
 - The owner handles it as 1.8's incident rule says; an incident that recurs is
   a problem, with a row in the problem register
-  ([1.4](../../../../../../docs/1.4-programme-activities.md#the-problem-register)).
+  ([1.11](../../../../../../docs/1.11-continual-improvement.md#the-problem-register)).
   A problem accepted without a fix, R5's known error, is a row whose
   *Initiative* says there is none, as 1.4 allows.
 

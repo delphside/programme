@@ -1,35 +1,43 @@
 <!-- markdownlint-disable-file MD041 -->
 <!--
-Who holds each role. The roles themselves are docs/1.7.
-Fill it in as the programme-wide holders, records/2.2, or as an application's
-role holders, `3.n.5`, where `n` is the application's index in records/2.1.
-Copy it to `records/2.2-roles.md` or
+Who holds each role: [1.7](../1.7-roles-and-responsibilities.md) defines the
+roles. An *owner thread* is defined in 1.7 *Permanent and on-call
+authorities*. Copy it to `records/2.2-roles.md` or
 `applications/<application>/3.n.5-roles.md`, and delete this comment.
 
-A 3.n.5 keeps the rows for design authority, release manager and environments
-manager, and security (the controls only: 2.2 holds the policy), and leaves
-the other roles to 2.2. Release manager and environments manager are one row
-while one holder holds both. The service owner is a row of 2.2, which a 3.n.5
-links to for its design authority.
+`<application>` is the application's folder name, and `n` is its index in
+records/2.1.
+
+- Keep the title for the record being written, and omit a table that has no
+  rows.
+- Which roles an application holds is 1.7 *Who holds each role*: a 3.n.5
+  keeps those rows and leaves the others to 2.2.
+- Release manager and environments manager are one row while one holder holds
+  both.
+- In a 3.n.5 the security row holds the controls only: 2.2 holds the policy.
+- Link any 2.2 holder you name.
 -->
 
 # 2.2 Programme role holders, or 3.n.5 *Application* role holders
 
 *Who holds the roles for the programme, or for one application, where 2.2
-does not hold them. The roles are defined in 1.7; the form is this template.*
+does not hold them. [1.7](../1.7-roles-and-responsibilities.md) defines the
+roles; the form is the [role-assignment template](role-assignment.md).*
 
 ## Who holds each role here
 
 | Role | Held by |
 | --- | --- |
 | owner | *a person* |
-| design authority | *the owner threads in the second table, each for its workstreams* |
+| design authority | *the owner threads, each for its workstreams* |
 | technical lead | *who, per project or work package* |
 | demand manager | *who* |
 | release manager, environments manager | *who* |
-| test manager | *who: never the thread that built the change* |
+| test manager | *who* |
 | librarian | *who* |
 | security | *policy: who; an application's controls: who* |
+
+The owner threads and what each holds design authority for:
 
 | Owner thread | Design authority for | Kind | Runs |
 | --- | --- | --- | --- |
@@ -40,3 +48,7 @@ For each on-call authority:
 | Authority | Its documents | Its skill |
 | --- | --- | --- |
 | *name* | *the document sections that define it* | *the skill of that authority, or none yet* |
+
+When each on-call authority is started:
+
+- *the thread starts the on-call authority when: condition*
