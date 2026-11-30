@@ -12,9 +12,13 @@
 - A work package that delegates its lessons writes `Delegated to #<parent>`
   under `## Lessons learnt` and no review.
 
-**Findings**: Claude takes them as set out in 1.2, linked above, and a finding
-that needs a change is raised as
+**Findings**: they go to the next weekly digest, and a finding that needs a
+change is raised as
 [1.2](../1.2-change-lifecycle.md#where-a-possible-change-goes) says.
+
+**The milestone**: the deploy settles it, as
+[1.2 §2.5](https://github.com/delphside/programme/blob/main/docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production)
+says.
 
 **Placeholders**: `#N` is the work package's number; the date is ISO 8601,
 `2026-10-17`.
@@ -64,9 +68,7 @@ only when someone looked" to "somebody forgot to check". -->
 - **Scope**: *did it change mid-project, and was the change recorded where the
   scope was fixed?*
 - **The milestone**: *did anything settle with the milestone that had not
-  shipped?* See delphside/tile-lite-elite#67 *An idle tab never picks up a new
-  client bundle*, and
-  [1.2 §2.5](../1.2-change-lifecycle.md#25-tracking-a-change-to-production).
+  shipped?*
 - **Testing**: *was anything marked deferred and then released anyway? Did the
   tests derive from the rules, or from the code they were testing?*
 - **Documentation**: *is any numbered document now wrong? Did a rule end up in
@@ -78,7 +80,7 @@ only when someone looked" to "somebody forgot to check". -->
 - **Data**: *did anything irreversible happen: a deletion, a migration, a
   change to retention?*
 - **Tooling**: *did a script do something surprising, or fail silently? Did a
-  tool parse documentation it should not have?*
+  tool read its own documentation as live input?*
 - **Time**: *where did it go, against where it was expected to go?*
 - **The process**: *which rule helped, which was in the way and which was
   quietly ignored?*

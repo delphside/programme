@@ -62,7 +62,7 @@ journalctl --disk-usage
 ## How the email quota row is measured
 
 The owner reads the month's sent and received counts, and the busiest day's,
-in Resend's dashboard. The last plan found that its count does not show whether
-received mail is included ([`TLE_CP_2026_10.md`](TLE_CP_2026_10.md)). Inbound
-mail past the day's 100 stops the game's verification and invitation emails for
-the rest of the day.
+in Resend's dashboard, whose count does not show whether received mail is
+included ([`TLE_CP_2026_10.md`](TLE_CP_2026_10.md)). Mail past the day's 100,
+inbound included, stops the game's verification and invitation emails for the
+rest of the day.

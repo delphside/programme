@@ -1,6 +1,6 @@
 # Reports, on each pull request, whether its *Review rounds* record is one the
 # weekly digest can read (docs/1.1 *Claude's tooling* gives the form, and
-# docs/1.4 what the digest counts). It reports and never gates: the
+# docs/1.11 what the digest counts). It reports and never gates: the
 # job passes whatever it finds, and each finding is a warning on the run, for
 # whoever writes the record to fix before the merge rather than after the
 # week's digest has miscounted it (the W47 and W48 digests, lesson 1).

@@ -113,7 +113,7 @@ class Digest:
     closed: list[tuple[int, str]] = field(default_factory=list)
     raised: list[tuple[int, str]] = field(default_factory=list)
     window: "Window" = field(default_factory=lambda: Window())
-    # The review half (the programme's docs/1.4, owner 2026-09-27): lessons collated, and the
+    # The review half (the programme's docs/1.11, owner 2026-09-27): lessons collated, and the
     # two registers tracked. None means not available, which is not "none".
     lessons: list[tuple[int, str, str]] = field(default_factory=list)
     # Projects closed in the window with neither lessons nor a delegation: the
@@ -287,7 +287,7 @@ def _repositories() -> tuple[str, list[str]]:
 
 def lessons_in_notes(notes: str, numbers, repository: str, others=()) -> set[int]:
     """Those of `numbers` (issues of `repository`, `owner/name`) whose lessons are
-    in the week's notes (docs/1.4). A record of `note_records` is about the
+    in the week's notes (docs/1.11). A record of `note_records` is about the
     first issue its first line names: `#N` or `repository#N`, not
     `owner/other#N` and not `<other repository's name> #N` (`others` lists those
     names). It is that issue's lessons when "lesson" is in the record or in the
@@ -487,7 +487,7 @@ def note_records(notes: str) -> list[str]:
 @dataclass
 class RoundCount:
     """Material findings in *Review rounds* lines: their form is the programme's
-    docs/1.1, and what is counted its docs/1.4.
+    docs/1.1, and what is counted its docs/1.11.
     A finding marked `(also X)` is credited to both reviewers. A fault from a
     fix is crossed when none of its reviewers made the finding fixed, which its
     marker names: two reviewers pulling the same text different ways. A fix to
@@ -964,7 +964,7 @@ def build(open_snapshot: Snapshot, closed_snapshot: Snapshot | None,
 DRAFT = "<!-- draft: notes only, until board-digest.py --write fills it in -->"
 
 # Left by the digest after every lesson and note, and replaced at Claude's
-# weekly review by its conclusion (the programme's docs/1.4, owner 2026-09-27). The four named
+# weekly review by its conclusion (the programme's docs/1.11, owner 2026-09-27). The four named
 # are examples: "that list may not be comprehensive".
 CONCLUDE = ("*Conclusion, at the weekly review: for example an initiative (which `CI-`), "
             "monitoring (which `P-` or measure), a process change (what, where), or no action "
@@ -986,7 +986,7 @@ def with_conclusions(notes: str) -> str:
 
 def draft(code: str, first_day: str) -> str:
     """Next week's report, before it is written: only a Notes section, for
-    whatever occurs to either of us during the week (the programme's docs/1.4)."""
+    whatever occurs to either of us during the week (the programme's docs/1.11)."""
     return (f"# Weekly digest, from {first_day}\n\n`{code}`\n\n{DRAFT}\n\n"
             f"## Notes\n\n{PLACEHOLDER}\n")
 
@@ -1301,11 +1301,11 @@ def render(d: Digest, judgements: list[str] | None = None, notes: str = "") -> s
         out.append("")
         out.append(f"**Bang for buck.** {total.value()}.")
         out.append("")
-    # The programme's docs/1.4: a Fable agent reads the week's rounds and counts
+    # The programme's docs/1.11: a Fable agent reads the week's rounds and counts
     # beside last week's digest; its report is written in here.
     out.append("### Review of the reviews")
     out.append("")
-    out.append("*To be written at the weekly review, as the programme's docs/1.4 says.*")
+    out.append("*To be written at the weekly review, as the programme's docs/1.11 says.*")
     out.append("")
     # The registers are the programme's records/2.7; the digest reports them, new ones marked.
     for title, rows, what in (("Recurring problems", d.problems, "problem"),
@@ -1337,7 +1337,7 @@ def render(d: Digest, judgements: list[str] | None = None, notes: str = "") -> s
                    "answer — an empty one here means it was not written, not "
                    "that there was nothing.*")
 
-    # the programme's docs/1.4: Claude reviews weekly, the owner monthly; the report is fixed
+    # the programme's docs/1.11: Claude reviews weekly, the owner monthly; the report is fixed
     # once the owner's review has covered it.
     out.append("")
     out.append("## Review")
