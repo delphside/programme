@@ -31,8 +31,9 @@ Fixed wording, which the tooling reads. The headings:
 literal `Functional user tests — Preview`, so that heading keeps `Preview`.
 
 The text after the dash in `Technical tests` names the rehearsal environment
-from the application's `3.n.6` (Tile Lite Elite's is Rehearsal); where the
-application has no such environment, the text says so, and the heading stays.
+from the application's `3.n.6` (Tile Lite Elite's is Rehearsal), or says
+there is none, as
+[1.2 §2.2.1](../1.2-change-lifecycle.md#221-business-as-usual-updates) says.
 -->
 
 ````markdown

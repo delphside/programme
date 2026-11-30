@@ -64,13 +64,13 @@ variable it sets, or only the variable*.
 
 ## Routes
 
-The routes its deliveries take, from
-[1.2 §2.15](../../docs/1.2-change-lifecycle.md#route); the artefacts under each
-are in 3.n.2 *Artefacts by route*.
+The routes its deliveries take. What each is, and when a change on it reaches
+its users, is [1.2 §2.15](../../docs/1.2-change-lifecycle.md#route); the
+artefacts under each are in 3.n.2 *Artefacts by route*.
 
-| Route | When a change on it reaches its users |
-| --- | --- |
-| *a route* | *when it is live* |
+| Route |
+| --- |
+| *a route* |
 
 ## Target architecture
 

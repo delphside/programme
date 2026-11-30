@@ -27,10 +27,10 @@ from . import profile, refs
 from .sources import Unavailable, _blip, run_detached
 
 # **`Refs #N` does not imply anything specific; `Closes #N` does.** Owner,
-# 2026-09-18. The convention (CLAUDE.md, docs/4.3.3 §393, the programme's docs/1.2 §1132) is that
-# commits say `Refs #N` and **the deploy** is what closes them -- `Closes #N`
-# is correct only where the change never leaves the repository, because
-# nothing else will ever close it.
+# 2026-09-18. Commits and pull requests say `Refs #N`, never `Closes #N` (the
+# programme's CLAUDE.md and docs/1.2 §2.5, owner 2026-10-26): no merge closes
+# an issue, and the deploy settles its milestone. Older commits still carry
+# `Closes`, which `state_of` reads as the stronger evidence.
 #
 # So a `Refs` is evidence that work touched an issue and nothing more. Reading
 # the two as the same thing made an incidental mention of #10 in an old commit

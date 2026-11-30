@@ -20,17 +20,9 @@ A parent project with change documents has a folder here, named
 
 ## Conventions
 
-**The application's documents change on the same branch.** A change document
-holds no second copy of the truth. Where a change alters a design the `5.x`
-documents state, whoever makes the change edits them in the same commits as the
-code, so every commit is internally consistent.
-
-The exception is while a change is still a proposal: the *agreed* design may
-live in the change document before any code exists to make it true, and the
-change moves it into the `5.x` documents as the code lands. Dark Portal has no
-`5.x` documents yet, and its agreed design is in the folder
+Dark Portal's change documents follow
+[Tile Lite Elite's conventions](../../tile-lite-elite/3.1.7-changes/README.md#conventions),
+with the `5.x` documents in place of the `4.x`. Dark Portal has no `5.x`
+documents yet, so its agreed design is in the folder
 [`5-dark-portal-v1/`](5-dark-portal-v1/) and the body of
-delphside/dark-portal#5.
-
-**Say what is being decided.** A change document is written to be argued with,
-so it may record what was rejected and why.
+delphside/dark-portal#5 *MAIN PROJECT: Dark Portal v1*.
