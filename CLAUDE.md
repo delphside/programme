@@ -64,13 +64,13 @@ docs/1.6 records the app it works through.
 - **Make a tooling change when something first needs it**; raise its
   requirement at once.
 - **A change the weekly review proposes is a fix or an improvement** (owner,
-  2026-10-27; docs/1.4). A fix cites what went wrong and what it cost him, and
+  2026-10-27; docs/1.11). A fix cites what went wrong and what it cost him, and
   goes ahead as BAU or a project as its type decides; an improvement makes
   something that works better, and waits for him to pick it at the monthly
   `improvement-review`. A mistake is left to review the first time, and once
   it recurs is a candidate for an automatic check.
 - **Documentation, process and tooling changes go on without the owner**
-  (owner, 2026-11-09; docs/1.2 §2.2, docs/1.4): they merge without his
+  (owner, 2026-11-09; docs/1.2 §2.2, docs/1.11): they merge without his
   review, and only these go to him, in the chat, never left in a document,
   pull request or issue:
   - a new or changed rule, for his agreement before it lands;
@@ -190,7 +190,7 @@ docs/1.6 records the app it works through.
 - **Programme business-as-usual (BAU) work needs no issue**: its commits say
   `Activity: <id>` from docs/1.4's register, and `Initiative: <id>` where there
   is one. BAU is its own triage, so a change that would benefit from a
-  project's controls (docs/1.4's table decides), or touches an asset BAU does
+  project's controls (docs/1.11's table decides), or touches an asset BAU does
   not own, becomes a project, never a requirement.
 - **Every commit subject starts with the application's stamp**, from its
   CLAUDE.md, and a space.
@@ -410,7 +410,7 @@ docs/1.6 records the app it works through.
 | the service desk | docs/1.8 |
 | the test policy | docs/1.9 |
 | how code is built | docs/1.10 |
-| activities, the digest, improvement registers | docs/1.4; records/2.7 |
+| activities, the digest, improvement registers | docs/1.4, docs/1.11; records/2.7 |
 | classifying a change, and routes | docs/1.2 §2.15 |
 | artefacts outside git | each application's 3.n.2; docs/1.6 for GitHub's |
 | issue fields and the strings tooling reads | docs/1.6 |
