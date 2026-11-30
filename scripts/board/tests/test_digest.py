@@ -1554,6 +1554,8 @@ class RecordedOnOwnerFormsCostRepeatsAndMinor(Cases):
             self.expect(line + " is no finding", 0, RoundCount().add("- " + line).owner)
         c = RoundCount().add("- owner — change agreed (count two)")
         self.expect("a count marker on a line that is no finding is not read", (0, 1), (c.owner, c.unread_counts))
+        self.expect("a rule opening with a word that begins none counts", 1,
+                    RoundCount().add("- owner — nonesuch — x").owner)
         self.expect("a finding in brackets counts", 1, RoundCount().add("- owner — 1.5 — (a missing link)").owner)
         self.expect("with a count", 2, RoundCount().add("- owner — 1.5 *x* — y (count 2)").owner)
 
