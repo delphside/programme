@@ -308,7 +308,7 @@ publishes no port, and a request proxied from `web` is not loopback, so
 | 4.4.3 header | `API_VERSION` 2.18 |
 | 4.3.4 admin CLI table | a row for `metrics` |
 | 4.3.0 | the row for `scripts/develop/check-api-errors.py` gains the *Counted in* check |
-| 4.4.1 *Server timings held in code* | a row for `LATENCY_BOUNDS_MS` |
+| 4.4.1 *Product settings held in code* | a row for `LATENCY_BOUNDS_MS` |
 | 4.2.0's source, `docs/design-map/model.dsl` | a component, *Metrics*, its relationships, and the Admin CLI's description |
 | `crates/api`'s version comment | a line for 2.18, as 2.15 has for `scheduler-health` |
 
