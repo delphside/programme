@@ -1533,7 +1533,8 @@ class W49Fixes(Cases):
                     record_problems("## Review rounds\n\n- Recorded on o/p#2: one review of both pull requests"))
 
     def test_recorded_on_without_owner_repo_and_number_is_warned(self):
-        for bad in ("Recorded on #261", "Recorded on programme#261", "Recorded on the other pull request"):
+        for bad in ("Recorded on #261", "Recorded on programme#261", "Recorded on the other pull request",
+                    "Recorded on o/p#0", "Recorded on o/p#2abc"):
             found = record_problems("## Review rounds\n\n" + bad)
             self.expect(bad, True, any("Recorded on" in p for p in found))
             self.expect(bad + ": listed as unparsed", [("o/p", 1, "a change")], unparsed([pr(1, bad)]))
@@ -1542,10 +1543,16 @@ class W49Fixes(Cases):
         for line in ("owner — rule wording agreed in the chat", "owner — change agreed in the chat"):
             self.expect(line, 0, RoundCount().add("- R1 reader — x — y\n- " + line).owner)
         self.expect("the finding form still counts", 1, RoundCount().add("- owner — 1.5 *x* — y").owner)
+        for line in ("owner — not reviewed — rule agreed in the chat", "owner — change agreed (see 1.5 — x)"):
+            self.expect(line, 0, RoundCount().add("- " + line).owner)
+        for line in ("owner — reviewed — none", "owner — none", "owner — reviewed, none (rules agreed)"):
+            self.expect(line + " is none", 0, RoundCount().add("- " + line).owner)
+        self.expect("with a count", 2, RoundCount().add("- owner — 1.5 *x* — y (count 2)").owner)
 
     def test_an_owner_line_in_neither_form_is_warned(self):
         good = RecordProblems.GOOD
-        for line in ("owner — rule wording agreed in the chat", "owner — change agreed in the chat"):
+        for line in ("owner — rule wording agreed in the chat", "owner — change agreed in the chat",
+                     "owner — not reviewed — rule agreed in the chat"):
             found = [p for p in self.problems(good.replace("owner — not reviewed", line)) if "owner line" in p]
             self.expect(line, 1, len(found))
         for line in ("owner — not reviewed", "owner — reviewed, none", "owner — not reviewed (rule agreed in the chat)",
@@ -1567,16 +1574,19 @@ class W49Fixes(Cases):
 
     def test_minor_on_a_finding_line_is_warned(self):
         good = RecordProblems.GOOD
-        for line in ("- R1 reader — x — minor findings: a, b, c (count 3)", "- R1 reader — x — a typo (minor)"):
+        for line in ("- R1 reader — x — minor findings: a, b, c (count 3)", "- R1 reader — x — a typo (minor)",
+                     "- R1 reader (minor) — x — y"):
             found = [p for p in self.problems(good.replace("- R1 reader — x — y", line)) if "minor" in p]
             self.expect(line, 1, len(found))
         self.expect("none material with a minor note is fine", [],
                     [p for p in self.problems(good.replace("- R2 none", "- R2 reader — none material (minor: a typo)"))
                      if "minor" in p])
+        self.expect("a second reviewer's minor grade is fine", [],
+                    [p for p in self.problems(good.replace("x — y", "x — y (also truth, minor)")) if "minor" in p])
         self.expect("a word holding minor is fine", [],
                     [p for p in self.problems(good.replace("x — y", "x — the minority rule")) if "minor" in p])
 
-    def test_programme_262_and_261_cases(self):
+    def test_programme_262_case(self):
         # #262: five minor findings on one finding line, counted as five material.
         text = RecordProblems.GOOD.replace("- R1 reader — x — y",
                                            "- R1 truth — 1.5 — minor findings: a; b; c; d; e (count 5)")

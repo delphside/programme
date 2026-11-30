@@ -24,11 +24,6 @@ application's artefact register (`3.n.2`) applies it.
 | Docs and Programme Tooling | straight to `main` (by pull request from a cloud session), with no deploy; the programme's `scripts/deliver/` and its tests are the exception and take Application Tooling's route |
 | Other | applied by hand: whatever applying it takes |
 
-Before merging any pull request, whatever its route, Claude reads the
-*Review record* check's report on it and corrects the *Review rounds* record
-until the check reports nothing
-([1.1 *The review record*](../../../docs/1.1-programme-tooling.md#the-review-record)).
-
 A delivery has one route. Work spanning several splits into a delivery each,
 and each delivery is one or more work packages. Documentation is the
 exception: it rides the branch of the delivery it accompanies, where that has
@@ -113,6 +108,12 @@ exit status. Redirect to a file where the output is needed.
 A dated milestone is closed by hand by the local session, because it is not a
 semver. A package upgrade and a reboot are two deliveries
 ([1.2 §2.2.1](../../../docs/1.2-change-lifecycle.md#221-business-as-usual-updates)).
+
+## Before merging
+
+Where a repository runs the *Review record* check, Claude reads its report
+before merging a pull request, whatever its route
+([1.1 *The review record*](../../../docs/1.1-programme-tooling.md#the-review-record)).
 
 ## An emergency
 
