@@ -180,12 +180,9 @@ docs/1.6 records the app it works through.
   review surface, restating nothing the issue or documents hold. Where his
   review is owed (docs/1.2 §2.2), add the owner as reviewer at creation and ask
   in the chat; he approves, and Claude merges by rebase and fast-forward.
-- A review comes back two ways and they return differently. **Approved with
-  comments** stays approved: make the changes and merge. **Changes requested**
-  does not: make the changes, then re-request the review, which is what puts it
-  back to awaiting review rather than leaving it sitting as answered. The board
-  reads both from `reviewDecision`, so skipping the re-request leaves it in the
-  wrong column and waiting on nobody.
+- **Approved with comments stays approved; after *changes requested*, fix
+  and re-request the review** (docs/1.2 §3.5), or the board shows it waiting
+  on nobody.
 - **Commits and pull requests say `Refs #N`, never `Closes #N`** (owner,
   2026-10-26; docs/1.2 §2.5): no merge closes an issue, and GitHub's
   auto-close is off (docs/1.6). The deploy settles its milestone; the rest is
@@ -355,9 +352,9 @@ docs/1.6 records the app it works through.
   has the practice. Take its term and shape, leave ceremony needing more people
   than this has, and say which practice an answer came from (docs/1.2).
 - **Before naming anything, read the standard's own list, including its
-  supplementary parts, then one neighbouring standard**: C4's *Dynamic* view was
-  once reinvented as *Runtime*. A name only this repository knows costs every
-  future reader, and *we named it ourselves* is never the reason to keep one.
+  supplementary parts, then one neighbouring standard**. A name only this
+  repository knows costs every future reader, and *we named it ourselves* is
+  never the reason to keep one.
 - **An issue or pull request is named by its number and its title**, as
   `#N *title*`, wherever Claude names one (owner, 2026-11-16):
   - a commit body uses `#N "title"`; a commit subject or pull request title
@@ -393,16 +390,11 @@ docs/1.6 records the app it works through.
 - **A change document lives in its parent project's folder**, under its
   application's `3.n.7-changes/` or the programme's `records/2.5-changes/`; a
   work package has none.
-- **A report the programme produces on a cadence goes in the records, one file
-  per period, in a folder named for the report** (owner, 2026-09-22; docs/1.2
-  §2.4):
-  - `records/2.4-weekly-digest/` or an application's `3.n.3-capacity-plan/`,
-    each file `<OWNER>_<CODE>_<period>.md`, the owner being the application's
-    code in records/2.1, or `PRG` programme-wide, and the code the report's;
-  - it is neither a numbered nor a change document, and the next one does not
-    supersede it;
-  - it may be regenerated until the owner has reviewed it (owner, 2026-09-27),
-    and is afterwards corrected but never reworked (owner, 2026-10-27).
+- **A report the programme produces on a cadence is one file per period, in a
+  folder named for the report, and the next one does not supersede it** (owner,
+  2026-09-22; docs/1.2 §2.4). It may be regenerated until the owner has
+  reviewed it (owner, 2026-09-27), and is afterwards corrected but never
+  reworked (owner, 2026-10-27).
 - **Templates live together in `docs/templates/`, and the numbered document that
   owns the rule links to them** (owner, 2026-09-22): a template carries the
   form and no argument. GitHub's issue and pull request forms stay in
