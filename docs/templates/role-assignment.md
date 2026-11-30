@@ -12,8 +12,7 @@ records/2.1.
   rows.
 - A 3.n.5 keeps the design authority row, the release manager and
   environments manager row, and the security row (the controls only), and
-  leaves the others to 2.2, as
-  [records/2.2](../../records/2.2-roles.md) shows.
+  leaves the others to [2.2](../../records/2.2-roles.md).
 - Release manager and environments manager are one row while one holder holds
   both.
 - Security's policy is 2.2's.
