@@ -900,10 +900,10 @@ def record_problems(body: str) -> list[str]:
         return ["there is no Review rounds section, or it is empty"]
     if _no_record_of_its_own(text):
         return []
-    if opens_recorded_on(text):
-        return ["Recorded on names no pull request as owner/repo#N, so the digest reads the section "
-                "as a record of its own: " + text.strip().splitlines()[0].strip()]
     problems = []
+    if opens_recorded_on(text):
+        problems.append("Recorded on names no pull request as owner/repo#N, so the digest reads the section "
+                        "as a record of its own: " + text.strip().splitlines()[0].strip())
     count = RoundCount().add(text, rounds=True)
     if not readable(text):
         problems.append("no line of the record is one the digest reads")
