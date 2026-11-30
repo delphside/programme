@@ -139,10 +139,11 @@ class Commits:
     last_tag: str | None = None
 
     def shipped_milestones(self) -> frozenset[str]:
-        """Milestones a release tag (`release.tag_prefix`) exists for, so they are demonstrably out.
+        """Milestones a release tag (`release.tag_prefix`) exists for, so they are demonstrably released.
 
         A release is tagged when it is made (the programme's docs/1.2 *Making the
-        release*), and its milestone lists what it carries, so the milestone, not
+        release*), and making it checks its milestone against what its record
+        lists, so the milestone, not
         the commit, is the delivery evidence for anything taking the release route.
         A tag means made, which may be before it is deployed.
         """
@@ -182,8 +183,8 @@ class Commits:
         if number in self.released.closes:
             return "released"
         # **The milestone is the delivery evidence, with or without commits.**
-        # A release's tag and its milestone say what it carries (the programme's
-        # docs/1.2 *Making the release*). A package split out of its parent after the work
+        # Making a release tags it and checks its milestone against what its record
+        # lists (the programme's docs/1.2 *Making the release*). A package split out of its parent after the work
         # landed has no commits of its own and is still shipped -- #362 read as
         # `not started` at Post-deployment on milestone 0.8.0, which R7 caught
         # by disagreeing with `status.sh`.
