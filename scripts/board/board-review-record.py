@@ -9,13 +9,17 @@
 
 Reads the section with the weekly digest's own parser (`board/digest.py`) and
 prints one line per finding, `WARN review record: <finding>`, or `ok review
-record` when there is none. A section opening `None owed` has none. The findings
-are in `digest.record_problems`: no section, no line the digest reads, a round
-line it does not read, a heading that is not `####`, a document with no `doc:`
-line, `doc:` fields it does not read, a round with no cost line, a finding by
-a reviewer its round's cost line gives no figure for, several `doc:`
-lines with no `####` heading, a finding naming a reviewer the digest does not
-know, no owner line, and cost figures or `(count …)` markers it does not read.
+record` when there is none. A section opening `None owed`, or `Recorded on
+OWNER/REPO#N` for a review recorded in full on that pull request, has none. The
+findings are in `digest.record_problems`: no section, a `Recorded on` naming no
+OWNER/REPO#N, no line the digest reads, a round line it does not read, a
+heading that is not `####`, a document with no `doc:` line, `doc:` fields it
+does not read, a round with no cost line, a finding by a reviewer its round's
+cost line gives no figure for, several `doc:` lines with no `####` heading, a
+finding naming a reviewer the digest does not know, no owner line, an owner
+line in neither of docs/1.1's forms, `minor` on a finding line, a cost line
+written the same in two blocks, and cost figures or `(count …)` markers it does
+not read.
 
 A check run to report, so it exits 0 whatever it finds (docs/1.10):
 

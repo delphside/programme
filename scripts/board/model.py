@@ -104,6 +104,24 @@ def none_owed(text: str) -> bool:
     return text.strip().lstrip("-* ").lower().startswith("none owed")
 
 
+# `Recorded on owner/repo#N`: one review of two pull requests, recorded on the
+# other (docs/1.1 *The review record*); a reason may follow.
+_RECORDED_ON = re.compile(r"recorded on\s+([\w.-]+/[\w.-]+#[1-9]\d*)\b", re.I)
+
+
+def recorded_on(text: str) -> str | None:
+    """The `owner/repo#N` a record's text opens by naming as holding the
+    record, as `Recorded on owner/repo#N`, or None."""
+    m = _RECORDED_ON.match(text.strip().lstrip("-* "))
+    return m.group(1) if m else None
+
+
+def opens_recorded_on(text: str) -> bool:
+    """Whether a record's text opens with the words `Recorded on`, in the
+    form 1.1 gives or not."""
+    return text.strip().lstrip("-* ").lower().startswith("recorded on")
+
+
 _REVIEW_HEADING = re.compile(r"^(#{1,6})\s+Review\b(?!\s+rounds)", re.IGNORECASE)
 
 

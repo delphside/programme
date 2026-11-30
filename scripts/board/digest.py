@@ -42,7 +42,7 @@ from datetime import date, timedelta
 from typing import Sequence
 
 from . import profile, repo
-from .model import classify, none_owed as _none_owed, section
+from .model import classify, none_owed as _none_owed, opens_recorded_on, recorded_on, section
 from .sources import Snapshot
 from .turn import waiting_on_owner
 from .vocabulary import (
@@ -366,13 +366,20 @@ def _record(pr) -> str:
     return without_footers(section(pr.body, "Review rounds"))
 
 
+def _no_record_of_its_own(text: str) -> bool:
+    """Whether a record's text says it holds no rounds: `None owed`, or
+    `Recorded on owner/repo#N`, whose rounds are counted on that pull request."""
+    return _none_owed(text) or recorded_on(text) is not None
+
+
 def review_rounds(pull_requests) -> list[tuple[str, int, str, str]]:
     """The *Review rounds* section of each merged pull request that records
-    rounds, without its footers; one that says `None owed` records none."""
+    rounds, without its footers; one that says `None owed`, or `Recorded on`
+    another pull request, records none of its own."""
     out = []
     for pr in pull_requests:
         text = _record(pr)
-        if text and not _none_owed(text):
+        if text and not _no_record_of_its_own(text):
             out.append((pr.repository, pr.number, pr.title, text))
     return out
 
@@ -389,7 +396,7 @@ def unparsed(pull_requests) -> list[tuple[str, int, str]]:
     """Merged pull requests whose *Review rounds* has text and no line the
     digest reads, which would otherwise count as having found none."""
     return [(pr.repository, pr.number, pr.title) for pr in pull_requests
-            if not pr.bot and (text := _record(pr)) and not _none_owed(text) and not readable(text)]
+            if not pr.bot and (text := _record(pr)) and not _no_record_of_its_own(text) and not readable(text)]
 
 
 # `- R1 reader — text`, and with markers before the dash, `- R1 reader (on
@@ -413,6 +420,10 @@ _NONE = re.compile(r"^\s*(?:-\s*)?R(\d+)\s+(?:none\b|—\s*none material\b)")
 _NO_FINDING = re.compile(r"none(?:\s+material\b.*)?", re.I | re.S)
 # A trailing parenthesised note on an owner's line: `not reviewed (rules agreed)`.
 _NOTES = re.compile(r"(?:\s*\([^)]*\))+\s*$")
+# The owner's finding, `<rule> — <finding>` after `owner —`: only this is counted.
+_OWNER_FINDING = re.compile(r"\S.*?\s—\s*\S")
+# `minor` on a finding line: a finding line is material, so minor findings stay out.
+_MINOR = re.compile(r"\bminor\b", re.I)
 # `- doc: docs/1.2.md; type rule; words 16946; …`, the document's inputs.
 _DOC = re.compile(r"^\s*(?:-\s+)?doc:(.*)$")
 # `(count 5)`: the line is five material findings. Only this form is read; any
@@ -482,6 +493,15 @@ def note_records(notes: str) -> list[str]:
     if current:
         records.append("\n".join(current))
     return records
+
+
+def _owner_kind(rest: str) -> str:
+    """What an owner line says after `owner —`: `none` (reviewed and found
+    nothing, or did not review), `finding` (`<rule> — <finding>`), or `other`,
+    a form 1.1 does not give, which is no finding."""
+    if _OWNER_NO_FINDING.fullmatch(_NOTES.sub("", rest.strip())):
+        return "none"
+    return "finding" if _OWNER_FINDING.match(rest.strip()) else "other"
 
 
 @dataclass
@@ -584,7 +604,7 @@ class RoundCount:
                 self.on_resume += n * ("(on resume)" in line)
                 self.missed += n * ("(missed in R" in line)
             elif m := _OWNER.match(line):
-                if not _OWNER_NO_FINDING.fullmatch(_NOTES.sub("", m.group(1).strip())):
+                if _owner_kind(m.group(1)) == "finding":
                     self.owner += self._weight(m.group(1))
             elif _NONE.match(line):
                 self.unread_counts += bool(_COUNT_ANY.search(line))
@@ -835,6 +855,23 @@ def _uncosted(lines: list[str]) -> list[str]:
     return out
 
 
+def _repeated_costs(lines: list[str]) -> list[str]:
+    """A cost line written the same, figure for figure, in two blocks of a
+    record (its own lines and a `####` heading's, or two headings'), which the
+    digest counts twice."""
+    seen: dict[str, list[str]] = {}
+    block = "the record's own lines"
+    for line in lines:
+        if m := _HEADING4.match(line):
+            block = m.group(1)
+        elif _COST.match(line):
+            key = " ".join(line.strip().lstrip("- ").split())
+            if block not in seen.setdefault(key, []):
+                seen[key].append(block)
+    return [f"a cost line is written twice, under {' and '.join(blocks)}, and the digest counts it twice: {key}"
+            for key, blocks in seen.items() if len(blocks) > 1]
+
+
 def record_problems(body: str) -> list[str]:
     """What a pull request body's *Review rounds* section leaves the digest
     unable to read or count, one sentence each; empty when it is fine. A check
@@ -845,8 +882,11 @@ def record_problems(body: str) -> list[str]:
     text = without_footers(section(body, "Review rounds"))
     if not text:
         return ["there is no Review rounds section, or it is empty"]
-    if _none_owed(text):
+    if _no_record_of_its_own(text):
         return []
+    if opens_recorded_on(text):
+        return ["Recorded on names no pull request as owner/repo#N, so the digest reads the section "
+                "as a record of its own: " + text.strip().splitlines()[0].strip()]
     problems = []
     count = RoundCount().add(text, rounds=True)
     if not readable(text):
@@ -876,6 +916,16 @@ def record_problems(body: str) -> list[str]:
         problems.append(f"{docs} doc: lines and no #### heading, so each document is given the whole record's rounds")
     if not any(_OWNER.match(line) for line in lines):
         problems.append("there is no owner line")
+    for line in unfenced:
+        if (m := _OWNER.match(line)) and _owner_kind(m.group(1)) == "other":
+            problems.append("an owner line in neither of 1.1's forms (`reviewed, none` or `not reviewed`, "
+                            f"or `<rule> — <finding>`) is not counted: {line.strip()}")
+    for line in unfenced:
+        if (m := _FINDING.match(line)) and not _NO_FINDING.fullmatch(m["text"].strip()) \
+                and _MINOR.search(m["marks"] + " " + m["text"]):
+            problems.append("a finding line says minor, but every finding line counts as material, "
+                            f"so minor findings stay out of the record: {line.strip()}")
+    problems += _repeated_costs(unfenced)
     if count.unfigured:
         problems.append(f"findings by a reviewer their round's cost line gives no figure for: {count.unfigured}")
     if count.unread_costs:
