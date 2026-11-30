@@ -143,9 +143,9 @@ class Commits:
 
         A release is tagged when it is made (the programme's docs/1.2 *Making the
         release*), and making it checks its milestone against what its record
-        lists, so the milestone, not
-        the commit, is the delivery evidence for anything taking the release route.
-        A tag means made, which may be before it is deployed.
+        lists, so the milestone, not the commit, is the delivery evidence for
+        anything taking the release route. A tag means made, which may be before
+        it is deployed.
         """
         tags = {t.removeprefix(_tag_prefix()) for t in release_tags()}
         for prefix in _history_prefixes():
