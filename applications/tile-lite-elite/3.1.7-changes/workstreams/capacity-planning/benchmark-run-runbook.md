@@ -1,61 +1,76 @@
 # Benchmark run: runbook for rehearsal and production
 
-The owner's steps for the `benchmark-run` activity
-([1.4](../../../../../docs/1.4-programme-activities.md)), run by hand. It runs
-Tile Lite Elite's engine timing benchmark on rehearsal and on production from
-**one binary**, so the two rows differ only by machine. Production access is
-the owner's, so every step here is his. How to read the result is Tile Lite
-Elite's
+Steps for the `benchmark-run` activity
+([1.4](../../../../../docs/1.4-programme-activities.md#the-register)), run by
+hand. How a benchmark runs and how to read it is Tile Lite Elite's
 [4.3.10](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.10-benchmarking.md).
 
-The run uses one of the VM's two cores for about five seconds. Players on
-production may see a slower engine move while it runs.
+- The activity runs Tile Lite Elite's engine timing benchmark on rehearsal and
+  on production from the same binary, so the two rows differ only by machine.
+- Claude's local session does step 1, which does not touch production.
+- The owner does step 2, because production access is his, and sends the rows
+  back in step 3.
+- Both work in `projectdev`
+  ([4.3.2](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.2-development.md#two-worktrees)),
+  where the binary is built.
+
+The run uses one of the VM's two cores for about five seconds. An engine move
+on production is slower while it runs.
 
 ## Before starting
 
-- The development machine has the SSH keys `deploy-rehearsal.sh` and
-  `deploy.sh` use.
+Actor: Claude's local session.
+
+- The development machine has the `tile-lite-elite` SSH host alias, which
+  holds production's host, user and key
+  (`scripts/develop/setup-dev-environment.sh` writes it), and the rehearsal key
+  `~/.ssh/oracle_tile_lite_elite_rehearsal` that `rehearsal-target.sh` names.
 - A pending reboot can wait: a kernel waiting to load leaves move timing
-  unchanged, and the row records the hypervisor's steal time. If a VM has just
-  been rebooted, wait five minutes so its containers settle.
+  unchanged, and the row records the hypervisor's steal time.
+- A VM just rebooted waits five minutes, so its containers settle.
 
 ```bash
-cd ~/tile-lite-elite/main
-git pull --ff-only && git submodule update --init
+cd ~/tile-lite-elite/projectdev
 git status --short        # expect nothing, or the row is recorded as -dirty
 ```
 
-## 1. Rehearsal, with a reference run here
+## 1. Rehearsal, with a reference run on the development machine
+
+Actor: Claude's local session, on the commit to measure.
 
 ```bash
 ./scripts/measure/bench-rehearsal.sh
 ```
 
-It builds the benchmark, runs it on this machine, copies it to rehearsal, runs
-it there and appends both rows to `engine_timing_results.csv`.
+The script appends two rows to `engine_timing_results.csv`: the development
+machine's and rehearsal's.
 
-**Check:**
+Check that:
 
-- exit 0;
-- a line `==> recorded to crates/server-game/examples/engine_timing_results.csv`;
-- the rehearsal row printed beside the last one for the same host.
+- it exits 0 (`echo "exit $?"` shows it);
+- it prints `==> recorded to crates/server-game/examples/engine_timing_results.csv`;
+- it prints the rehearsal row beside the last one for the same host.
+
+If a check fails, stop and paste the output into the thread or issue that asked
+for the run. A stale binary from an earlier build may remain, and step 2 would
+record it under this commit.
 
 ## 2. Production, with the same binary
 
-Do not rebuild between step 1 and this step. Run steps 2 and 3 in the same
-shell, because step 3 uses `$OUT`.
+Actor: the owner. Do not rebuild between step 1 and this step. Run steps 2 and
+3 in the same shell, because step 3 uses `$OUT`.
 
 ```bash
 COMMIT=$(git rev-parse --short HEAD)
+# -dirty as bench-rehearsal.sh labels it
 [ -n "$(git status --porcelain -- . \
   ':!crates/server-game/examples/engine_timing_results.csv' \
   ':!crates/server-game/examples/moves')" ] && COMMIT="$COMMIT-dirty"
-PROD=ubuntu@$(grep -oP 'DEPLOY_HOST="\$\{DEPLOY_HOST:-\K[^}]+' scripts/deliver/deploy.sh)
-KEY=${DEPLOY_SSH_KEY:-~/.ssh/oracle_tile_lite_elite}
+PROD=tile-lite-elite      # the SSH host alias, not an address
 OUT=$(mktemp)
-scp -q -i "$KEY" target/release/examples/engine_timing_bench "$PROD:/tmp/engine_timing_bench"
-ssh -n -i "$KEY" "$PROD" 'cd /tmp && ./engine_timing_bench 30 official' > "$OUT"
-ssh -n -i "$KEY" "$PROD" 'rm -f /tmp/engine_timing_bench'
+scp -q target/release/examples/engine_timing_bench "$PROD:/tmp/engine_timing_bench"
+ssh -n "$PROD" 'chmod +x /tmp/engine_timing_bench && cd /tmp && ./engine_timing_bench 30 official' > "$OUT"
+ssh -n "$PROD" 'rm -f /tmp/engine_timing_bench'
 ROW=$(grep '^row: ' "$OUT" | sed "s/^row: //; s/,unknown,/,$COMMIT,/")
 if [ -n "$ROW" ]; then
   printf '%s\n' "$ROW" >> crates/server-game/examples/engine_timing_results.csv
@@ -67,35 +82,36 @@ else
 fi
 ```
 
-The commit is labelled `-dirty` as `bench-rehearsal.sh` labels it, and the
-per-move rows are saved beside step 1's.
+On "no row", paste `$OUT` into the thread or issue that asked for the run.
 
-**Check:**
-
-- the last line of the CSV starts with today's timestamp;
-- it carries `$COMMIT`, not `unknown`;
-- it names the production host.
+The per-move rows go beside step 1's.
 
 ```bash
 tail -1 crates/server-game/examples/engine_timing_results.csv
-ssh -n -i "$KEY" "$PROD" 'ls /tmp/engine_timing_bench' # expect: No such file
+ssh -n "$PROD" 'ls /tmp/engine_timing_bench'          # expect: No such file
 curl -fsS https://tileliteelite.com/health; echo " exit $?"  # expect: exit 0
 ```
 
+Check that:
+
+- the last line of the CSV starts with today's timestamp;
+- it carries the commit ID `$COMMIT`;
+- it names the production host;
+- the binary is removed from production (`No such file`);
+- the health check exits 0.
+
 ## 3. Send the rows back
+
+Actor: the owner sends them, and Claude's local session commits them.
 
 ```bash
 git diff --no-color crates/server-game/examples/engine_timing_results.csv
 ```
 
-Paste the three added rows into the thread the run was asked for in; Claude
-commits them by pull request and logs the activity. Then put the file back, so
-the `main` checkout stays clean:
+The owner pastes the three added rows into the thread or issue that asked for
+the run, and runs `rm -f "$OUT"`. Claude commits them by pull request as
+[keeping the results rows](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.10-benchmarking.md#keeping-the-results-rows)
+says, and logs the activity.
 
-```bash
-git checkout -- crates/server-game/examples/engine_timing_results.csv
-rm -f "$OUT"
-```
-
-The per-move files under `crates/server-game/examples/moves/` are not
-committed and may stay.
+The per-move files under `crates/server-game/examples/moves/` stay uncommitted
+(`.gitignore` excludes them).

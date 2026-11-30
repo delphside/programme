@@ -1,21 +1,26 @@
 <!-- markdownlint-disable-file MD041 -->
 <!--
-**Where it goes:**
-[1.2](../1.2-change-lifecycle.md#the-parents-lifecycle-is-shorter). When the
-review is in the body, section 6 takes the title `## Lessons learnt` without its
-number, and the review's other headings sit one level below the body's. When it
-is a file in the project's folder, it is named `<N>-post-deployment-review.md`,
-where `N` is the work package's issue number.
+**Where it goes**:
+[1.2](../1.2-change-lifecycle.md#the-parents-lifecycle-is-shorter).
 
-The findings go to the next weekly digest as a note,
-and a finding that needs a change also takes a pre-approved change, a
-requirement or a project
-([1.2](../1.2-change-lifecycle.md#where-a-possible-change-goes)).
+- Review in the body: section 6 takes the title `## Lessons learnt` without its
+  number, and the review's other headings sit one level below the body's.
+- Review as a file in the project's folder: it is named
+  `<N>-post-deployment-review.md`, where `N` is the work package's issue
+  number, and section 6 is also copied into the issue body under
+  `## Lessons learnt`.
+- A work package that delegates its lessons writes `Delegated to #<parent>`
+  under `## Lessons learnt` and no review.
 
-Placeholders: `#N` is the work package's number; the date is ISO 8601,
+**Findings**: Claude takes them as set out in 1.2, linked above, and a finding
+that needs a change is raised as
+[1.2](../1.2-change-lifecycle.md#where-a-possible-change-goes) says.
+
+**Placeholders**: `#N` is the work package's number; the date is ISO 8601,
 `2026-10-17`.
 
-Replace each prompt with its answer. Delete these comments as you go.
+Replace each italic placeholder with its answer, and delete a section 5 area
+that does not apply. Delete these comments as you go.
 -->
 
 # Post-deployment review: *work package*
@@ -31,8 +36,8 @@ by item, with anything dropped or deferred named as such. -->
 | --- | --- | --- |
 | | | |
 
-**Anything deferred:** where did it go — a pre-approved change, a requirement,
-a project or nowhere? Record "nowhere" as such.
+**Anything deferred**: *where did it go (a pre-approved change, a requirement,
+a project or nowhere)? Record "nowhere" as such.*
 
 ## 2. What happened that was not planned for?
 
@@ -46,8 +51,7 @@ only when someone looked" to "somebody forgot to check". -->
 
 ## 4. What happens next?
 
-<!-- Every finding is an action or a deliberate non-action. An observation with
-neither is a note nobody will read again. -->
+<!-- Every finding is an action or a deliberate non-action. -->
 
 | Finding | Pre-approved change, requirement or project | Or why no change |
 | --- | --- | --- |
@@ -55,31 +59,32 @@ neither is a note nobody will read again. -->
 
 ## 5. Areas to consider
 
-<!-- Prompts, not a checklist to tick — most will not apply. Each has cost the
-programme something before. -->
+<!-- Prompts; answer those that apply. -->
 
-- **Scope** — did it change mid-project, and was the change recorded where the
-  scope was fixed?
-- **The milestone** — did anything settle with the milestone that had not
-  shipped (delphside/tile-lite-elite#67)? Tile Lite Elite's deploy advances each
-  project in its milestone, except a parent, to `Post-deployment`.
-- **Testing** — was anything marked deferred and then released anyway? Did the
-  tests derive from the rules, or from the code they were testing?
-- **Documentation** — is any numbered document now wrong? Did a rule end up in
-  two places?
-- **The deploy itself** — were gates skipped, was a rollback needed, did a
-  migration want more care than it got?
-- **Environments** — did preview and rehearsal hold what production got?
-- **Data** — did anything irreversible happen: a deletion, a migration, a
-  change to retention?
-- **Tooling** — did a script do something surprising, or fail silently? Did a
-  tool read its own documentation as live input?
-- **Time** — where did it actually go, against where it was expected to go?
-- **The process** — which rule helped, which was in the way and which was
-  quietly ignored?
+- **Scope**: *did it change mid-project, and was the change recorded where the
+  scope was fixed?*
+- **The milestone**: *did anything settle with the milestone that had not
+  shipped?* See delphside/tile-lite-elite#67 *An idle tab never picks up a new
+  client bundle*, and
+  [1.2 §2.5](../1.2-change-lifecycle.md#25-tracking-a-change-to-production).
+- **Testing**: *was anything marked deferred and then released anyway? Did the
+  tests derive from the rules, or from the code they were testing?*
+- **Documentation**: *is any numbered document now wrong? Did a rule end up in
+  two places?*
+- **The deploy itself**: *were gates skipped, was a rollback needed, did a
+  migration want more care than it got?*
+- **Environments**: *did preview and rehearsal, where the application has them,
+  hold what production got?*
+- **Data**: *did anything irreversible happen: a deletion, a migration, a
+  change to retention?*
+- **Tooling**: *did a script do something surprising, or fail silently? Did a
+  tool parse documentation it should not have?*
+- **Time**: *where did it go, against where it was expected to go?*
+- **The process**: *which rule helped, which was in the way and which was
+  quietly ignored?*
 
 ## 6. Lessons learnt
 
 <!-- The one or two sentences a future project would want. If there are none,
 say so. The weekly digest collates the body's `## Lessons learnt`
-([1.4](../1.4-programme-activities.md#what-the-digest-reviews-each-week)). -->
+([1.11](../1.11-continual-improvement.md#what-the-digest-reviews-each-week)). -->
