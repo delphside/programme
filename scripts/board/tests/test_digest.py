@@ -1538,6 +1538,11 @@ class RecordedOnOwnerFormsCostRepeatsAndMinor(Cases):
             found = record_problems("## Review rounds\n\n" + bad)
             self.expect(bad, True, any("Recorded on" in p for p in found))
             self.expect(bad + ": listed as unparsed", [("o/p", 1, "a change")], unparsed([pr(1, bad)]))
+        rounds = "Recorded on #261\n\n" + RecordProblems.GOOD.replace("owner — not reviewed", "owner — change agreed")
+        found = record_problems("## Review rounds\n\n" + rounds)
+        self.expect("the record's other faults are reported too", (True, True),
+                    (any("Recorded on" in p for p in found), any("owner line" in p for p in found)))
+        self.expect("and its rounds are counted", 1, len(review_rounds([pr(1, rounds)])))
 
     def test_an_owner_line_in_neither_form_is_no_finding(self):
         for line in ("owner — rule wording agreed in the chat", "owner — change agreed in the chat"):
