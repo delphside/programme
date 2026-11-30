@@ -20,9 +20,7 @@ named `<issue>-<name>`: the parent project's issue number and a kebab-case
 name
 ([1.2 §2.4](../../../../docs/1.2-change-lifecycle.md#24-where-a-document-lives-about-the-work-or-a-product-of-it)).
 The documents at the top level of a workstream's folder stay where they are,
-outside the layout, as
-[`records/2.5-changes/`](../../../../records/2.5-changes/README.md) treats its
-own. One is
+outside the layout. One is
 [`benchmark-run-runbook.md`](capacity-planning/benchmark-run-runbook.md), the
 live procedure of the `benchmark-run` activity.
 

@@ -18,7 +18,7 @@ documentation or tests.*
 
 *What finishes it, as checks the agent can run or read: the requirements it
 meets, the tests that pass, the documents that say so. Each names the check
-and how it is proved: a *Done when* of "keeps the same exit statuses" adds "and
+and how it is proved: a "Done when" of "keeps the same exit statuses" adds "and
 a test proves it". For a review, the questions answered.*
 
 ## Subject
@@ -33,8 +33,8 @@ or worktree the agent works in, and how other repositories are read.*
 
 ## Already checked
 
-*The points earlier rounds settled, copied from their reports (1.1, *How a
-review runs*, step 7).*
+*The points earlier rounds settled, copied from their reports (1.1, "How a
+review runs", step 7).*
 
 ## Agreed but not yet written down
 
