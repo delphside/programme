@@ -29,8 +29,11 @@ edits one; keep it current.
 
 *Review rounds* is the review record, in the form
 [1.1](https://github.com/delphside/programme/blob/main/docs/1.1-programme-tooling.md#claudes-tooling)
-gives. Keep `None owed:` where 1.1's *what owes none* row covers the change;
-otherwise replace it with the record.
+gives. Keep `None owed:` where 1.1's *what owes none* row covers the change
+and no rounds were run; otherwise replace it with the record, or, where one
+review covers two pull requests and the other holds the record, with
+`Recorded on <owner>/<repo>#<N>`. Read the *Review record* check's report
+before merging.
 
 The board tooling reads these, so keep them as written:
 
