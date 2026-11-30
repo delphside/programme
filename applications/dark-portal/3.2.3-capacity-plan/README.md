@@ -55,8 +55,9 @@ The memory limits are DuckDB's `memory_limit` setting.
 | **host disk** | | 47 GB (the boot volume) | |
 | — Docker images | | | |
 
-The first row is `dark-portal-nonprod`'s, whose VM takes 3 OCPU and 18 GB of the
-account's Always Free A1 allowance. The rest are account-wide.
+The first row is `dark-portal-nonprod`'s, whose VM takes 2 OCPU and 12 GB of the
+account's Always Free A1 allowance (delphside/dark-portal#12 *Production
+sizing*). The rest are account-wide.
 
 | Resource | Consumed | Ceiling | Headroom |
 | --- | --- | --- | --- |

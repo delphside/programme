@@ -342,7 +342,8 @@ def parse_profile(text: str, source: str) -> dict:
     if not envs:
         raise ProfileError(f"{source}: the `Environments` table has no rows")
     out["environments"] = envs
-    out["routes"] = {_clean(r[0]): r[1].strip() for r in table("Routes") if len(r) >= 2}
+    # The first column only: when each route reaches its users is docs/1.2 §2.15's.
+    out["routes"] = [_clean(r[0]) for r in table("Routes") if r and _clean(r[0])]
     link = re.search(r"\]\(([^)]+)\)", text.split("## Target architecture", 1)[-1]
                      if "## Target architecture" in text else "")
     if not link:

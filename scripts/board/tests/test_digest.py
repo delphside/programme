@@ -179,7 +179,7 @@ REGISTERS = """## Continual improvement
 
 
 class TheReview(Cases):
-    """the programme's docs/1.4, owner 2026-09-27: the digest collates lessons learnt and tracks
+    """the programme's docs/1.11, owner 2026-09-27: the digest collates lessons learnt and tracks
     recurring problems and improvement initiatives."""
 
     def test_a_section_is_read_to_the_next_heading_of_its_level(self):
@@ -225,12 +225,12 @@ class TheReview(Cases):
         self.expect("Done counts as done", False, "finished work" in render(digest(initiatives=rows)))
 
     def test_there_is_no_memory_section(self):
-        # The programme's docs/1.4, owner 2026-10-27: a lesson goes in the draft's notes.
+        # The programme's docs/1.11, owner 2026-10-27: a lesson goes in the draft's notes.
         self.expect("Claude's memory is not read", False, "added to its memory" in render(digest()))
 
 
 class ReviewAndNotes(Cases):
-    """the programme's docs/1.4: Claude reviews weekly, the owner monthly; notes between digests
+    """the programme's docs/1.11: Claude reviews weekly, the owner monthly; notes between digests
     go in next week's draft."""
 
     def test_a_report_ends_with_a_box_for_each_review(self):
@@ -260,7 +260,7 @@ class ReviewAndNotes(Cases):
 
 
 class Conclusions(Cases):
-    """the programme's docs/1.4, owner 2026-09-27: every lesson and note ends with a conclusion,
+    """the programme's docs/1.11, owner 2026-09-27: every lesson and note ends with a conclusion,
     decided at the weekly review, so the digest leaves one to decide for each."""
 
     def test_each_lesson_from_an_issue_has_one(self):
