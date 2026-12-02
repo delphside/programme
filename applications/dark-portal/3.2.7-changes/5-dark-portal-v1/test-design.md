@@ -608,8 +608,8 @@ changed H0, H1, H7, TM and DL.
   and the spill folder, and no other volume, no lock file and no environment
   file passed · D59.4 no `nice` or `ionice` in the launcher (the test searches
   for `nice`, which finds both) · D59.5 the container hardened: all capabilities
-  dropped, no new privileges, a read-only root with an in-memory `/tmp`, no
-  network.
+  dropped, no new privileges, a read-only root with an in-memory `/tmp`
+  (`--tmpfs /tmp`), no network, asserted by one test (part 9).
 - **D60, the spill folder** (complete): D60.1 the folder is the one writable
   volume beside the in-memory `/tmp`, under `state/duckdb-tmp/`, set as
   `temp_directory` before the configuration is locked, and removed when the
@@ -2373,6 +2373,9 @@ covers it:
   assert `--cap-drop ALL`, no new privileges, `--read-only` and no network, and
   `0`, `1` and `130` passing with any other status `70` (5.3.2
   *An ad hoc session*; AH4, AH7, D59.5, D61.8, D61.9).
+- G65, the in-memory `/tmp`: the bats test "the container is hardened: no
+  capabilities, no new privileges, a read-only root, no network" asserts
+  `--tmpfs /tmp` as well (AH4, D59.5).
 
 The gaps open now; none blocks the test design, and each says why:
 
@@ -2382,4 +2385,3 @@ The gaps open now; none blocks the test design, and each says why:
 | G29 "Lower bound" | Not directly observable. | Accept the structural tests (`listing_posted_and_bought_between_snapshots_shows_in_no_flow`, floor ≤ estimate). | Inherent. |
 | G35 `vendor_sells` true and false (until R5) | No code can set the flag until R5's setter exists, so `true` and `false` have no source to test through. | Build R5's setter (stage 3). | Only the column's type and the null for every item are tested now (D23.4). |
 | G63 the refusal run of 3 and the unreadable-hour fallback are proposed, and the owner's two decision cards are pending | The tests of BC11 (the refusal run of 3, `SNAPSHOT_SHRANK`) and BC12 (`PREVIOUS_HOUR_UNREADABLE`) assert the proposals, and would fail if the owner chooses otherwise. | The owner answers both cards, his decision cards in the design thread in the project chat, each carrying Claude's recommendation, which is the proposal: the refusal run (5.4.1's *smallest snapshot run*) and the unreadable-hour fallback (5.2.1); the tests follow. | Both proposals are the cautious choice, and either is a small change to the `refused` module and `previous_held` if he picks otherwise. |
-| G65 the launcher's `--tmpfs /tmp` is not asserted (AH4, D59.5) | A launcher that dropped the in-memory `/tmp` would pass, and a read-only root would then stop DuckDB's own use of it. | One more `grep` for `--tmpfs` in the recorded `docker run` arguments. | `--read-only` is asserted, and TT15 runs the real session. |
