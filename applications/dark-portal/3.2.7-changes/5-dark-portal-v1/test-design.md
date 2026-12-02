@@ -583,12 +583,12 @@ changed H0, H1, H7, TM and DL.
   the hour's commit: the copy is made after it, as the last step after `export`,
   and equals the catalog then (AH1) · D57.2 a second hour: the copy replaced
   whole, one file left and no temporary, a handle opened on the first copy still
-  reading the first, which shows only Linux's rename semantics, DuckDB's being
-  D62.6 · D57.3 no commit yet, so no catalog: nothing to copy, no copy and no
-  warning (AH1) · D57.4 a rollback journal beside the catalog:
-  `ADHOC_COPY_FAILED`, exit `0`, no error, the previous copy kept (AH2) · D57.5
-  a write-ahead log beside it: the same · D57.6 `lake/adhoc` a file, so that the
-  folder cannot be made: the same.
+  reading the first, which shows Linux's rename semantics only; whether DuckDB
+  keeps reading the old copy is D62.6 · D57.3 no commit yet, so no catalog:
+  nothing to copy, no copy and no warning (AH1) · D57.4 a rollback journal
+  beside the catalog: `ADHOC_COPY_FAILED`, exit `0`, no error, the previous copy
+  kept (AH2) · D57.5 a write-ahead log beside it: the same · D57.6 `lake/adhoc`
+  a file, so that the folder cannot be made: the same.
 - **D58, the copy `dp daily` makes, and what it sweeps** (complete): D58.1 after
   the expiry: the copy equals the catalog, `adhoc_seconds` on the final line,
   exit `0` · D58.2 `lake/adhoc` a file: `ADHOC_COPY_FAILED`, exit `0` · D58.3
@@ -641,11 +641,11 @@ changed H0, H1, H7, TM and DL.
   past 167 min across a daily run: its folder swept, its next spill fails, and
   reopening gives it a new one (AH3) · D62.6 a session opened before an hourly
   run commits and replaces the copy: queried again, it still answers as of its
-  start (the latest hour in `processed`, or the DuckLake snapshot id, as it
-  was), and a new session sees the new hour (5.4.2 *The ad hoc copy*; AH1) ·
-  D62.7 `dp daily`'s peak memory with its two DuckDB instances during the item
-  retry · D62.8 the session's spill on a year's profile · D62.9 the copy's time
-  and size on the real catalog.
+  start (the latest hour in `processed`, the same before and after), and a new
+  session sees the new hour (5.4.2 *The ad hoc copy*; AH1) · D62.7 `dp daily`'s
+  peak memory with its two DuckDB instances during the item retry · D62.8 the
+  session's spill on a year's profile · D62.9 the copy's time and size on the
+  real catalog.
 
 ## 3. Outcomes
 
@@ -763,7 +763,7 @@ changed H0, H1, H7, TM and DL.
 | O110 | `dp daily` removes a stale temporary file of the copy and a stale `adhoc-` spill folder, counting the folder in `spill_folders_removed` on its final line (5.4.2 *Expiry*), and keeps a young one of each and the copy itself; an idle session's folder goes as a dead one's does (AH3). |
 | O111 | The session's spill folder is made over to the run user before the session and is its one writable mount, and is removed when the session ends or fails; no container runs and nothing is left where the folder cannot be made or made over. |
 | O112 | A launch refused or ended exits as AH7 says: `2`, `64`, `75`, `70` or `0` by its cause, with no container run for a refusal, the cause said, no lock taken and no copy made. |
-| O113 | On E5, TT15's passes: DuckLake attaches `READ_ONLY` and refuses a write; `-safe` allows `ATTACH` and Parquet reads, or that check fails and Claude takes dropping `-safe` to the owner; a runaway query is stopped while the hourly run carries on; the session, not a job, is what the kernel kills; an idle session's swept folder fails its next spill and reopening gives a new one; a session open across an hourly run still answers as of its start, and a new one sees the new hour, a fail being a design question for the owner (a private copy per session, or relaxing decision 17's condition). Its measures, `dp daily`'s peak memory, the session's spill and the copy's time and size, go to the owner, who settles the proposed `DP_ADHOC_*` numbers from them. |
+| O113 | On E5, TT15's passes: DuckLake attaches `READ_ONLY` and refuses a write; `-safe` allows `ATTACH` and Parquet reads, or that check fails and Claude takes dropping `-safe` to the owner; a runaway query is stopped while the hourly run carries on; the session, not a job, is what the kernel kills; an idle session's swept folder fails its next spill and reopening gives a new one; a session open across an hourly run still answers as of its start, and a new one sees the new hour, a fail goes to the owner as a design question (TT15). Its measures, `dp daily`'s peak memory, the session's spill and the copy's time and size, go to the owner, who settles the proposed `DP_ADHOC_*` numbers from them. |
 
 ## 4. Matrix
 
@@ -1570,13 +1570,13 @@ rules:
   median over the hours without the session (H1; delphside/dark-portal#5
   estimates the steps at 5 to 10 s an hour, so a margin of seconds would say
   nothing, and 25% leaves room for timing noise and the session's CPU weight),
-  and fails otherwise. Beside it, reported, not judged: the session-free hours'
-  spread of those steps, their maximum over their median, so that a fail can be
-  told from noise; per hour, `price_level_hour` and `listing_record` rows and
-  bytes, projected to 4 weeks and a year against delphside/dark-portal#5's
-  figures and the capacity plan, and every job's `total_seconds` and step
-  seconds (TM), read against the hourly bound, the daily deadline and the two
-  run time limits.
+  and fails otherwise. Beside it, reported, not judged: the spread of those
+  steps over the session-free hours (their maximum divided by their median), so
+  that a fail can be told from noise; per hour, `price_level_hour` and
+  `listing_record` rows and bytes, projected to 4 weeks and a year against
+  delphside/dark-portal#5's figures and the capacity plan, and every job's
+  `total_seconds` and step seconds (TM), read against the hourly bound, the
+  daily deadline and the two run time limits.
 - TT4 (E5): kill a run after the bronze file and before the commit: the next run
   processes both hours, matching an uninterrupted run.
 - TT5 (E5): stop the timer for two hours: the gaps are recorded, the next
@@ -1650,13 +1650,12 @@ rules:
   - a session left idle across a daily run loses its folder, its next spill
     fails and reopening gives it a new one (D62.5, AH3);
   - a session opened before an hourly run commits and replaces the copy, having
-    noted what it sees (the latest hour in `processed`, or the DuckLake snapshot
-    id), still answers as of its start when queried again after the run, and a
-    new session sees the new hour (D62.6; 5.4.2 *The ad hoc copy*, AH1). This
-    item fails where the open session sees the new hour, and that is a design
-    question for the owner, not a test fix: either the session takes a private
-    copy at its start, or decision 17's condition that open sessions keep
-    reading the copy they opened is relaxed.
+    noted the latest hour in `processed`, still answers the same when queried
+    again, and a new session sees the new hour (D62.6; 5.4.2 *The ad hoc copy*,
+    AH1); where the open session sees the new hour, this item fails, and Claude
+    takes it to the owner as a design question: a private copy per session, or
+    5.4.2's statement that an open session sees the lake as of its start
+    relaxed.
 
   Reported, not judged (D62.7 to D62.9): `dp daily`'s peak memory with its two
   DuckDB instances during the item retry, the session's spill on a year's
