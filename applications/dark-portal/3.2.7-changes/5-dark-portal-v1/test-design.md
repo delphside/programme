@@ -592,8 +592,8 @@ changed H0, H1, H7, TM and DL.
   the expiry: the copy equals the catalog, `adhoc_seconds` on the final line,
   exit `0` · D58.2 `lake/adhoc` a file: `ADHOC_COPY_FAILED`, exit `0` · D58.3
   `lake/adhoc/catalog.sqlite.*.tmp` untouched for 167 min and 1 s, for 1 s, and
-  the copy itself as old as the first: only the first removed, as
-  `temporary_files_removed` counts (AH3) · D58.4 an `adhoc-XXXXXX` spill folder
+  the copy itself as old as the first: only the first removed (AH3) · D58.4 an
+  `adhoc-XXXXXX` spill folder
   untouched for 167 min and 1 s, a killed session's or an idle one's (AH3), and
   one untouched for 167 min less 1 s, a young one: the first removed and counted
   in `spill_folders_removed` on the final line (5.4.2 *Expiry*), the second
@@ -622,8 +622,8 @@ changed H0, H1, H7, TM and DL.
   its own made, nothing else left, and the single copy untouched.
 - **D61, a launch refused or ended** (not complete: G66, G67): D61.1 no copy
   yet: exit `2`, says so, no container run · D61.2 the data folder missing: exit
-  `2`, says so · D61.3 a setting missing or malformed (`DP_ADHOC_THREADS`,
-  `DP_ADHOC_MEMORY_LIMIT`): exit `2` · D61.4 `DP_ENV_FILE` not named
+  `2`, says so · D61.3 any setting missing, or `DP_ADHOC_THREADS` or
+  `DP_ADHOC_MEMORY_LIMIT` malformed: exit `2` · D61.4 `DP_ENV_FILE` not named
   `<environment>.env`: exit `2` · D61.5 a spill folder that cannot be made
   (`mktemp` failing): exit `2`, untested (G67) · D61.6 the docker daemon
   unreachable: exit `75` · D61.7 docker's own `125`: exit `2`; its `126` and
@@ -755,7 +755,7 @@ changed H0, H1, H7, TM and DL.
 | O107 | The copy is written after the commit, by `dp hourly` after `export`, equals the catalog as of that commit, is replaced whole with one copy file and no temporary left, and a session with the old copy open reads the old one. |
 | O108 | A copy that cannot be made, in `dp hourly` or `dp daily`, is `ADHOC_COPY_FAILED` with exit `0`, no error and the previous copy kept; with no catalog there is no copy and no warning. |
 | O109 | `dp daily` makes the copy after its expiry, equal to the catalog, with `adhoc_seconds` on its final line and exit `0`. |
-| O110 | `dp daily` removes a stale temporary file of the copy and a stale `adhoc-` spill folder, counting the file in `temporary_files_removed` and the folder in `spill_folders_removed` on its final line (5.4.2 *Expiry*), and keeps a young one of each and the copy itself; an idle session's folder goes as a dead one's does (AH3). |
+| O110 | `dp daily` removes a stale temporary file of the copy and a stale `adhoc-` spill folder, counting the folder in `spill_folders_removed` on its final line (5.4.2 *Expiry*), and keeps a young one of each and the copy itself; an idle session's folder goes as a dead one's does (AH3). |
 | O111 | The session's spill folder is made over to the run user before the session and is its one writable mount, and is removed when the session ends or fails; no container runs and nothing is left where the folder cannot be made or made over. |
 | O112 | A launch refused or ended exits as AH7 says: `2`, `64`, `75`, `70` or `0` by its cause, with no container run for a refusal, the cause said, no lock taken and no copy made. |
 | O113 | On E5, TT15's passes: DuckLake attaches `READ_ONLY` and refuses a write; `-safe` allows `ATTACH` and Parquet reads, or that check fails and Claude takes dropping `-safe` to the owner; a runaway query is stopped while the hourly run carries on; the session, not a job, is what the kernel kills; an idle session's swept folder fails its next spill and reopening gives a new one. Its measures, `dp daily`'s peak memory, the session's spill and the copy's time and size, go to the owner, who settles the proposed `DP_ADHOC_*` numbers from them. |
@@ -1562,11 +1562,11 @@ rules:
   `memory_limit` (H7), and every run makes the copy of the catalog
   (`adhoc_seconds`, AH1), and in each of the two hours the `transform` and
   `export` of the hourly run take no more than 25% longer, together, than their
-  median over the hours without the session (H1; the steps take only 5 to 10 s
-  an hour, so a margin of seconds would say nothing, and 25% leaves room for
-  timing noise and the session's CPU weight), and fails otherwise. Beside it,
-  reported, not judged: per hour, `price_level_hour` and `listing_record` rows
-  and bytes, projected to 4 weeks and a year against delphside/dark-portal#5's
+  median over the hours without the session (H1; delphside/dark-portal#5
+  estimates the steps at 5 to 10 s an hour, so a margin of seconds would say
+  nothing, and 25% leaves room for timing noise and the session's CPU weight),
+  and fails otherwise. Beside it, reported, not judged: per hour,
+  `price_level_hour` and `listing_record` rows and bytes, projected to 4 weeks and a year against delphside/dark-portal#5's
   figures and the capacity plan, and every job's `total_seconds` and step
   seconds (TM), read against the hourly bound, the daily deadline and the two
   run time limits.
@@ -2396,4 +2396,4 @@ The gaps open now; none blocks the test design, and each says why:
 | G35 `vendor_sells` true and false (until R5) | No code can set the flag until R5's setter exists, so `true` and `false` have no source to test through. | Build R5's setter (stage 3). | Only the column's type and the null for every item are tested now (D23.4). |
 | G63 the refusal run of 3 and the unreadable-hour fallback are proposed, and the owner's two decision cards are pending | The tests of BC11 (the refusal run of 3, `SNAPSHOT_SHRANK`) and BC12 (`PREVIOUS_HOUR_UNREADABLE`) assert the proposals, and would fail if the owner chooses otherwise. | The owner answers both cards, his decision cards in the design thread in the project chat, each carrying Claude's recommendation, which is the proposal: the refusal run (5.4.1's *smallest snapshot run*) and the unreadable-hour fallback (5.2.1); the tests follow. | Both proposals are the cautious choice, and either is a small change to the `refused` module and `previous_held` if he picks otherwise. |
 | G66 docker's `126` and `127` as exit `2` have no bats test in `dp-adhoc` (AH7, D61.7) | A launcher that gave them another status would pass. | Two more runs of the test of `125`, with `FAKE_RUN_STATUS` 126 and 127. | `125` is tested and the three share one arm of the launcher's `case`; `dp-run` tests its own. |
-| G67 a spill folder that cannot be made, `mktemp` failing, has no test (AH6, D61.5) | A launcher that ran the container with no spill folder, or exited with another status, would pass. | A `mktemp` script that fails, and an assertion of exit `2` with no container run. | The missing spill root and the failed `chown` are tested, and TT15 runs the real session. |
+| G67 a spill folder that cannot be made, `mktemp` failing, has no test (AH7, *The exits under AH7*, D61.5) | A launcher that ran the container with no spill folder, or exited with another status, would pass. | A `mktemp` script that fails, and an assertion of exit `2` with no container run. | The missing spill root and the failed `chown` are tested, and TT15 runs the real session. |
