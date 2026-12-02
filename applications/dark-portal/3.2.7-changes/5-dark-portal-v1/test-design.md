@@ -4,7 +4,7 @@ Project: delphside/dark-portal#7 *#5 WP B Del 2 of 5: consumable profiles* · ty
 
 ## 1. Rules
 
-Taken from the design documents at 3ca9fab (app 0.1.0),
+Taken from the design documents at ad65a3d (app 0.1.0),
 delphside/dark-portal#7's body and its Decisions table. The documents are drafts
 for delphside/dark-portal#7's design. The first version took them at 47c862a. A
 rule, condition, outcome or approach item marked *changed*, after its ID or
@@ -75,7 +75,7 @@ changed H0, H1, H7, TM and DL.
 | AH4 | `dp-adhoc` runs the session in a container bounded by the operating system, from the settings: `--memory` and `--memory-swap` from `DP_ADHOC_CONTAINER_MEMORY` (the session's own cap, apart from the jobs' `DP_CONTAINER_MEMORY`), `--oom-score-adj 1000` so that the kernel kills the session before a job, `--pids-limit 256`, `--cpus` from `DP_ADHOC_THREADS`, `--cpu-shares 64` so that the jobs win, no network and no capabilities. It uses neither `nice` nor `ionice`, which would act on the launcher and not on the container. | 5.3.2 *An ad hoc session*; 5.4.2 *Ad hoc session bounds*; 5.4.1 |
 | AH5 | Inside the container DuckDB's `memory_limit` and `threads` are set from `DP_ADHOC_MEMORY_LIMIT` and `DP_ADHOC_THREADS` and locked (`lock_configuration`), so `SET` cannot change them, and the shell runs with `-safe`, so `.shell` and `.open` cannot undo them. DuckLake is attached `READ_ONLY` against the copy, over the live `lake/data/`, with `bronze/` beside it. The data, bronze and the copy's folder are mounted read-only, and nothing else is mounted but the spill folder. | 5.3.2 *An ad hoc session* |
 | AH6 | The session's spill folder is `adhoc-XXXXXX` under `state/duckdb-tmp/` in the data folder, its one writable mount, set as DuckDB's `temp_directory`. The launcher makes it, makes it over to `DP_RUN_USER` (it may be run as root) and removes it on exit, whether the session ended or failed. It refuses with exit `2`, and runs no container, where `state/duckdb-tmp` is not there (a job makes it, and the launcher does not) or the `chown` fails. It takes no copy of its own and leaves nothing behind, and the single copy is untouched. | 5.3.2 *An ad hoc session* |
-| AH7 | The launcher takes no lock. With no container run, it exits `2` where a setting is missing or malformed, the data folder is missing or no copy exists yet, and says which; `64` for an argument or an unknown option, and `0` for `--help`. Docker's own `125` is `2`, an unreachable daemon is `75`, an unexpected container status such as a kill's `137` is `70`, and the session's own `0`, DuckDB's `1` and an interrupt's `130` pass. | 5.3.2 *An ad hoc session*; 5.1.1 |
+| AH7 | The launcher takes no lock. With no container run, it exits `2` where a setting is missing or malformed, the data folder is missing or no copy exists yet, and says which; `64` for an argument or an unknown option, and `0` for `--help`. Docker's own `125` is `2`, an unreachable daemon is `75`, and the session's own `0`, DuckDB's `1` and an interrupt's `130` pass through, any other container status, such as a kill's `137` or a `2`, being `70`. | 5.3.2 *An ad hoc session*; 5.1.1 |
 | H0 | *changed*: `dp hourly` runs `collect`, `items`, `transform` and `export`, in that order, and runs the last three whatever `collect` returned, then the copy of the catalog for ad hoc sessions (AH1) last. Each of the four can be run alone. It exits with `collect`'s exit where that is not `0`; otherwise `3` where a later step failed, which the copy never does (AH2); otherwise `0`. Where the lock is held past the lock wait the later steps, the copy included, do not run, and the exit is `collect`'s where that is not `0`, otherwise `75`. | 5.1.1; 5.2.1 *When it fails*; 5.4.2 *The ad hoc copy* |
 | H1 | *changed*: every `dp` subcommand that writes takes the VM-wide lock (`DP_LOCK_FILE`), whether a timer or a person starts it. It waits up to 10 minutes, then exits `75`. `dp collect` takes it only to rename its file, so polling holds no lock; `dp hourly` then holds it, without release, from that rename through `export`. Where `collect` took none (its hour was collected already, or it failed first), `dp hourly` takes it for `items`. An ad hoc session takes no lock and makes no copy: it reads the copy the lock's holder made (AH1), so it can neither wait for a job nor make one wait. | 5.1.1; 5.2.1; 5.4.2 *The ad hoc copy* |
 | H2 | *changed*: the pivot is the bronze file. A snapshot error ends `dp collect` with its exit; an `items`, `transform` or `export` error is logged with its type and, under `dp hourly`, gives that step exit `3`. Run alone, `dp transform` and `dp export` exit by a fatal error's type, `dp export` `3` for an error it carried on past and `dp items` `3` for a failure after its first request. | 5.1.1; 5.2.1 *When it fails* |
@@ -592,7 +592,8 @@ changed H0, H1, H7, TM and DL.
   `READ_ONLY` against the copy, no extension installed on demand · D59.3 the
   data, bronze and the copy's folder mounted read-only, three read-only mounts
   and no other, no lock file and no environment file passed · D59.4 no `nice` in
-  the launcher.
+  the launcher · D59.5 the container hardened: all capabilities dropped, no new
+  privileges, a read-only root, no network.
 - **D60, the spill folder** (complete): D60.1 the folder is the one writable
   mount, under `state/duckdb-tmp/`, set as `temp_directory` before the
   configuration is locked, and removed when the session ends · D60.2 made over
@@ -604,9 +605,11 @@ changed H0, H1, H7, TM and DL.
 - **D61, a launch refused or ended** (complete): D61.1 no copy yet: exit `2`,
   says so, no container run · D61.2 the data folder missing: exit `2`, says so ·
   D61.3 a setting missing or malformed: exit `2` · D61.4 the docker daemon
-  unreachable: exit `75` · D61.5 docker's own `125`: exit `2` · D61.6 a kill's
-  `137`: exit `70` · D61.7 an argument or an unknown option: exit `64`;
-  `--help`: exit `0` · D61.8 the launcher holds no lock.
+  unreachable: exit `75` · D61.5 docker's own `125`: exit `2` · D61.6 any other
+  container status, a kill's `137` or a `2`: exit `70` · D61.9 the session's own
+  `0`, `1` and an interrupt's `130`: passed through · D61.7 an argument or an
+  unknown option: exit `64`; `--help`: exit `0` · D61.8 the launcher holds no
+  lock.
 - **D62, what only E5 shows** (TT15): D62.1 DuckLake attached `READ_ONLY`
   against the copy over the live files: a read answers and a write is refused ·
   D62.2 the shell under `-safe` still allowing `ATTACH` and reading Parquet
@@ -2018,7 +2021,7 @@ run a second time against the same day's snapshot.
 - `every_job_reports_total_seconds_and_its_step_seconds`
 - `daily_reports_attempts_and_its_step_seconds`
 - `hourly_with_the_lock_held_past_the_wait_reports_only_collect_seconds_and_the_total`
-- `daily_after_its_close_reports_all_six_step_seconds_and_attempts_for_a_step_skipped_or_left`
+- `daily_after_its_close_reports_all_seven_step_seconds_and_attempts_for_a_step_skipped_or_left`
 - `daily_ending_before_its_close_reports_only_the_total_and_attempts`
 
 ### The ad hoc session
@@ -2070,11 +2073,10 @@ half and O43, which closes G60. The bats titles are the tests' own, in
 - "the launcher does not nice the docker client, which bounds nothing" (D59.4;
   AH4)
 - "the launcher takes no lock" (D61.8; AH7, H1)
-
-The daily step keys' test,
-`daily_after_its_close_reports_all_six_step_seconds_and_attempts_for_a_step_skipped_or_left`
-(*Scheduling and the hourly run*), names six keys where TM now lists seven; the
-copy's tests above assert `adhoc_seconds`.
+- "the container is hardened: no capabilities, no new privileges, a read-only
+  root, no network" (D59.5; AH4)
+- "the session's own exit status passes through: 0, 1 and an interrupt's 130;
+  others are mapped" (D61.6, D61.9; AH7)
 
 ### Profiles
 
@@ -2329,6 +2331,10 @@ covers it:
 - G60, the ad hoc session takes no lock and has limits of its own: built in
   delphside/dark-portal#7 (R12, decision 17), tested by the copy's tests and
   `deploy/tests/dp-adhoc.bats` (H1, H7, O43, S32; D57 to D61) and TT15.
+- G64, the launcher's hardening and the session's exit statuses: bats tests
+  assert `--cap-drop ALL`, no new privileges, a read-only root and no network,
+  and `0`, `1` and `130` passing with any other status `70` (AH4, AH7, D59.5,
+  D61.6, D61.9).
 - G61, a failed file clean-up repeated: TT12 runs DuckLake and checks it (K1,
   D24.6).
 - G62, the unknown band: 5.2.1 *Which listings can be kept* qualifies it to a
@@ -2342,4 +2348,3 @@ The gaps open now; none blocks the test design, and each says why:
 | G29 "Lower bound" | Not directly observable. | Accept the structural tests (`listing_posted_and_bought_between_snapshots_shows_in_no_flow`, floor ≤ estimate). | Inherent. |
 | G35 `vendor_sells` true and false (until R5) | No code can set the flag until R5's setter exists, so `true` and `false` have no source to test through. | Build R5's setter (stage 3). | Only the column's type and the null for every item are tested now (D23.4). |
 | G63 the refusal run of 3 and the unreadable-hour fallback are proposed, and the owner's two decision cards are pending | The tests of BC11 (the refusal run of 3, `SNAPSHOT_SHRANK`) and BC12 (`PREVIOUS_HOUR_UNREADABLE`) assert the proposals, and would fail if the owner chooses otherwise. | The owner answers both cards, his decision cards in the design thread in the project chat, each carrying Claude's recommendation, which is the proposal: the refusal run (5.4.1's *smallest snapshot run*) and the unreadable-hour fallback (5.2.1); the tests follow. | Both proposals are the cautious choice, and either is a small change to the `refused` module and `previous_held` if he picks otherwise. |
-| G64 the launcher's `--cap-drop ALL`, `--security-opt no-new-privileges` and read-only root filesystem, and the session's own exit statuses `1` and `130` passing, have no bats test (AH4, AH7) | A launcher that kept capabilities, or took away the session's exit status, would pass. | Three more `grep` assertions on the recorded `docker run` arguments, and a `FAKE_RUN_STATUS` of `1` and of `130`. | The container's other flags and the exit table are tested, the lines are one `case` and three options of the launcher, and TT15 runs the real session. |
