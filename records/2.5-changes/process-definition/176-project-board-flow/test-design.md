@@ -80,7 +80,7 @@ Delivery 1 (the fields and the view) is the owner's steps. Delivery 3 (the daily
 | I2 | `board-flow.py` is plain Python over REST. It reads every open issue and pull request in the five repositories; writes R7's fixes and each item's `Turn`; keeps stale claims and lists them as offered; rewrites the pinned stalled-list issue in the programme repository; and returns the stalled items by role. |
 | I3 | The coordinator's daily cloud trigger runs it and nudges each stalled item's role thread, or starts one. When nothing is stalled it ends without a message. The Monday trigger stays. The run time keeps clear of 21:10 to 22:10 UTC. No GitHub Actions job is added. |
 | I4 | Reconciliation keeps only the ledger of when each item entered its state and the `Turn` the sweep wrote, so a missed day is tolerated and the next run corrects it. |
-| I5 | Events: the raising thread sets the starting state and `Turn`; the merging thread moves its work package by route; a missed merge is listed by the next sweep through `Refs #N` for a person to move; `deploy.sh` moves what it ships, and a missed deploy is caught by the next sweep. `pr-state.yml` is unchanged. Infrastructure pull requests' movers are derived from REST. |
+| I5 | Events: the raising thread sets the starting state and `Turn`; the merging thread moves its work package by route; a missed merge is listed by the next sweep through `Refs #N` for a person to move; `deploy.sh` moves what it ships, and a missed deploy is caught by the next sweep. `pr-state.yml` is unchanged, and the next sweep derives a pull request's mover from REST. |
 | I6 | `Turn` is a single select: `Owner` green, `Claude` blue, `Hold` yellow. `Claimed by` is text. The owner creates both. |
 | I7 | `board-actions.py --role <role>` lists one role's items, oldest first, with age and bound, from the same table. Threads run it at start and at each wake (cloud and WSL session-start hooks). The owner's list adds every `Turn` = `Owner` item to its five existing sources. |
 | I8 | Writes are one call per item that changed. |
@@ -124,7 +124,7 @@ Merge rule from CLAUDE.md and docs/1.2 §2.1: a merge moves a Production Release
 
 - **R11 against M2 and M12**: R11 gives every `Requirement State` a 7-day bound, while M12 sets 1 day for triage and none for the queues. Reconciled by the owner's answer (design.md Q3) and R11's rewording, both 2026-11-13. The tests assert M12.
 - **R11 and R12 against P2 and I3**: R11 and R12 say `board-sweep`; the design moves listing and nudging to the daily `board-flow.py` run. Settled by the owner rewording R11 and R12 to the daily sweep (G25).
-- **R7 (pull requests included) against I5 and the known-gaps table**: `PR State` cannot be written over REST, and infrastructure has no workflow. Accepted as a known gap (delphside/tile-lite-elite#383 R15). For infrastructure the tests assert a derived mover, not a written state.
+- **R7 (pull requests included) against I5**: `PR State` cannot be written over REST, so the sweep gives no pull request a starting state; `pr-state.yml` sets it, and the sweep derives the mover from REST. Reconciled: for a pull request the tests assert a derived mover, not a written state, including one whose `PR State` is unset because its workflow has not yet run or ran without `BOARD_TOKEN`.
 - **R11 against S-G8**: R11 gives the planning queues no bound, and R13 counts the candidate slots as waiting for planning, yet `Candidate Project 1` has 7 days. Reconciled: slot 1 is a state where a move is owed (the coordinator raises its project), so R11's 7 days applies; slots 2 and 3 are queues.
 - **Settled since, each in part 10**:
   - R1 against M2, M4 and M8 (more than one mover in a state): G1, settled by the owner rewording R1 to *one holder* (2026-11-13);
@@ -141,7 +141,7 @@ Merge rule from CLAUDE.md and docs/1.2 §2.1: a merge moves a Production Release
 - **D1.4** work package
 - **D1.5** Decision
 - **D1.6** pull request with `PR State`
-- **D1.7** pull request with none (infrastructure)
+- **D1.7** pull request with none (its workflow has not yet run, or ran without `BOARD_TOKEN`)
 - **D1.8** Ticket
 - **D1.9** issue with no type
 
