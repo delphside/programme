@@ -357,7 +357,12 @@ One.
         self.expect("closed does too", "Closed", pr_state(False, "APPROVED", 0, "CLOSED"))
         self.expect("an open one is unaffected", "Approved",
               pr_state(False, "APPROVED", 0, "OPEN"))
-        self.expect("changes requested", "Changes requested", pr_state(False, "CHANGES_REQUESTED", 1))
+        self.expect("changes requested, with no review re-requested", "Changes requested",
+              pr_state(False, "CHANGES_REQUESTED", 0))
+        # A re-requested review puts it back to awaiting review (CLAUDE.md
+        # *Changes*): a requested reviewer outranks a stale decision (#251).
+        self.expect("changes requested, then the review re-requested", "Awaiting review",
+              pr_state(False, "CHANGES_REQUESTED", 1))
         self.expect("a requested reviewer and no decision is awaiting review",
               "Awaiting review", pr_state(False, None, 1))
         self.expect("no reviewer and no decision is still drafting",
