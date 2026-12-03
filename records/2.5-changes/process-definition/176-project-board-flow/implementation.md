@@ -94,10 +94,6 @@ the same action.
 | a deploy | `deploy.sh` moves what it ships | the next sweep, reading the closed release milestone |
 | a pull request changes state | `pr-state.yml`, kept as it is, since `PR State` is a board field and needs GraphQL | the next sweep derives the mover from REST |
 
-The infrastructure repository has no `PR State` workflow
-(delphside/tile-lite-elite#383 R15), so its pull requests' movers are derived
-from REST.
-
 ### 4. Two new issue fields
 
 Both are organisation issue fields, which only the owner can create

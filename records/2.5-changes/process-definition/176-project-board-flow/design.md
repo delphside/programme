@@ -195,9 +195,8 @@ until the UI removes it. A pull request's turn is therefore derived from
 `PR State` and shown in `board-actions.py`, not in the owner's view. Its claim
 is the project thread its body's attribution line links.
 
-Gaps: the infrastructure repository has no PR State workflow
-(delphside/tile-lite-elite#383 R15), and a merge on GitHub does not move the
-work package it delivers (delphside/tile-lite-elite#383 R13).
+Gap: a merge on GitHub does not move the work package it delivers
+(delphside/tile-lite-elite#383 R13).
 
 ## Ticket
 
