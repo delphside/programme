@@ -78,19 +78,31 @@ def headings(path: Path):
     return out
 
 
+# A line opening with one of these is a heading, table, quote, list or image,
+# never the prose a gloss is taken from.
+STRUCTURAL = ("#", "|", ">", "-", "*", "!")
+
+
 def gloss(path: Path) -> str:
     """The document's first real sentence, as its one-line description."""
     fenced = False
+    paragraph: list[str] = []
     for line in path.read_text(encoding="utf-8").splitlines():
+        structural = line.startswith(STRUCTURAL)
+        if paragraph and (not line.strip() or structural or FENCE.match(line)):
+            break
         if FENCE.match(line):
             fenced = not fenced
             continue
-        if fenced or not line.strip() or line.startswith(("#", "|", ">", "-", "*", "!")):
+        if fenced or not line.strip() or structural:
             continue
-        text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", line.strip())
-        text = text.replace("**", "").replace("`", "")
-        return (text.split(". ")[0].rstrip(".") + ".")[:160]
-    return ""
+        paragraph.append(line.strip())
+    if not paragraph:
+        return ""
+    # A paragraph wrapped at 80 characters (docs/1.5) is one sentence's text.
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", " ".join(paragraph))
+    text = text.replace("**", "").replace("`", "")
+    return (text.split(". ")[0].rstrip(".") + ".")[:160]
 
 
 def build():
