@@ -93,5 +93,29 @@ class TheMap(Cases):
             self.expect("stale", 1, run("docs/document-map.py", "--check", cwd=app).returncode)
 
 
+class Gloss(Cases):
+    def gloss_of(self, text: str) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "9.4.3-api.md"
+            path.write_text(text)
+            return docmap.gloss(path)
+
+    def test_a_wrapped_paragraph_gives_its_whole_first_sentence(self):
+        self.expect("joined", "Every endpoint the server exposes, as of 0.10.3.",
+                    self.gloss_of("# API\n\nEvery endpoint the server exposes, as of\n0.10.3. More follows.\n"))
+
+    def test_the_sentence_stops_at_the_paragraph_end(self):
+        self.expect("one paragraph", "A short opening.",
+                    self.gloss_of("# T\n\nA short opening\n\nA second paragraph.\n"))
+
+    def test_a_one_line_paragraph_is_unchanged(self):
+        self.expect("one line", "First sentence.",
+                    self.gloss_of("# T\n\nFirst sentence. Second.\n"))
+
+    def test_a_list_after_the_paragraph_is_not_joined(self):
+        self.expect("list", "Opening.",
+                    self.gloss_of("# T\n\nOpening\n- an item\n"))
+
+
 if __name__ == "__main__":
     unittest.main()
