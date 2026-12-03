@@ -129,8 +129,9 @@ class Gloss(Cases):
                     self.gloss_of("# T\n\nThe rule is\n*Changes* and more.\n"))
 
     def test_a_long_sentence_is_cut_at_a_word_and_says_so(self):
-        got = self.gloss_of("# T\n\n" + "word " * 60 + "end.\n")
-        self.expect("ends with an ellipsis", True, got.endswith("word…"))
+        got = self.gloss_of("# T\n\n" + "words " * 60 + "end.\n")
+        self.expect("ends with an ellipsis", True, got.endswith("…"))
+        self.expect("on a whole word", True, got[:-1].endswith("words"))
         self.expect("within the limit", True, len(got) <= docmap.GLOSS_LIMIT)
 
 
