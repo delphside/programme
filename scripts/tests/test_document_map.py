@@ -114,7 +114,24 @@ class Gloss(Cases):
 
     def test_a_list_after_the_paragraph_is_not_joined(self):
         self.expect("list", "Opening.",
-                    self.gloss_of("# T\n\nOpening\n- an item\n"))
+                    self.gloss_of("# T\n\nOpening\n- an item\nmore prose. Then.\n"))
+
+    def test_a_fence_after_the_paragraph_ends_it(self):
+        self.expect("fence", "Opening.",
+                    self.gloss_of("# T\n\nOpening\n```\ncode. x\n```\nmore prose. Then.\n"))
+
+    def test_a_fenced_block_before_the_paragraph_is_skipped(self):
+        self.expect("skipped", "The prose.",
+                    self.gloss_of("# T\n\n```\nnot this. x\n```\n\nThe prose. More.\n"))
+
+    def test_a_wrapped_line_opening_with_emphasis_is_still_the_paragraph(self):
+        self.expect("emphasis", "The rule is *Changes* and more.",
+                    self.gloss_of("# T\n\nThe rule is\n*Changes* and more.\n"))
+
+    def test_a_long_sentence_is_cut_at_a_word_and_says_so(self):
+        got = self.gloss_of("# T\n\n" + "word " * 60 + "end.\n")
+        self.expect("ends with an ellipsis", True, got.endswith("word…"))
+        self.expect("within the limit", True, len(got) <= docmap.GLOSS_LIMIT)
 
 
 if __name__ == "__main__":

@@ -81,6 +81,17 @@ def headings(path: Path):
 # A line opening with one of these is a heading, table, quote, list or image,
 # never the prose a gloss is taken from.
 STRUCTURAL = ("#", "|", ">", "-", "*", "!")
+# The longest gloss the map shows, in characters: one line of its table.
+GLOSS_LIMIT = 160
+
+
+def ends_paragraph(line: str) -> bool:
+    """A structural line ends a paragraph. Within one, a wrapped line may open
+    with emphasis (`*title*`, `**bold**`), so only a list marker followed by a
+    space counts as `-` or `*`."""
+    if line.startswith(("-", "*")):
+        return line.startswith(("- ", "* "))
+    return line.startswith(STRUCTURAL)
 
 
 def gloss(path: Path) -> str:
@@ -89,12 +100,12 @@ def gloss(path: Path) -> str:
     paragraph: list[str] = []
     for line in path.read_text(encoding="utf-8").splitlines():
         structural = line.startswith(STRUCTURAL)
-        if paragraph and (not line.strip() or structural or FENCE.match(line)):
+        if paragraph and (not line.strip() or ends_paragraph(line) or FENCE.match(line)):
             break
         if FENCE.match(line):
             fenced = not fenced
             continue
-        if fenced or not line.strip() or structural:
+        if fenced or not line.strip() or (structural and not paragraph):
             continue
         paragraph.append(line.strip())
     if not paragraph:
@@ -102,7 +113,11 @@ def gloss(path: Path) -> str:
     # A paragraph wrapped at 80 characters (docs/1.5) is one sentence's text.
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", " ".join(paragraph))
     text = text.replace("**", "").replace("`", "")
-    return (text.split(". ")[0].rstrip(".") + ".")[:160]
+    sentence = text.split(". ")[0].rstrip(".") + "."
+    if len(sentence) <= GLOSS_LIMIT:
+        return sentence
+    # Cut at a word, and say it was cut, rather than mid-word.
+    return sentence[:GLOSS_LIMIT - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
 def build():
