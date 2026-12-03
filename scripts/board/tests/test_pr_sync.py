@@ -4,7 +4,7 @@ network. The rules are `programme/scripts/board/board-pr-state.py`'s help and
 `programme/scripts/board/pr_sync.py`'s header:
 
   the ladder   merged and closed before anything else; then draft; approved;
-               changes requested; a review requested; otherwise drafting
+               a review requested; changes requested; otherwise drafting
   missing      a pull request not on the board is added, then set
   failed add   reported, not counted as added, and nothing set on it
   --check      reports the same drift and changes nothing
@@ -62,12 +62,14 @@ class TheLadder(Cases):
         self.expect("closed, even with changes requested", "Closed",
                     want(pr(state="CLOSED", review="CHANGES_REQUESTED")))
 
-    def test_then_draft_approved_changes_requested_requested_else_drafting(self):
+    def test_then_draft_approved_requested_changes_requested_else_drafting(self):
         self.expect("a draft is drafting, approval included", "Drafting",
                     want(pr(draft=True, review="APPROVED")))
         self.expect("approved", "Approved", want(pr(review="APPROVED", reviewers=0)))
-        self.expect("changes requested", "Changes requested",
-                    want(pr(review="CHANGES_REQUESTED")))
+        self.expect("changes requested, with no review re-requested", "Changes requested",
+                    want(pr(review="CHANGES_REQUESTED", reviewers=0)))
+        self.expect("changes requested, then the review re-requested", "Awaiting review",
+                    want(pr(review="CHANGES_REQUESTED", reviewers=1)))
         self.expect("a review requested and no decision", "Awaiting review",
                     want(pr(reviewers=1)))
         self.expect("nothing requested and no decision", "Drafting",

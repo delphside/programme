@@ -198,7 +198,7 @@ class TheRestFallback(Cases):
         table = rest_table()
         table[f"{REST_BASE}/pulls?state=open"] = [
             open_pr(21, draft=True), open_pr(22, reviewers=["o"]), open_pr(23),
-            open_pr(24, reviewers=["o"]), open_pr(25, reviewers=["o"])]
+            open_pr(24), open_pr(25, reviewers=["o"])]
         table[f"{REST_BASE}/pulls/24/reviews"] = [
             {"state": "APPROVED", "user": {"login": "a"}},
             {"state": "CHANGES_REQUESTED", "user": {"login": "b"}},

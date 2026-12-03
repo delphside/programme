@@ -107,7 +107,7 @@ def pr_state(draft: bool, review: str | None, reviewers: int,
     The model reads pull requests with it and `programme/scripts/board/board-pr-state.py`
     writes the field with it, so the board and the action list cannot disagree
     about whose turn it is. Merged and closed come before anything else, then
-    draft, the review decision, and whether a review is requested.
+    draft, approval, whether a review is requested, then changes requested.
     """
     if state == "MERGED":
         return PR_MERGED
@@ -117,10 +117,12 @@ def pr_state(draft: bool, review: str | None, reviewers: int,
         return PR_DRAFTING
     if review == "APPROVED":
         return PR_APPROVED
+    if reviewers:
+        # A review re-requested after changes were requested is awaiting
+        # review again, though GitHub keeps the old decision (#251).
+        return PR_AWAITING_REVIEW
     if review == "CHANGES_REQUESTED":
         return PR_CHANGES_REQUESTED
-    if reviewers:
-        return PR_AWAITING_REVIEW
     return PR_DRAFTING
 
 
