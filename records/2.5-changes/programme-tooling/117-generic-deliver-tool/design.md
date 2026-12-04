@@ -2321,6 +2321,7 @@ production deploy, an error after the deploy's
 | every deploy | *state gate* | the state admits a new deploy, by [§11](#11-on-the-host)'s state table: none, `preparing`, `finished`, `restored` or `failed, no previous deploy`; `changing` and a failed restore refuse, naming the step reached and `turpin rollback ENV` | gate | nothing: `turpin rollback` |
 | deploy, release | application's hooks | every `required_hooks` hook present and executable; `pre-deploy` (deploy) and `release-check` (release) pass | gate | the two hooks by `--set-aside`, where overridable |
 | every deploy | allowed host files | destination, with `{env}` expanded, off the allowlist refuses ([§11](#11-on-the-host)) | gate | nothing: rerun `turpin host-install` |
+| rollback | nothing to lose | `restore-state` exits 1 where a job has committed since the undone deploy's migration ([§8](#8-profile-and-hooks)); the rollback ends `refused`, its state written back | gate | nothing: fix forward |
 | deploy, host-install | no mutual removal | two environments of one application on one host both installing host files refuse, unless every installed `dest` contains `{env}` ([*Host files per environment*](#host-files-per-environment)) | gate | nothing: `host_files = false` on all but one, or name each `dest` for its environment |
 | every deploy | failure keeps previous | `migrate` fails, the step-9 image check fails or `smoke` refuses: restore ([§11](#11-on-the-host)) | gate | — |
 | rehearsal deploy | production's level | a [cycle](#stages)'s first deploy (first to a rehearsal-role environment since the last release was made: `deployed` in `current`'s or `previous`'s `meta.json` at or after, to the second, the newest release tag's creation date) is production's current record ([Which release production runs](#which-release-production-runs)), the same digests, pulled from candidates. Production running a build with no record refuses, as at the first cycle ([§14](#14-moving-tile-lite-elite-to-it)) | gate | `--off-level` |
@@ -2619,7 +2620,8 @@ writing their step to `state.json`:
 2. check the state against [§9](#9-gates-and-checks)'s state gate;
 3. pull every image by digest, within `pull_timeout`;
 4. take the payload out of `payload_image`;
-5. run `pre-deploy`;
+5. check that every `required_hooks` hook is present, then that every host
+   file's destination is allowed ([§9](#9-gates-and-checks)); run `pre-deploy`;
 6. record the next deploy number, one above the highest folder in `deploys/`
    (1 where there is none), as `pending`, then write its folder, `meta.json`
    last. An error in this step removes the folder and `pending`. A folder that
