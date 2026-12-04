@@ -1503,7 +1503,7 @@ message naming the command that reruns what failed.
 | Command | Pivot | Before it | After it |
 | --- | --- | --- | --- |
 | `deploy` | step 10 ([§11](#11-on-the-host)), once `smoke` has passed: one write of `state.json` moves `current` and `previous` and marks the state `finished`, after writing `current.env`. `compose up` from `pending` (a `jobs` workload's check of its images instead) comes before it, so a `smoke` failure still restores | a failure from `save-state` on restores `current`, the last finished deploy; one earlier has changed nothing that runs | the host's prune of images and folders, which the next deploy repeats; on production, `settle` ([§12](#12-settling)), rerun by `turpin settle VERSION`; `post-deploy`, a check, whose failure is a warning; the run folder's `state` write ([The run folder](#the-run-folder)) |
-| `rollback` | step 5's final write ([§11](#11-on-the-host)), or the last write of a restore it runs: after writing `current.env`, one write of `state.json` makes `previous` current and marks the state `restored` | a failure leaves `changing: rollback STEP` for `turpin rollback` to resume; a failed write of `state` at step 1 leaves the state as found | the run folder's `state` write |
+| `rollback` | the write that ends it ([§11](#11-on-the-host)): at step 5, after writing `current.env`, one write of `state.json` makes `previous` current and marks `restored`; at the end of a restore it runs, one write clears `pending` and `target` and keeps `current` (`restored`), or marks a first deploy's `failed, no previous deploy` | its earlier steps are resumed by `turpin rollback`, not undone, an exception to docs/1.10's rule that a failure before the pivot undoes what changed: a failure leaves `changing: rollback STEP`; `restore-state`'s exit 1 ends `refused` once the state is written back; a failed restore ends `failed: the restore did not complete`; a failure of step 1's write of `state` leaves the state as found | the run folder's `state` write, where it moves from a state that holds jobs off to one that lets jobs run ([The run folder](#the-run-folder)) |
 | `release` | the push of the tag `vVERSION` ([§10](#10-the-release-and-its-record), step 4), where the version is spent | the images and `VERSION-record` already copied stay in releases, which nothing deletes from, for the rerun to reuse | the GitHub Release, the bump of `main` and the next milestone, rerun by `turpin release`, which resumes |
 | `settle` | none: each action skips what is done, so a rerun retries only what failed | a failure before any action, such as the record unread, stops, exit by type | each failed action an error, the others carried on, rerun by `turpin settle VERSION` |
 | `prune` | none: each delete is independent of the others | a failure while choosing (a host's state or the registry unread) stops, exit by type, nothing removed | each failed delete an error, the others carried on, rerun by `turpin prune` |
@@ -1616,8 +1616,8 @@ is not retried:
 - **A call that changes nothing, or is safe to repeat as it is, is retried**:
   `turpin-host status --json`, with or without `--resync`; a login, which
   overwrites; `allowlist`, which merges; `host-install`'s install, which
-  installs or updates; and `turpin promote` and `remove`, which repeat as [§3](#operations)'s registry
-  calls do.
+  installs or updates; and `turpin promote` and `remove`, which repeat as
+  [§3](#operations)'s registry calls do.
 - **`turpin build` on the builder is not retried**, since the build gate
   ([§9](#9-gates-and-checks)) refuses a commit whose images are already pushed;
   its message names the run log on the builder, which says whether they were.
@@ -1648,7 +1648,7 @@ JSON request on standard input.
 | `turpin release [--expect VERSION] [--commit REF] [--emergency REASON] [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N]... [--check]` | controller; `turpin promote` on the copier | owner | releases the commit rehearsal runs; `--commit REF` names another commit instead, as `--skip-rehearsal` needs. Shows version (from the version file at that commit), commit, digests, last passing rehearsal deploy; the owner types the version to confirm (`--expect` if non-interactive), and, without `--expect`, answers for each open issue in the milestone that no commit names (`--confirm N`, repeatable, answers it without a terminal). Gates [§9](#9-gates-and-checks), steps [§10](#10-the-release-and-its-record) | controller: its `skopeo` login (read), the owner's `gh` login (through the board model), the owner's git login (push `main`, by admin bypass, and the tag), the owner's `ssh` key to the copier's machine. Copier: its `skopeo` login (write releases) |
 | `turpin settle VERSION` | controller | owner | the board to what the record says shipped ([§12](#12-settling)); safe to rerun | controller: the owner's `gh` login, through the board model |
 | `turpin rollback ENV` | controller | owner | `turpin-host rollback`: ENV's previous deploy ([§11](#11-on-the-host)) | controller: the owner's `ssh` key. Deployer: as for `deploy` |
-| `turpin status ENV`, `list ENV` | controller | owner | digests ENV runs (`RepoDigests`; for a `jobs` workload, the digests of `current`'s images that are on the host), their record, the `workload`, deploy state, host files against the payload's (a check); `list`: the records beside what ENV runs; `--resync` re-syncs ENV's run folder ([The run folder](#the-run-folder)) | controller: its `skopeo` login (read), the owner's `ssh` key |
+| `turpin status ENV`, `list ENV` | controller | owner | digests ENV runs (`RepoDigests`; for a `jobs` workload, the digests of `current`'s images that are on the host), their record, the `workload`, deploy state and whether the run folder lags, host files against the payload's (a check); `list`: the records beside what ENV runs; `--resync` re-syncs ENV's run folder ([The run folder](#the-run-folder)) | controller: its `skopeo` login (read), the owner's `ssh` key |
 | `turpin prune [--dry-run]` | controller; `turpin remove` on the builder | owner | the controller picks the unneeded candidates, reading every environment's state and the registry with its own login, and sends the list to the builder (`[turpin.build].on`), with the digests releases holds as its keep list; the builder's removal credential removes them; never releases. `--dry-run` lists and sends nothing. A candidate the builder fails to remove is an error, and the rest are removed, exit 3 ([the pivot](#errors-results-and-the-pivot)) | controller: its `skopeo` login (read), `ssh` to every host and the builder. Builder: its `skopeo` login (read candidates) and its [removal credential](#logins) (remove candidates, through the Artifacts API) |
 | `turpin login COMPONENT` | controller; on the component's machine, `turpin login` (builder, copier) or `turpin-host login` (an environment) | owner | the owner's one `docker-config` login for `controller`, `builder`, `copier` or an environment (its deployer): asks for the registry user, reads the token at a hidden prompt, and sends both on standard input to the component's machine ([§3](#3-oci-registry-integration) says which login each makes). Prints nothing of the token | the owner's `ssh` key to the component's machine; writes only that component's login |
 | `turpin env create\|destroy NAME` | deployer, on the environment's host | owner, on the environment's host | an ephemeral environment from the profile template: user, state folder, run folder (`destroy` removes it), `.env` (secrets at a hidden prompt), Compose project (a `service` workload's); the `env-*` hooks | deployer: the deploy user and *root-ops* |
@@ -1656,7 +1656,7 @@ JSON request on standard input.
 | `turpin-host deploy APP ENV < request` | deployer | `turpin deploy` | [§11](#11-on-the-host)'s steps. The request: `request_id`, `repeat`, `app`, `env`, `role`, `sha`, `version`, `images` by digest, `repo`, `login`, `login_component`, `payload_image`, `pull_timeout`, `lock`, `project`, `url`, `wait`, `lock_wait`, `check`, `local`, `record`, `set_aside`, `host_files`, `env_join` | the machine user's `docker` login (pull); the deploy user and *root-ops* |
 | `turpin-host rollback APP ENV < request` | deployer | `turpin rollback` | [§11](#11-on-the-host)'s rollback. The request: `request_id`, `repeat`, `app`, `env`, `role`, `login`, `repo`, `lock`, `project`, `pull_timeout`, `wait`, `lock_wait`, `fallback` | as for `deploy` |
 | `turpin-host compose APP ENV ARGS...` | deployer | the owner or an application's script, on the host | Compose against `current`'s folder, with the deploy's own project name, `--project-directory`, env files and compose files ([§11](#11-on-the-host)), holding the environment's lock while it runs; refuses where there is no `current`, where the lock is held, or for a `jobs` workload, which has nothing for Compose to run | the deploy user (Docker); no `sudo` and no `root-ops` |
-| `turpin-host status APP ENV --json` | deployer | `status`, `list`, `prune`, release, the rehearsal-level gate, production's version read | what runs (a `jobs` workload's `current` images that are on the host), the `workload`, its record, state and the run folder's, as a [result object](#errors-results-and-the-pivot); with `--resync`, it takes the lock and re-syncs the run folder | the deploy user (reads its state) |
+| `turpin-host status APP ENV --json` | deployer | `status`, `list`, `prune`, release, the rehearsal-level gate, production's version read | what runs (a `jobs` workload's `current` images that are on the host), the `workload`, its record, state and whether the run folder lags, as a [result object](#errors-results-and-the-pivot); with `--resync`, it takes the lock and re-syncs the run folder | the deploy user (reads its state) |
 | `turpin promote APP < request` | release copier | `turpin release` and `turpin deploy --unrecorded`, on `[turpin.release].copy_on` with `copy_login` | image set to releases by digest, then the record; the controller only reads. The request, in the registry port's terms: `login`, `candidates`, `releases`, `commit`, `images` (name to digest), `version` and `record` (the release record), the last two null for `--unrecorded`. It prints `copied TAG` or `kept TAG` for each tag | its `skopeo` login (read candidates, write releases) |
 | `turpin remove APP < request` | builder | `turpin prune`, on `[turpin.build].on` with the build login | remove each candidate the controller chose, through the Artifacts API ([the registry adapter](#the-registry-adapter)), only while the tag still has that digest, and never a digest in `keep`; an absent tag is done. The request: `login`, `candidates`, `removes` (`commit`, `image`, `digest`) and `keep` (the digests releases holds); the set of tags this prune removes is derived from `removes`. It prints `removed`, `tag-moved`, `already-gone` or `shared` and the tag for each | its `skopeo` login (read candidates) and its [removal credential](#logins) (remove candidates) |
 | `turpin-host login APP deployer ENV` | deployer | `turpin login ENV`, on the environment's host | `docker login --password-stdin` for the machine user, user and token on standard input | writes only that deployer's login |
@@ -2200,7 +2200,7 @@ Tile Lite Elite's hooks, one by one, are in [its design](https://github.com/delp
 | --- | --- | --- | --- |
 | `build` | step | builder | `docker buildx bake --builder turpin`, arm64 and amd64, to OCI layouts |
 | `release-check` | gate | controller | none |
-| `pre-deploy` | gate | deployer | window :40 to :10 and no job running on the VM (75 otherwise) |
+| `pre-deploy` | gate | deployer | window :40 to :10 (rehearsal and production) with the VM-wide lock free and no `dp-daily-<env>` container running (75 otherwise); delphside/dark-portal's 5.3.7 *How building, releasing and deploying work* |
 | `save-state` | step | deployer | copy DuckLake catalog aside, keyed to `TURPIN_DEPLOY` |
 | `migrate` | step | deployer | catalog migrations |
 | `smoke` | gate | deployer | release's own checks, by `docker run` of the images in `TURPIN_IMAGE_DP` |
@@ -2263,9 +2263,9 @@ stops where they differ, since it cannot switch image in place. Turpin retries
 nothing: the application either waits for the state to clear, up to a bound of
 its own, then runs on the image `current.env` names then, or exits 75 and the
 run is skipped until the timer's next start. The application chooses, and under
-systemd an exit of 75 leaves the unit failed unless the unit allows it. A job that a hook
-runs (`smoke`, say), given `TURPIN_IMAGE_<NAME>`, makes no check, since
-`save-state`, `migrate` and `smoke` run under `changing`.
+systemd an exit of 75 leaves the unit failed unless the unit allows it. A job
+that a hook runs (`smoke`, say), given `TURPIN_IMAGE_<NAME>`, makes no check,
+since `save-state`, `migrate` and `smoke` run under `changing`.
 
 `pre-deploy` tests the jobs' lock and answers 75 while a job runs. A hook that
 copies or changes the application's state (`save-state`, `migrate`,
@@ -2707,9 +2707,9 @@ build on data that was not restored.
 Neither removes `pending`'s folder, which step 10's prune cuts down like any
 other.
 
-**Rollback** moves the host to `previous`. It takes the lock,
-follows the order [The run folder](#the-run-folder) gives, and acts by the state
-table; from `finished`, `restored` or `preparing` its steps are:
+**Rollback** moves the host to `previous`. It follows
+the order [The run folder](#the-run-folder) gives and acts by the state table;
+from `finished`, `restored` or `preparing` its steps are:
 
 1. record `rollback_from` (the `state`, `pending` and `target` it found), set
    `target` to `previous`'s number, and write `changing: rollback 2`;
@@ -2776,10 +2776,10 @@ request whose `request_id` is the last one's, the host acts on its outcome:
   refused it ([§8](#8-profile-and-hooks)); one that runs a restore and fails
   marks `failed: the restore did not complete`, recorded `failed`.
 - A request refused because the lock is held, and any request under `--check`,
-  write nothing. Nor does a rollback on a host with no `state.json` (it has
-  nothing to hold a record), whose refusal names the fallback the request
-  carries in `fallback` ([§8](#8-profile-and-hooks)), since no payload is on
-  disk to name it.
+  write nothing. Nor does a rollback on a host with no `state.json` write to it
+  (it has nothing to hold a record), though its re-sync may still correct the
+  run folder; its refusal names the fallback the request carries in `fallback`
+  ([§8](#8-profile-and-hooks)), since no payload is on disk to name it.
 - `last_request` holds `request_id`, `outcome`, `exit`, `result` (the
   `@result` object below) and `gates` (the `@gate` lines the request sent), which
   is all a repeat needs to answer from the record.
@@ -2905,31 +2905,29 @@ Between a write of `state.json` and the `state` write that follows it, the run
 folder holds the earlier value, which is at least as restrictive, since no other
 move takes a state that lets jobs run to one that does not.
 
-**`deploy`, `rollback` and `status ENV --resync` re-sync the run folder from
-`state.json` in this order:**
+**`deploy` and `rollback` take the lock and act in this order:**
 
 1. take the lock;
-2. read `last_request`;
-3. refuse a repeat recorded `running`, and under `--check` skip the re-sync and
-   every write after it;
-4. otherwise re-sync, write `running` for a new request, and act.
+2. read `last_request`, and refuse a repeat recorded `running`;
+3. re-sync the run folder, except under `--check`;
+4. write `running` for a request that runs, except under `--check`;
+5. act: answer a repeat from the record, or run the steps (under `--check`,
+   the gates).
 
-The re-sync rewrites each file that is out of step, `current.env` (from
+`turpin status ENV --resync` takes the lock and re-syncs, and writes nothing
+else. The re-sync rewrites each file that is out of step, `current.env` (from
 `current`'s `turpin.env`, removed where there is no `current`) then `state`,
 and writes nothing to `state.json`. A request that fails its re-sync wrote no
-`running` and records no outcome. A repeat answered from the record re-syncs.
-These do not re-sync:
+`running` and records no outcome. Two more requests do not re-sync:
 
-- a repeat recorded `running`;
-- a request under `--check`;
 - a request refused because the lock is held;
-- `turpin-host compose`, which takes the lock but changes no state.
+- `turpin-host compose`, which takes the lock and writes no `state.json`.
 
 The run folder *lags* where it holds a file out of step with `state.json` or
 `current`, usually `state` at `changing` after a kill while `state.json` is not
-`changing`, which holds jobs off. `turpin status ENV` shows both states and,
-where they differ, names `turpin status ENV --resync`, which takes the lock,
-re-syncs and changes nothing else. There the owner runs it, since
+`changing`, which holds jobs off. `turpin status ENV` shows both states,
+compares `current.env` with `current`'s `turpin.env` and, where the run folder
+lags, names `turpin status ENV --resync`. There the owner runs it, since
 `turpin rollback ENV` would switch to `previous`.
 
 **A failed write of `state` is handled by when it is made:**
@@ -2940,8 +2938,9 @@ re-syncs and changes nothing else. There the owner runs it, since
     found, runs no restore, and nothing a job runs on has changed;
   - at a rollback's step 1: the state is left as found, the rollback having
     changed nothing;
-- after `state.json`'s write, from `changing` into a state that lets jobs run
-  (the pivot of a deploy or rollback, a restore's end, a refused rollback's
+- after `state.json`'s write, from a state that holds jobs off (`changing`, or
+  `failed: the restore did not complete`) into one that lets jobs run (the
+  pivot of a deploy or rollback, a restore's end, a refused rollback's
   write-back): jobs stay held off, and the host logs an error naming the run
   folder and `turpin status ENV --resync`:
   - a request that would exit 0 exits 3, and `last_request` is rewritten with
