@@ -50,7 +50,10 @@ mistakes.
 | `Priority` | a judgement |
 | `Type of change` | `bug`, `functional`, `non-functional`, `cosmetic`, `documentation` or `tooling` |
 
-Check also that a new issue carries its source, the `Raised from:` line, and add it where it lacks one; [1.2 §2.17](../../../docs/1.2-change-lifecycle.md#217-triage-what-happens-to-an-issue-when-it-is-raised) says what a source is.
+Check also that a new issue carries its source, the `Raised from:` line, and
+add it where it lacks one;
+[1.2 §2.17](../../../docs/1.2-change-lifecycle.md#217-triage-what-happens-to-an-issue-when-it-is-raised)
+says what a source is.
 
 Three conditions on the fields
 ([1.6 *Which level carries which field*](../../../docs/1.6-github-project-board.md#which-level-carries-which-field)):
