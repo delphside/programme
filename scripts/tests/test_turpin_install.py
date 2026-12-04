@@ -144,7 +144,7 @@ class Script(Isolated):
         bare = self.dir / "bare"
         bare.mkdir()
         for tool in ("bash", "sudo", "jq", "flock", "install", "base64", "env", "id", "sed", "printf", "cat", "mkdir",
-                     "dirname", "awk", "mktemp", "chmod", "mv", "grep", "head", "rm", "ls", "sort", "date", "tr", "realpath"):
+                     "dirname", "basename", "awk", "mktemp", "chmod", "mv", "grep", "head", "rm", "ls", "sort", "date", "tr", "realpath"):
             found = shutil.which(tool, path=self.path)
             if found:
                 (bare / tool).symlink_to(found)
