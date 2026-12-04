@@ -2578,7 +2578,8 @@ a restore or a rollback ends by writing it again from the deploy it ends on. A
 first deploy's failed restore, with no `current`, removes it. It is written for
 a `service` workload as well.
 
-The script a timer starts, in a `jobs` application, reads `state.json` before it starts a job
+The script a timer starts, in a `jobs` application, reads `state.json`
+before it starts a job
 ([a jobs application](#a-jobs-application)).
 
 **A deploy's steps** (gates in [§9](#9-gates-and-checks)), steps 3 to 9 each
@@ -2614,7 +2615,8 @@ writing their step to `state.json`:
     cleared, `installed_host_files` becomes `pending`'s, the state `finished`;
     then prune images under the registry address, and `deploys/<n>` folders,
     other than current and previous (local images are untouched). A pruned
-    folder keeps only its `meta.json`, which holds the whole record and is under a kilobyte, and one without a
+    folder keeps only its `meta.json`, which holds the whole record and is
+    under a kilobyte, and one without a
     `meta.json` is removed, so the host keeps the history of what it tried:
     which commit, version and record, and when `smoke` passed, if it did.
 
