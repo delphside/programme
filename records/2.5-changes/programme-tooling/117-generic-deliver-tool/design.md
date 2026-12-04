@@ -1535,9 +1535,9 @@ whichever machine. How `turpin` sets up each child:
   *called side*), gets its request, or an empty line where it has none, as one
   line on standard input, which `turpin` holds open for the call's life.
 
-On the host, `turpin-host` owns that input. It reads the request line, removes
-any `interrupted.PID` under its own process ID, then starts a watcher that reads
-on to the end of input and there writes that file in the state folder
+On the host, `turpin-host` owns that input. It reads the request line, then
+starts a watcher that reads on to the end of input and there writes
+`interrupted.PID` in the state folder
 ([§11](#11-on-the-host)). The file is keyed by process ID, not by `request_id`,
 since a repeat shares its `request_id` with a request that may still be
 running, and two requests to one environment can run at once, one waiting for
@@ -2542,9 +2542,9 @@ passed is step 1's confirmation; the tool reads no test report.
   .env                  the host's own settings: registry address, login settings, keys, limits
   lock                  flock, held to the end of a deploy or rollback; `lock` may share a path across environments
   state.json            the host's record, below, replaced whole by rename
-  process.PID           the process's own record, the boot ID and its start time; written first by every `deploy` and `rollback`, a waiting one and `--check` included, which then sets the trap that removes it on exit
+  process.PID           the process's own record, the boot ID and its start time; written first, by rename as `state.json` is, so cleanup never reads a partial file, by every `deploy` and `rollback`, a waiting one and `--check` included, which then sets the trap that removes it on exit
   note.PID              the request's notes for its result, made at the request's start; removed on exit by the same trap
-  request.PID           the request line, written when `turpin-host` has read it, `--check` and a waiting request included; `TURPIN_REQUEST` names it; removed on exit by the same trap
+  request.PID           the request line, written when `turpin-host` has read it, `--check` and a waiting request included; `TURPIN_REQUEST` names it, which the payload steps read; removed on exit by the same trap
   interrupted.PID       written by the request's watcher when its input ends; removed by that request
   payload.PID/          the unpacked payload, a folder made at a deploy's payload step, after the lock, `--check` included; removed on exit by the same trap
   holder.PID            written at step 4 of the order in *The run folder*, by the request that holds the lock and runs, `--check` excepted; records nothing; removed on exit by the same trap
@@ -2804,8 +2804,8 @@ a request whose `request_id` is the last one's, the host acts on its outcome:
   keyed by process ID. The next `deploy` or `rollback` removes, at step 1,
   every one whose process ID is not live, a file with no `process.PID` beside
   it counting as dead, so a waiting request's `interrupted.PID` stays.
-  `turpin-host compose` takes the lock and does not clean up. A request that
-  writes `process.PID` first removes any other file under its own process ID,
+  `turpin-host compose` takes the lock and does not clean up. Before it writes
+  `process.PID`, a request removes any other file under its own process ID,
   which a reused process ID may have left.
 - The host's last line on standard error is `@result` and a JSON object, the
   [result](#errors-results-and-the-pivot) with a `reason` from `model.py`'s
@@ -2927,15 +2927,13 @@ move takes a state that lets jobs run to one that does not.
    not live;
 2. read `last_request`, and refuse a repeat recorded `running`;
 3. re-sync the run folder, except under `--check`;
-4. write `holder.PID` and `running` for a request that runs, except under
-   `--check`;
+4. write `holder.PID` and `running` for a request that runs, which excludes:
+   - a request under `--check`;
+   - a repeat refused at step 2 or answered from the record at step 5;
+   - a rollback on a host with no `state.json`, which refuses at step 5;
 5. act: answer a repeat from the record, or run the steps that follow (a
    deploy's from [§11](#11-on-the-host)'s step 2, the state gate; a rollback's
    by the state table; under `--check`, the gates).
-
-A repeat refused as recorded `running`, or answered from the record, and a
-rollback on a host with no `state.json`, which refuses at step 5 and writes
-nothing to it, write neither `running` nor `holder.PID`.
 
 `turpin status ENV --resync` takes the lock and re-syncs, and writes nothing
 else. The re-sync rewrites each file that is out of step, `current.env` (from
