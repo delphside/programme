@@ -29,6 +29,7 @@ from .model import (
     RELEASE,
     WorkPackage,
     route_of,
+    section,
 )
 from .vocabulary import (
     DEC_ACTIONED, DEC_ASKED, DEC_DECIDED, EFFORT, PRIORITY, PROJECT_STATE,
@@ -189,9 +190,11 @@ def raised_from_stated(issue: Issue) -> bool:
         return True
     if any(_real_source(m.group(1)) for m in _RAISED_FROM.finditer(issue.body)):
         return True
-    return is_answer(issue.section("Raised from")) and _real_source(
-        next((ln for ln in issue.section("Raised from").splitlines()
-              if ln.strip()), ""))
+    # The module's `section`, which needs a space after the `#`s as markdown
+    # does, so a `#12 *title*` answer is not read as a heading.
+    form = section(issue.body, "Raised from")
+    return is_answer(form) and _real_source(
+        next((ln for ln in form.splitlines() if ln.strip()), ""))
 
 
 def never(_: Issue) -> bool:

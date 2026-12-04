@@ -101,6 +101,10 @@ class EveryNewIssueSaysWhereItCameFrom(unittest.TestCase):
     def test_a_heading_form_answer_is_met(self):
         self.met("### Raised from\n\nowner\n\n### Other\n\nx")
 
+    def test_a_heading_form_answer_naming_an_issue_is_met(self):
+        self.met("### Raised from\n\n#12 *a title*\n\n### Other\n\nx")
+        self.met("### Raised from\n\n#12")
+
     def test_an_empty_heading_and_no_response_are_missing(self):
         self.missing("### Raised from\n\n### Other\n\nx")
         self.missing("### Raised from\n\n_No response_\n\n### Other\n\nx")
