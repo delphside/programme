@@ -1306,8 +1306,8 @@ on needs `flock`. Common tools are named only; the others are described under
   - Local dependencies: `turpin-host`; bash, awk, `jq`; Docker, with
     `docker compose` for a `service` workload; the payload's deploy steps,
     which run the application's `pre-deploy`, `save-state`, `migrate`,
-    `smoke` and `restore-state` hooks, while `turpin-host env` runs its `env-*` hooks; the `sudo` rule
-    *root-ops* ([privileges](#privileges));
+    `smoke` and `restore-state` hooks, while `turpin-host env` runs its
+    `env-*` hooks; the `sudo` rule *root-ops* ([privileges](#privileges));
     for `turpin env`, `turpin` in a checkout of the application, with
     `TURPIN_PROFILE` naming its profile, and Python 3.11 or later.
   - Reached by the controller, by `ssh` where it is on another machine, and by
@@ -1647,11 +1647,11 @@ JSON request on standard input.
 | `turpin release [--expect VERSION] [--commit REF] [--emergency REASON] [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N]... [--check]` | controller; `turpin promote` on the copier | owner | releases the commit rehearsal runs; `--commit REF` names another commit instead, as `--skip-rehearsal` needs. Shows version (from the version file at that commit), commit, digests, last passing rehearsal deploy; the owner types the version to confirm (`--expect` if non-interactive), and, without `--expect`, answers for each open issue in the milestone that no commit names (`--confirm N`, repeatable, answers it without a terminal). Gates [§9](#9-gates-and-checks), steps [§10](#10-the-release-and-its-record) | controller: its `skopeo` login (read), the owner's `gh` login (through the board model), the owner's git login (push `main`, by admin bypass, and the tag), the owner's `ssh` key to the copier's machine. Copier: its `skopeo` login (write releases) |
 | `turpin settle VERSION` | controller | owner | the board to what the record says shipped ([§12](#12-settling)); safe to rerun | controller: the owner's `gh` login, through the board model |
 | `turpin rollback ENV` | controller | owner | `turpin-host rollback`: ENV's previous deploy ([§11](#11-on-the-host)) | controller: the owner's `ssh` key. Deployer: as for `deploy` |
-| `turpin status ENV`, `list ENV` | controller | owner | digests ENV runs (`RepoDigests`; for a `jobs` workload, the digests of `current`'s images that are on the host), their record, deploy state, host files against the payload's (a check); `list`: the records beside what ENV runs | controller: its `skopeo` login (read), the owner's `ssh` key |
+| `turpin status ENV`, `list ENV` | controller | owner | digests ENV runs (`RepoDigests`; for a `jobs` workload, the digests of `current`'s images that are on the host), their record, the `workload`, deploy state, host files against the payload's (a check); `list`: the records beside what ENV runs | controller: its `skopeo` login (read), the owner's `ssh` key |
 | `turpin prune [--dry-run]` | controller; `turpin remove` on the builder | owner | the controller picks the unneeded candidates, reading every environment's state and the registry with its own login, and sends the list to the builder (`[turpin.build].on`), with the digests releases holds as its keep list; the builder's removal credential removes them; never releases. `--dry-run` lists and sends nothing. A candidate the builder fails to remove is an error, and the rest are removed, exit 3 ([the pivot](#errors-results-and-the-pivot)) | controller: its `skopeo` login (read), `ssh` to every host and the builder. Builder: its `skopeo` login (read candidates) and its [removal credential](#logins) (remove candidates, through the Artifacts API) |
 | `turpin login COMPONENT` | controller; on the component's machine, `turpin login` (builder, copier) or `turpin-host login` (an environment) | owner | the owner's one `docker-config` login for `controller`, `builder`, `copier` or an environment (its deployer): asks for the registry user, reads the token at a hidden prompt, and sends both on standard input to the component's machine ([§3](#3-oci-registry-integration) says which login each makes). Prints nothing of the token | the owner's `ssh` key to the component's machine; writes only that component's login |
 | `turpin env create\|destroy NAME` | deployer, on the environment's host | owner, on the environment's host | an ephemeral environment from the profile template: user, state folder, `.env` (secrets at a hidden prompt), Compose project (a `service` workload's); the `env-*` hooks | deployer: the deploy user and *root-ops* |
-| `turpin host-install ENV` | controller | owner | installs or updates `turpin-host` and libraries on ENV's host; installs `jq` if missing; refuses if `flock` or the tools its credential kind needs (`oci`) are absent. For an environment it also makes the state folder and its `.env` ([§11](#11-on-the-host)). Refuses environments that would remove each other's host files ([§9](#9-gates-and-checks)); writes the allowlist's lines for each `{env}` destination ([§11](#11-on-the-host), *Host files per environment*) | the owner's `ssh` key, as a user with `sudo` on the target machine, to install into `/usr/local` |
+| `turpin host-install ENV` | controller | owner | installs or updates `turpin-host` and libraries on ENV's host; installs `jq` if missing; refuses if `flock` or the tools its credential kind needs (`oci`) are absent. For an environment it also makes the state folder and its `.env` ([§11](#11-on-the-host)). Refuses environments that would remove each other's host files ([§9](#9-gates-and-checks)); writes the allowlist's lines for each `{env}` destination ([*Host files per environment*](#host-files-per-environment)) | the owner's `ssh` key, as a user with `sudo` on the target machine, to install into `/usr/local` |
 | `turpin-host deploy APP ENV < request` | deployer | `turpin deploy` | [§11](#11-on-the-host)'s steps. The request: `request_id`, `repeat`, `app`, `env`, `role`, `sha`, `version`, `images` by digest, `repo`, `login`, `login_component`, `payload_image`, `pull_timeout`, `lock`, `project`, `url`, `wait`, `lock_wait`, `check`, `local`, `record`, `set_aside`, `host_files`, `env_join` | the machine user's `docker` login (pull); the deploy user and *root-ops* |
 | `turpin-host rollback APP ENV < request` | deployer | `turpin rollback` | [§11](#11-on-the-host)'s rollback. The request: `request_id`, `repeat`, `app`, `env`, `role`, `login`, `repo`, `lock`, `project`, `pull_timeout`, `wait`, `lock_wait`, `fallback` | as for `deploy` |
 | `turpin-host compose APP ENV ARGS...` | deployer | the owner or an application's script, on the host | Compose against `current`'s folder, with the deploy's own project name, `--project-directory`, env files and compose files ([§11](#11-on-the-host)), holding the environment's lock while it runs; refuses where there is no `current`, where the lock is held, or for a `jobs` workload, which has nothing for Compose to run | the deploy user (Docker); no `sudo` and no `root-ops` |
@@ -1829,9 +1829,11 @@ its builder, release copier and test deployers on the non-production VM. The
 [deployment views](#deployment-views) show each placement. Dark Portal's
 workload is `jobs`, so its deployers run no Compose, and on its non-production
 VM E3 to E6 share the host, each with its own state folder and deploy lock.
-Its adoption, delphside/dark-portal#15, gives each environment host files named
-for it and scripts that read the image to run from the environment's
-`current.env` ([§8](#8-profile-and-hooks), [§11](#11-on-the-host)).
+Its adoption, delphside/dark-portal#15
+*#11 WP B Del 2 of 3: Build, release and deploy tooling*, gives each
+environment host files named for it and scripts that read the image to run
+from the environment's `current.env` ([§8](#8-profile-and-hooks),
+[§11](#11-on-the-host)).
 
 ### Deployment views
 
@@ -2193,10 +2195,11 @@ Tile Lite Elite's hooks, one by one, are in [its design](https://github.com/delp
 | `post-deploy` | check | controller | next collection, about :36, lands |
 | `env-create`, `env-destroy` | step | deployer | user, `/srv/dp/NAME` |
 
-In Dark Portal's adoption (delphside/dark-portal#15) each environment's
-scripts read the image to run from its `current.env`, and its `pre-deploy`
+In Dark Portal's adoption (delphside/dark-portal#15
+*#11 WP B Del 2 of 3: Build, release and deploy tooling*) its `pre-deploy`
 judges the VM's jobs, which share one lock of their own that the profile's
-`lock` does not name ([a jobs application](#a-jobs-application)).
+`lock` does not name ([a jobs application](#a-jobs-application)); its scripts'
+use of `current.env` is in [§7](#7-deployment-model).
 
 The optional `bump` step runs in the worktree that
 bumps `main`, with `TURPIN_VERSION`, for a lockfile refresh the version pattern
@@ -2218,18 +2221,33 @@ and [§11](#11-on-the-host) the mechanics.
 | `turpin status` | the digests of the running containers | the digests of `current`'s images on the host |
 
 **The application's scripts read the environment's image from
-`current.env`**, the one supported place ([§11](#11-on-the-host) says when it
-is written). The file is replaced whole, so a script that reads it once, as it
-starts, sees the images of one deploy.
+`current.env`**, the one supported place ([§11](#11-on-the-host) says when and
+how it is written).
 
-**A job starts only between deploys.** The application's job scripts read the
-environment's `state.json` before they start and, where `state` begins
-`preparing` or `changing`, or is `failed: the restore did not complete`, exit
-75 without starting. The next timer start then runs after the pivot or the
-restore, on the image `current.env` names then. `state.json` is readable by
-root, as `current.env` is. A job already running when a deploy starts is the
-application's `pre-deploy` hook's to judge: it answers 75 while one runs. Jobs
-of other environments on the host are unaffected.
+**A job starts only between deploys.** The script a timer starts reads the
+environment's `state.json`, as root, which reads it as it does `current.env`,
+and starts no job while `state` is:
+
+- `preparing` or `changing`, at any step: a deploy or rollback is under way,
+  and one killed part-way leaves the state until a deploy or a rollback runs;
+- `failed: the restore did not complete`, until a rollback or a deploy ends it;
+- `none` or `failed, no previous deploy`: there is no `current.env`, so no
+  image, and the script reports its own fundamental error.
+
+A `finished` or `restored` state, which a rollback also ends in, lets it run.
+Turpin retries nothing: the timer's script either waits for the state to clear,
+up to a bound of its own, then runs on the image `current.env` names then, or
+exits 75 and the run is skipped until the timer's next start. The application
+chooses, and under systemd an exit of 75 leaves the unit failed unless the unit
+allows it. The check belongs to the timers' entry: a hook that runs a job
+(`smoke`, say) runs it without the check, passing the image it is given in
+`TURPIN_IMAGE_<NAME>`, since every hook runs under `preparing` or `changing`.
+
+The script reads `state.json` and starts its job while holding the jobs' own
+lock, and `pre-deploy` tests that lock. A job that read `finished` before step 3
+therefore already holds the lock, and `pre-deploy` answers 75 while it runs; any
+other job reads the state after step 3. Jobs of other environments on the host
+are unaffected.
 
 **`lock` names a different file from the jobs' own lock, or none.** The
 deploy's lock is per environment unless `lock` names a path, which the
@@ -2239,10 +2257,14 @@ take, and neither would finish. The application's `pre-deploy` hook judges
 whether its jobs are clear.
 
 **Everything here is opt-in by profile key.** A profile with no `workload`
-deploys as a `service` workload, as Tile Lite Elite's does, and gains only
-`current.env`, which nothing of its own reads, and `workload` in `meta.json`
-and in `turpin status`. Host files named for the environment are opt-in by
-`{env}` in a `dest` ([§11](#11-on-the-host)).
+deploys as a `service` workload, as Tile Lite Elite's does, and gains only:
+
+- `current.env`, which nothing of its own reads;
+- `workload` in each deploy's `meta.json`;
+- `workload` in `turpin status`.
+
+ Host files named for the environment are opt-in by
+`{env}` in a `dest` ([§11](#host-files-per-environment)).
 
 **Before an environment's first `jobs` deploy after `service` ones, the owner
 runs `turpin-host compose APP ENV down`**, since a deploy neither stops
@@ -2266,7 +2288,7 @@ production deploy, an error after the deploy's
 | every deploy | *state gate* | the state admits a new deploy, by [§11](#11-on-the-host)'s state table: none, `preparing`, `finished`, `restored` or `failed, no previous deploy`; `changing` and a failed restore refuse, naming the step reached and `turpin rollback ENV` | gate | nothing: `turpin rollback` |
 | deploy, release | application's hooks | every `required_hooks` hook present and executable; `pre-deploy` (deploy) and `release-check` (release) pass | gate | the two hooks by `--set-aside`, where overridable |
 | every deploy | allowed host files | destination, with `{env}` expanded, off the allowlist refuses ([§11](#11-on-the-host)) | gate | nothing: rerun `turpin host-install` |
-| deploy, host-install | no mutual removal | two environments of one application on one host both installing host files refuse, unless every installed `dest` contains `{env}` ([a jobs application](#a-jobs-application)) | gate | nothing: `host_files = false` on all but one, or name each `dest` for its environment |
+| deploy, host-install | no mutual removal | two environments of one application on one host both installing host files refuse, unless every installed `dest` contains `{env}` ([*Host files per environment*](#host-files-per-environment)) | gate | nothing: `host_files = false` on all but one, or name each `dest` for its environment |
 | every deploy | failure keeps previous | `migrate` fails, the step-9 image check fails or `smoke` refuses: restore ([§11](#11-on-the-host)) | gate | — |
 | rehearsal deploy | production's level | a [cycle](#stages)'s first deploy (first to a rehearsal-role environment since the last release was made: `deployed` in `current`'s or `previous`'s `meta.json` at or after, to the second, the newest release tag's creation date) is production's current record ([Which release production runs](#which-release-production-runs)), the same digests, pulled from candidates. Production running a build with no record refuses, as at the first cycle ([§14](#14-moving-tile-lite-elite-to-it)) | gate | `--off-level` |
 | release | what rehearsal passed | rehearsal runs this commit's digests, last deploy finished, `smoke` passed, owner confirms the version | gate | `--skip-rehearsal` |
@@ -2490,7 +2512,7 @@ passed is step 1's confirmation; the tool reads no test report.
   interrupted.PID       written when a request's input ends; removed by that request
   deploys/<n>/          per deploy:
     turpin.env           images by digest
-    meta.json             the deploy's facts: SHA, version, images, role, the project, the lock, the record, joined files, host files or not; the `workload`, the time `smoke` passed (`deployed`) and its result, added then
+    meta.json             the deploy's facts: SHA, version, images, role, the project, the lock, the record, joined files, host files or not, the `workload`; the time `smoke` passed (`deployed`) and its result, added then
     running               a `service` workload's running containers, one id a line, taken before `save-state` (a first deploy's restore starts them again); not written for `jobs`
     host_files_before.json the deploy's host files that were on the host before it installed any, and `host_files_old/` a copy of each (a first deploy's restore puts them back, at the allowlisted mode, through root-ops)
     compose-up            present once `compose up` was started (a first deploy's restore runs `compose down` only then); not written for `jobs`
@@ -2522,9 +2544,10 @@ the owner clears it by hand. It holds:
 
 For a `service` workload, Compose runs with a fixed project name (volumes
 persist), `--project-directory` the deploy's folder, `--env-file` the host's
-`.env` then `turpin.env`, the deploy's joined compose files, `--no-build`. These arguments are made in one
-function, which the deploy's own `compose` calls, each hook's `TURPIN_COMPOSE`
-([§8](#8-profile-and-hooks)) and `turpin-host compose` all use. A compose file
+`.env` then `turpin.env`, the deploy's joined compose files, `--no-build`.
+These arguments are made in one function, which the deploy's own `compose`
+calls, each hook's `TURPIN_COMPOSE` ([§8](#8-profile-and-hooks)) and
+`turpin-host compose` all use. A compose file
 names images `${TURPIN_IMAGE_SERVER:-acme-server}` with `pull_policy: never`; the
 builder uses it with its `build:` blocks. A deploy's project name, lock and
 workload are kept in its `meta.json`, so a command outside a deploy runs as the
@@ -2538,8 +2561,7 @@ a changed `.env` with `up -d web`, or reset an environment with `down -v` then
 records, and holds it while Compose runs, so it never overlaps a deploy; the
 lock held refuses at once. It refuses where there is no `current`, and for a
 `jobs` workload, which has no compose file and nothing to run. It is the deploy
-user's, as Docker is, and so
-adds nothing to `root-ops` or the `sudo` rule.
+user's, as Docker is, and so adds nothing to `root-ops` or the `sudo` rule.
 
 **`current.env` is where an application's own scripts read the image an
 environment runs.** At every deploy's pivot, and at the last write of a restore
@@ -2554,9 +2576,7 @@ a restore or a rollback ends by writing it again from the deploy it ends on. A
 first deploy's failed restore, with no `current`, removes it. It is written for
 a `service` workload as well.
 
-A `jobs` application's job scripts also read `state.json`, which root can read
-as it does `current.env`: a `state` of `preparing`, `changing` or
-`failed: the restore did not complete` tells them not to start a job
+A `jobs` application's job scripts read `state.json` before they start a job
 ([a jobs application](#a-jobs-application)).
 
 **A deploy's steps** (gates in [§9](#9-gates-and-checks)), steps 3 to 9 each
@@ -2575,8 +2595,8 @@ writing their step to `state.json`:
 7. record `changing: deploy` with `target` `pending`'s number; for a `service`
    workload, write `running`, the ids of the project's running containers; run
    `save-state`; run `migrate`;
-8. install `pending`'s host files where `host_files` is true (*Host files per
-   environment*, below, says which environments): copy with modes,
+8. install `pending`'s host files where `host_files` is true ([which
+   environments](#host-files-per-environment)): copy with modes,
    `systemctl daemon-reload`, enable and restart units marked `enable`, as root
    through `root-ops`. A host file in `installed_host_files` that `pending`
    lacks is removed. Before the first is installed, the host files that already
@@ -2589,9 +2609,9 @@ writing their step to `state.json`:
    time `smoke` passed (`deployed`) and its result to `pending`'s `meta.json`;
 10. the pivot: write `current.env`, then one write: `previous` becomes
     `current`, `current` becomes `pending`, `pending` and `target` are
-    cleared, `installed_host_files` becomes `pending`'s, the state `finished`; then prune images under the
-    registry address, and `deploys/<n>` folders, other than current and previous
-    (local images are untouched). A pruned folder keeps only its `meta.json`,
+    cleared, `installed_host_files` becomes `pending`'s, the state `finished`;
+    then prune images under the registry address, and `deploys/<n>` folders,
+    other than current and previous (local images are untouched). A pruned folder keeps only its `meta.json`,
     which holds the whole record and is under a kilobyte, and one without a
     `meta.json` is removed, so the host keeps the history of what it tried:
     which commit, version and record, and when `smoke` passed, if it did.
@@ -2650,9 +2670,8 @@ what was on the host before the deploy stays. A restore runs `restore-state`, th
 
 in one write, clears `pending` and `target` and marks the state
 `failed, no previous deploy`, naming the fallback (`[turpin].fallback`). A
-restore that fails, either kind, marks
-`failed: the restore did not complete`. A restore stops at its first failed
-step, so it never starts `current`'s build on data that was not restored.
+restore that fails, either kind, marks `failed: the restore did not complete`.
+A restore stops at its first failed step, so it never starts `current`'s build on data that was not restored.
 Neither removes `pending`'s folder, which step 10's prune cuts down like any
 other.
 
@@ -2772,22 +2791,6 @@ root-ops reads only those, never the deploy user's state folder.
 | `systemctl` | `daemon-reload`, or `enable`, `disable`, `restart` or `stop` of one unit named by an enabled destination's basename, no other argument |
 | `useradd`, `userdel` | a name with the prefix recorded for the calling application |
 
-**Host files per environment.** `host_files` defaults to true for rehearsal and
-production only, so environments sharing a host never overwrite each other's
-files (the *no mutual removal* gate, [§9](#9-gates-and-checks)). A `dest` may
-contain `{env}`, which the host replaces with the environment's name before the
-allowlist check and the install, so the allowlist and `root-ops` hold only
-literal paths and test each exactly as before: Dark Portal's
-`dp-hourly@{env}.service` becomes `dp-hourly@e5.service`, an instance-named
-unit file, which systemd prefers to the template. The `src` has no `{env}`.
-Where every installed `dest` contains `{env}`, each environment installs its
-own files and the gate lets them all set `host_files = true`, as a `jobs`
-application's test environments do. `host-install ENV` writes a line for the
-expansion of every `{env}` destination for each environment of the profile on
-ENV's host that installs host files, so it keeps every other environment's
-line. A `service` application whose test environments need a schedule keeps it
-inside its Compose project, not as a host unit.
-
 **The allowlist is merged, never replaced.** Rerunning `host-install` writes the
 profile's lines and:
 
@@ -2807,6 +2810,27 @@ profile's lines and:
   lines to keep. It expands each deploy's `dest` with the environment name of
   the state folder it reads before matching it to a line. They never add a
   line; a forged file only keeps one longer.
+
+### Host files per environment
+
+- **Default:** `host_files` is true for rehearsal and production only, so each
+  environment on a shared host keeps its own files (the *no mutual removal*
+  gate, [§9](#9-gates-and-checks)).
+- **Expansion:** a `dest` may contain `{env}`, which the host replaces with the
+  environment's name before the allowlist check and the install, so the
+  allowlist and `root-ops` hold the result as a literal path.
+- **Example:** Dark Portal's `dp-hourly@{env}.service` becomes
+  `dp-hourly@e5.service`, an instance-named unit file, which systemd prefers
+  to the template.
+- **Source:** the `src` has no `{env}`.
+- **The gate:** where every installed `dest` contains `{env}`, each environment
+  installs its own files and the gate lets them all set `host_files = true`, as
+  a `jobs` application's test environments do.
+- **Lines and schedules:** `host-install ENV` writes a line for the expansion
+  of every `{env}` destination for each environment of the profile on ENV's
+  host that installs host files, so it keeps every other environment's line. A
+  `service` application whose test environments need a schedule keeps it inside
+  its Compose project.
 
 ## 12. Settling
 
