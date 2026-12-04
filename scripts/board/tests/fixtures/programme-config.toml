@@ -16,6 +16,9 @@ owner_name = "Pat"
 to_do_floor = "2026-08-25"
 retry_minutes = 10
 
+[issues]
+raised_from_start = "2026-12-05"
+
 [flow]
 rest_timeout_seconds = 120
 read_workers = 8

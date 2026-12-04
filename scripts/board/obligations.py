@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Callable
 
-from . import refs
+from . import profile, refs
 from .model import (
     Decision,
     Issue,
@@ -53,9 +53,19 @@ class Obligation:
     id: str
     applies_to: tuple[type, ...]
     steps: tuple[str, ...]
-    what: str
-    why: str
+    # Either may be a function of no arguments, for text that names a setting:
+    # it is read when the report is written, never when the module loads.
+    what: str | Callable[[], str]
+    why: str | Callable[[], str]
     check: Callable[[Issue], bool] | None = None
+
+    @property
+    def what_text(self) -> str:
+        return self.what() if callable(self.what) else self.what
+
+    @property
+    def why_text(self) -> str:
+        return self.why() if callable(self.why) else self.why
 
     def relevant_to(self, issue: Issue) -> bool:
         if not isinstance(issue, self.applies_to):
@@ -150,6 +160,26 @@ def section_has_text(heading: str) -> Callable[[Issue], bool]:
     return lambda issue: is_answer(issue.section(heading))
 
 
+_RAISED_FROM = re.compile(r"^[ \t]*Raised from:[ \t]*\S", re.M)
+
+
+def raised_from_start() -> str:
+    """The date from which an issue owes its `Raised from:` line: the programme
+    file's `issues.raised_from_start` (owner, 2026-12-04; docs/1.2 §2.17)."""
+    return profile.programme_file().string("issues.raised_from_start")
+
+
+def raised_from_stated(issue: Issue) -> bool:
+    """A `Raised from:` line with something after it, anywhere in the body, so
+    that a line moved below an attribution comment still counts. An issue
+    created before the start date owes nothing, and one whose creation time is
+    unknown cannot be shown to be new, so it is not reported."""
+    created = issue.raw.created_at
+    if created is None or created[:10] < raised_from_start():
+        return True
+    return bool(_RAISED_FROM.search(issue.body))
+
+
 def never(_: Issue) -> bool:
     return False
 
@@ -217,6 +247,17 @@ OBLIGATIONS: tuple[Obligation, ...] = (
         "a workstream",
         "unset is the triage queue, so an unset workstream is untriaged",
         lambda i: bool(i.field(WORKSTREAM)),
+    ),
+    Obligation(
+        # Not a pull request, which refs the issue it serves and so carries its
+        # source already. An issue raised before the start date owes nothing.
+        "raised-from", (Requirement, ParentProject, WorkPackage,
+                        StandaloneProject, Decision), ANY_STEP,
+        "a `Raised from:` line in the body, naming where the issue came from",
+        lambda: ("so anyone finding it later can trace where it came from; owed "
+                 f"by an issue raised on or after {raised_from_start()} — "
+                 "docs/1.2 §2.17"),
+        raised_from_stated,
     ),
 
     Obligation(

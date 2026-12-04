@@ -45,6 +45,7 @@ mistakes.
 
 | Field | What it holds |
 | --- | --- |
+| a source | the body's first line, `Raised from: <source>`; [1.2 §2.17](../../../docs/1.2-change-lifecycle.md#217-triage-what-happens-to-an-issue-when-it-is-raised) says what a source is. Add it where a new issue lacks it |
 | a short title | the name of the thing, by this pass's title rules |
 | `Workstream` | who owns it; unset is the triage queue |
 | `Priority` | a judgement |

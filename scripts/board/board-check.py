@@ -11,7 +11,7 @@ than replacing them. Nothing retires until the model is trusted.
     programme/scripts/board/board-check.py --vocabulary    # does each field and option the tooling matches still exist?
     programme/scripts/board/board-check.py --vocabulary -v # the same, saying so when all do, and what it skipped
 
-Reports and does not refuse. Twenty-eight obligations exist and twelve are
+Reports and does not refuse. Thirty-four obligations exist and twenty-eight are
 enforceable today; the rest answer **not checked**, which is not a pass. A
 gate refuses and work stops; a check reports and a person decides, and this is
 the second until the diff against the old scripts has been quiet.
