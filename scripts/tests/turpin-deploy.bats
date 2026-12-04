@@ -223,13 +223,13 @@ systemctl restart acme-backup.timer"
   run d deploy rehearsal "$sha2"
   assert_failure
   hook_clear migrate
-  assert_equal "$(host_state rehearsal rehearsal)" "changing: deploy migrate"
+  assert_equal "$(host_state rehearsal rehearsal)" "changing: deploy 7"
   assert_equal "$(host_pending rehearsal rehearsal)" 2
   assert_equal "$(host_target rehearsal rehearsal)" 2
   local before; before="$(snapshot)"
   run d deploy rehearsal "$sha2"
   assert_failure 1
-  assert_output --partial "the host is mid-change (state: changing: deploy migrate)"
+  assert_output --partial "the host is mid-change (state: changing: deploy 7)"
   assert_output --partial "turpin rollback"
   assert_equal "$(snapshot)" "$before"
   : > "$HOOKLOG"
@@ -595,7 +595,7 @@ killed_in_step_6() {   # SHA
   local dd; dd="$(host_state_dir rehearsal rehearsal)/deploys"
   commit_change e; build_ok "$SHA"
   killed_in_step_6 "$SHA"
-  assert_equal "$(host_state rehearsal rehearsal)" "preparing: deploy-folder"
+  assert_equal "$(host_state rehearsal rehearsal)" "preparing: 6"
   assert_equal "$(host_pending rehearsal rehearsal)" 5
   [ -d "$dd/5" ] && [ ! -e "$dd/5/meta.json" ]
   assert_equal "$(host_current rehearsal rehearsal)" 4
@@ -611,7 +611,7 @@ killed_in_step_6() {   # SHA
   # a folder whose meta.json was written is cut to it
   mkdir -p "$dd/7/payload"; : > "$dd/7/payload/x"
   jq -c '.n = 7 | .deployed = null | .smoke = null' "$dd/6/meta.json" > "$dd/7/meta.json"
-  host_record_set rehearsal rehearsal '.state = "preparing: deploy-folder" | .pending = 7'
+  host_record_set rehearsal rehearsal '.state = "preparing: 6" | .pending = 7'
   commit_change f; build_ok "$SHA"
   run d deploy rehearsal "$SHA"
   assert_success
@@ -643,7 +643,7 @@ killed_in_step_6() {   # SHA
     run d deploy rehearsal "$sha"
     assert_failure
     hook_clear "$point"
-    assert_equal "$(host_state rehearsal rehearsal)" "changing: deploy $point"
+    assert_equal "$(host_state rehearsal rehearsal)" "changing: deploy $([ "$point" = migrate ] && echo 7 || echo 9)"
     assert_equal "$(host_pending rehearsal rehearsal)" "$n"
     if [ "$point" = smoke ]; then      # compose up from pending had run
       assert_equal "$(running_digests_of rehearsal acme-rehearsal)" "$(digests_of "$sha")"
@@ -724,7 +724,7 @@ echo backup"
   assert_output --partial "TURPIN_DEPLOY=2"
   assert_output --partial "TURPIN_CURRENT=1"
   hook_clear save-state
-  assert_equal "$(host_state rehearsal rehearsal)" "changing: deploy save-state"
+  assert_equal "$(host_state rehearsal rehearsal)" "changing: deploy 7"
   [ -d "$W/data/snaps/2" ] && [ ! -e "$W/data/snaps/2/complete" ]
   : > "$HOOKLOG"
   run d rollback rehearsal
@@ -791,22 +791,23 @@ echo backup"
   first_deploy
   commit_change b; build_ok "$SHA"; local sha2="$SHA"
   killed_in_step_6 "$sha2"
-  assert_equal "$(host_state rehearsal rehearsal)" "preparing: deploy-folder"
+  assert_equal "$(host_state rehearsal rehearsal)" "preparing: 6"
   # what the kill left (a killed deploy's temp files and its interrupted marker) is not the rollback's change: the next request sweeps it (turpin-protocol.bats)
-  rm -rf "${W:?}/hosts/rehearsal/var/lib/turpin/acme/rehearsal"/payload.* "${W:?}/hosts/rehearsal/var/lib/turpin/acme/rehearsal"/request.* "${W:?}/hosts/rehearsal/var/lib/turpin/acme/rehearsal"/note.* "${W:?}/hosts/rehearsal/var/lib/turpin/acme/rehearsal"/interrupted.*
+  rm -rf "${W:?}/hosts/rehearsal/var/lib/turpin/acme/rehearsal"/payload.* "${W:?}/hosts/rehearsal/var/lib/turpin/acme/rehearsal"/holder.* "${W:?}/hosts/rehearsal/var/lib/turpin/acme/rehearsal"/process.* "${W:?}/hosts/rehearsal/var/lib/turpin/acme/rehearsal"/request.* "${W:?}/hosts/rehearsal/var/lib/turpin/acme/rehearsal"/note.* "${W:?}/hosts/rehearsal/var/lib/turpin/acme/rehearsal"/interrupted.*
+  run d status rehearsal --resync; assert_success       # a request that takes the lock brings the run folder into step (R96)
   local before; before="$(snapshot)"
   run d rollback rehearsal
   assert_failure 1
   assert_output --partial "no previous deploy"
   assert_output --partial "Fallback: stop the turpin project"
-  assert_equal "$(host_state rehearsal rehearsal)" "preparing: deploy-folder"
+  assert_equal "$(host_state rehearsal rehearsal)" "preparing: 6"
   assert_equal "$(snapshot)" "$before"
   # case 1: two finished deploys; the new deploy runs from preparing, then another is killed in step 6
   run d deploy rehearsal "$sha2"
   assert_success
   commit_change c; build_ok "$SHA"; local sha3="$SHA"
   killed_in_step_6 "$sha3"
-  assert_equal "$(host_state rehearsal rehearsal)" "preparing: deploy-folder"
+  assert_equal "$(host_state rehearsal rehearsal)" "preparing: 6"
   local cur prev; cur="$(host_current rehearsal rehearsal)"; prev="$(host_previous rehearsal rehearsal)"
   : > "$HOOKLOG"
   run d rollback rehearsal
@@ -844,7 +845,7 @@ echo backup"
 @test "a_rollback_that_fails_is_run_again_and_blocks_a_deploy_meanwhile (S101, R57)" {
   first_deploy; second_deploy
   commit_change third; build_ok "$SHA"; local sha3="$SHA"
-  hook_exit restore-state 1
+  hook_exit restore-state 2
   run d rollback rehearsal
   assert_failure 1
   assert_equal "$(host_state rehearsal rehearsal)" "changing: rollback 2"

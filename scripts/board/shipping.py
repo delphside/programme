@@ -47,12 +47,12 @@ LIB_FILES = ("common.sh", "toml.sh", "toml.awk")
 
 
 # The profile keys a host reads, and the one place they are named: `payload/steps.sh` (required_hooks,
-# overridable, fallback, host_files, join), `turpin-host` (host_files for the allowlist, and `env`'s
-# application and ephemeral) and nothing else. A host that needs another key adds it here. Where the
+# overridable, fallback, host_files, join, workload), `turpin-host` (host_files for the allowlist, and `env`'s
+# application, ephemeral and workload) and nothing else. A host that needs another key adds it here. Where the
 # application carries the payload, an edit to its profile reaches the image only where the profile cut
 # to these keys (`host_profile`) differs, so a board key edited alone ships nothing.
 HOST_READS = {"release": ("required_hooks", "overridable"),
-              "turpin": ("fallback", "host_files", "join", "ephemeral")}
+              "turpin": ("fallback", "host_files", "join", "ephemeral", "workload")}
 
 
 def host_profile(profile: dict) -> dict:

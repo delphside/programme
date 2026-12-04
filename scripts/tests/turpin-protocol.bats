@@ -211,7 +211,7 @@ leftovers() { ls -A "$(ed)" | grep -E '^(interrupted|request|payload|note)\.' ||
   assert_equal "$(reason_of)" HOST_STEP_FAILED
   assert_equal "$(hook_calls)" ""
   # case 2: a rollback whose restore-state fails at its second step, S101's
-  mkrb "$ID2"; hook_exit restore-state 1
+  mkrb "$ID2"; hook_exit restore-state 2
   host_call rollback
   assert_failure 1
   assert_equal "$(lr outcome)" failed
@@ -403,7 +403,7 @@ leftovers() { ls -A "$(ed)" | grep -E '^(interrupted|request|payload|note)\.' ||
   hook_exit migrate kill
   run d deploy rehearsal "$sha3"; assert_failure
   hook_clear migrate
-  hook_exit restore-state 1
+  hook_exit restore-state 2
   mkrb "$ID1"; host_call rollback
   assert_failure 1
   assert_equal "$(host_state rehearsal rehearsal)" "failed: the restore did not complete"
@@ -437,7 +437,7 @@ leftovers() { ls -A "$(ed)" | grep -E '^(interrupted|request|payload|note)\.' ||
   host_call deploy "$W/request.x.json"; assert_failure 1
   assert_equal "$(reason_of)" HOST_DIGEST_REFUSED
   # a state that refuses a deploy
-  host_record_set rehearsal rehearsal '.state = "changing: deploy migrate" | .pending = 2 | .target = 2'
+  host_record_set rehearsal rehearsal '.state = "changing: deploy 7" | .pending = 2 | .target = 2'
   mkreq "$SHA1" "$ID3"; host_call deploy; assert_failure 1
   assert_equal "$(reason_of)" HOST_STATE_REFUSED
 }
@@ -785,7 +785,7 @@ leftovers() { ls -A "$(ed)" | grep -E '^(interrupted|request|payload|note)\.' ||
   wait_file "$HOOKCTL/migrate.reached"
   run d status rehearsal
   assert_success
-  assert_output --partial "state: changing: deploy migrate"
+  assert_output --partial "state: changing: deploy 7"
   assert_output --partial "pending: deploy 2 commit $SHA"
   assert_output --partial "smoke not passed"
   assert_output --partial "last request: $ID1 running"

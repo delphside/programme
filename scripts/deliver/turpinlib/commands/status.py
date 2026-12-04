@@ -1,20 +1,28 @@
-"""`turpin status ENV`: what an environment runs, read from its host (design §6).
+"""`turpin status ENV [--resync]`: what an environment runs, read from its host (design §6).
 
-The state, the build `current` is, the digests the containers run against it, the
-release record those digests match, and the host files against the payload's (a
-check). The read is safe to repeat, so a blip is retried.
+The state, the run folder's `state` and whether it lags, whether a request is running or died
+part-way, the workload, the build `current` is, the digests the containers run against it (a `jobs`
+workload's images on the host), the release record those digests match, and the host files against the
+payload's (a check). The read is safe to repeat, so a blip is retried. `--resync` has the host take the
+lock and bring the run folder into step with `state.json` first, writing nothing else.
 """
 
 from __future__ import annotations
 
 from .. import gitrepo, hosts, profile
 from ..cli import Args, Context
-from ..model import BusinessError, Reason, Result, TechnicalError
+from ..model import BusinessError, Reason, Result, TechnicalError, Workload
 from ..runlog import expected_gates
 
-USAGE = "usage: turpin status ENV\n"
+USAGE = "usage: turpin status ENV [--resync]\n"
 MIN_ARGS = MAX_ARGS = 1
-FLAGS: dict[str, str] = {}
+ENV_ARG = 0      # the environment's name is checked as the front end reads the arguments
+FLAGS: dict[str, str] = {"--resync": "switch"}
+# What `state.json` says while a deploy or rollback changes the host, or after a restore that failed: it holds jobs
+# off, and only `turpin rollback` ends it.
+MID_CHANGE = ("changing", "failed: the restore did not complete")
+PREPARING = "preparing"
+RUNNING = "running"
 
 
 def environment_of(prof, name: str):
@@ -52,22 +60,47 @@ def deploy_line(label: str, deploy) -> str:
             f"{record} {smoke}")
 
 
+def request_lines(name: str, status: hosts.HostStatus) -> list[str]:
+    """What the host's state says is to be done, each condition that holds (design §11, *The run folder*). A live
+    request overrides the rest: a change under way lags by design."""
+    deployed = status.deployed
+    if status.request_live:
+        return [f"a request is running on the host: {name} is changing, and its run folder lags by design"]
+    state = deployed.state or ""
+    died = deployed.outcome == RUNNING
+    lines = []
+    if died:
+        lines.append(f"request {deployed.request_id} died part-way or could not record its outcome: "
+                     f"judge what the host holds from the state above")
+    if state.startswith(MID_CHANGE):
+        lines.append(f"the host is mid-change (state: {state}): run turpin rollback {name}")
+    if state.startswith(PREPARING) and died:
+        lines.append(f"a new deploy of {name} brings the run folder into step first")
+    elif status.run_lags:
+        lines.append(f"the run folder lags state.json ({', '.join(status.run_lags)}): run turpin status {name} --resync")
+    return lines
+
+
 def run(args: Args, ctx: Context) -> Result:
     repo = profile.repo_dir()
     prof = profile.read_working_tree(repo)
     ctx.start_log(prof.application, expected_gates("status"))
     name = args.positional[0]
     env = environment_of(prof, name)
-    status = hosts.host_status(env.machine, prof.application, name, log=ctx.log)
+    status = hosts.host_status(env.machine, prof.application, name, log=ctx.log, resync="--resync" in args.switches)
     deployed = status.deployed
     print(f"environment: {name} ({env.role.value})")
+    print(f"workload: {status.workload or prof.workload.value}")
     print(f"state: {deployed.state or 'none (no turpin deploy yet)'}")
+    print(f"run folder state: {status.run_state or 'none'}")
     if deployed.pending is not None:
         print(deploy_line("pending", deployed.pending))
     elif status.pending_number is not None:
         print(f"pending: deploy {status.pending_number} (folder not written)")
     if deployed.request_id is not None:
         print(f"last request: {deployed.request_id} {deployed.outcome}")
+    for line in request_lines(name, status):
+        print(line)
     current = deployed.current
     if current is None:
         print("current: none")
@@ -79,10 +112,12 @@ def run(args: Args, ctx: Context) -> Result:
     for image, digest in images.items():
         print(f"image {image} {digest}")
     running = sorted(status.running)
+    # a `jobs` workload runs no container: its images are on the host or they are not
+    label = "images on the host" if status.workload == Workload.JOBS.value else "running"
     if running == sorted(images.values()):
-        print("running: the current digests")
+        print(f"{label}: the current digests")
     else:
-        print(f"running: DIFFERS from the current digests ({' '.join(running)})")
+        print(f"{label}: DIFFERS from the current digests ({' '.join(running)})")
     print(f"record: {matching_record(repo, prof, images, ctx.log) or 'none matches'}")
     for dest, state in status.host_files:
         print(f"host file {dest}: {state}")

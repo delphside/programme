@@ -347,9 +347,11 @@ class Run(Isolated):
         calls = []
         with mock.patch.object(profile, "repo_dir", lambda: self.dir), \
                 mock.patch.object(profile, "read_working_tree", lambda repo: prof(both)), \
+                mock.patch.object(hosts, "host_status", lambda *a, **k: hosts.parse_status(
+                    '{"outcome": "ok", "metadata": {"state": "none"}}')), \
                 mock.patch.object(hosts, "call_host", lambda *a, **k: calls.append(a)):
             code, _, err = self.run_main(["host-install", "second"])
-        self.assertEqual((1, []), (code, calls))
+        self.assertEqual((1, []), (code, calls))       # the other's installed set is read, and nothing is changed
         self.assertIn("each would remove the other's", err)
 
 

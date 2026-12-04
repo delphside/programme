@@ -44,6 +44,11 @@ ENV_HOST_BIN = "TURPIN_HOST_BIN"      # `turpin-host` on this machine, else the 
 
 PROFILE_FILE = "app-profile.toml"
 
+# An environment's name, in the profile and for an ephemeral one: a path component of its state folder, its run
+# folder and a host file's destination, so it holds no `/` or `..`. `lib/common.sh`'s `ENV_NAME_PATTERN` is the
+# same pattern, for the host.
+ENV_NAME_PATTERN = r"[a-z0-9][a-z0-9-]*"
+
 # The registry adapter (design §3 *The registry address*, *Logins*). Read from
 # the machine's `APP.env`, or the host's `.env`; never from the profile.
 ENV_REGISTRY = "TURPIN_REGISTRY"                # REGISTRY_HOST/NAMESPACE

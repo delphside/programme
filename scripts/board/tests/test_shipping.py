@@ -259,6 +259,13 @@ class AProfileEdit(AnApplicationRepository):
         self.assertEqual([1, 1, 1], self.answers(self.edited(PROFILE.replace('host = "a"', 'host = "b"')
                                                              .replace('tag_prefix = "v"', 'tag_prefix = "w"'))))
 
+    def test_an_edit_of_the_workload_alone_ships(self):          # S151: `workload` is a key a host reads
+        for new in ('fallback = "one"\nworkload = "jobs"', 'fallback = "one"\nworkload = "service"'):
+            with self.subTest(new):
+                self.assertEqual([0, 0, 0], self.answers(self.edited(PROFILE.replace('fallback = "one"', new))))
+                self.edited(PROFILE)
+        self.assertEqual("app-profile.toml", self.staged_paths_of(PROFILE.replace('fallback = "one"', 'fallback = "one"\nworkload = "jobs"')))
+
     def test_an_edit_that_only_reorders_or_comments_ships_nothing(self):
         self.assertEqual([1, 1, 1], self.answers(self.edited("# a comment\n" + PROFILE)))
 

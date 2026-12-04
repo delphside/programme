@@ -13,6 +13,7 @@ from __future__ import annotations
 import importlib
 import json
 import os
+import re
 import sys
 import traceback
 from dataclasses import dataclass, field
@@ -70,7 +71,8 @@ def _reason(flag: str, words: list[str]) -> str:
 
 def parse_args(argv: Sequence[str], module) -> Args:
     """Parse `argv` against what a command module declares: `FLAGS` (a name to
-    "switch", "value" or "optional"), `GATE_FLAGS`, `MIN_ARGS`, `MAX_ARGS`."""
+    "switch", "value" or "optional"), `GATE_FLAGS`, `MIN_ARGS`, `MAX_ARGS`, and `ENV_ARG`, the position of an
+    environment's name, which must match `settings.ENV_NAME_PATTERN` (a usage error, exit 64, naming it)."""
     flags = getattr(module, "FLAGS", {})
     gate_flags = getattr(module, "GATE_FLAGS", ())
     args, words = Args(), list(argv)
@@ -102,6 +104,10 @@ def parse_args(argv: Sequence[str], module) -> Args:
     low, high = getattr(module, "MIN_ARGS", 0), getattr(module, "MAX_ARGS", 0)
     if not low <= len(args.positional) <= high:
         raise UsageError("missing argument" if len(args.positional) < low else "too many arguments")
+    named = getattr(module, "ENV_ARG", None)        # the position of an environment's name among the arguments
+    if named is not None and not re.fullmatch(settings.ENV_NAME_PATTERN, args.positional[named]):
+        raise UsageError(f"the environment name {args.positional[named]!r} does not match "
+                         f"{settings.ENV_NAME_PATTERN}: nothing was changed")
     check = getattr(module, "check_args", None)     # what only the command can tell is wrong with its flags
     if check is not None:
         check(args)

@@ -210,8 +210,10 @@ hook_env_export() {
   # is `save-state`'s alone.
   if [[ -n "${H_DEPLOY:-}" ]]; then
     local dir line
-    dir="$(deploy_dir "$H_DEPLOY")"; line="$(compose_line "$H_DEPLOY")"
-    export TURPIN_DEPLOY="$H_DEPLOY" TURPIN_DEPLOY_DIR="$dir" TURPIN_COMPOSE="$line"
+    dir="$(deploy_dir "$H_DEPLOY")"
+    export TURPIN_DEPLOY="$H_DEPLOY" TURPIN_DEPLOY_DIR="$dir"
+    # a `jobs` workload has no Compose, so its hooks are given no command line to run it (design §8)
+    if [[ "$(workload_of "$H_DEPLOY")" == "$WORKLOAD_SERVICE" ]]; then line="$(compose_line "$H_DEPLOY")"; export TURPIN_COMPOSE="$line"; else unset TURPIN_COMPOSE; fi
   else
     unset TURPIN_DEPLOY TURPIN_DEPLOY_DIR TURPIN_COMPOSE
   fi
@@ -222,6 +224,12 @@ hook_env_export() {
     name="$(printf '%s' "$name" | tr 'a-z-' 'A-Z_')"
     export "TURPIN_IMAGE_$name=$line"
   done <<< "${H_IMAGES:-}"
+  # a rollback's request names no images: the deploy a hook is part of says which it runs (the images of `turpin.env`)
+  if [[ -n "${H_DEPLOY:-}" && -f "$TURPIN_DEPLOY_DIR/turpin.env" ]]; then
+    while IFS='=' read -r name line; do
+      [[ "$name" == TURPIN_IMAGE_* ]] && export "$name=$line"
+    done < "$TURPIN_DEPLOY_DIR/turpin.env"
+  fi
 }
 
 # hook_run NAME: run hooks/NAME from $HOOKS_DIR. Returns the hook's own exit code
@@ -303,6 +311,16 @@ hook_step() {
 # (design §11). The deploy, a hook's TURPIN_COMPOSE and `turpin-host compose` all take it from here.
 # They need ENVDIR (the state folder) and PROJECT.
 deploy_dir()  { printf '%s/deploys/%s' "${ENVDIR:?}" "$1"; }
+
+# The workload of deploy N, from its own meta.json: each step of a deploy acts as the workload of the deploy it
+# applies to, a restore or a rollback as that of the deploy it ends on, and a command outside a deploy as
+# `current`'s (design §11). A deploy that recorded none, or a folder with no meta.json, is a `service` one.
+WORKLOAD_SERVICE=service
+WORKLOAD_JOBS=jobs
+workload_of() {   # N
+  local w; w="$(jq -r '.workload // empty' "$(deploy_dir "$1")/meta.json" 2>/dev/null || true)"
+  printf '%s' "${w:-$WORKLOAD_SERVICE}"
+}
 
 compose_args() {  # N -> prints the base arguments for the deploy folder, NUL separated
   local dir; dir="$(deploy_dir "$1")"
@@ -402,3 +420,181 @@ state_admits_deploy() {
 }
 
 host_root() { printf '%s' "${TURPIN_HOST_ROOT:-}"; }
+
+# ---------------------------------------------------------------- environment names
+
+# An environment's name is a path component of its state folder and run folder and of a host file's
+# destination (design §11, *Host files per environment*), so it holds no `/` or `..`. A bad name in a
+# profile is the controller's fundamental error (exit 2); one given as an argument is a usage error here.
+ENV_NAME_PATTERN='^[a-z0-9][a-z0-9-]*$'
+EXIT_USAGE=64
+env_name_ok() { [[ "$1" =~ $ENV_NAME_PATTERN ]]; }
+# expand_dest DEST ENV: every `{env}` in a host file's destination is the environment's name; a `src` is never expanded
+expand_dest() { printf '%s' "${1//\{env\}/$2}"; }
+# check_env_arg NAME: a name given as a command's argument; nothing has changed when it stops
+check_env_arg() {
+  env_name_ok "$1" && return 0
+  warn "environment name '$1' does not match $ENV_NAME_PATTERN: nothing was changed"
+  note_result error HOST_USAGE "environment name '$1' does not match $ENV_NAME_PATTERN"
+  exit "$EXIT_USAGE"
+}
+
+# ---------------------------------------------------------------- the files of each process
+
+# Each `deploy` and `rollback` keeps files in the state folder named for its process ID (design §11):
+# `process.PID`, its own record, written first; `note`, `request`, `interrupted`, `payload` and `holder`. A kill
+# leaves them, and the next request, with the lock, removes those of each process that is not live. A process is
+# live where its `process.PID` exists, the process exists and the boot ID and start time match the file's.
+PROCESS_KINDS=(note request interrupted payload holder process)    # `process` last: removing it makes the rest unjudgeable
+
+host_boot_id() { cat /proc/sys/kernel/random/boot_id 2>/dev/null || true; }
+
+# proc_start PID: the process's start time, field 22 of /proc/PID/stat (clock ticks since the boot); fails where it is gone
+proc_start() {
+  local stat f
+  stat="$(cat "/proc/$1/stat" 2>/dev/null)" || return 1
+  stat="${stat##*) }"            # the command name may hold spaces; the fields after it begin at field 3
+  read -ra f <<< "$stat"
+  printf '%s' "${f[19]}"
+}
+# proc_record PID: what `process.PID` holds, the boot ID and the process's start time
+proc_record() { printf '%s %s' "$(host_boot_id)" "$(proc_start "$1" || true)"; }
+
+# proc_write ENVDIR: this process's `process.PID`, by rename so that cleanup never reads a partial file
+proc_write() {
+  local tmp; tmp="$(mktemp "$1/process.$$.XXXXXX")"
+  proc_record "$$" > "$tmp"; mv -fT -- "$tmp" "$1/process.$$"
+}
+
+# proc_live ENVDIR PID: is that process ID's `process.PID` there, the process there and the record the same
+proc_live() {
+  local rec; [[ -f "$1/process.$2" && -r "/proc/$2/stat" ]] || return 1
+  rec="$(cat "$1/process.$2" 2>/dev/null)" || return 1
+  [[ "$rec" == "$(proc_record "$2")" ]]
+}
+
+# proc_clear ENVDIR PID: every file under that process ID
+proc_clear() { local k; for k in "${PROCESS_KINDS[@]}"; do rm -rf -- "${1:?}/$k.$2"; done; rm -f -- "$1/process.$2".*; }
+
+# proc_pids ENVDIR: the process IDs the state folder holds files for, one a line
+proc_pids() {
+  local f b
+  for f in "$1"/{process,note,request,interrupted,payload,holder}.*; do
+    [[ -e "$f" ]] || continue
+    b="${f##*/}"; b="${b#*.}"; b="${b%%.*}"
+    [[ "$b" =~ ^[0-9]+$ ]] && printf '%s\n' "$b"
+  done | sort -u
+}
+
+# proc_cleanup ENVDIR: with the lock held, remove the files of each process ID that is not live. A reused
+# process ID may have left a stale `process.PID` that a new request is about to replace, so each removal is
+# judged again just before it, and the new request checks its own files once it holds the lock
+# (`proc_reassert`).
+proc_cleanup() {
+  local pid k
+  for pid in $(proc_pids "$1"); do
+    proc_live "$1" "$pid" && continue
+    for k in "${PROCESS_KINDS[@]}"; do
+      proc_live "$1" "$pid" && break
+      rm -rf -- "${1:?}/$k.$pid"
+    done
+    proc_live "$1" "$pid" || rm -f -- "$1/process.$pid".*
+  done
+  return 0
+}
+
+# ---------------------------------------------------------------- the run folder
+
+# The run folder holds the two files an application's jobs read: `current.env`, a copy of `current`'s `turpin.env`,
+# and `state`, one line, a copy of `state.json`'s `state` (design §11, *The run folder*). Each is written to a new
+# file and renamed over the old, so a reader or a mounted folder sees the whole of one or the other.
+RUN_DIR_DEFAULT=/var/lib/turpin-run
+
+run_folder() {   # ENVDIR: the state folder's APP/ENV, under the run folders' root
+  printf '%s%s/%s/%s' "$(host_root)" "${TURPIN_RUN_DIR:-$RUN_DIR_DEFAULT}" "$(basename "$(dirname "$1")")" "$(basename "$1")"
+}
+
+# run_put DIR NAME: standard input becomes DIR/NAME, mode 0644, by a new file and a rename; none is left on failure
+run_put() {
+  local dir="$1" name="$2" tmp
+  tmp="$(mktemp "$dir/.$name.XXXXXX")" || return 1
+  if ! { cat > "$tmp" && chmod 0644 "$tmp" && mv -fT -- "$tmp" "$dir/$name"; }; then rm -f -- "$tmp"; return 1; fi
+}
+
+run_state_text() { state_get "$1" | jq -r '.state // "none"'; }                               # ENVDIR: what `state` should hold
+run_state_write() { printf '%s\n' "$2" | run_put "$(run_folder "$1")" state; }                   # ENVDIR TEXT
+run_current_env_write() { run_put "$(run_folder "$1")" current.env < "$1/deploys/$2/turpin.env"; }   # ENVDIR N: from deploy N
+run_current_env_remove() { rm -f -- "$(run_folder "$1")/current.env"; }                           # ENVDIR
+
+# run_resync ENVDIR: make the run folder match `state.json` and `current`: `current.env` first, then `state`, each
+# only where it is out of step; nothing is written to `state.json`. Fails where a file cannot be written.
+run_resync() {
+  local envdir="$1" dir cur want
+  dir="$(run_folder "$envdir")"
+  mkdir -p -- "$dir" || return 1
+  cur="$(state_field "$envdir" current)"
+  if [[ -n "$cur" ]]; then
+    [[ -f "$dir/current.env" ]] && cmp -s -- "$envdir/deploys/$cur/turpin.env" "$dir/current.env" || run_current_env_write "$envdir" "$cur" || return 1
+  elif [[ -e "$dir/current.env" || -L "$dir/current.env" ]]; then
+    rm -rf -- "$dir/current.env" || return 1
+  fi
+  want="$(run_state_text "$envdir")"
+  [[ -f "$dir/state" && "$(cat "$dir/state" 2>/dev/null)" == "$want" ]] || run_state_write "$envdir" "$want"
+}
+
+# run_lags ENVDIR: what lags `state.json` and `current`, one word a line (`state`, `current.env`); none where in step
+run_lags() {
+  local envdir="$1" dir cur want
+  dir="$(run_folder "$envdir")"; cur="$(state_field "$envdir" current)"; want="$(run_state_text "$envdir")"
+  if [[ -n "$cur" ]]; then
+    [[ -f "$dir/current.env" ]] && cmp -s -- "$envdir/deploys/$cur/turpin.env" "$dir/current.env" || echo current.env
+  elif [[ -e "$dir/current.env" ]]; then echo current.env; fi
+  [[ -f "$dir/state" && "$(cat "$dir/state" 2>/dev/null)" == "$want" ]] || echo state
+}
+
+# state_lets_jobs_run STATE / state_holds_jobs_off STATE: the run folder is at least as restrictive as `state.json`
+# because a move into a state that holds jobs off writes `state` first, and a move out of one writes it last.
+state_lets_jobs_run() { case "$1" in "preparing"*|finished|restored) return 0 ;; *) return 1 ;; esac; }
+state_holds_jobs_off() { case "$1" in "changing"*|"failed: the restore did not complete") return 0 ;; *) return 1 ;; esac; }
+
+# state_move ENVDIR FILTER [jq args...]: one write of `state.json` by FILTER, and the run folder's `state` in the order
+# that keeps the run folder at least as restrictive (design §11): a move from a state that lets jobs run into
+# `changing` writes `state` first; any other change of `state` writes it after; a write that leaves `state` writes none.
+# Returns 0 done (a failed `state` write after `state.json`'s is logged here: `RUN_FOLDER_ERRORS` is set where it holds
+# jobs off, which the caller turns into exit 3); 1 `state.json` could not be written; 2 `state` could not be written
+# before it, and `state.json` is untouched.
+RUN_FOLDER_ERRORS=0
+state_move() {
+  local envdir="$1" filter="$2" rec new old now; shift 2
+  rec="$(state_get "$envdir")"
+  new="$(jq -c "$@" "$filter" <<< "$rec")" || return 1
+  old="$(jq -r '.state // "none"' <<< "$rec")"; now="$(jq -r '.state // "none"' <<< "$new")"
+  if [[ "$old" == "$now" ]]; then state_save "$envdir" "$new" || return 1; return 0; fi
+  if state_lets_jobs_run "$old" && [[ "$now" == "changing"* ]]; then
+    run_state_write "$envdir" "$now" || return 2
+    state_save "$envdir" "$new" || return 1
+    return 0
+  fi
+  state_save "$envdir" "$new" || return 1
+  run_state_write "$envdir" "$now" || run_state_failed_after "$envdir" "$old" "$now"
+  return 0
+}
+
+# run_state_failed_after ENVDIR OLD NEW: `state` could not be written after `state.json` was: an error where the
+# run folder keeps jobs held off though the host no longer does, otherwise a warning
+run_state_failed_after() {
+  local envdir="$1" env; env="$(basename "$envdir")"
+  if state_holds_jobs_off "$2" && state_lets_jobs_run "$3"; then
+    warn "error: the run folder $(run_folder "$envdir") could not be written, so jobs stay held off: run turpin status $env --resync"
+    note_result error HOST_RUN_FOLDER_FAILED "the run folder $(run_folder "$envdir") could not be written, so jobs stay held off: run turpin status $env --resync"
+    RUN_FOLDER_ERRORS=1
+  else
+    warn "warning: the run folder $(run_folder "$envdir") could not be written; it holds a state at least as restrictive as '$3'"
+  fi
+  return 0
+}
+
+# run_folder_stop ENVDIR: the stop for a `state` write that failed before `state.json`'s: exit 70, naming the run folder
+run_folder_stop() {
+  REASON=HOST_RUN_FOLDER_FAILED unexpected_stop "the run folder $(run_folder "$1") could not be written, so nothing was changed that a job runs on: make it writable, then run the command again"
+}

@@ -18,12 +18,13 @@ import uuid
 
 from .. import hosts, profile, settings
 from ..cli import Args, Context
-from ..model import Outcome, Reason, Result, Role
+from ..model import ErrorType, Outcome, Reason, Result, Role
 from ..runlog import expected_gates
 from .status import environment_of
 
 USAGE = "usage: turpin rollback ENV\n"
 MIN_ARGS = MAX_ARGS = 1
+ENV_ARG = 0      # the environment's name is checked as the front end reads the arguments
 FLAGS: dict[str, str] = {}
 
 NO_FALLBACK = "the application has named no fallback"
@@ -64,4 +65,11 @@ def run(args: Args, ctx: Context) -> Result:
         return Result(Outcome.WARNING, reason=Reason.INTERRUPTED_AFTER_ROLLBACK_BEGAN.value,
                       message="the interruption came after the rollback began, so it ran to its end: "
                               f"run turpin status {env.name} to see what {env.name} runs")
+    if call.code == 3:      # the host's last write of the run folder failed after its pivot: the rollback stands (§11)
+        told = call.result
+        return Result(Outcome.ERROR, ErrorType.TECHNICAL, False,
+                      told.reason if told is not None and told.reason else Reason.DEPLOY_LIVE_WITH_ERRORS.value,
+                      message=f"the rollback is done, but a step after it failed on the host (the message above): "
+                              f"run turpin status {env.name} to see what it holds",
+                      cause=told)
     return Result.ok()

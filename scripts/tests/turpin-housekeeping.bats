@@ -18,7 +18,7 @@ setup() {
   assert_equal "$(run_log_gates build)" "build-commit build-labels store-immutable store-query "
   run d deploy rehearsal "$SHA" --off-level first; assert_success
   local gates; gates="$(run_log_gates deploy)"
-  for g in ref rehearsal-level lock state digests hooks-present pre-deploy smoke; do
+  for g in ref rehearsal-level lock state digests hooks-present allowed-host-files pre-deploy smoke; do
     assert_regex "$gates" "(^| )$g( |$)"
   done
   gh_checks "$SHA" e2e=success; gh_milestone 0.10.2

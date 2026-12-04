@@ -32,9 +32,10 @@ for h in $REQUIRED_HOOKS; do
   if [[ ! -x "$HOOKS_DIR/$h" ]]; then REASON=HOOK_NOT_EXECUTABLE gate_fail hooks-present "required hook $h is not executable"; fi
 done
 gate_ok hooks-present "${REQUIRED_HOOKS:-none required}"
+host_files_allowed_gate
 
 # step 5, pre-deploy: a gate
-[[ "$CHECK" == true ]] || st_step "preparing: pre-deploy"
+[[ "$CHECK" == true ]] || st_step "preparing: 5"
 hook_gate pre-deploy
 
 if [[ "$CHECK" == true ]]; then
@@ -45,7 +46,7 @@ fi
 look_for_interruption "before step 6"
 # step 6: the next number, recorded as `pending`, then the folder, meta.json last
 N="$(next_n)"; DIR="$(deploy_dir "$N")"
-st_put '.state = "preparing: deploy-folder" | .pending = $n' --argjson n "$N"
+st_put '.state = "preparing: 6" | .pending = $n' --argjson n "$N"
 step6_failed() { drop_dir "$DIR"; st_put 'del(.pending)'; REASON=HOST_STEP_FAILED die "$1"; }
 
 mkdir -p "$DIR" || step6_failed "cannot make $DIR"
@@ -66,8 +67,9 @@ while IFS= read -r line; do
   printf '%s=%s\n' "$(image_var "${line%%=*}")" "${line#*=}" >> "$DIR/turpin.env" || step6_failed "cannot write turpin.env"
 done <<< "$H_IMAGES"
 jq -c 'select(.record != null) | .record' "$REQ" > "$DIR/record.json" || step6_failed "cannot write record.json"
-jq -nc --argjson n "$N" --slurpfile r "$REQ" --argjson join "$JOIN" --argjson hf "$HOST_FILES" --arg project "$PROJECT" \
-  '$r[0] as $q | {n:$n, project:$project, lock:($q.lock // null), sha:$q.sha, version:$q.version, images:$q.images, role:$q.role, record:$q.record, join:$join, host_files:($hf==1), deployed:null, smoke:null}' \
+WORKLOAD="$(jq -r --arg d "$WORKLOAD_SERVICE" '.turpin.workload // $d' "$PJSON")"
+jq -nc --argjson n "$N" --slurpfile r "$REQ" --argjson join "$JOIN" --argjson hf "$HOST_FILES" --arg project "$PROJECT" --arg workload "$WORKLOAD" \
+  '$r[0] as $q | {n:$n, project:$project, lock:($q.lock // null), sha:$q.sha, version:$q.version, images:$q.images, role:$q.role, record:$q.record, join:$join, host_files:($hf==1), workload:$workload, deployed:null, smoke:null}' \
   > "$DIR/meta.new" || step6_failed "cannot write meta.json"
 mv "$DIR/meta.new" "$DIR/meta.json" || step6_failed "cannot write meta.json"
 # shellcheck disable=SC2034 # lib/common.sh (hook_env_export) reads it
@@ -99,33 +101,37 @@ look() {
   fail_deploy "the interruption $1"
 }
 
-# step 7: changing, then save-state and migrate. Any command that fails from here to the
-# pivot and is not checked runs the restore, by the ERR trap.
-trap 'fail_deploy "an unexpected error"' ERR
+# step 7: changing, then save-state and migrate. A `state` write of the run folder that fails before `state.json`'s stops
+# the deploy as a stop before step 7 does, the host writing back the state it found. Any command that fails from
+# here to the pivot and is not checked runs the restore, by the ERR trap.
 look_for_interruption "before step 7"
-st_put '.state = "changing: deploy save-state" | .target = $n' --argjson n "$N"
-running_save "$N" || fail_deploy "recording the running containers"
+code=0; st_put '.state = "changing: deploy 7" | .target = $n' --argjson n "$N" || code=$?
+[[ $code -ne 2 ]] || run_folder_stop "$ENVDIR"
+[[ $code -eq 0 ]] || REASON=HOST_STEP_FAILED die "cannot record that the host is changing"
+trap 'fail_deploy "an unexpected error"' ERR
+# a `jobs` workload has no container to list, and starts and stops none
+if [[ "$WORKLOAD" == "$WORKLOAD_SERVICE" ]]; then running_save "$N" || fail_deploy "recording the running containers"; fi
 hook_numbered save-state "$N" "$CUR" || fail_deploy save-state
 look "before migrate"
-st_step "changing: deploy migrate"
 hook_step migrate || fail_deploy migrate
 
 # step 8: the host files
 look "before the host files"
 if [[ "$HOST_FILES" -eq 1 ]]; then
-  st_step "changing: deploy host-files"
+  st_step "changing: deploy 8"
   host_files_before "$N" || fail_deploy host-files
   host_files_apply "$N" "$(st_installed)" || fail_deploy host-files
 fi
 
-# step 9: compose up, smoke, then what smoke found goes into meta.json
+# step 9: compose up (a `jobs` workload runs nothing), the exact-bytes check, smoke, then what smoke found goes into meta.json
 look "before compose up"
-st_step "changing: deploy compose-up"
-: > "$DIR/compose-up" || fail_deploy "marking compose up"      # before it runs: a failed `up` may have made containers
-compose_run "$N" up -d --no-build --remove-orphans || fail_deploy "compose up"
-verify_running "$N" || fail_deploy "the digest check of the running containers"
+st_step "changing: deploy 9"
+if [[ "$WORKLOAD" == "$WORKLOAD_SERVICE" ]]; then
+  : > "$DIR/compose-up" || fail_deploy "marking compose up"      # before it runs: a failed `up` may have made containers
+  compose_run "$N" up -d --no-build --remove-orphans || fail_deploy "compose up"
+fi
+verify_images "$N" || { STOPPED=1; fail_deploy "the exact-bytes check"; }
 look "before smoke"
-st_step "changing: deploy smoke"
 code=0; hook_run smoke || code=$?
 if [[ $code -eq 0 ]]; then
   gate_ok smoke
@@ -140,13 +146,14 @@ jq -c --arg t "$(now_utc)" '.deployed = $t | .smoke = "passed"' "$DIR/meta.json"
 # step 10, the pivot: one write. What it needs is read first, under the trap; the write
 # itself is the last thing that can fail before the deploy is live.
 HF="$(host_files_of "$N")" || fail_deploy "reading the host files"
+run_current_env_write "$ENVDIR" "$N" || fail_deploy "writing current.env"
 look "before the pivot"
 trap - ERR
 # the pivot also records the request `finished`, in the same write (design section 11)
 st_put '(if .current != null then .previous = .current else del(.previous) end)
   | .current = .pending | del(.pending, .target)
   | .installed_host_files = $hf | .state = "finished"
-  | .last_request = $lr' --argjson hf "$HF" --argjson lr "$(finished_request "deployed $H_APP to $H_ENV: deploy #$N")"
+  | .last_request = $lr' --argjson hf "$HF" --argjson lr "$(finished_request "deployed $H_APP to $H_ENV: deploy #$N")" || fail_deploy "the pivot's write"
 say "deployed $H_APP to $H_ENV: deploy #$N"
 
 # after the pivot a failure is exit 3, and the steps carry on
@@ -161,4 +168,5 @@ post_pivot_look
 prune_host_images || { warn "pruning the host's images failed; the next deploy prunes again"; note_result error HOST_PRUNE_FAILED "pruning the host's images failed; the next deploy prunes again"; failed=1; }
 post_pivot_look
 prune_deploys || { warn "pruning the deploy folders failed; the next deploy prunes again"; note_result error HOST_PRUNE_FAILED "pruning the deploy folders failed; the next deploy prunes again"; failed=1; }
-exit $(( failed ? EXIT_PARTIAL : 0 ))
+# a `state` write of the run folder that failed after the pivot leaves jobs held off, and is an error like a failed prune
+exit $(( failed || RUN_FOLDER_ERRORS ? EXIT_PARTIAL : 0 ))

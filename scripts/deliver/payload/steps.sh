@@ -35,7 +35,7 @@ host_ctx_load() {   # reads the request and the payload's profile into shell var
 # The host's record is state.json (common.sh's state_get and state_save, the only two
 # that touch the file). These read and edit it for this environment.
 st()      { state_field "$ENVDIR" "$1"; }        # NAME -> a field's value, empty where absent
-st_put()  { state_put "$ENVDIR" "$@"; }          # FILTER [jq args]: one write of the record
+st_put()  { state_move "$ENVDIR" "$@"; }         # FILTER [jq args]: one write of the record, and the run folder's `state` in its order (common.sh)
 st_installed() { state_get "$ENVDIR" | jq -c '.installed_host_files // []'; }   # the host files `current` installed
 st_step() { st_put '.state = $s' --arg s "$1"; } # TEXT: the state alone, as each step writes it
 
@@ -71,13 +71,55 @@ running_digests() {
   done | sort -u
 }
 
-verify_running() {   # N: every digest of the deploy is what runs
-  local n="$1" d have missing=""
-  have="$(running_digests)"
-  for d in $(jq -r '.images[]' "$(deploy_dir "$n")/meta.json"); do
-    grep -qxF "$d" <<< "$have" || missing+="$d "
-  done
-  [[ -z "$missing" ]] || { warn "the running containers do not match the deploy's digests: $missing"; return 1; }
+# exact_bytes_failed MESSAGE: step 9's check refused: the gate `digests` again, now at step 9 (design §9)
+exact_bytes_failed() {
+  run_log_event gate "name=digests" "result=refused" "detail=$1"; gate_emit digests refused
+  warn "refused at gate digests (the exact-bytes check of step 9): $1"
+  note_result gate HOST_DIGEST_REFUSED "refused at gate digests (the exact-bytes check of step 9): $1"
+  return 1
+}
+
+# verify_images N: the exact-bytes check of step 9 (design §9). A `service` workload's running containers hold every
+# digest of the deploy; a `jobs` workload has no container, so each image must be on the host under its digest
+# (`docker image inspect REF@DIGEST`, run once for each). Under `--local` either workload's image has the id the
+# request names and the commit's revision label.
+verify_images() {
+  local n="$1" d have missing="" line ref
+  if [[ "$(workload_of "$n")" == "$WORKLOAD_JOBS" ]]; then
+    while IFS= read -r line; do
+      ref="${line#*=}"; [[ -n "$ref" ]] || continue
+      if docker image inspect "$ref" >/dev/null 2>&1; then run_log_event check "name=digests" "image=$ref" "result=present"
+      else run_log_event check "name=digests" "image=$ref" "result=missing"; missing+="$ref "; fi
+    done < "$(deploy_dir "$n")/turpin.env"
+    [[ -z "$missing" ]] || { exact_bytes_failed "the images are not on the host under their digests: $missing"; return 1; }
+  else
+    have="$(running_digests)"
+    for d in $(jq -r '.images[]' "$(deploy_dir "$n")/meta.json"); do
+      grep -qxF "$d" <<< "$have" || missing+="$d "
+    done
+    [[ -z "$missing" ]] || { exact_bytes_failed "the running containers do not match the deploy's digests: $missing"; return 1; }
+  fi
+  if [[ "$(jq -r '.local' "$REQ")" == true ]]; then
+    local id rev
+    while IFS= read -r line; do
+      ref="${line#*=}"; [[ -n "$ref" ]] || continue
+      id="$(docker image inspect "$ref" --format '{{.Id}}' 2>/dev/null)" && [[ "$id" == "$ref" ]] \
+        || { exact_bytes_failed "the local image $ref is not the image the request names"; return 1; }
+      rev="$(docker image inspect "$ref" --format '{{json .Config.Labels}}' 2>/dev/null | jq -r '.["org.opencontainers.image.revision"] // empty')"
+      [[ "$rev" == "$H_SHA" ]] || { exact_bytes_failed "the local image $ref carries revision ${rev:-none}, not $H_SHA"; return 1; }
+    done < "$(deploy_dir "$n")/turpin.env"
+  fi
+  return 0
+}
+
+# compose_down N: `compose down` for deploy N's project, from its own folder: what a move from a `service` deploy to a
+# `jobs` one leaves running, since a `jobs` workload starts and stops nothing (design §11)
+compose_down() {
+  local outer="$PROJECT" code=0
+  PROJECT="$(jq -r --arg p "$H_APP-$H_ENV" '.project // $p' "$(deploy_dir "$1")/meta.json")"
+  compose_run "$1" down >/dev/null || code=1
+  PROJECT="$outer"
+  return "$code"
 }
 
 # hook_numbered NAME DEPLOY [CURRENT]: save-state and restore-state are told which deploy they are for
@@ -96,12 +138,41 @@ root_ops() {   # ARGS...: through the one sudo rule, unless already root
   if [[ "$(id -u)" -eq 0 ]]; then turpin-host root-ops "$@"; else sudo -n turpin-host root-ops "$@"; fi
 }
 
-# host_files_of N: the host files deploy N installs, as [{dest, enable}]; none where
+# host_files_list N: the host files deploy N's payload lists, as [{src, dest, mode, enable}], each `dest` with every `{env}`
+# replaced by this environment's name; a `src` is read literally (design §11, *Host files per environment*)
+host_files_list() {
+  jq -c --arg env "$H_ENV" '[(.turpin.host_files // [])[]
+    | {src: .src, dest: (.dest | gsub("\\{env\\}"; $env)), mode: (.mode // "0644"), enable: (.enable // false)}]' \
+    "$(deploy_dir "$1")/payload/profile.json"
+}
+
+# host_files_allowed_gate: a deploy that installs host files finds the line of each, its `dest` with `{env}` expanded,
+# its `src` and its mode, on the host's allowlist (design §9, *allowed host files*); one that does not refuses before
+# anything is changed, naming the destination, since only `turpin host-install` writes the allowlist
+host_files_allowed_gate() {
+  local allow src dest mode d s m e missing=""
+  if [[ "$HOST_FILES" -ne 1 ]]; then gate_ok allowed-host-files "host files are not installed"; return 0; fi
+  allow="$(host_root)/etc/turpin/$H_APP/host_files.allow"
+  while IFS=$'\t' read -r src dest mode; do
+    [[ -n "$dest" ]] || continue
+    local found=0
+    if [[ -f "$allow" ]]; then
+      while IFS=$'\t' read -r d s m e; do
+        if [[ "$d" == "$dest" && "$s" == "$src" && "$m" =~ ^[0-7]+$ && "$mode" =~ ^[0-7]+$ ]] && (( 8#$m == 8#$mode )); then found=1; break; fi
+      done < "$allow"
+    fi
+    [[ $found -eq 1 ]] || missing+="${missing:+ }$dest"
+  done < <(jq -r --arg env "$H_ENV" '(.turpin.host_files // [])[] | [.src, (.dest | gsub("\\{env\\}"; $env)), (.mode // "0644")] | @tsv' "$PJSON")
+  [[ -z "$missing" ]] || REASON=HOST_FILE_NOT_ALLOWED gate_fail allowed-host-files "$missing is not on the host's allowlist for $H_APP: run turpin host-install $H_ENV, then deploy again"
+  gate_ok allowed-host-files
+}
+
+# host_files_of N: the host files deploy N installs, as [{dest, enable}], `dest` expanded; none where
 # its host_files is false.
 host_files_of() {
   local dir; dir="$(deploy_dir "$1")"
   if [[ "$(jq -r '.host_files' "$dir/meta.json")" != true ]]; then printf '[]'; return 0; fi
-  jq -c '[(.turpin.host_files // [])[] | {dest: .dest, enable: (.enable // false)}]' "$dir/payload/profile.json"
+  host_files_list "$1" | jq -c '[.[] | {dest: .dest, enable: .enable}]'
 }
 
 # running_save N: the project's running containers, one id a line, kept in N's folder before
@@ -139,7 +210,7 @@ host_files_before() {
       ! systemctl is-active --quiet "$unit" 2>/dev/null || active=true
       units="$(jq -c --arg u "$unit" --argjson e "$on" --argjson a "$active" '.[$u] = {enabled: $e, active: $a}' <<< "$units")"
     fi
-  done < <(jq -r '(.turpin.host_files // [])[] | [.src, .dest, ((.enable // false) | tostring)] | @tsv' "$(deploy_dir "$1")/payload/profile.json")
+  done < <(host_files_list "$1" | jq -r '.[] | [.src, .dest, (.enable | tostring)] | @tsv')
   printf '%s\n' "$units" > "$(deploy_dir "$1")/host_units_before.json"
   printf '%s\n' "$list" > "$(deploy_dir "$1")/host_files_before.json"
 }
@@ -155,7 +226,7 @@ host_files_put_back() {
     cp "$dir/host_files_old/$src" "$dir/payload/host_files/$src" || return 1
     root_ops install "$dir/payload/host_files/$src" "$dest" "$mode" || return 1
     put=1
-  done < <(jq -r --slurpfile before "$f" '(.turpin.host_files // [])[] | select(.dest as $d | $before[0] | index($d)) | [.src, .dest, (.mode // "0644")] | @tsv' "$dir/payload/profile.json")
+  done < <(host_files_list "$1" | jq -r --slurpfile before "$f" '.[] | select(.dest as $d | $before[0] | index($d)) | [.src, .dest, .mode] | @tsv')
   [[ $put -eq 1 ]] || return 0
   root_ops systemctl daemon-reload || return 1
   [[ -f "$dir/host_units_before.json" ]] || return 0
@@ -188,7 +259,7 @@ host_files_apply() {
     [[ "$(jq -r --arg d "$dest" 'any(.[]; .dest == $d)' <<< "$mine")" == true ]] || continue
     root_ops install "$payload/host_files/$src" "$dest" "${mode:-0644}" || return 1
     changed=1
-  done < <([[ -z "$n" ]] || jq -r '(.turpin.host_files // [])[] | [.src, .dest, (.mode // "0644"), ((.enable // false) | tostring)] | @tsv' "$payload/profile.json")
+  done < <([[ -z "$n" ]] || host_files_list "$n" | jq -r '.[] | [.src, .dest, .mode, (.enable | tostring)] | @tsv')
   while IFS=$'\t' read -r dest enable; do
     [[ -n "$dest" ]] || continue
     [[ "$(jq -r --arg d "$dest" 'any(.[]; .dest == $d)' <<< "$mine")" != true ]] || continue
@@ -214,25 +285,33 @@ host_files_apply() {
 # ------------------------------------------------------------------ restore
 
 # restore: put `current`, the last finished deploy, back after the deploy `pending` (design
-# §11). The state stays as it is until the one write that ends it. Returns 1 when the
+# §11). The state stays as it is until the one write that ends it. It acts as the workload of the deploy it ends on
+# (`current`'s): a `service` one is started again by `compose up`, a `jobs` one has nothing to start, and where it
+# leaves a `service` deploy (`pending`) for it, that deploy's project is brought down. It writes `current.env` from
+# `current`, before the end write, and a first deploy's restore removes it. Returns 1 when the
 # restore itself failed: the state is then `failed: the restore did not complete`, with
 # `pending` and `target` kept, so nothing deploys over it until `turpin rollback` runs
 # the restore again.
 restore() {
-  local cur pend
+  local cur pend pend_wl
   cur="$(st current)"; pend="$(st pending)"
   [[ -n "$pend" ]] || { warn "there is no deploy under way to restore from"; note F; note_result error HOST_RESTORE_FAILED "there is no deploy under way to restore from"; return 1; }
   restore_failed() { warn "$1"; note F; note_result error HOST_RESTORE_FAILED "$1"; st_put '.state = "failed: the restore did not complete"'; return 1; }
   if [[ -d "$(deploy_dir "$pend")/payload/hooks" ]]; then HOOKS_DIR="$(deploy_dir "$pend")/payload/hooks"; fi
+  pend_wl="$(workload_of "$pend")"
   # each step is run only if the one before it worked: `current`'s build is never started
   # on data that was not restored
   hook_numbered restore-state "$pend" || { restore_failed "restore-state failed; the saved state may need restoring by hand"; return 1; }
   if [[ -z "$cur" ]]; then
     # a first deploy: nothing to go back to, and what was there before it stays. Where `compose up`
     # ran, its containers are stopped; where it never did, the old ones are untouched, less any that
-    # `save-state` stopped, which are started again. Only the host files this deploy put there are removed.
-    if [[ -e "$(deploy_dir "$pend")/compose-up" ]]; then
-      compose_run "$pend" down >/dev/null || { restore_failed "stopping the failed deploy's containers failed"; return 1; }
+    # `save-state` stopped, which are started again. A `jobs` deploy wrote neither `compose-up` nor `running`:
+    # it started and stopped nothing. Only the host files this deploy put there are removed.
+    if [[ "$pend_wl" == "$WORKLOAD_JOBS" ]]; then
+      # shellcheck disable=SC2034 # payload/deploy and payload/rollback say it
+      FIRST_DEPLOY_RESTORED="nothing that runs was changed"
+    elif [[ -e "$(deploy_dir "$pend")/compose-up" ]]; then
+      compose_down "$pend" || { restore_failed "stopping the failed deploy's containers failed"; return 1; }
       # shellcheck disable=SC2034 # payload/deploy and payload/rollback say it
       FIRST_DEPLOY_RESTORED="the new containers are stopped"
     else
@@ -242,12 +321,18 @@ restore() {
     fi
     host_files_apply "" "$(host_files_added_by "$pend")" || { restore_failed "removing the host files the failed deploy added failed"; return 1; }
     host_files_put_back "$pend" || { restore_failed "putting back the host files the failed deploy overwrote failed"; return 1; }
-    st_put 'del(.pending, .target) | .state = "failed, no previous deploy"'
+    run_current_env_remove "$ENVDIR" || { restore_failed "removing current.env failed"; return 1; }
+    st_put 'del(.pending, .target) | .state = "failed, no previous deploy"' || { restore_failed "recording the restore failed"; return 1; }
     return 0
   fi
   host_files_apply "$cur" "$(host_files_of "$pend")" || { restore_failed "reinstalling the last good host files failed"; return 1; }
-  compose_run "$cur" up -d --no-build --remove-orphans >/dev/null || { restore_failed "bringing the last good deploy back failed"; return 1; }
-  st_put 'del(.pending, .target) | .state = "restored"'
+  if [[ "$(workload_of "$cur")" == "$WORKLOAD_SERVICE" ]]; then
+    compose_run "$cur" up -d --no-build --remove-orphans >/dev/null || { restore_failed "bringing the last good deploy back failed"; return 1; }
+  elif [[ "$pend_wl" == "$WORKLOAD_SERVICE" ]]; then
+    compose_down "$pend" || { restore_failed "stopping the failed deploy's containers failed"; return 1; }
+  fi
+  run_current_env_write "$ENVDIR" "$cur" || { restore_failed "writing current.env for the last good deploy failed"; return 1; }
+  st_put 'del(.pending, .target) | .state = "restored"' || { restore_failed "recording the restore failed"; return 1; }
 }
 
 # ------------------------------------------------------------------ pruning, after the pivot

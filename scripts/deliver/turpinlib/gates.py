@@ -16,7 +16,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Mapping
+from typing import Callable, Mapping, Sequence
 
 from . import gitrepo, hosts, profile, settings
 from .model import (CONTROLLER, BusinessError, Digest, Environment, Profile, ProfileError, Reason,
@@ -59,15 +59,64 @@ def check_flags_for_role(log: RunLog, env: Environment, unrecorded: bool, off_le
                                      metadata={"flag": flag, "environment": env.name})
 
 
-def host_files_conflict(prof: Profile, env: Environment) -> None:
-    """Two environments of one application on one machine that both install host files
-    would each remove the other's on a deploy (§9, *no mutual removal*)."""
-    names = sorted(e.name for e in prof.environments.values() if e.machine == env.machine and e.host_files)
-    if len(names) > 1 and env.name in names:
+ENV_PLACEHOLDER = "{env}"
+
+
+def host_files_conflict(prof: Profile, env: Environment, templates: Sequence[str],
+                        installed: Mapping[str, Sequence[str]]) -> None:
+    """The *no mutual removal* gate (§9, *Host files per environment*): two environments of one application on
+    one machine that both install host files would each remove the other's on a deploy, unless every installed
+    `dest` is named for its environment (contains `{env}`).
+
+    `templates` are the `dest`s the payload (or, for `host-install`, the profile as installed) lists. The set
+    judged is `env`'s own, each other environment of the profile on the machine that installs host files
+    (`host_files = true`) and each other environment's `installed`, the expanded `dest`s its `current` deploy
+    installed. An installed `dest` is named for its environment only where it is a `{env}` template's expansion
+    for that environment: an older deploy's `dest` that no template gives is not, so it refuses.
+    """
+    if not env.host_files or not templates:
+        return
+
+    def expand(name: str) -> list[tuple[str, bool]]:
+        return [(t.replace(ENV_PLACEHOLDER, name), ENV_PLACEHOLDER in t) for t in templates]
+
+    judged = {env.name: expand(env.name)}
+    for other in prof.environments.values():
+        if other.machine != env.machine or other.name == env.name:
+            continue
+        entries = expand(other.name) if other.host_files else []
+        for dest in installed.get(other.name, ()):
+            entries.append((dest, any(ENV_PLACEHOLDER in t and t.replace(ENV_PLACEHOLDER, other.name) == dest
+                                      for t in templates)))
+        if entries:
+            judged[other.name] = entries
+    names = sorted(judged)
+    unnamed = sorted({dest for entries in judged.values() for dest, named in entries if not named})
+    if len(names) > 1 and unnamed:
         raise BusinessError.make(
             Reason.HOST_FILES_CONFLICT,
             f"environments {' '.join(names)} share a machine and all install host files, so each would remove "
-            f"the other's: set host_files = false on all but one", metadata={"environments": names})
+            f"the other's: {' '.join(unnamed)} is not named for its environment (use {ENV_PLACEHOLDER} in each "
+            f"destination), or set host_files = false on all but one",
+            metadata={"environments": names, "destinations": unnamed})
+
+
+def check_host_files(log: RunLog, prof: Profile, env: Environment, templates: Sequence[str]) -> None:
+    """`host_files_conflict` with the host files each other environment on `env`'s machine has installed, read from
+    its host (a read, safe to repeat), where `env` installs any."""
+    if not env.host_files or not templates:
+        return
+    installed: dict[str, Sequence[str]] = {}
+    for other in prof.environments.values():
+        if other.machine != env.machine or other.name == env.name:
+            continue
+        try:
+            installed[other.name] = hosts.host_status(other.machine, prof.application, other.name,
+                                                      log=log).installed_host_files
+        except TechnicalError as exc:
+            if exc.result.reason != Reason.HOST_COMMAND_MISSING.value:
+                raise       # a host with no `turpin-host` yet (a first `host-install`) has installed nothing
+    host_files_conflict(prof, env, templates, installed)
 
 
 # ---------------------------------------------------------------- ref

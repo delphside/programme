@@ -32,7 +32,7 @@ SHA = "a" * 40
 OTHER = "b" * 40
 SERVER, WEB = "sha256:" + "1" * 64, "sha256:" + "2" * 64
 OTHER_SERVER, OTHER_WEB = "sha256:" + "3" * 64, "sha256:" + "4" * 64
-HOST_GATES = ["@gate lock passed", "@gate state passed", "@gate digests passed", "@gate hooks-present passed",
+HOST_GATES = ["@gate lock passed", "@gate state passed", "@gate digests passed", "@gate hooks-present passed", "@gate allowed-host-files passed",
               "@gate pre-deploy passed", "@gate smoke passed"]
 
 OK_RESULT = "@result " + json.dumps({"outcome": "ok", "type": None, "blip": None, "reason": None, "domain": "turpin",
@@ -523,11 +523,12 @@ class HostFilesConflict(Deploying):
     login = "docker-config"
     host_files = true
     ''').replace('ssh = "acme-reh"\n    login = "docker-config"\n    host_files = true', 'ssh = "acme-reh"\n    login = "docker-config"\n    host_files = true')
-        code, _, err = self.deploy("checks", SHA)
+        self.plan({"exit": 0, "stdout": json.dumps({"outcome": "ok", "metadata": {"state": "none", "current": None}})})
+        code, _, err = self.deploy("checks", SHA)       # the gate reads what rehearsal has installed: nothing yet
         self.assertEqual(1, code)
         self.assertIn("checks rehearsal", err)
         self.assertIn("host_files = false", err)
-        self.untouched()
+        self.assertEqual(["turpin-host status acme rehearsal --json"], [s["argv"][-1] for s in self.sent()])    # a read, nothing changed
 
     def test_the_environment_deployed_installing_none_is_fine_whatever_its_neighbours_do(self):
         self.text = text_with('''
@@ -567,7 +568,7 @@ class AfterTheHost(Deploying):
     def test_a_host_refusal_stops_the_run_by_its_type_and_settles_nothing(self):
         told = {"outcome": "fatal", "type": "business", "blip": None, "reason": "HOST_GATE_REFUSED",
                 "domain": "turpin", "message": "refused at gate smoke (exit 1)", "metadata": {}, "violations": []}
-        self.plan({"exit": 1, "stderr": HOST_GATES[:5] + ["turpin-host: refused at gate smoke (exit 1)", "@result " + json.dumps(told)]})
+        self.plan({"exit": 1, "stderr": HOST_GATES[:6] + ["turpin-host: refused at gate smoke (exit 1)", "@result " + json.dumps(told)]})
         code, _, err = self.deploy("production", "0.10.2")
         self.assertEqual(1, code)
         self.assertEqual([], self.settled)
@@ -650,19 +651,19 @@ class AfterTheHost(Deploying):
         self.assertTrue(self.request()["check"])
 
     def test_a_deploy_whose_host_ran_no_smoke_gate_ends_refused_for_the_unrun_gate(self):
-        self.plan({"exit": 0, "stderr": HOST_GATES[:5]})
+        self.plan({"exit": 0, "stderr": HOST_GATES[:6]})
         code, _, err = self.deploy("production", "0.10.2")
         self.assertEqual(1, code)
         self.assertIn("gates unrun: smoke", err)
 
     def test_under_check_smoke_is_not_expected(self):
-        self.plan({"exit": 0, "stderr": HOST_GATES[:5]})
+        self.plan({"exit": 0, "stderr": HOST_GATES[:6]})
         self.assertEqual(0, self.deploy("production", "0.10.2", "--check")[0])
 
     def test_the_run_log_names_the_controllers_gates_and_the_hosts(self):
         self.host_ok()
         self.deploy("production", "0.10.2")
-        self.assertEqual(["ref", "production-record", "lock", "state", "digests", "hooks-present", "pre-deploy", "smoke"],
+        self.assertEqual(["ref", "production-record", "lock", "state", "digests", "hooks-present", "allowed-host-files", "pre-deploy", "smoke"],
                          [e["name"] for e in self.gate_events()])
 
 
