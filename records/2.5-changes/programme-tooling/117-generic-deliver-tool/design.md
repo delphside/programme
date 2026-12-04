@@ -1537,10 +1537,11 @@ whichever machine. How `turpin` sets up each child:
 
 On the host, `turpin-host` owns that input. It reads the request line, removes
 any `interrupted.PID` under its own process ID, then starts a watcher that reads
-on to the end of input and there writes that file, with the boot ID and the
-process's start time, in the state folder ([§11](#11-on-the-host)). The file is keyed by process ID, not by `request_id`,
-since a repeat shares its `request_id` with a request that may still be running,
-and two requests to one environment can run at once, one waiting for the lock.
+on to the end of input and there writes that file in the state folder
+([§11](#11-on-the-host)). The file is keyed by process ID, not by `request_id`,
+since a repeat shares its `request_id` with a request that may still be
+running, and two requests to one environment can run at once, one waiting for
+the lock.
 The deploy's steps look for their own file before each step and while they wait:
 the lock is taken in waits of one second (`flock -w 1`), and a hook's *not yet*
 is retried, each with a look between. A rollback looks only while it waits for
@@ -1612,7 +1613,7 @@ is not retried:
   Integration Patterns). Each request carries a `request_id`, which `turpin`
   sets once per command and keeps across its retries, and the host answers a
   repeat from its record of the last request, so a request takes effect at most
-  once ([§11](#11-on-the-host), *the last request*).
+  once ([§11](#11-on-the-host), *The last request*).
 - **A call that changes nothing, or is safe to repeat as it is, is retried**:
   `turpin-host status --json`, with or without `--resync`; a login, which
   overwrites; `allowlist`, which merges; `host-install`'s install, which
@@ -2205,7 +2206,7 @@ Tile Lite Elite's hooks, one by one, are in [its design](https://github.com/delp
 | `migrate` | step | deployer | catalog migrations |
 | `smoke` | gate | deployer | release's own checks, by `docker run` of the images in `TURPIN_IMAGE_DP` |
 | `restore-state` | step | deployer | restore `TURPIN_DEPLOY`'s catalog copy, if complete; bronze untouched; in a rollback, refuses (1) where the undone deploy ran a migration and a job has committed since (delphside/dark-portal's 5.3.7 *How building, releasing and deploying work*) |
-| `post-deploy` | check | controller | waits up to 110 minutes for an hourly run that started after the deploy to exit |
+| `post-deploy` | check | controller | waits up to its *post-deploy wait* (delphside/dark-portal's 5.3.7) for an hourly run that started after the deploy to exit |
 | `env-create`, `env-destroy` | step | deployer | user, `/srv/dp/NAME` |
 
 In Dark Portal's adoption (delphside/dark-portal#15
@@ -2541,8 +2542,11 @@ passed is step 1's confirmation; the tool reads no test report.
   .env                  the host's own settings: registry address, login settings, keys, limits
   lock                  flock, held to the end of a deploy or rollback; `lock` may share a path across environments
   state.json            the host's record, below, replaced whole by rename
-  interrupted.PID       written by the request's watcher when its input ends, with the boot ID and the process's start time; removed by that request
-  request.PID           written with `running` (step 4 of [the order](#the-run-folder)), with the boot ID and the process's start time; removed on exit by the trap that removes `interrupted.PID`
+  proc.PID              the process's own record, the boot ID and its start time, written first by every request in the trap that removes it on exit
+  note.PID              the request's notes for its result, made at the request's start; removed on exit by the same trap
+  interrupted.PID       written by the request's watcher when its input ends; removed by that request
+  payload.PID/          the unpacked payload, a folder made at a deploy's payload step, after the lock, `--check` included; removed on exit by the same trap
+  request.PID           written at step 4 of the order in *The run folder*, by a request that holds the lock and runs, `--check` excepted; removed on exit by the same trap
   deploys/<n>/          per deploy:
     turpin.env           images by digest
     meta.json             the deploy's facts: SHA, version, images, role, the project, the lock, the record, joined files, host files or not, the `workload`; the time `smoke` passed (`deployed`) and its result, added then
@@ -2750,10 +2754,12 @@ already absent as done, an `install` rewrites the file whatever is there,
 **The last request.** `turpin-host deploy` and `rollback` read and write
 `state.json`'s `last_request` only while they hold the lock, so one request at a
 time uses it. On taking the lock, before any other step, the host reads it;
-[The run folder](#the-run-folder) gives the order of what follows. A process ID
-is *live* where the process exists and its boot ID and start time match those
-that its `request.PID` or `interrupted.PID` records, and a request is live
-where its process ID is. Given a request whose `request_id` is the last one's,
+[The run folder](#the-run-folder) gives the order of what follows. A process ID is *live* where
+its `proc.PID` exists, the process exists, and the boot ID and start time match
+that file's record; cleanup reads this. A *request* is live where its
+`request.PID` exists and its process ID is live, which is what `turpin status`
+reads, so a waiter holding only an `interrupted.PID` is never shown as running.
+Given a request whose `request_id` is the last one's,
 the host acts on its outcome:
 
 | Outcome | Written when | The repeat |
@@ -2793,11 +2799,10 @@ the host acts on its outcome:
   `restore-state` exited 1 ([§8](#8-profile-and-hooks)) and no restore failed,
   otherwise `failed`. A payload step killed by a signal leaves
   `running`, as a kill of the host does.
-- A kill of the host leaves its `request.PID`, `payload.PID`, `note.PID` and
-  `interrupted.PID` files in the state folder, each keyed by process ID like
-  `interrupted.PID` (`payload.PID` is the unpacked payload, `note.PID` the
-  request's notes for its result). The next request removes a file only where
-  the process ID is not live by that file's own record, so a waiting request's
+- A kill of the host leaves its `proc.PID`, `note.PID`, `interrupted.PID`,
+  `payload.PID` and `request.PID` in the state folder, each keyed by process
+  ID. The next request removes every one whose process ID is not live, a file
+  with no `proc.PID` beside it counting as dead, so a waiting request's
   `interrupted.PID` stays.
 - The host's last line on standard error is `@result` and a JSON object, the
   [result](#errors-results-and-the-pivot) with a `reason` from `model.py`'s
@@ -2915,11 +2920,12 @@ move takes a state that lets jobs run to one that does not.
 
 **`deploy` and `rollback` act in this order:**
 
-1. take the lock;
+1. take the lock, then remove the files of each process ID that is not live;
 2. read `last_request`, and refuse a repeat recorded `running`;
 3. re-sync the run folder, except under `--check`;
-4. write `running` and `request.PID` for a request that runs, except under
-   `--check`;
+4. write `request.PID` for a request that runs, except under `--check`, and
+   `running` where `state.json` exists (a rollback on a host with none writes
+   the first only);
 5. act: answer a repeat from the record, or run the steps that follow (a
    deploy's from [§11](#11-on-the-host)'s step 2, the state gate; a rollback's
    by the state table; under `--check`, the gates).
