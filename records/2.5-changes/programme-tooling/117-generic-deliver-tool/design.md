@@ -2542,11 +2542,12 @@ passed is step 1's confirmation; the tool reads no test report.
   .env                  the host's own settings: registry address, login settings, keys, limits
   lock                  flock, held to the end of a deploy or rollback; `lock` may share a path across environments
   state.json            the host's record, below, replaced whole by rename
-  proc.PID              the process's own record, the boot ID and its start time, written first by every request in the trap that removes it on exit
+  process.PID           the process's own record, the boot ID and its start time; written first by every `deploy` and `rollback`, a waiting one and `--check` included, which then sets the trap that removes it on exit
   note.PID              the request's notes for its result, made at the request's start; removed on exit by the same trap
+  request.PID           the request line, written when `turpin-host` has read it, `--check` and a waiting request included; `TURPIN_REQUEST` names it; removed on exit by the same trap
   interrupted.PID       written by the request's watcher when its input ends; removed by that request
   payload.PID/          the unpacked payload, a folder made at a deploy's payload step, after the lock, `--check` included; removed on exit by the same trap
-  request.PID           written at step 4 of the order in *The run folder*, by a request that holds the lock and runs, `--check` excepted; removed on exit by the same trap
+  holder.PID            written at step 4 of the order in *The run folder*, by the request that holds the lock and runs, `--check` excepted; records nothing; removed on exit by the same trap
   deploys/<n>/          per deploy:
     turpin.env           images by digest
     meta.json             the deploy's facts: SHA, version, images, role, the project, the lock, the record, joined files, host files or not, the `workload`; the time `smoke` passed (`deployed`) and its result, added then
@@ -2753,14 +2754,13 @@ already absent as done, an `install` rewrites the file whatever is there,
 
 **The last request.** `turpin-host deploy` and `rollback` read and write
 `state.json`'s `last_request` only while they hold the lock, so one request at a
-time uses it. On taking the lock, before any other step, the host reads it;
-[The run folder](#the-run-folder) gives the order of what follows. A process ID is *live* where
-its `proc.PID` exists, the process exists, and the boot ID and start time match
-that file's record; cleanup reads this. A *request* is live where its
-`request.PID` exists and its process ID is live, which is what `turpin status`
-reads, so a waiter holding only an `interrupted.PID` is never shown as running.
-Given a request whose `request_id` is the last one's,
-the host acts on its outcome:
+time uses it. After step 1's cleanup, the host reads it;
+[The run folder](#the-run-folder) gives the order of what follows. A process ID
+is *live* where its `process.PID` exists, the process exists, and the boot ID
+and start time match that file's record; cleanup reads this. A request is live
+where its `holder.PID` exists and its process ID is live; `turpin status` reads
+this, so a waiter, which has no `holder.PID`, is never shown as running. Given
+a request whose `request_id` is the last one's, the host acts on its outcome:
 
 | Outcome | Written when | The repeat |
 | --- | --- | --- |
@@ -2799,11 +2799,14 @@ the host acts on its outcome:
   `restore-state` exited 1 ([§8](#8-profile-and-hooks)) and no restore failed,
   otherwise `failed`. A payload step killed by a signal leaves
   `running`, as a kill of the host does.
-- A kill of the host leaves its `proc.PID`, `note.PID`, `interrupted.PID`,
-  `payload.PID` and `request.PID` in the state folder, each keyed by process
-  ID. The next request removes every one whose process ID is not live, a file
-  with no `proc.PID` beside it counting as dead, so a waiting request's
-  `interrupted.PID` stays.
+- A kill of the host leaves its `process.PID`, `note.PID`, `request.PID`,
+  `interrupted.PID`, `payload.PID` and `holder.PID` in the state folder, each
+  keyed by process ID. The next `deploy` or `rollback` removes, at step 1,
+  every one whose process ID is not live, a file with no `process.PID` beside
+  it counting as dead, so a waiting request's `interrupted.PID` stays.
+  `turpin-host compose` takes the lock and does not clean up. A request that
+  writes `process.PID` first removes any other file under its own process ID,
+  which a reused process ID may have left.
 - The host's last line on standard error is `@result` and a JSON object, the
   [result](#errors-results-and-the-pivot) with a `reason` from `model.py`'s
   enumeration: each host stop, its refusals included, has one. `@gate NAME
@@ -2920,18 +2923,19 @@ move takes a state that lets jobs run to one that does not.
 
 **`deploy` and `rollback` act in this order:**
 
-1. take the lock, then remove the files of each process ID that is not live;
+1. take the lock, then clean up: remove the files of each process ID that is
+   not live;
 2. read `last_request`, and refuse a repeat recorded `running`;
 3. re-sync the run folder, except under `--check`;
-4. write `request.PID` for a request that runs, except under `--check`, and
-   `running` where `state.json` exists (a rollback on a host with none writes
-   the first only);
+4. write `holder.PID` and `running` for a request that runs, except under
+   `--check`;
 5. act: answer a repeat from the record, or run the steps that follow (a
    deploy's from [§11](#11-on-the-host)'s step 2, the state gate; a rollback's
    by the state table; under `--check`, the gates).
 
-A repeat refused as recorded `running`, or answered from the record, writes
-neither `running` nor `request.PID`.
+A repeat refused as recorded `running`, or answered from the record, and a
+rollback on a host with no `state.json`, which refuses at step 5 and writes
+nothing to it, write neither `running` nor `holder.PID`.
 
 `turpin status ENV --resync` takes the lock and re-syncs, and writes nothing
 else. The re-sync rewrites each file that is out of step, `current.env` (from
