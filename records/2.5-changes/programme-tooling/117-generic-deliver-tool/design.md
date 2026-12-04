@@ -2542,6 +2542,7 @@ passed is step 1's confirmation; the tool reads no test report.
   lock                  flock, held to the end of a deploy or rollback; `lock` may share a path across environments
   state.json            the host's record, below, replaced whole by rename
   interrupted.PID       written when a request's input ends; removed by that request
+  request.PID           written by `deploy` and `rollback` once they hold the lock, with the boot id and the process's start time; removed on exit by the trap that removes `interrupted.PID`
   deploys/<n>/          per deploy:
     turpin.env           images by digest
     meta.json             the deploy's facts: SHA, version, images, role, the project, the lock, the record, joined files, host files or not, the `workload`; the time `smoke` passed (`deployed`) and its result, added then
@@ -2749,8 +2750,11 @@ already absent as done, an `install` rewrites the file whatever is there,
 **The last request.** `turpin-host deploy` and `rollback` read and write
 `state.json`'s `last_request` only while they hold the lock, so one request at a
 time uses it. On taking the lock, before any other step, the host reads it;
-[The run folder](#the-run-folder) gives the order of what follows. Given a
-request whose `request_id` is the last one's, the host acts on its outcome:
+[The run folder](#the-run-folder) gives the order of what follows. A request is
+*live* only where its `request.PID` names a process that exists and whose boot
+id and start time match, so a reused process id or a reboot leaves a dead
+request's file dead. Given a request whose `request_id` is the last one's, the
+host acts on its outcome:
 
 | Outcome | Written when | The repeat |
 | --- | --- | --- |
@@ -2790,8 +2794,8 @@ request whose `request_id` is the last one's, the host acts on its outcome:
   otherwise `failed`. A payload step killed by a signal leaves
   `running`, as a kill of the host does.
 - A kill of the host leaves its `request.*`, `payload.*`, `note.*` and
-  `interrupted.*` files in the state folder; the next request removes those
-  whose process id is gone.
+  `interrupted.*` files in the state folder; the next request removes those of a
+  request that is not live.
 - The host's last line on standard error is `@result` and a JSON object, the
   [result](#errors-results-and-the-pivot) with a `reason` from `model.py`'s
   enumeration: each host stop, its refusals included, has one. `@gate NAME
@@ -2928,24 +2932,25 @@ and writes nothing to `state.json`. A request that fails its re-sync wrote no
 The run folder *lags* where it holds a file out of step with `state.json` or
 `current`, usually `state` at `changing` after a kill while `state.json` is not
 `changing`, which holds jobs off. `turpin status ENV` shows both states and
-compares `current.env` with `current`'s `turpin.env`, taking no lock. It reads
-the process id in the state folder's `request.*` file, as the next request does,
-and judges each condition on its own:
+compares `current.env` with `current`'s `turpin.env`, taking no lock. It tests
+whether a request is live ([§11](#11-on-the-host), *the last request*) and
+reports each condition that holds, a live request overriding the rest:
 
-- a request whose process is alive: it shows that a request is running and
-  nothing more, since a change under way lags by design;
+- a live request: it shows that a request is running and nothing more, since a
+  change under way lags by design;
 - no live request and `last_request` `running`: it says the request died
-  part-way;
-- no live request and `state.json` at `changing`: it names
-  `turpin rollback ENV`; at `preparing` with `last_request` `running`, a new
-  deploy;
-- no live request and the run folder lags: it names `turpin status ENV --resync`.
+  part-way or could not record its outcome;
+- no live request and `state.json` at `changing` or
+  `failed: the restore did not complete`: it names `turpin rollback ENV`;
+- no live request, `state.json` at `preparing` and `last_request` `running`: it
+  names a new deploy, which re-syncs first;
+- no live request, the run folder lags and `state.json` is not at `preparing`:
+  it names `turpin status ENV --resync`.
 
-`--resync` makes the run folder match `state.json` whatever that holds, so at
-`changing` it only adds restriction, and the order of the two writes keeps the
-run folder at least as restrictive at every other state. Where `state.json` is
-`finished` or `restored`, the owner runs `--resync` and not
-`turpin rollback ENV`, which would switch to `previous`.
+`--resync` makes the run folder match `state.json` whatever that holds, and
+holds the lock, so no request is under way while it writes. Where `state.json`
+is `finished` or `restored`, the owner runs it and not `turpin rollback ENV`,
+which would switch to `previous`.
 
 **A failed write of `state` is handled by when it is made:**
 
