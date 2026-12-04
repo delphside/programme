@@ -4,7 +4,7 @@ Owner, 2026-09-17: *"One report should check the contents of each issue
 against type and state/phase."*
 
 Reports **met**, **missing** and **not checked** separately and never conflates
-the last two. Twenty-eight obligations exist and twelve are enforced; a row
+the last two. Thirty-four obligations exist and twenty-eight are enforced; a row
 nothing can evidence must read as unchecked, because an obligation that reads
 as satisfied when nothing looked is how a board drifts while every report
 stays green.
@@ -42,9 +42,9 @@ def issue_lines(issue: Issue, findings: list[Finding], verbose: bool) -> list[st
             f"  {DIM}{issue.title[:52]}{OFF}")
     out = [head]
     for finding in findings if verbose else missing:
-        out.append(f"    {_mark(finding.answer)} {finding.obligation.what}")
+        out.append(f"    {_mark(finding.answer)} {finding.obligation.what_text}")
         if finding.answer is Answer.MISSING:
-            out.append(f"       {DIM}{finding.obligation.why}{OFF}")
+            out.append(f"       {DIM}{finding.obligation.why_text}{OFF}")
     if not verbose and unchecked:
         out.append(f"    {DIM}-- {len(unchecked)} not checked{OFF}")
     return out + [""]

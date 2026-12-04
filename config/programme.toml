@@ -42,6 +42,12 @@ to_do_floor = "2026-08-25"
 # being late. Read by `.claude/hooks/comment-check.sh`.
 retry_minutes = 10
 
+[issues]
+# An issue created on or after this date owes a `Raised from:` line in its body
+# (owner, 2026-12-04; docs/1.2 §2.17); one created before owes nothing. Read by
+# the `raised-from` obligation in `board/obligations.py`.
+raised_from_start = "2026-12-05"
+
 [flow]
 # The daily sweep (`board/flow.py`, `board-flow.py`), delphside/programme#176.
 # Each REST call is cut at this long, in seconds. The figure is `sources.py`'s

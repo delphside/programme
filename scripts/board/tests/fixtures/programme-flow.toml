@@ -12,6 +12,9 @@ machine_user = "fake-owner-claude"
 bot = "fake-bot"
 owner_name = "Pat"
 
+[issues]
+raised_from_start = "2026-12-05"
+
 [flow]
 rest_timeout_seconds = 120
 read_workers = 8

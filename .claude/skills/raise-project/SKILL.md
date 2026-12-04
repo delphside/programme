@@ -167,6 +167,11 @@ branch to the package it now carries before the next commit, or
 
 ## Writing the body
 
+**The body's first line is `Raised from: <source>`**
+([1.2 §2.17](../../../docs/1.2-change-lifecycle.md#217-triage-what-happens-to-an-issue-when-it-is-raised)
+says what a source is), before any heading; `board-check.py` reports a new issue
+without it.
+
 **Never hard-wrap a paragraph in an issue body.** GitHub renders a single
 newline in an issue body as a line break, so a wrapped paragraph comes out
 ragged. One paragraph is one line, however long; headings, table rows, list
