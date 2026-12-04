@@ -1502,7 +1502,8 @@ message naming the command that reruns what failed.
 
 | Command | Pivot | Before it | After it |
 | --- | --- | --- | --- |
-| `deploy` | step 10 ([§11](#11-on-the-host)), once `smoke` has passed: one write of `state.json` moves `current` and `previous` and marks the state `finished`, after writing `current.env`. `compose up` from `pending` (a `jobs` workload's check of its images instead) comes before it, so a `smoke` failure still restores | a failure from `save-state` on restores `current`, the last finished deploy; one earlier has changed nothing that runs | the host's prune of images and folders, which the next deploy repeats; on production, `settle` ([§12](#12-settling)), rerun by `turpin settle VERSION`; `post-deploy`, a check, whose failure is a warning |
+| `deploy` | step 10 ([§11](#11-on-the-host)), once `smoke` has passed: one write of `state.json` moves `current` and `previous` and marks the state `finished`, after writing `current.env`. `compose up` from `pending` (a `jobs` workload's check of its images instead) comes before it, so a `smoke` failure still restores | a failure from `save-state` on restores `current`, the last finished deploy; one earlier has changed nothing that runs | the host's prune of images and folders, which the next deploy repeats; on production, `settle` ([§12](#12-settling)), rerun by `turpin settle VERSION`; `post-deploy`, a check, whose failure is a warning; the run folder's `state` write ([The run folder](#the-run-folder)) |
+| `rollback` | step 5's final write ([§11](#11-on-the-host)), or the last write of a restore it runs: after writing `current.env`, one write of `state.json` makes `previous` current and marks the state `restored` | a failure leaves `changing: rollback STEP` for `turpin rollback` to resume; a failed write of `state` at step 1 leaves the state as found | the run folder's `state` write |
 | `release` | the push of the tag `vVERSION` ([§10](#10-the-release-and-its-record), step 4), where the version is spent | the images and `VERSION-record` already copied stay in releases, which nothing deletes from, for the rerun to reuse | the GitHub Release, the bump of `main` and the next milestone, rerun by `turpin release`, which resumes |
 | `settle` | none: each action skips what is done, so a rerun retries only what failed | a failure before any action, such as the record unread, stops, exit by type | each failed action an error, the others carried on, rerun by `turpin settle VERSION` |
 | `prune` | none: each delete is independent of the others | a failure while choosing (a host's state or the registry unread) stops, exit by type, nothing removed | each failed delete an error, the others carried on, rerun by `turpin prune` |
@@ -1614,8 +1615,8 @@ is not retried:
   once ([§11](#11-on-the-host), *the last request*).
 - **A call that changes nothing, or is safe to repeat as it is, is retried**:
   `turpin-host status --json`, with or without `--resync`; a login, which
-  overwrites; `allowlist`, which merges; `host-install`'s install, which installs or updates; and
-  `turpin promote` and `remove`, which repeat as [§3](#operations)'s registry
+  overwrites; `allowlist`, which merges; `host-install`'s install, which
+  installs or updates; and `turpin promote` and `remove`, which repeat as [§3](#operations)'s registry
   calls do.
 - **`turpin build` on the builder is not retried**, since the build gate
   ([§9](#9-gates-and-checks)) refuses a commit whose images are already pushed;
@@ -2261,8 +2262,8 @@ also compares its own image with `current.env`'s when it takes the lock, and
 stops where they differ, since it cannot switch image in place. Turpin retries
 nothing: the application either waits for the state to clear, up to a bound of
 its own, then runs on the image `current.env` names then, or exits 75 and the
-run is skipped until the timer's next start. The application chooses, and under systemd an
-exit of 75 leaves the unit failed unless the unit allows it. A job that a hook
+run is skipped until the timer's next start. The application chooses, and under
+systemd an exit of 75 leaves the unit failed unless the unit allows it. A job that a hook
 runs (`smoke`, say), given `TURPIN_IMAGE_<NAME>`, makes no check, since
 `save-state`, `migrate` and `smoke` run under `changing`.
 
@@ -2608,9 +2609,8 @@ user's, as Docker is, and so adds nothing to `root-ops` or the `sudo` rule.
 **A deploy's steps** (gates in [§9](#9-gates-and-checks)), steps 3 to 9 each
 writing their step to `state.json`:
 
-1. take the lock, read `last_request` and re-sync the run folder from
-   `state.json` ([The run folder](#the-run-folder)), except where it refuses a
-   repeat left `running`;
+1. take the lock, read `last_request` and re-sync the run folder, in the order
+   [The run folder](#the-run-folder) gives;
 2. check the state against [§9](#9-gates-and-checks)'s state gate;
 3. pull every image by digest, within `pull_timeout`;
 4. take the payload out of `payload_image`;
@@ -2707,10 +2707,9 @@ build on data that was not restored.
 Neither removes `pending`'s folder, which step 10's prune cuts down like any
 other.
 
-**Rollback** moves the host to `previous`. It takes the lock, reads
-`last_request`, re-syncs the run folder (except where it refuses a repeat left
-`running`) and acts by the state table; from
-`finished`, `restored` or `preparing` its steps are:
+**Rollback** moves the host to `previous`. It takes the lock,
+follows the order [The run folder](#the-run-folder) gives, and acts by the state
+table; from `finished`, `restored` or `preparing` its steps are:
 
 1. record `rollback_from` (the `state`, `pending` and `target` it found), set
    `target` to `previous`'s number, and write `changing: rollback 2`;
@@ -2735,10 +2734,10 @@ fallback ([§8](#8-profile-and-hooks)). A rollback that fails:
   `changing: rollback 2`; where the host also cannot record the outcome,
   `last_request` stays `running` and the host exits 70, naming the state
   folder. `turpin rollback ENV` then tries again.
-- **Otherwise, or killed part-way**: it leaves `changing: rollback STEP`, except
-  after a failure of step 1's own write, which leaves the state as found, and
+- **Otherwise, or killed part-way**: it leaves `changing: rollback STEP`, and
   `turpin rollback ENV` resumes at STEP. It runs `restore-state` again only
-  where STEP is 2.
+  where STEP is 2. A failure of step 1's write of `state` leaves the state as
+  found, with nothing to resume ([The run folder](#the-run-folder)).
 - **From `changing: deploy`**: it is a restore and ends as a restore does, with
   `restore-state`'s exit 1 a failure like any other.
 
@@ -2749,24 +2748,23 @@ already absent as done, an `install` rewrites the file whatever is there,
 
 **The last request.** `turpin-host deploy` and `rollback` read and write
 `state.json`'s `last_request` only while they hold the lock, so one request at a
-time uses it. On taking the lock, before any other step, the host reads it.
-A repeat of a request recorded `running` is refused with no re-sync; any other
-request re-syncs the run folder ([The run folder](#the-run-folder)) and then
-acts. Given a request whose `request_id` is the last one's, the host acts on its
-outcome:
+time uses it. On taking the lock, before any other step, the host reads it;
+[The run folder](#the-run-folder) gives the order of what follows. Given a
+request whose `request_id` is the last one's, the host acts on its outcome:
 
 | Outcome | Written when | The repeat |
 | --- | --- | --- |
-| `finished` | the request passed its pivot (a deploy) or ran to its end (a rollback); the exit is kept: 3 where the prune failed, recorded as 0 where an interruption or a dropped connection stopped it | answered with the recorded result, running nothing |
+| `finished` | the request passed its pivot (a deploy) or ran to its end (a rollback); the exit is kept: 3 where the prune or the run folder's `state` write failed, recorded as 0 where an interruption or a dropped connection stopped it | answered with the recorded result, running nothing |
 | `failed` | the request stopped on an error, or its restore failed | answered with the recorded result, running nothing |
 | `refused` | a gate refused it after the lock was taken, `smoke` included, or a rollback's `restore-state` refused it ([§8](#8-profile-and-hooks)), and any restore succeeded | answered with the recorded result, running nothing |
 | `interrupted` | an interruption, a dropped connection or a hook's *not yet*, with no `--wait` or past its limit, stopped a deploy before its pivot, and what it changed was undone | run again |
-| `running` | on taking the lock, before the next step; found by its repeat, the request died part-way (a reboot, a kill) | refused, exit 1, running nothing and leaving `last_request` as found, naming `turpin status ENV` for the owner to judge what the host holds |
+| `running` | after the re-sync, before the next step; found by its repeat, the request died part-way (a reboot, a kill) | refused, exit 1, running nothing and leaving `last_request` as found, naming `turpin status ENV` for the owner to judge what the host holds |
 
 - Any other request runs as a new one, writing its `request_id` with `running`.
 - A deploy's outcome is written in the pivot's write, and a rollback's in its
   final write, so each is in the same write as the state the request ends in;
-  rewritten with exit 3 where a prune after the pivot fails. Every other
+  rewritten with exit 3 where a prune or the run folder's `state` write after
+  the pivot fails. Every other
   outcome is written as the host exits. A host that cannot write an outcome
   leaves `last_request` `running` and exits 70, naming the state folder.
 - A rollback's outcome is `finished`, `failed`, `refused` or `running`; an
@@ -2776,9 +2774,7 @@ outcome:
   switches to `previous` and fails is recorded `failed` and leaves
   `changing: rollback STEP`, or is recorded `refused` where `restore-state`
   refused it ([§8](#8-profile-and-hooks)); one that runs a restore and fails
-  marks `failed: the restore did not complete`, recorded `failed`. A failure of
-  step 1's own write leaves the state as found
-  ([The run folder](#the-run-folder)).
+  marks `failed: the restore did not complete`, recorded `failed`.
 - A request refused because the lock is held, and any request under `--check`,
   write nothing. Nor does a rollback on a host with no `state.json` (it has
   nothing to hold a record), whose refusal names the fallback the request
@@ -2828,10 +2824,10 @@ deploy user run `turpin-host root-ops` as root:
 
 `turpin host-install ENV` also makes, for an environment,
 `/var/lib/turpin/APP/ENV/` owned by the user who runs it (the deploy user), mode
-0700, and an empty `.env`, mode 0600, where there is none; it never
-overwrites an existing `.env`. It also
-makes the run folders and their parents ([The run folder](#the-run-folder)).
-Only root can make the parents under `/var/lib`.
+0700, and an empty `.env`, mode 0600, where there is none; it never overwrites
+an existing `.env`. It also makes the run folders and their parents
+([The run folder](#the-run-folder)). Only root can make the parents under
+`/var/lib`.
 
 | File | Holds |
 | --- | --- |
@@ -2905,18 +2901,32 @@ see a rename.
 - a write that leaves `state` as it is writes no `state`;
 - a kill between the two leaves the run folder holding jobs off.
 
-The run folder holds the earlier value meanwhile, which is at least as
-restrictive, since no other move takes a state that lets jobs run to one that
-does not.
+Between a write of `state.json` and the `state` write that follows it, the run
+folder holds the earlier value, which is at least as restrictive, since no other
+move takes a state that lets jobs run to one that does not.
 
-**A request that takes the lock re-syncs the run folder from `state.json`**
-unless it refuses a repeat left `running`. It takes the lock, reads
-`last_request`, refuses that repeat, and otherwise re-syncs, then acts. The
-re-sync rewrites each file that is out of step, `current.env` (from `current`'s
-`turpin.env`, removed where there is no `current`) then `state`, and writes
-nothing to `state.json`. A repeat answered from the record re-syncs; a request
-refused at the lock and one under `--check` do not. The run folder *lags*
-where a kill leaves `state` at `changing` while `state.json` is not
+**`deploy`, `rollback` and `status ENV --resync` re-sync the run folder from
+`state.json` in this order:**
+
+1. take the lock;
+2. read `last_request`;
+3. refuse a repeat recorded `running`, and under `--check` skip the re-sync and
+   every write after it;
+4. otherwise re-sync, write `running` for a new request, and act.
+
+The re-sync rewrites each file that is out of step, `current.env` (from
+`current`'s `turpin.env`, removed where there is no `current`) then `state`,
+and writes nothing to `state.json`. A request that fails its re-sync wrote no
+`running` and records no outcome. A repeat answered from the record re-syncs.
+These do not re-sync:
+
+- a repeat recorded `running`;
+- a request under `--check`;
+- a request refused because the lock is held;
+- `turpin-host compose`, which takes the lock but changes no state.
+
+The run folder *lags* where it holds a file out of step with `state.json` or
+`current`, usually `state` at `changing` after a kill while `state.json` is not
 `changing`, which holds jobs off. `turpin status ENV` shows both states and,
 where they differ, names `turpin status ENV --resync`, which takes the lock,
 re-syncs and changes nothing else. There the owner runs it, since
@@ -2924,24 +2934,25 @@ re-syncs and changes nothing else. There the owner runs it, since
 
 **A failed write of `state` is handled by when it is made:**
 
-- before `state.json`'s write (step 7, or a rollback's step 1): the request
-  stops, exit 70, naming the run folder, with the outcome `failed`. At step 7
-  it stops as a stop before step 7 does: the host writes back the state it
-  found, runs no restore, and nothing a job runs on has changed. At a
-  rollback's step 1 it leaves the state as found, the rollback having changed
-  nothing;
-- after `state.json`'s write, into a state that lets jobs run (the pivot, the
-  end of a rollback or restore, a refused rollback's write-back): jobs stay
-  held off, and the host logs an error naming the run folder and
-  `turpin status ENV --resync`. A request that would exit 0 exits 3, and
-  `last_request` is rewritten with exit 3 as for a failed prune, the outcome
-  staying `finished`; one that exits non-zero keeps its exit;
+- before `state.json`'s write, the request stops, exit 70, naming the run
+  folder, with the outcome `failed`:
+  - at step 7, as a stop before step 7 does: the host writes back the state it
+    found, runs no restore, and nothing a job runs on has changed;
+  - at a rollback's step 1: the state is left as found, the rollback having
+    changed nothing;
+- after `state.json`'s write, from `changing` into a state that lets jobs run
+  (the pivot of a deploy or rollback, a restore's end, a refused rollback's
+  write-back): jobs stay held off, and the host logs an error naming the run
+  folder and `turpin status ENV --resync`:
+  - a request that would exit 0 exits 3, and `last_request` is rewritten with
+    exit 3 as for a failed prune, the outcome staying `finished`;
+  - one that exits non-zero keeps its exit;
 - after `state.json`'s write in any other case (steps 3 to 6, `changing` to
-  `changing`, a move into a failed state): the run folder is as restrictive as
-  the new state, so the host logs a warning and carries on;
-- the re-sync: a failure stops the request before any other step, exit 70,
-  naming the run folder, writing nothing to `state.json`; a failed `--resync`
-  exits 70.
+  `changing`, a move into a failed state, a write-back before step 7): the run
+  folder holds a state as restrictive as the new one, so the host logs a warning
+  and carries on;
+- a failed re-sync stops the request before any other step, exit 70, naming
+  the run folder, writing nothing to `state.json`; a failed `--resync` exits 70.
 
 `current.env` is written before the move's write, so a failure or a kill
 between them leaves `changing`, which a restore or a rollback ends by writing it
