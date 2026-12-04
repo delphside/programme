@@ -160,24 +160,38 @@ def section_has_text(heading: str) -> Callable[[Issue], bool]:
     return lambda issue: is_answer(issue.section(heading))
 
 
-_RAISED_FROM = re.compile(r"^[ \t]*Raised from:[ \t]*\S", re.M)
+_RAISED_FROM = re.compile(r"^[ \t]*Raised from:[ \t]*(\S.*)$", re.M)
+_NO_RESPONSE = "_No response_"
+# A source left as the template wrote it: `<source>`, or wholly italic `*...*`.
+_PLACEHOLDER = re.compile(r"^(<[^<>]*>|\*[^*].*\*)$")
 
 
 def raised_from_start() -> str:
-    """The date from which an issue owes its `Raised from:` line: the programme
-    file's `issues.raised_from_start` (owner, 2026-12-04; docs/1.2 §2.17)."""
+    """The date from which an issue owes its source: the programme file's
+    `issues.raised_from_start` (owner, 2026-12-04; docs/1.2 §2.17)."""
     return profile.programme_file().string("issues.raised_from_start")
 
 
+def _real_source(text: str) -> bool:
+    text = text.strip()
+    return bool(text) and text != _NO_RESPONSE and not _PLACEHOLDER.match(text)
+
+
 def raised_from_stated(issue: Issue) -> bool:
-    """A `Raised from:` line with something after it, anywhere in the body, so
-    that a line moved below an attribution comment still counts. An issue
-    created before the start date owes nothing, and one whose creation time is
-    unknown cannot be shown to be new, so it is not reported."""
+    """A source, written as a `Raised from:` line anywhere in the body (so one
+    moved below an attribution comment still counts) or as the form's
+    `### Raised from` field. A placeholder, GitHub's `_No response_` and
+    nothing at all are no source. An issue created before the start date owes
+    nothing, and one whose creation time is unknown cannot be shown to be new,
+    so it is not reported."""
     created = issue.raw.created_at
     if created is None or created[:10] < raised_from_start():
         return True
-    return bool(_RAISED_FROM.search(issue.body))
+    if any(_real_source(m.group(1)) for m in _RAISED_FROM.finditer(issue.body)):
+        return True
+    return is_answer(issue.section("Raised from")) and _real_source(
+        next((ln for ln in issue.section("Raised from").splitlines()
+              if ln.strip()), ""))
 
 
 def never(_: Issue) -> bool:

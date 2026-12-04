@@ -13,7 +13,7 @@ bot = "fake-bot"
 owner_name = "Pat"
 
 [issues]
-raised_from_start = "2026-12-05"
+raised_from_start = "2030-01-01"
 
 [flow]
 rest_timeout_seconds = 120
