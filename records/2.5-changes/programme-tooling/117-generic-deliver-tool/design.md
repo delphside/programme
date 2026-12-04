@@ -2200,12 +2200,12 @@ Tile Lite Elite's hooks, one by one, are in [its design](https://github.com/delp
 | --- | --- | --- | --- |
 | `build` | step | builder | `docker buildx bake --builder turpin`, arm64 and amd64, to OCI layouts |
 | `release-check` | gate | controller | none |
-| `pre-deploy` | gate | deployer | window :40 to :10 (rehearsal and production) with the VM-wide lock free and no `dp-daily-<env>` container running (75 otherwise); delphside/dark-portal's 5.3.7 *How building, releasing and deploying work* |
+| `pre-deploy` | gate | deployer | the deploy window, the VM-wide lock and the daily job (delphside/dark-portal's 5.3.7 *How building, releasing and deploying work*) |
 | `save-state` | step | deployer | copy DuckLake catalog aside, keyed to `TURPIN_DEPLOY` |
 | `migrate` | step | deployer | catalog migrations |
 | `smoke` | gate | deployer | release's own checks, by `docker run` of the images in `TURPIN_IMAGE_DP` |
 | `restore-state` | step | deployer | restore `TURPIN_DEPLOY`'s catalog copy, if complete; bronze untouched; in a rollback, refuses (1) where the undone deploy ran a migration and a job has committed since (delphside/dark-portal's 5.3.7 *How building, releasing and deploying work*) |
-| `post-deploy` | check | controller | waits up to its *post-deploy wait* (delphside/dark-portal's 5.3.7) for an hourly run that started after the deploy to exit |
+| `post-deploy` | check | controller | waits for an hourly run that started after the deploy's pivot (delphside/dark-portal's 5.3.7) |
 | `env-create`, `env-destroy` | step | deployer | user, `/srv/dp/NAME` |
 
 In Dark Portal's adoption (delphside/dark-portal#15
