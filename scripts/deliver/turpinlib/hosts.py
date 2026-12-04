@@ -374,6 +374,11 @@ class HostStatus:
     host_files: tuple[tuple[str, str], ...]     # (destination, equal | differs | missing ...)
     deploys: tuple[tuple[int, str | None], ...]   # (number, when `smoke` passed)
     pending_number: int | None = None           # `pending`'s number where its folder has no `meta.json`
+    workload: str | None = None                 # `current`'s workload, None where there is no `current`
+    installed_host_files: tuple[str, ...] = ()  # the `dest`s `current` installed, `{env}` expanded
+    run_state: str | None = None                # the run folder's `state`, None where it has none
+    run_lags: tuple[str, ...] = ()              # what the run folder holds out of step with `state.json` and `current`
+    request_live: bool = False                  # a request holds the lock and runs (design §11, *The last request*)
 
 
 def _build_of(meta: Mapping[str, Any] | None) -> DeployedBuild | None:
@@ -404,16 +409,20 @@ def parse_status(text: str) -> HostStatus:
             tuple(meta.get("running") or ()),
             tuple((f["dest"], f["status"]) for f in meta.get("host_files") or ()),
             tuple((d["n"], d.get("deployed")) for d in meta.get("deploys") or ()),
-            (meta.get("pending") or {}).get("n") if not (meta.get("pending") or {}).get("sha") else None)
+            (meta.get("pending") or {}).get("n") if not (meta.get("pending") or {}).get("sha") else None,
+            meta.get("workload"), tuple(meta.get("installed_host_files") or ()),
+            (meta.get("run_folder") or {}).get("state"), tuple((meta.get("run_folder") or {}).get("lags") or ()),
+            bool(meta.get("request_live")))
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise UnexpectedError.make(Reason.HOST_STATUS_UNREADABLE,
                                    "the host's status is not a result object: raise it as an issue",
                                    metadata={"exception": str(exc)}) from exc
 
 
-def host_status(machine: str, app: str, env: str, *, log: RunLog) -> HostStatus:
-    """What `env` runs, read from its host: safe to repeat, so a blip is retried (§6)."""
-    call = call_host(machine, ["status", app, env, "--json"], log=log, retry=True,
+def host_status(machine: str, app: str, env: str, *, log: RunLog, resync: bool = False) -> HostStatus:
+    """What `env` runs, read from its host: safe to repeat, so a blip is retried (§6). With `resync` the host
+    takes the lock and brings the run folder into step with `state.json` first, writing nothing else."""
+    call = call_host(machine, ["status", app, env, "--json", *(["--resync"] if resync else [])], log=log, retry=True,
                      timeout=settings.HOST_CALL_TIMEOUT, echo_stdout=False,
                      where=f"run turpin status {env} to try again")
     return parse_status(call.stdout)

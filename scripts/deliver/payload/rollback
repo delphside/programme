@@ -4,13 +4,20 @@
 # restore is due, else `current`'s), with the lock held.
 #
 #   switch   from finished, restored, preparing or changing: rollback: the host moves to
-#            `previous` in five steps; one that fails is left `changing: rollback N` and
-#            run again by the next `turpin rollback`
+#            `previous` in five steps. Its state, `changing: rollback N`, names the step that runs
+#            next, so one that fails or is killed is left there and the next `turpin rollback` resumes
+#            at N (it runs `restore-state` again only where N is 2). `restore-state` exiting 1 there
+#            means nothing has changed since the rollback began: the state step 1 recorded as
+#            `rollback_from` is written back and the rollback is refused
 #   restore  from changing: deploy or a failed restore: `current` is put back, as after
-#            a failed deploy
+#            a failed deploy; `restore-state`'s exit 1 is a failure like any other
 #
-# The pivot is the last step's one write of state.json. No prune follows: the next
+# It acts as the workload of the deploy it ends on (`current`'s in a restore, `previous`'s in a switch).
+# The pivot is the last step's one write of state.json, after `current.env`. No prune follows: the next
 # deploy's step 10 does that.
+#
+# Exit: 0 done; 1 refused or failed; 3 done, but the run folder's `state` could not be written; 70 the run folder
+# could not be written before `state.json` was, so nothing was changed.
 set -euo pipefail
 PAYLOAD="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../lib/common.sh
@@ -21,12 +28,14 @@ TURPIN_CMD="turpin-host"
 host_ctx_load
 
 STATE="$(st state)"; CUR="$(st current)"; PREV="$(st previous)"
+STEP=1
 case "$STATE" in
   "changing: deploy "*|"failed: the restore did not complete") MODE=restore ;;
   "failed, no previous deploy")
     REASON=ROLLBACK_FIRST_DEPLOY_FAILED gate_fail rollback-target "the last deploy failed with no previous deploy: nothing to roll back to. Fallback: $FALLBACK" ;;
   "finished"|"restored"|"preparing: "*|"changing: rollback "*)
     MODE=switch
+    case "$STATE" in "changing: rollback "*) STEP="${STATE##* }" ;; esac
     [[ -n "$PREV" ]] || REASON=ROLLBACK_NO_PREVIOUS gate_fail rollback-target "there is no previous deploy to go back to. Fallback: $FALLBACK" ;;
   *) REASON=ROLLBACK_NOTHING_DEPLOYED gate_fail rollback-target "nothing is deployed here. Fallback: $FALLBACK" ;;
 esac
@@ -43,30 +52,68 @@ if [[ "$MODE" == restore ]]; then
     say "rolled back to deploy #$CUR"
   fi
   # the restore's last write ended the state; the outcome follows it, in turpin-host's exit
-  exit 0
+  exit $(( RUN_FOLDER_ERRORS ? EXIT_PARTIAL : 0 ))
 fi
 
 gate_ok rollback-target "back to #$PREV"
 if [[ ! -f "$(deploy_dir "$PREV")/meta.json" || ! -d "$(deploy_dir "$PREV")/payload" ]]; then REASON=HOST_DEPLOY_GONE die "deploy #$PREV is gone from $ENVDIR/deploys"; fi
 
-rollback_failed() {   # STEP: left as it is, to be run again
+rollback_failed() {   # STEP: left as it is, to be run again from STEP
   warn "the rollback failed at step $1: the state is left at '$(st state)'; run turpin rollback ENV again once it can succeed. Fallback: $FALLBACK"
   note_result error HOST_STEP_FAILED "the rollback failed at step $1: run turpin rollback ENV again once it can succeed. Fallback: $FALLBACK"
   exit 1
 }
-# 1: changing, with the target
-st_put '.state = "changing: rollback 1" | .target = $n' --argjson n "$PREV"
-# 2: restore-state, given the number of the deploy being undone
-st_step "changing: rollback 2"
-hook_numbered restore-state "$CUR" || rollback_failed 2
+
+# 1: record what was found, move `target` to `previous` and write `changing: rollback 2`. A `state` write of the run
+# folder that fails first stops the request with the state as found: nothing has changed.
+if [[ $STEP -le 1 ]]; then
+  code=0
+  st_put '.rollback_from = {state: .state, pending: .pending, target: .target} | .state = "changing: rollback 2" | .target = $n' --argjson n "$PREV" || code=$?
+  [[ $code -ne 2 ]] || run_folder_stop "$ENVDIR"
+  [[ $code -eq 0 ]] || rollback_failed 1
+  STEP=2
+fi
+
+# 2: restore-state, given the number of the deploy being undone. Its exit 1 refuses the rollback: it exits 1 only where
+# nothing has changed since this rollback began, so the state found is written back. Any other failure is left for a rerun.
+if [[ $STEP -le 2 ]]; then
+  code=0; hook_numbered restore-state "$CUR" || code=$?
+  if [[ $code -eq 1 && -z "$HOOK_REFUSAL" ]]; then
+    st_put '.rollback_from as $f | .state = $f.state
+      | (if $f.pending == null then del(.pending) else .pending = $f.pending end)
+      | (if $f.target == null then del(.target) else .target = $f.target end) | del(.rollback_from)' \
+      || rollback_failed 2
+    REASON=ROLLBACK_RESTORE_STATE_REFUSED gate_fail restore-state "restore-state refused the rollback (exit 1): nothing has changed, and the release that was live is still running"
+  fi
+  [[ $code -eq 0 ]] || rollback_failed 2
+  st_put '.state = "changing: rollback 3"' || rollback_failed 2
+  STEP=3
+fi
+
 # 3: previous's host files
-st_step "changing: rollback 3"
-host_files_apply "$PREV" "$(st_installed)" || rollback_failed 3
-# 4: compose up from previous's folder
-st_step "changing: rollback 4"
-compose_run "$PREV" up -d --no-build --remove-orphans >/dev/null 2>&1 || rollback_failed 4
-# 5: the pivot, one write
-st_put '.current = .previous | del(.previous, .pending, .target)
+if [[ $STEP -le 3 ]]; then
+  host_files_apply "$PREV" "$(st_installed)" || rollback_failed 3
+  st_put '.state = "changing: rollback 4"' || rollback_failed 3
+  STEP=4
+fi
+
+# 4: compose up from previous's folder (a `service` workload); a `jobs` one runs nothing, and where it leaves a
+# `service` deploy, brings that deploy's project down
+if [[ $STEP -le 4 ]]; then
+  if [[ "$(workload_of "$PREV")" == "$WORKLOAD_SERVICE" ]]; then
+    compose_run "$PREV" up -d --no-build --remove-orphans >/dev/null 2>&1 || rollback_failed 4
+  elif [[ "$(workload_of "$CUR")" == "$WORKLOAD_SERVICE" ]]; then
+    compose_down "$CUR" || rollback_failed 4
+  fi
+  st_put '.state = "changing: rollback 5"' || rollback_failed 4
+  STEP=5
+fi
+
+# 5: current.env from previous, then the pivot, one write
+run_current_env_write "$ENVDIR" "$PREV" || rollback_failed 5
+st_put '.current = .previous | del(.previous, .pending, .target, .rollback_from)
   | .installed_host_files = $hf | .state = "restored" | .last_request = $lr' \
-  --argjson hf "$(host_files_of "$PREV")" --argjson lr "$(finished_request "rolled back to deploy #$PREV")"
+  --argjson hf "$(host_files_of "$PREV")" --argjson lr "$(finished_request "rolled back to deploy #$PREV")" || rollback_failed 5
 say "rolled back to deploy #$PREV"
+# a `state` write of the run folder that failed after the pivot leaves jobs held off: an error, exit 3
+exit $(( RUN_FOLDER_ERRORS ? EXIT_PARTIAL : 0 ))

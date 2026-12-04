@@ -421,6 +421,7 @@ fake_production() {
   else record=null; fi
   jq -nc --arg sha "$sha" --argjson i "$images" --argjson r "$record" --arg v "$version" \
     '{n:1,sha:$sha,version:$v,images:$i,role:"production",record:$r,join:[],host_files:false,deployed:"2026-10-01T00:00:00Z",smoke:"passed"}' > "$d/deploys/1/meta.json"
+  printf 'TURPIN_IMAGE_SERVER=%s/acme/releases@%s\nTURPIN_IMAGE_WEB=%s/acme/releases@%s\n' "$TURPIN_REGISTRY_VALUE" "$ds" "$TURPIN_REGISTRY_VALUE" "$dw" > "$d/deploys/1/turpin.env"
   printf '{"state":"finished","current":1,"installed_host_files":[]}\n' > "$d/state.json"
 }
 

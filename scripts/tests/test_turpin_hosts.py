@@ -461,12 +461,13 @@ class RollbackCommand(CommandsBase):
         self.assertNotIn("nothing changed", err)
 
     def test_a_call_that_ended_with_errors_shows_the_hosts_message_once(self):
-        # exit 3 raises nothing, so nothing else prints what the host said
+        # the host's exit 3 (done, but a step after the pivot failed: the run folder's `state`, design §11) is the
+        # rollback's exit 3, and the result it ends with carries what the host said, printed once
         told = {**RESULT, "outcome": "error", "type": "technical", "blip": False, "reason": "HOST_PRUNE_FAILED",
                 "message": "the prune failed: nothing else was affected"}
         self.plan({"exit": 3, "stderr": self.GATES + ["turpin-host: " + told["message"], "@result " + json.dumps(told)]})
         code, _, err = self.main("rollback", "production")
-        self.assertEqual(0, code)
+        self.assertEqual(3, code)
         self.assertEqual(1, err.count("the prune failed: nothing else was affected"))
 
     def test_ssh_s_own_text_on_255_is_not_shown_to_the_operator(self):
@@ -533,7 +534,8 @@ class StatusCommand(CommandsBase):
         code, out, _ = self.main("status", "production")
         self.assertEqual(0, code)
         self.assertEqual(
-            ["environment: production (production)", "state: finished", "last request: r finished",
+            ["environment: production (production)", "workload: service", "state: finished", "run folder state: none",
+             "last request: r finished",
              f"current: deploy 2 commit {'a' * 40} version 0.10.2 smoke passed 2026-11-01T00:00:00Z",
              f"image server sha256:{'1' * 64}",
              "running: the current digests", "record: none matches", "host file /x: equal"],
@@ -561,9 +563,9 @@ class StatusCommand(CommandsBase):
                    previous={"n": 1, "sha": "c" * 40, "version": "", "images": {"server": "sha256:" + "4" * 64},
                              "record": None, "deployed": "2026-10-01T00:00:00Z"})
         out = self.main("status", "production")[1].splitlines()
-        self.assertEqual("state: changing: deploy migrate", out[1])
-        self.assertEqual(f"pending: deploy 3 commit {'b' * 40} version 0.11.0 smoke not passed", out[2])
-        self.assertEqual("last request: q-1 running", out[3])
+        self.assertEqual("state: changing: deploy migrate", out[2])
+        self.assertEqual(f"pending: deploy 3 commit {'b' * 40} version 0.11.0 smoke not passed", out[4])
+        self.assertEqual("last request: q-1 running", out[5])
         self.assertIn(f"previous: deploy 1 commit {'c' * 40} version - smoke passed 2026-10-01T00:00:00Z", out)
 
     def test_a_first_deploy_killed_part_way_shows_its_pending_deploy_though_nothing_is_current(self):
@@ -572,7 +574,11 @@ class StatusCommand(CommandsBase):
                    pending={"n": 1, "sha": "b" * 40, "version": "", "images": {}, "record": None, "deployed": None})
         out = self.main("status", "production")[1].splitlines()
         self.assertEqual([f"pending: deploy 1 commit {'b' * 40} version - smoke not passed",
-                          "last request: q-2 running", "current: none"], out[2:])
+                          "last request: q-2 running",
+                          "request q-2 died part-way or could not record its outcome: judge what the host holds from "
+                          "the state above",
+                          "a new deploy of production brings the run folder into step first",
+                          "current: none"], out[4:])
 
     def test_a_pending_deploy_whose_folder_was_not_written_says_so(self):
         self.reply(state="preparing: deploy-folder", pending={"n": 4}, previous=None)

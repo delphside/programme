@@ -38,6 +38,7 @@ from .status import environment_of
 USAGE = ("usage: turpin deploy ENV REF [--wait[=MIN]] [--check] [--set-aside GATE REASON]\n"
          "                         [--unrecorded REASON] [--off-level REASON]\n")
 MIN_ARGS = MAX_ARGS = 2
+ENV_ARG = 0      # the environment's name is checked as the front end reads the arguments
 FLAGS = {"--wait": "optional", "--check": "switch"}
 GATE_FLAGS = ("--set-aside", "--unrecorded", "--off-level")
 
@@ -158,8 +159,8 @@ def run(args: Args, ctx: Context) -> Result:
 
     try:
         gates.check_flags_for_role(log, env, "--unrecorded" in args.reasons, "--off-level" in args.reasons)
-        gates.host_files_conflict(prof, env)
         resolved = gates.resolve(log, repo, prof, env, ref, registry=registry, unrecorded="--unrecorded" in args.reasons)
+        gates.check_host_files(log, prof, env, [f.dest for f in resolved.commit_profile.host_files])
         if env.role is Role.PRODUCTION:
             gates.production_record(
                 log, prof, resolved, registry, unrecorded_reason=args.reasons.get("--unrecorded"),

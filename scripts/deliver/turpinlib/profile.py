@@ -18,7 +18,7 @@ from typing import Any, Mapping
 
 from . import gitrepo, settings
 from .model import (CONTROLLER, BusinessError, CredentialKind, Environment, Ephemeral, HostFile,
-                    Profile, ProfileError, Reason, Role, TechnicalError, Version, read_input)
+                    Profile, ProfileError, Reason, Role, TechnicalError, Version, Workload, read_input)
 
 __all__ = ["ProfileError", "parse", "read_working_tree", "read_at_commit",
            "read_app_env", "require", "repo_dir", "profile_path", "version_in_tree", "version_in_commit", "login_component"]
@@ -182,7 +182,16 @@ class _Reader:
             deployed_field=self.get(deployed, "versions.deployed.field", str, "a string"),
             environments={name: self.environment(name, table)
                           for name, table in self.table(d, "environments").items()},
-            build_args=self.build_args(build))
+            build_args=self.build_args(build),
+            workload=self.workload(turpin))
+
+    def workload(self, turpin: Mapping[str, Any]) -> Workload:
+        """`[turpin].workload`: `service` or `jobs`; absent is `service`."""
+        text = self.get(turpin, "turpin.workload", str, "a string", False, Workload.SERVICE.value)
+        try:
+            return Workload(text)
+        except ValueError:
+            raise self.bad("turpin.workload", "one of " + ", ".join(w.value for w in Workload)) from None
 
     def build_args(self, build: Mapping[str, Any]) -> dict[str, str]:
         """`[turpin.build].args`: each build argument named for one of the `TURPIN_*` values a build
@@ -215,6 +224,8 @@ class _Reader:
 
     def environment(self, name: str, table: Mapping[str, Any]) -> Environment:
         where = f"environments.{name}"
+        if not re.fullmatch(settings.ENV_NAME_PATTERN, name):
+            raise self.bad(where, f"named with the pattern {settings.ENV_NAME_PATTERN} (lower-case letters, digits and hyphens)")
         if not isinstance(table, dict):
             raise self.bad(where, "a table")
         role_text = self.get(table, f"{where}.role", str, "a string", required=True)

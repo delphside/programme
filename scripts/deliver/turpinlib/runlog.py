@@ -35,7 +35,7 @@ def expected_gates(command: str, role: Role | None = None, check: bool = False) 
             gates.append("production-record")
         if role is Role.REHEARSAL:
             gates.append("rehearsal-level")
-        gates += ["lock", "state", "digests", "hooks-present", "pre-deploy"]
+        gates += ["lock", "state", "digests", "hooks-present", "allowed-host-files", "pre-deploy"]
         return tuple(gates if check else gates + ["smoke"])
     if command == "rollback":
         return ("lock", "rollback-target")

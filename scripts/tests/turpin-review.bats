@@ -167,7 +167,8 @@ setup() {
   # the new destination is not on the host's root-owned allowlist until host-install is rerun
   run d deploy rehearsal "$SHA"
   assert_failure 1
-  assert_output --partial "rerun turpin host-install"
+  assert_output --partial "refused at gate allowed-host-files"
+  assert_output --partial "run turpin host-install rehearsal"
   run d host-install rehearsal
   assert_success
   run d deploy rehearsal "$SHA"
@@ -468,13 +469,13 @@ EOF
 }
 
 @test "R4 the rehearsal environment's name is data in the record, not part of a jq program" {
-  sed -i 's/^\[environments.rehearsal\]/[environments."re hearsal"]/' "$W/work/app-profile.toml"
+  sed -i 's/^\[environments.rehearsal\]/[environments."re-hearsal"]/' "$W/work/app-profile.toml"
   commit_change a; build_ok "$SHA"; gh_checks "$SHA" e2e=success; gh_milestone 0.10.2
   run d release --check --expect 0.10.2 --commit "$SHA" --skip-rehearsal "no host"
   assert_success
   run d release --expect 0.10.2 --commit "$SHA" --skip-rehearsal "no host"
   assert_success
-  assert_equal "$(jq -r .rehearsal.environment <<< "$(tag_record v0.10.2)")" 're hearsal'
+  assert_equal "$(jq -r .rehearsal.environment <<< "$(tag_record v0.10.2)")" 're-hearsal'
 }
 
 @test "R4 prune names only registry images and leaves local ones" {

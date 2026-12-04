@@ -14,6 +14,7 @@ from .status import environment_of
 
 USAGE = "usage: turpin list ENV\n"
 MIN_ARGS = MAX_ARGS = 1
+ENV_ARG = 0      # the environment's name is checked as the front end reads the arguments
 FLAGS: dict[str, str] = {}
 
 

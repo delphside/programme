@@ -124,6 +124,7 @@ class Reason(enum.Enum):
     HOST_PULL_TIMED_OUT = "HOST_PULL_TIMED_OUT"
     HOST_PAYLOAD_UNREADABLE = "HOST_PAYLOAD_UNREADABLE"
     HOST_STEP_FAILED = "HOST_STEP_FAILED"
+    HOST_FILE_NOT_ALLOWED = "HOST_FILE_NOT_ALLOWED"
     HOST_RESTORE_FAILED = "HOST_RESTORE_FAILED"
     HOST_PRUNE_FAILED = "HOST_PRUNE_FAILED"
     HOST_INTERRUPTED = "HOST_INTERRUPTED"
@@ -136,6 +137,10 @@ class Reason(enum.Enum):
     ROLLBACK_NO_PREVIOUS = "ROLLBACK_NO_PREVIOUS"
     ROLLBACK_NOTHING_DEPLOYED = "ROLLBACK_NOTHING_DEPLOYED"
     ROLLBACK_FIRST_DEPLOY_FAILED = "ROLLBACK_FIRST_DEPLOY_FAILED"
+    ROLLBACK_RESTORE_STATE_REFUSED = "ROLLBACK_RESTORE_STATE_REFUSED"
+    HOST_RUN_FOLDER_FAILED = "HOST_RUN_FOLDER_FAILED"
+    HOST_OUTCOME_UNRECORDED = "HOST_OUTCOME_UNRECORDED"
+    HOST_USAGE = "HOST_USAGE"
     STATE_LAYOUT_BASH = "STATE_LAYOUT_BASH"
     # build, promote, remove, prune and login (T5)
     BUILD_NOT_A_COMMIT = "BUILD_NOT_A_COMMIT"
@@ -450,6 +455,13 @@ class Role(enum.Enum):
     PRODUCTION = "production"
 
 
+class Workload(enum.Enum):
+    """What an application's environments run (`[turpin].workload`, design §2): `service` containers that keep
+    running under Compose, or `jobs` that its own timers start and that run to completion. Absent is `service`."""
+    SERVICE = "service"
+    JOBS = "jobs"
+
+
 class CredentialKind(enum.Enum):
     """How a component's registry login is made (the profile's `login`)."""
     DOCKER_CONFIG = "docker-config"
@@ -589,3 +601,4 @@ class Profile:
     deployed_field: str | None
     environments: Mapping[str, Environment]
     build_args: Mapping[str, str] = field(default_factory=dict)   # `[turpin.build].args`: build argument to its source
+    workload: Workload = Workload.SERVICE

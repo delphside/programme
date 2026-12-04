@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A stand-in for docker: pull by digest, image inspect, create/cp/rm for the
-# payload, compose up/down/ps, image ls/rmi, and buildx bake (which pushes into
+# payload, compose up/down/ps, image ls/rm/rmi, and buildx bake (which pushes into
 # the directory registry the skopeo stub reads). Per-machine state lives in
 # ${TURPIN_HOST_ROOT:-$STUB_LOCAL_ROOT}/.docker. Calls are logged.
 set -uo pipefail
@@ -37,6 +37,12 @@ case "${1:-}" in
     ref="${@: -1}"
     [[ "${STUB_PULL_SECONDS:-0}" == 0 ]] || sleep "$STUB_PULL_SECONDS"
     repo="${ref%@*}"; d="${ref#*@}"
+    # what `state.json` and the run folder say as an image is pulled, for a test that holds the order of the writes to it
+    for pf in "$S"/../var/lib/turpin/*/*/state.json; do
+      [[ -f "$pf" ]] || continue
+      rs="${pf/\/var\/lib\/turpin\//\/var\/lib\/turpin-run\/}"; rs="$(dirname "$rs")/state"
+      echo "pull $(jq -r .state "$pf") / $(cat "$rs" 2>/dev/null)" >> "${STUB_LOG_DIR}/pull-probe.log"
+    done
     stub_auth_check docker pull "${repo#*/}" read
     if [[ -n "${STUB_READ_DENY:-}" && "$repo" =~ $STUB_READ_DENY ]]; then echo "denied" >&2; exit 1; fi
     m="$R/$repo/meta/${d#sha256:}.json"; [[ -f "$m" ]] || { echo "manifest unknown" >&2; exit 1; }
@@ -55,6 +61,9 @@ case "${1:-}" in
           *.Id*) jq -r '.Id' "$f" ;;
           *) jq -c '[.]' "$f" ;;
         esac ;;
+      rm)
+        f="$(img_file_for "$3")" || { echo "Error: No such image: $3" >&2; exit 1; }
+        rm -rf "$f" "${f%.json}.payload" ;;
       ls)
         # STUB_LS_HOLD=FILE: wait while FILE exists, saying so in FILE.reached (a test closes the host's input meanwhile)
         if [[ -n "${STUB_LS_HOLD:-}" && -e "$STUB_LS_HOLD" ]]; then

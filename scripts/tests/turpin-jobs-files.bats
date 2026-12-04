@@ -1,0 +1,218 @@
+#!/usr/bin/env bats
+
+# Host files per environment (delphside/programme#117's G10, test-design.md S142 to S146 and S160): `{env}` in a
+# destination, the allowlist's lines for each environment, the no-mutual-removal gate over what each environment has
+# installed, and the names an environment may have. The jobs world of turpin_jobs_world.bash.
+
+setup() {
+  bats_load_library bats-support
+  bats_load_library bats-assert
+  load turpin_world
+  load turpin_jobs_world
+  world_new
+  jobs_world
+}
+
+ship() {   # ENV [flags]
+  local e="$1"; shift
+  commit_change "build"; build_ok "$SHA" || return 1
+  run d deploy "$e" "$SHA" "$@"
+}
+
+allow() { cat "$(hroot "${1:-e3}")/etc/turpin/acme/host_files.allow" 2>/dev/null; }   # [ENV]
+
+@test "deploying_one_environment_never_removes_the_images_of_another_on_the_host (S142, R84, R14)" {
+  ship e4; assert_success
+  local d4 n; d4="$(rec e4 current)"
+  local img; img="$(sed 's/^[^@]*@//' "$(rf e4)/current.env")"
+  for n in 1 2 3; do ship e3; assert_success; [ -e "$(hroot e3)/.docker/images/${img#sha256:}.json" ]; done
+  assert_equal "$(rec e4 current)" "$d4"
+  [ -e "$(hroot e4)/.docker/images/${img#sha256:}.json" ]
+  # both deploy at once
+  commit_change "both"; build_ok "$SHA"
+  run bash -c "cd '$W/work' && '$TURPIN' deploy e3 '$SHA' > '$W/o3' 2>&1 & cd '$W/work' && '$TURPIN' deploy e4 '$SHA' > '$W/o4' 2>&1 & wait"
+  assert_equal "$(rec e3 state)" finished
+  assert_equal "$(rec e4 state)" finished
+  assert_equal "$(cat "$(rf e3)/current.env")" "$(cat "$(rf e4)/current.env")"
+}
+
+@test "an_env_in_a_destination_is_expanded_and_the_source_is_read_literally (S143, C51, R88)" {
+  mkdir -p "$W/work/ops"; printf 'literal\n' > "$W/work/ops/{env}.sh"
+  retarget 'workload = "jobs"' '' '[[turpin.host_files]]
+src = "ops/{env}.sh"
+dest = "/opt/acme/{env}/literal-{env}.sh"
+mode = "0755"'
+  host_install e3
+  ship e3; assert_success
+  local r; r="$(hroot e3)"
+  [ -f "$r/etc/systemd/system/acme-hourly@e3.service" ]
+  [ -x "$r/opt/acme/e3/run-e3.sh" ]
+  assert_equal "$(cat "$r/opt/acme/e3/literal-e3.sh")" literal
+  [ ! -e "$r/opt/acme/{env}" ]
+  grep -q "enable acme-hourly@e3.service" "$r/.systemctl.log"
+  assert_equal "$(jq -r '.installed_host_files | map(.dest) | sort | join(" ")' "$(sf e3)/state.json")" \
+    "/etc/systemd/system/acme-hourly@e3.service /opt/acme/e3/literal-e3.sh /opt/acme/e3/run-e3.sh"
+  run d status e3; assert_success
+  assert_output --partial "host file /opt/acme/e3/run-e3.sh: equal"
+  refute_output --partial differs
+  printf 'edited\n' >> "$r/opt/acme/e3/run-e3.sh"
+  run d status e3; assert_success
+  assert_output --partial "host file /opt/acme/e3/run-e3.sh: differs"
+  # a deploy that drops it removes the expanded file; a rollback puts it back
+  retarget 'workload = "jobs"'
+  host_install e3
+  ship e3; assert_success
+  [ ! -e "$r/opt/acme/e3/literal-e3.sh" ]
+  run d rollback e3; assert_success
+  [ -f "$r/opt/acme/e3/literal-e3.sh" ]
+}
+
+@test "a_deploy_whose_expanded_line_no_host_install_wrote_is_refused_naming_it_and_host_install (S144, R88)" {
+  commit_change one; build_ok "$SHA"
+  # the allowlist as an older host-install wrote it: no line for e3
+  sed -i '/acme-hourly@e3/d; /run-e3/d' "$(hroot e3)/etc/turpin/acme/host_files.allow"
+  local before; before="$(runs)"
+  run d deploy e3 "$SHA"
+  assert_failure 1
+  assert_output --partial "/etc/systemd/system/acme-hourly@e3.service"
+  assert_output --partial "turpin host-install"
+  assert_equal "$(runs)" "$before"
+  host_install e3
+  run d deploy e3 "$SHA"; assert_success
+  [ -f "$(hroot e3)/etc/systemd/system/acme-hourly@e3.service" ]
+}
+
+@test "two_environments_on_one_host_install_host_files_only_where_every_dest_names_its_environment (S145, C52, R89)" {
+  local installed
+  # (a) every dest names its environment: both deploy, each at its own path
+  ship e3; assert_success
+  ship e4; assert_success
+  [ -f "$(hroot e3)/opt/acme/e3/run-e3.sh" ]; [ -f "$(hroot e4)/opt/acme/e4/run-e4.sh" ]
+  [ -f "$(hroot e3)/opt/acme/e3/run-e3.sh" ]
+  # (b) one dest without {env}: both refuse, naming the environments and the dest, through deploy and host-install
+  retarget 'workload = "jobs"' '' '[[turpin.host_files]]
+src = "ops/run.sh"
+dest = "/opt/acme/shared.sh"
+mode = "0755"'
+  local before; before="$(runs)"
+  commit_change one; build_ok "$SHA"
+  run d deploy e3 "$SHA"
+  assert_failure 1; assert_output --partial "e3 e4"; assert_output --partial "/opt/acme/shared.sh"
+  run d deploy e4 "$SHA"
+  assert_failure 1; assert_output --partial "e3 e4"; assert_output --partial "/opt/acme/shared.sh"
+  run d host-install e3
+  assert_failure 1; assert_output --partial "/opt/acme/shared.sh"
+  run d host-install e4
+  assert_failure 1
+  # (c) the dest renamed with {env}: as (a)
+  retarget 'workload = "jobs"' '' '[[turpin.host_files]]
+src = "ops/run.sh"
+dest = "/opt/acme/shared-{env}.sh"
+mode = "0755"'
+  host_install e3; host_install e4
+  ship e3; assert_success
+  ship e4; assert_success
+  [ -f "$(hroot e3)/opt/acme/shared-e3.sh" ]; [ -f "$(hroot e4)/opt/acme/shared-e4.sh" ]
+}
+
+@test "a_dest_without_env_is_fine_where_the_other_environment_installs_no_host_files (S145 d, C52, R89)" {
+  retarget 'workload = "jobs"' '' '[[turpin.host_files]]
+src = "ops/run.sh"
+dest = "/opt/acme/shared.sh"
+mode = "0755"'
+  sed -i '/^\[environments.e4\]/,/^$/ s/host_files = true/host_files = false/' "$W/work/app-profile.toml"
+  commit_all "app 0.10.2 api 1.0: e4 off"
+  host_install e3
+  ship e3; assert_success
+  [ -f "$(hroot e3)/opt/acme/shared.sh" ]
+}
+
+@test "a_dest_without_env_in_another_environments_installed_set_refuses_the_deploy_and_host_install (S145 e, R89)" {
+  ship e3; assert_success
+  ship e4; assert_success
+  # e4's current deploy, from an older profile, installed a dest with no {env}
+  host_record_set rehearsal e4 '.installed_host_files += [{dest: "/opt/acme/old.sh", src: "ops/run.sh", mode: "0755", enable: false}]'
+  commit_change two; build_ok "$SHA"
+  run d deploy e3 "$SHA"
+  assert_failure 1
+  assert_output --partial "e4"
+  assert_output --partial "/opt/acme/old.sh"
+  run d host-install e3
+  assert_failure 1
+  assert_output --partial "/opt/acme/old.sh"
+}
+
+@test "host_install_writes_a_line_per_environment_keeps_the_others_and_drops_a_line_nothing_lists (S146, C53, R90)" {
+  # after host-install e3 (the world's): lines for e3 and e4 only, none for e5 (host_files = false) or e6 (another host)
+  run allow e3
+  assert_output --partial "/etc/systemd/system/acme-hourly@e3.service"
+  assert_output --partial "/etc/systemd/system/acme-hourly@e4.service"
+  refute_output --partial "@e5"
+  refute_output --partial "@e6"
+  # host-install e4 keeps e3's lines
+  host_install e4
+  run allow e3
+  assert_output --partial "acme-hourly@e3.service"
+  # a profile that drops the {env} dests: e3's and e4's deploys list them still, so the lines stay
+  ship e3; assert_success; ship e4; assert_success
+  retarget 'workload = "jobs"' '' ''
+  sed -i '/^\[\[turpin.host_files\]\]/,/^$/d' "$W/work/app-profile.toml"
+  grep -q 'host_files' "$W/work/app-profile.toml" && sed -i '/^src = /d; /^dest = /d; /^mode = /d; /^enable = /d' "$W/work/app-profile.toml"
+  commit_all "app 0.10.2 api 1.0: no host files"
+  host_install e3
+  run allow e3
+  assert_output --partial "acme-hourly@e3.service"
+  assert_output --partial "acme-hourly@e4.service"
+  # both deploy twice more; the deploys no longer list them, and the next host-install drops the lines
+  ship e3; assert_success; ship e3; assert_success
+  ship e4; assert_success; ship e4; assert_success
+  host_install e3
+  run allow e3
+  refute_output --partial "acme-hourly"
+  [ ! -e "$(hroot e3)/etc/systemd/system/acme-hourly@e3.service" ]
+  grep -q "stop acme-hourly@e3.service" "$(hroot e3)/.systemctl.log"
+  grep -q "disable acme-hourly@e3.service" "$(hroot e3)/.systemctl.log"
+}
+
+@test "root_ops_enables_the_unit_of_an_expanded_line_and_refuses_another_environments_name (S146, R90)" {
+  ship e3; assert_success
+  run bash -c "env TURPIN_HOST_ROOT='$(hroot e3)' '$TURPIN_HOST' root-ops systemctl enable acme-hourly@e3.service"
+  assert_success
+  run bash -c "env TURPIN_HOST_ROOT='$(hroot e3)' '$TURPIN_HOST' root-ops systemctl enable acme-hourly@e9.service"
+  assert_failure
+  assert_output --partial "not a unit the allowlist derives"
+}
+
+@test "an_environment_name_outside_lower_case_letters_digits_and_hyphens_exits_2_for_a_key_and_64_for_an_argument (S160, C59, R95, R88)" {
+  local ok bad before
+  for ok in e8 e3-a 3e; do
+    sed "s/^\[environments.e5\]/[environments.$ok]/" "$W/work/app-profile.toml" > "$W/p.toml"
+    run bash -c "cd '$W/work' && TURPIN_PROFILE='$W/p.toml' python3 -c 'import sys; sys.path.insert(0, \"$TURPIN_SRC\"); from turpinlib import profile; profile.parse(open(\"$W/p.toml\").read(), \"p\")'"
+    assert_success
+  done
+  commit_change one; build_ok "$SHA"
+  for bad in E3 e_3 -e3 'e3/../x'; do
+    sed "s|^\[environments.e5\]|[environments.\"$bad\"]|" "$W/work/app-profile.toml" > "$W/work/p.new"
+    cp "$W/work/app-profile.toml" "$W/profile.keep"; mv "$W/work/p.new" "$W/work/app-profile.toml"
+    before="$(runs)"
+    run d deploy e3 "$SHA"
+    assert_failure 2
+    assert_output --partial "environments."
+    assert_equal "$(runs)" "$before"
+    cp "$W/profile.keep" "$W/work/app-profile.toml"
+  done
+  # as an argument: turpin exits 64 naming it, and turpin-host refuses, creating nothing
+  for bad in E3 e_3 -e3 'e3/../x' ''; do
+    before="$(runs)"
+    run d deploy "$bad" "$SHA"
+    assert_failure 64
+    run d status "$bad"
+    assert_failure 64
+    run bash -c "env TURPIN_HOST_ROOT='$(hroot e3)' '$TURPIN_HOST' status acme '$bad' --json"
+    assert_failure
+    assert_equal "$(runs)" "$before"
+  done
+  run bash -c "printf 's\n' | '$TURPIN' env create 'E3'"; assert_failure 64
+  [ ! -e "$W/hosts/local/var/lib/turpin/acme/E3" ]
+  run d deploy e3 "$SHA"; assert_success
+}

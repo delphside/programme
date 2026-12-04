@@ -14,6 +14,7 @@ from ..model import Result
 
 USAGE = "usage: turpin env create|destroy NAME\n"
 MIN_ARGS = MAX_ARGS = 2
+ENV_ARG = 1      # the environment's name is checked as the front end reads the arguments
 FLAGS: dict[str, str] = {}
 
 
