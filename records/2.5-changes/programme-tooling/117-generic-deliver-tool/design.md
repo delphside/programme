@@ -1306,8 +1306,9 @@ on needs `flock`. Common tools are named only; the others are described under
   - Local dependencies: `turpin-host`; bash, awk, `jq`; Docker, with
     `docker compose` for a `service` workload; the payload's deploy steps,
     which run the application's `pre-deploy`, `save-state`, `migrate`,
-    `smoke` and `restore-state` hooks, while `turpin-host env` runs its
-    `env-*` hooks; the `sudo` rule *root-ops* ([privileges](#privileges));
+    `smoke`, `pre-rollback` and `restore-state` hooks, while
+    `turpin-host env` runs its `env-*` hooks; the `sudo` rule *root-ops*
+    ([privileges](#privileges));
     for `turpin env`, `turpin` in a checkout of the application, with
     `TURPIN_PROFILE` naming its profile, and Python 3.11 or later.
   - Reached by the controller, by `ssh` where it is on another machine, and by
@@ -1420,7 +1421,7 @@ flowchart TB
   DH -->|env-create, env-destroy| HOOKS
   DH -->|starts| PAY
   DH -->|pull by digest| DOCK
-  PAY -->|pre-deploy, save-state, migrate,<br>smoke, restore-state| HOOKS
+  PAY -->|pre-deploy, save-state, migrate,<br>smoke, pre-rollback, restore-state| HOOKS
   PAY -->|compose up, down: service only| DOCK
   PAY -->|sudo root-ops| DH
   classDef unchanged    fill:#f6f8fa,stroke:#8c959f,color:#1f2328
@@ -1646,7 +1647,7 @@ JSON request on standard input.
 | `turpin deploy ENV REF [--wait[=MIN]] [--check] [--set-aside GATE REASON] [--unrecorded REASON] [--off-level REASON]` | controller | owner | preview, test, rehearsal: REF is a SHA (full or short; ambiguous refuses) or version, resolved to candidates' digests. Production: a version with a record | controller: its `skopeo` login (read), the owner's `ssh` key. Deployer: the machine user's `docker` login (pull candidates, or releases for production); the deploy user and *root-ops* |
 | `turpin release [--expect VERSION] [--commit REF] [--emergency REASON] [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N]... [--check]` | controller; `turpin promote` on the copier | owner | releases the commit rehearsal runs; `--commit REF` names another commit instead, as `--skip-rehearsal` needs. Shows version (from the version file at that commit), commit, digests, last passing rehearsal deploy; the owner types the version to confirm (`--expect` if non-interactive), and, without `--expect`, answers for each open issue in the milestone that no commit names (`--confirm N`, repeatable, answers it without a terminal). Gates [§9](#9-gates-and-checks), steps [§10](#10-the-release-and-its-record) | controller: its `skopeo` login (read), the owner's `gh` login (through the board model), the owner's git login (push `main`, by admin bypass, and the tag), the owner's `ssh` key to the copier's machine. Copier: its `skopeo` login (write releases) |
 | `turpin settle VERSION` | controller | owner | the board to what the record says shipped ([§12](#12-settling)); safe to rerun | controller: the owner's `gh` login, through the board model |
-| `turpin rollback ENV` | controller | owner | `turpin-host rollback`: ENV's previous deploy ([§11](#11-on-the-host)) | controller: the owner's `ssh` key. Deployer: as for `deploy` |
+| `turpin rollback ENV [--wait[=MIN]]` | controller | owner | `turpin-host rollback`: ENV's previous deploy ([§11](#11-on-the-host)); waits for the lock and for a `pre-rollback` answering *not yet* | controller: the owner's `ssh` key. Deployer: as for `deploy` |
 | `turpin status ENV`, `list ENV` | controller | owner | digests ENV runs (`RepoDigests`; for a `jobs` workload, the digests of `current`'s images that are on the host), their record, the `workload`, deploy state, host files against the payload's (a check); `list`: the records beside what ENV runs | controller: its `skopeo` login (read), the owner's `ssh` key |
 | `turpin prune [--dry-run]` | controller; `turpin remove` on the builder | owner | the controller picks the unneeded candidates, reading every environment's state and the registry with its own login, and sends the list to the builder (`[turpin.build].on`), with the digests releases holds as its keep list; the builder's removal credential removes them; never releases. `--dry-run` lists and sends nothing. A candidate the builder fails to remove is an error, and the rest are removed, exit 3 ([the pivot](#errors-results-and-the-pivot)) | controller: its `skopeo` login (read), `ssh` to every host and the builder. Builder: its `skopeo` login (read candidates) and its [removal credential](#logins) (remove candidates, through the Artifacts API) |
 | `turpin login COMPONENT` | controller; on the component's machine, `turpin login` (builder, copier) or `turpin-host login` (an environment) | owner | the owner's one `docker-config` login for `controller`, `builder`, `copier` or an environment (its deployer): asks for the registry user, reads the token at a hidden prompt, and sends both on standard input to the component's machine ([§3](#3-oci-registry-integration) says which login each makes). Prints nothing of the token | the owner's `ssh` key to the component's machine; writes only that component's login |
@@ -2092,8 +2093,8 @@ missing hook is a no-op. Only `build` has a default.
 | Exit | Meaning |
 | --- | --- |
 | 0 | passed |
-| 75 | not yet: `--wait` retries; else the run stops as a blip, exit 75 |
-| other | refused, or the step failed: a business error naming the hook, exit 1 |
+| 75 | not yet, from a gate hook: `--wait` retries; else the run stops as a blip, exit 75. From a step hook, 75 is a failure like any other non-zero exit |
+| other | refused (a gate hook), or the step failed (a step hook): a business error naming the hook, exit 1 |
 | killed by a signal | an unexpected error naming the hook and the signal, exit 70 ([docs/1.10](../../../../docs/1.10-development-standards.md#what-a-scripts-exit-status-means)) |
 
 **The `build` hook writes OCI image layouts.** It builds each image of the set
@@ -2139,12 +2140,13 @@ environment's `url`, empty where it has none), `TURPIN_IMAGE_<NAME>`
 (each image by digest), for `build` `TURPIN_CREATED`, `TURPIN_SHORT_SHA` and, under `--local`
 only, `TURPIN_LOCAL=1`. A hook that cannot judge answers refused.
 
-**A deploy's hooks on the host** (`save-state`, `migrate`, `smoke`, and
-`restore-state`) are also told their deploy ([§11](#11-on-the-host)), so a hook
+**A deploy's hooks on the host** (`save-state`, `migrate`, `smoke`,
+`restore-state` and `pre-rollback`) are also told their deploy ([§11](#11-on-the-host)), so a hook
 need not work it out or copy what the deploy runs:
 
 - `TURPIN_DEPLOY`, the deploy's number: for `save-state`, `migrate` and `smoke`
-  `pending`'s; for `restore-state` the number of the deploy being undone, below;
+  `pending`'s; for `restore-state` and `pre-rollback` the number of the deploy
+  being undone, below;
 - `TURPIN_DEPLOY_DIR`, that deploy's folder;
 - `TURPIN_COMPOSE`, a command line that runs Compose exactly as the deploy does:
   `docker compose -p PROJECT --project-directory DIR --env-file .env
@@ -2171,6 +2173,16 @@ needs to know how far a deploy got:
   `pending`'s for a restore and `current`'s for a rollback. It restores that
   deploy's snapshot, and does nothing where it has no complete one, since then
   `save-state` never finished and nothing has changed the data.
+- `pre-rollback` is optional, and an application without it rolls back as it
+  did. It is a gate that the host's rollback runs before it records anything
+  ([§11](#11-on-the-host), *Rollback*), for a rollback from `finished`,
+  `restored` or `preparing`, and gets `TURPIN_DEPLOY`, the number of the deploy
+  being undone, as `restore-state` does for a rollback. 0 lets the rollback go
+  on; 75 is *not yet*, which `--wait` retries as it does for `pre-deploy`; any
+  other exit refuses it, exit 1, with the state exactly as it was, so the
+  release that was live keeps running and the owner rolls forward. It exists
+  because `restore-state` may refuse once a rollback has recorded
+  `changing: rollback`, which leaves the host unable to take a deploy.
 
 **What a hook may leave stopped.** `save-state` may stop the server to take a
 consistent snapshot, and `restore-state` may stop it to replace the data; neither
@@ -2191,6 +2203,7 @@ Tile Lite Elite's hooks, one by one, are in [its design](https://github.com/delp
 | `save-state` | step | deployer | copy DuckLake catalog aside, keyed to `TURPIN_DEPLOY` |
 | `migrate` | step | deployer | catalog migrations |
 | `smoke` | gate | deployer | release's own checks, by `docker run` of the images in `TURPIN_IMAGE_DP` |
+| `pre-rollback` | gate | deployer | refuses where a migration ran in the undone deploy and a job has committed since (delphside/dark-portal#55 *Design Turpin adoption for Dark Portal*, its 5.3.3) |
 | `restore-state` | step | deployer | restore `TURPIN_DEPLOY`'s catalog copy, if complete; bronze untouched |
 | `post-deploy` | check | controller | next collection, about :36, lands |
 | `env-create`, `env-destroy` | step | deployer | user, `/srv/dp/NAME` |
@@ -2224,32 +2237,35 @@ and [§11](#11-on-the-host) the mechanics.
 `current.env`**, the one supported place ([§11](#11-on-the-host) says when and
 how it is written).
 
-**A job starts only between deploys.** The script a timer starts runs as
-root, reads the environment's `state.json` and starts no job while `state` is:
+**A job never starts while the host is changing.** The script a timer starts
+runs as root, reads the environment's `state.json` and starts no job while
+`state` is:
 
-- `preparing`, at any step: a deploy is under way, and one killed part-way
-  leaves the state until a deploy or a rollback runs;
-- `changing`, at any step: a deploy or rollback is under way, and one killed
-  part-way leaves the state until `turpin rollback ENV` runs;
+- `changing`, at any step: a deploy or rollback is changing the host, and one
+  killed part-way leaves the state until `turpin rollback ENV` runs;
 - `failed: the restore did not complete`, until `turpin rollback ENV` ends it;
 - `none` or `failed, no previous deploy`: there is no `current.env`, so no
   image, and the script reports its own fundamental error.
 
-A `finished` or `restored` state, which a rollback also ends in, lets it run.
-Turpin retries nothing: the timer's script either waits for the state to clear,
-up to a bound of its own, then runs on the image `current.env` names then, or
-exits 75 and the run is skipped until the timer's next start. The application
-chooses, and under systemd an exit of 75 leaves the unit failed unless the unit
-allows it. The check belongs to the script a timer starts: a hook that runs
-a job (`smoke`, say) runs it without the check, passing the image it is given
-in `TURPIN_IMAGE_<NAME>`, since every deploy hook on the host runs under
-`preparing` or `changing`.
+The states `preparing`, `finished` and `restored` let it run, on the image
+`current.env` names: a deploy in `preparing`, which a deploy waiting under
+`--wait` stays in, has changed nothing on the host. Turpin retries nothing: the
+timer's script either waits for the state to clear, up to a bound of its own,
+then runs on the image `current.env` names then, or exits 75 and the run is
+skipped until the timer's next start. The application chooses, and under
+systemd an exit of 75 leaves the unit failed unless the unit allows it. The
+check belongs to the script a timer starts: a hook that runs a job (`smoke`,
+say) runs it without the check, passing the image it is given in
+`TURPIN_IMAGE_<NAME>`, since `save-state`, `migrate` and `smoke` run under
+`changing`.
 
 The script reads `state.json` and starts its job while holding the jobs' own
-lock, and `pre-deploy` tests that lock. A job that read `finished` before step 3
-therefore already holds the lock, and `pre-deploy` answers 75 while it runs; any
-other job reads the state after step 3. Jobs of other environments on the host
-are unaffected.
+lock. `pre-deploy` tests that lock and answers 75 while a job runs. A hook that
+copies or changes the application's state (`save-state`, `migrate`,
+`restore-state`) takes the jobs' own lock for its work, or has the job it
+starts take it, so a job begun under `preparing` finishes before step 7's hooks
+touch the state, and a job that reads `changing` holds off; the lock-wait bound
+is the application's. Jobs of other environments on the host are unaffected.
 
 **`lock` names a different file from the jobs' own lock, or none.** The
 deploy's lock is per environment unless `lock` names a path, which the
@@ -2288,6 +2304,7 @@ production deploy, an error after the deploy's
 | every deploy | exact bytes | pulled by digest; revision label is the SHA; then, at step 9, a `service` workload's running `RepoDigests` match, or a `jobs` workload's images are each on the host under their digest (`docker image inspect REF@DIGEST`); under `--local`, either workload's image id and label match | gate | — |
 | every deploy | no overlap | lock free, held to the end | gate | nothing (`--wait` waits) |
 | every deploy | *state gate* | the state admits a new deploy, by [§11](#11-on-the-host)'s state table: none, `preparing`, `finished`, `restored` or `failed, no previous deploy`; `changing` and a failed restore refuse, naming the step reached and `turpin rollback ENV` | gate | nothing: `turpin rollback` |
+| rollback | application's `pre-rollback` | the hook, where the application has one, passes; run before the rollback records anything | gate | nothing: the owner rolls forward |
 | deploy, release | application's hooks | every `required_hooks` hook present and executable; `pre-deploy` (deploy) and `release-check` (release) pass | gate | the two hooks by `--set-aside`, where overridable |
 | every deploy | allowed host files | destination, with `{env}` expanded, off the allowlist refuses ([§11](#11-on-the-host)) | gate | nothing: rerun `turpin host-install` |
 | deploy, host-install | no mutual removal | two environments of one application on one host both installing host files refuse, unless every installed `dest` contains `{env}` ([*Host files per environment*](#host-files-per-environment)) | gate | nothing: `host_files = false` on all but one, or name each `dest` for its environment |
@@ -2683,20 +2700,26 @@ other.
 **Rollback** moves the host to `previous`. It takes the lock and acts by the
 state table; from `finished`, `restored` or `preparing` its steps are:
 
-1. record `changing: rollback` with `target` `previous`'s number;
-2. run `restore-state`;
-3. install `previous`'s host files, removing those in `installed_host_files`
+1. run `pre-rollback`, with `TURPIN_DEPLOY` the deploy being undone
+   (`current`'s). Where it refuses, or answers 75 with no `--wait` or past its
+   limit, the rollback stops here and the state is exactly as it was;
+2. record `changing: rollback` with `target` `previous`'s number;
+3. run `restore-state`, which may still fail, and the state is then as it is
+   for any failure from here on (below);
+4. install `previous`'s host files, removing those in `installed_host_files`
    that `previous` lacks;
-4. run `compose up` from `previous`'s folder, for a `service` workload;
-5. write `current.env` from `previous`'s `turpin.env`, then one write:
+5. run `compose up` from `previous`'s folder, for a `service` workload;
+6. write `current.env` from `previous`'s `turpin.env`, then one write:
    `current` becomes `previous`, `previous`, `pending` and `target` are
    cleared, `installed_host_files` becomes `previous`'s, the state `restored`.
 
 A second rollback then refuses, as does one with no `previous`, naming the
 fallback ([§8](#8-profile-and-hooks)). A rollback from `changing` acts on its
-`target`, as the state table says. One that switches to `previous` and fails
-or is killed part-way leaves `changing: rollback`, its step numbered within the
-rollback, and `turpin rollback ENV` runs it again; one that runs a restore ends
+`target`, as the state table says, and starts at step 3, since `pre-rollback`
+ran before the state was recorded; a rollback that runs a restore does not run
+it. One that switches to `previous`
+and fails or is killed part-way leaves `changing: rollback`, its step numbered
+within the rollback, and `turpin rollback ENV` runs it again; one that runs a restore ends
 as a restore does (above).
 
 **Every step is safe to run again** on what an earlier run left, so a rerun
@@ -2723,9 +2746,9 @@ outcome:
   final write, so each is in the same write as the state the request ends in;
   rewritten with exit 3 where a prune after the pivot fails. Every other
   outcome is written as the host exits.
-- A rollback's outcome is `finished`, `failed`, `refused` or `running`; it is
-  never `interrupted`, since an interruption does not stop a rollback holding
-  the lock. One that finishes leaves the state `restored`, or
+- A rollback's outcome is `finished`, `failed`, `refused`, `running` or, only
+  where `pre-rollback` answered 75 with nothing changed, `interrupted`; an
+  interruption does not stop a rollback holding the lock. One that finishes leaves the state `restored`, or
   `failed, no previous deploy` where it ran a first deploy's restore. One that
   switches to `previous` and fails is recorded `failed` and leaves
   `changing: rollback`; one that runs a restore and fails marks
