@@ -17,9 +17,9 @@ Placeholders: `#N` is this project's number; `X.Y.Z` is the release it rides;
 `#nnn` is a pull request; `#aaa` is an advisory requirement; `n` in `3.n.6` is
 the application's index.
 
-Fixed wording, which the tooling reads. The first line, `Raised from:`
+Fixed wording, which the tooling reads: the `Raised from:` prefix
 ([1.2 §2.17](../1.2-change-lifecycle.md#217-triage-what-happens-to-an-issue-when-it-is-raised)),
-and the headings:
+and these headings:
 
 - `Requirements`
 - `Design`
@@ -40,7 +40,7 @@ from the application's `3.n.6` (Tile Lite Elite's is Rehearsal), or is
 -->
 
 ````markdown
-Raised from: *the pull request `#nnn` or advisory requirement `#aaa` of its first update row*
+Raised from: *`#nnn *title*` or `#aaa *title*` of its first update row, or the chat thread or `owner` for a planned one*
 
 ## Requirements
 

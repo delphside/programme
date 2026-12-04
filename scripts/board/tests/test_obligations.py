@@ -52,7 +52,7 @@ class TheObligationsUseIt(unittest.TestCase):
         self.assertFalse(check(_project("## Dependencies and related work\n\n" + TABLE)))
 
 
-def _issue(body, kind="Requirement", created="2026-12-06T09:00:00Z"):
+def _issue(body, kind="Requirement", created="2030-01-02T09:00:00Z"):
     return classify(RawIssue(1, "t", "OPEN", body, kind, {}, (), None, None,
                              frozenset(), created_at=created))
 
@@ -63,46 +63,82 @@ def _answer(issue):
 
 
 class EveryNewIssueSaysWhereItCameFrom(unittest.TestCase):
-    """docs/1.2 §2.17: a `Raised from:` line, from the programme file's date."""
+    """docs/1.2 §2.17: a source, from the programme file's date. The fake
+    programme file's date is not the real one, so a date written into the code
+    fails these."""
 
     def setUp(self):
         profiles.use_fakes()
 
+    def met(self, body, kind="Requirement", **kw):
+        self.assertIs(Answer.MET, _answer(_issue(body, kind, **kw)), body)
+
+    def missing(self, body, kind="Requirement", **kw):
+        self.assertIs(Answer.MISSING, _answer(_issue(body, kind, **kw)), body)
+
     def test_the_start_date_is_the_programme_files(self):
-        self.assertEqual("2026-12-05", raised_from_start())
+        self.assertEqual("2030-01-01", raised_from_start())
 
     def test_a_line_present_is_met(self):
         for kind in ("Requirement", "Project", "Decision"):
             with self.subTest(kind=kind):
-                self.assertIs(Answer.MET,
-                              _answer(_issue("Raised from: owner\n\ntext", kind)))
+                self.met("Raised from: owner\n\ntext", kind)
+
+    def test_a_parent_and_a_work_package_are_asked(self):
+        from board.model import RawSubIssue
+        parent = RawIssue(1, "t", "OPEN", "x", "Project", {},
+                          (RawSubIssue(2, "Project"),), None, None, frozenset(),
+                          created_at="2030-01-02T00:00:00Z")
+        package = RawIssue(2, "t", "OPEN", "x", "Project", {}, (), 1, None,
+                           frozenset(), created_at="2030-01-02T00:00:00Z")
+        for raw in (parent, package):
+            with self.subTest(kind=type(classify(raw)).__name__):
+                self.assertIs(Answer.MISSING, _answer(classify(raw)))
 
     def test_a_line_moved_below_a_comment_and_indented_is_met(self):
-        body = "<!-- attribution -->\n\n  Raised from: #12 *a title*\n"
-        self.assertIs(Answer.MET, _answer(_issue(body)))
+        self.met("<!-- attribution -->\n\n  Raised from: #12 *a title*\n")
+
+    def test_a_heading_form_answer_is_met(self):
+        self.met("### Raised from\n\nowner\n\n### Other\n\nx")
+
+    def test_an_empty_heading_and_no_response_are_missing(self):
+        self.missing("### Raised from\n\n### Other\n\nx")
+        self.missing("### Raised from\n\n_No response_\n\n### Other\n\nx")
+        self.missing("Raised from: _No response_")
+
+    def test_a_placeholder_is_missing(self):
+        for body in ("Raised from: <source>", "Raised from: *the source*",
+                     "### Raised from\n\n<source>", "### Raised from\n\n*the source*"):
+            with self.subTest(body=body):
+                self.missing(body)
+
+    def test_a_source_with_an_italic_title_is_met(self):
+        self.met("Raised from: #12 *a title*")
 
     def test_a_line_missing_from_a_new_issue_is_missing(self):
-        self.assertIs(Answer.MISSING, _answer(_issue("Just text")))
+        self.missing("Just text")
 
-    def test_the_first_day_of_the_rule_is_owed(self):
-        self.assertIs(Answer.MISSING,
-                      _answer(_issue("Just text", created="2026-12-05T00:00:00Z")))
+    def test_the_start_date_itself_is_owed(self):
+        self.missing("Just text", created="2030-01-01T00:00:00Z")
 
     def test_a_line_missing_from_an_older_issue_is_met(self):
-        self.assertIs(Answer.MET,
-                      _answer(_issue("Just text", created="2026-12-04T23:59:59Z")))
+        self.met("Just text", created="2029-12-31T23:59:59Z")
+
+    def test_an_unknown_creation_time_is_met(self):
+        self.met("Just text", created=None)
 
     def test_an_empty_line_is_missing(self):
         for body in ("Raised from:", "Raised from:   \nmore", "Raised from:\n#12"):
             with self.subTest(body=body):
-                self.assertIs(Answer.MISSING, _answer(_issue(body)))
+                self.missing(body)
 
-    def test_a_pull_request_is_never_asked(self):
+    def test_a_pull_request_and_a_ticket_are_never_asked(self):
         self.assertIsNone(_answer(_issue("Just text", "PullRequest")))
+        self.assertIsNone(_answer(_issue("Just text", "Ticket")))
 
     def test_the_message_names_the_date_from_the_setting(self):
         why = next(o for o in OBLIGATIONS if o.id == "raised-from").why_text
-        self.assertIn(raised_from_start(), why)
+        self.assertIn("2030-01-01", why)
 
 
 if __name__ == "__main__":
