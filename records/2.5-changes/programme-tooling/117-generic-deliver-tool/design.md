@@ -2224,13 +2224,14 @@ and [§11](#11-on-the-host) the mechanics.
 `current.env`**, the one supported place ([§11](#11-on-the-host) says when and
 how it is written).
 
-**A job starts only between deploys.** The script a timer starts reads the
-environment's `state.json`, as root, which reads it as it does `current.env`,
-and starts no job while `state` is:
+**A job starts only between deploys.** The script a timer starts runs as
+root, reads the environment's `state.json` and starts no job while `state` is:
 
-- `preparing` or `changing`, at any step: a deploy or rollback is under way,
-  and one killed part-way leaves the state until a deploy or a rollback runs;
-- `failed: the restore did not complete`, until a rollback or a deploy ends it;
+- `preparing`, at any step: a deploy is under way, and one killed part-way
+  leaves the state until a deploy or a rollback runs;
+- `changing`, at any step: a deploy or rollback is under way, and one killed
+  part-way leaves the state until `turpin rollback ENV` runs;
+- `failed: the restore did not complete`, until `turpin rollback ENV` ends it;
 - `none` or `failed, no previous deploy`: there is no `current.env`, so no
   image, and the script reports its own fundamental error.
 
@@ -2239,9 +2240,10 @@ Turpin retries nothing: the timer's script either waits for the state to clear,
 up to a bound of its own, then runs on the image `current.env` names then, or
 exits 75 and the run is skipped until the timer's next start. The application
 chooses, and under systemd an exit of 75 leaves the unit failed unless the unit
-allows it. The check belongs to the timers' entry: a hook that runs a job
-(`smoke`, say) runs it without the check, passing the image it is given in
-`TURPIN_IMAGE_<NAME>`, since every hook runs under `preparing` or `changing`.
+allows it. The check belongs to the script a timer starts: a hook that runs
+a job (`smoke`, say) runs it without the check, passing the image it is given
+in `TURPIN_IMAGE_<NAME>`, since every deploy hook on the host runs under
+`preparing` or `changing`.
 
 The script reads `state.json` and starts its job while holding the jobs' own
 lock, and `pre-deploy` tests that lock. A job that read `finished` before step 3
@@ -2263,8 +2265,8 @@ deploys as a `service` workload, as Tile Lite Elite's does, and gains only:
 - `workload` in each deploy's `meta.json`;
 - `workload` in `turpin status`.
 
- Host files named for the environment are opt-in by
-`{env}` in a `dest` ([§11](#host-files-per-environment)).
+Host files named for the environment are opt-in by `{env}` in a `dest`
+([*Host files per environment*](#host-files-per-environment)).
 
 **Before an environment's first `jobs` deploy after `service` ones, the owner
 runs `turpin-host compose APP ENV down`**, since a deploy neither stops
@@ -2547,9 +2549,9 @@ persist), `--project-directory` the deploy's folder, `--env-file` the host's
 `.env` then `turpin.env`, the deploy's joined compose files, `--no-build`.
 These arguments are made in one function, which the deploy's own `compose`
 calls, each hook's `TURPIN_COMPOSE` ([§8](#8-profile-and-hooks)) and
-`turpin-host compose` all use. A compose file
-names images `${TURPIN_IMAGE_SERVER:-acme-server}` with `pull_policy: never`; the
-builder uses it with its `build:` blocks. A deploy's project name, lock and
+`turpin-host compose` all use. A compose file names images
+`${TURPIN_IMAGE_SERVER:-acme-server}` with `pull_policy: never`; the builder
+uses it with its `build:` blocks. A deploy's project name, lock and
 workload are kept in its `meta.json`, so a command outside a deploy runs as the
 deploy did; each step of a deploy, restore or rollback acts as the workload of
 the deploy it applies to.
@@ -2576,7 +2578,7 @@ a restore or a rollback ends by writing it again from the deploy it ends on. A
 first deploy's failed restore, with no `current`, removes it. It is written for
 a `service` workload as well.
 
-A `jobs` application's job scripts read `state.json` before they start a job
+The script a timer starts, in a `jobs` application, reads `state.json` before it starts a job
 ([a jobs application](#a-jobs-application)).
 
 **A deploy's steps** (gates in [§9](#9-gates-and-checks)), steps 3 to 9 each
@@ -2611,8 +2613,8 @@ writing their step to `state.json`:
     `current`, `current` becomes `pending`, `pending` and `target` are
     cleared, `installed_host_files` becomes `pending`'s, the state `finished`;
     then prune images under the registry address, and `deploys/<n>` folders,
-    other than current and previous (local images are untouched). A pruned folder keeps only its `meta.json`,
-    which holds the whole record and is under a kilobyte, and one without a
+    other than current and previous (local images are untouched). A pruned
+    folder keeps only its `meta.json`, which holds the whole record and is under a kilobyte, and one without a
     `meta.json` is removed, so the host keeps the history of what it tried:
     which commit, version and record, and when `smoke` passed, if it did.
 
@@ -2671,7 +2673,8 @@ what was on the host before the deploy stays. A restore runs `restore-state`, th
 in one write, clears `pending` and `target` and marks the state
 `failed, no previous deploy`, naming the fallback (`[turpin].fallback`). A
 restore that fails, either kind, marks `failed: the restore did not complete`.
-A restore stops at its first failed step, so it never starts `current`'s build on data that was not restored.
+A restore stops at its first failed step, so it never starts `current`'s
+build on data that was not restored.
 Neither removes `pending`'s folder, which step 10's prune cuts down like any
 other.
 
@@ -2813,20 +2816,20 @@ profile's lines and:
 
 ### Host files per environment
 
-- **Default:** `host_files` is true for rehearsal and production only, so each
+- **Default**: `host_files` is true for rehearsal and production only, so each
   environment on a shared host keeps its own files (the *no mutual removal*
   gate, [§9](#9-gates-and-checks)).
-- **Expansion:** a `dest` may contain `{env}`, which the host replaces with the
+- **Expansion**: a `dest` may contain `{env}`, which the host replaces with the
   environment's name before the allowlist check and the install, so the
   allowlist and `root-ops` hold the result as a literal path.
-- **Example:** Dark Portal's `dp-hourly@{env}.service` becomes
+- **Example**: Dark Portal's `dp-hourly@{env}.service` becomes
   `dp-hourly@e5.service`, an instance-named unit file, which systemd prefers
   to the template.
-- **Source:** the `src` has no `{env}`.
-- **The gate:** where every installed `dest` contains `{env}`, each environment
+- **Source**: the `src` has no `{env}`.
+- **The gate**: where every installed `dest` contains `{env}`, each environment
   installs its own files and the gate lets them all set `host_files = true`, as
   a `jobs` application's test environments do.
-- **Lines and schedules:** `host-install ENV` writes a line for the expansion
+- **Lines and schedules**: `host-install ENV` writes a line for the expansion
   of every `{env}` destination for each environment of the profile on ENV's
   host that installs host files, so it keeps every other environment's line. A
   `service` application whose test environments need a schedule keeps it inside
