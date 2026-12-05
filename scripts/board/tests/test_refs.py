@@ -73,6 +73,19 @@ class APullRequest(unittest.TestCase):
         self.assertEqual(set(), refs.pull_request_names("fix for #12", ""))
 
 
+class AnOpenPull(unittest.TestCase):
+    def test_every_form_counts(self):
+        self.assertEqual({1, 2, 3, 4}, refs.pull_names("#1 title", "Refs #2\nCloses #3", "4-work"))
+
+    def test_the_branch_name_alone_counts(self):
+        self.assertEqual({415}, refs.pull_names("fix it", "", "415-admin-cli"))
+        self.assertEqual({415}, refs.pull_names("fix it", "", "issue-415-admin-cli"))
+
+    def test_no_branch_and_a_branch_naming_none(self):
+        self.assertEqual(set(), refs.pull_names("fix it", "", None))
+        self.assertEqual(set(), refs.pull_names("fix it", "", "main"))
+
+
 class ABranch(unittest.TestCase):
     def test_n_name(self):
         self.assertEqual(415, refs.branch_issue("415-admin-cli"))

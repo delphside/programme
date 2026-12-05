@@ -16,8 +16,8 @@ REST (so it runs from a cloud session), judges each against the flow table
     `Hold` whose reason still holds; any other `Turn` is overwritten by the
     derived value;
   * writes `Claimed by` as the holding role where an item has none or the claim
-    names another role; keeps a thread's link, and a stale claim, and offers the
-    item to the role's current thread;
+    names a role with no part in the item's state (C8); keeps a thread's link, and a
+    stale claim, and offers the item to the role's current thread;
   * moves a work package whose release milestone closed; a merged pull request
     that names a package still before its merge is only listed, under "needs a
     look";

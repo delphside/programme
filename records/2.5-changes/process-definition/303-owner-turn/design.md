@@ -56,7 +56,7 @@ new. The order of this table is the order `Waiting on` uses:
 | a pull request awaiting his review | `PR State` is `Awaiting review` | `review PR #N` | the review is given |
 | an owner recurrence | its date has come (`turn.due_recurrences`) | the recurrence's text | its next date is written |
 | an unticked **owner** box | `turn.due_boxes` says so, with [F1](#f1-a-box-behind-an-unticked-box)'s order | the box's text | the box is ticked |
-| an unanswered **owner** row of *Post-deployment checks against requirements* | the row's check starts `**owner:**` and its last cell is empty, at `Post-deployment` or `Project Closedown`: from 7 days after the item reached `Post-deployment`; at `Project Closedown`, at once; a `Release Check` package at `Post-deployment`, from the close of the release milestone it waits for | the requirement and its check | the last cell is filled |
+| an unanswered **owner** row of *Post-deployment checks against requirements* | the row's check starts `**owner:**` and its last cell is empty, at `Post-deployment`, 7 days after reaching it (a `Release Check` package: from its release milestone's close); at `Project Closedown`, at once | the requirement and its check | the last cell is filled |
 | a state the owner holds | a Ticket state whose flow-table row gives `Owner`, except `Waiting on sender`, or a Requirement at `Triage` with no workstream, which the sweep gives the owner; in either case no valid `Hold` applies | the row's `owes`; for the Requirement, `comment first: triage` | the state moves |
 | a comment marked for him, the fallback (R4) | its first line starts `**For the owner:**`, and no comment of his follows it | the rest of that line | he comments after it |
 
@@ -77,7 +77,8 @@ ask.
 
 **`Turn` = `Owner` whenever one of his sources is due**, whatever role holds
 the phase ([F2](#f2-owner-wins-the-turn)). Otherwise `Turn` is derived as
-today: the holder's, or `Hold` with a valid reason. The sweep rewrites any
+today: the holder's, or `Hold` with a valid reason. A valid thread `Hold` that
+a due source overrode is recorded in the ledger and comes back when it clears. The sweep rewrites any
 `Owner` with no due source (R6).
 
 **`Waiting on`** is a text issue field that the sweep writes and clears. With
@@ -117,16 +118,14 @@ This adds who writes `Claimed by`, and when (R5):
 
 | Who | When | Writes |
 | --- | --- | --- |
-| the sweep | an item has no claim, or the claim names a role that neither holds the state nor has a part in it | the holding role alone |
+| the sweep | an item has no claim, or the claim names a role with no part in the state | the holding role alone |
 | the demand manager's thread | it starts a thread for the item | the role, then the new thread's link |
 | a thread | it picks the item up | the role, then its own link |
 | the thread | its part ends: the item leaves the role's states or closes, or the thread is resolved | the role it claimed, alone again |
 
 A thread's link is its project thread's address, which the owner can open
 ([1.2 §2.24](../../../../docs/1.2-change-lifecycle.md#224-whose-move-it-is-the-flow-and-the-daily-sweep)
-gives its form). `flow.parse_claim` accepts any link today; `flow.pull_claim`,
-which reads a pull request's claim, matched only `session_` links, and WP B
-widens it.
+gives its form). `flow.parse_claim` and `flow.pull_claim` accept any link.
 
 ## The view
 
@@ -223,17 +222,18 @@ Decided by the owner, 2026-12-05: option 1.
 ## Non-functional design
 
 - **Capacity**: one more field write per changed item per sweep, and one per
-  `--item` run. The comments of each open issue are read once per sweep, about
-  +28 s per sweep, and once per `board-actions.py --quick`, about +22 s. The
-  sweep's reads and writes stay within the token's hourly REST limit, which
-  `gh api rate_limit` reported as 15,000 for the session's token on
+  `--item` run. The comments of each open issue are read once per sweep, adding
+  about 28 s to each sweep, and about 22 s to each `board-actions.py` run,
+  which also surveys once more an item held by a `Hold` that would otherwise
+  wait. The sweep's reads and writes stay within the token's hourly REST limit,
+  which `gh api rate_limit` reported as 15,000 for the session's token on
   2026-12-05.
 - **Failure**: a write that fails leaves the old value, which the next sweep
   rewrites; the sweep's exit 2 reports it, as today.
 - **Limits and timeouts**: `Waiting on` is at most 120 characters, its
   `(+N more)` suffix included: the text is cut with `…` to leave room for
-  the suffix, so one line fits the view's column. The number is an estimate of the column at
-  its default width, which the user acceptance test UA1 checks.
+  the suffix, so one line fits the view's column. The number is an estimate of
+  the column at its default width, which the user acceptance test UA1 checks.
 - **Secrets and access**: none, because the sweep already holds the token that
   writes `Turn`.
 

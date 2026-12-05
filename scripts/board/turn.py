@@ -38,10 +38,12 @@ evidence must not read as *nothing to do*.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable, Sequence
 
+from .sources import FOOTER
 from .model import (
     CLAUDE,
     OWNER,
@@ -349,6 +351,7 @@ def _state(issue: Issue, facts: Facts) -> list[Waiting]:
 
 
 MARKER = "**For the owner:**"
+_FOOTER = re.compile(FOOTER)
 
 
 def _comment(issue: Issue, facts: Facts) -> list[Waiting]:
@@ -356,7 +359,9 @@ def _comment(issue: Issue, facts: Facts) -> list[Waiting]:
         return []
     asked: list[str] = []
     for c in facts.comments():
-        if c.author.lower() == facts.owner.lower():
+        # His answer is his login's comment without the cloud session's footer: a
+        # session posting through his account is neither his answer nor ignored.
+        if c.author.lower() == facts.owner.lower() and not _FOOTER.search(c.body):
             asked.clear()
             continue
         first = c.body.lstrip().split("\n", 1)[0].strip()
