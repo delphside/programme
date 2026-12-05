@@ -1,8 +1,9 @@
 <!-- markdownlint-disable-file MD041 -->
 <!--
 The workstream register: this application's workstreams, each an instance of
-a generic one. The rule is docs/1.3, *Generic workstreams* and *What makes
-something a workstream*. Copy it to
+a generic one. The rule is docs/1.3, *Generic workstreams*, *What makes
+something a workstream* and *The lines between the other generic
+workstreams*, which this register does not repeat. Copy it to
 `applications/<application>/3.n.4-workstreams.md`, where `n` is the
 application's index in records/2.1, and delete this comment. Keep the title
 and the intro.
@@ -15,7 +16,8 @@ without the prefix.
 
 A `###` section for each workstream with artefacts or a boundary to record; its
 artefacts go in the section's table, and the Owns cell lists them only for a
-workstream with no section. A boundary `####` section per neighbour, its
+workstream with no section. A boundary `####` section per neighbour where
+this application splits differently or has its own instance to name, its
 heading saying where the line falls; leave it out where there is none.
 
 The table of generic workstreams with no instance stays, each with its reason;
