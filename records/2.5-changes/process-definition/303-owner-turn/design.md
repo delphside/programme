@@ -224,8 +224,9 @@ Decided by the owner, 2026-12-05: option 1.
   token on 2026-12-05.
 - **Failure**: a write that fails leaves the old value, which the next sweep
   rewrites; the sweep's exit 2 reports it, as today.
-- **Limits and timeouts**: `Waiting on` is cut to 120 characters with `…`, so
-  one line fits the view's column. The number is an estimate of the column at
+- **Limits and timeouts**: `Waiting on` is at most 120 characters, its
+  `(+N more)` suffix included: the text is cut with `…` to leave room for
+  the suffix, so one line fits the view's column. The number is an estimate of the column at
   its default width, which the user acceptance test UA1 checks.
 - **Secrets and access**: none, because the sweep already holds the token that
   writes `Turn`.
@@ -247,13 +248,17 @@ the tooling reads.
 
 ### Technical tests — Rehearsal
 
+The test manager's conditions of 2026-12-05 (A1 to A11, and B1) are on #306
+and #305.
+
 - [ ] **Claude** — CI: each source in the table makes `Turn` = `Owner` and
   writes its `Waiting on`, and only while due (R2)
 - [ ] **Claude** — CI: each source's clearing event in the table clears both
   fields (R3, R4)
 - [ ] **Claude** — CI: an `Owner` with no due source is rewritten (R6)
 - [ ] **Claude** — CI: two due sources show the first and `(+1 more)`; a long
-  text is cut at 120 characters (F3, limits)
+  text is cut so the field, suffix included, is at most 120 characters (F3,
+  limits)
 - [ ] **Claude** — CI: the sweep writes the role alone on an unclaimed item,
   and keeps a thread's link (R5)
 - [ ] **Claude** — TT1: a dry run on the live board before the merge lists
