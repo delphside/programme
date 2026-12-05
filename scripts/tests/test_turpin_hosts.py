@@ -555,21 +555,21 @@ class StatusCommand(CommandsBase):
         self.assertIn("record: 0.10.2", self.main("status", "production")[1])
 
     def test_a_host_part_way_through_a_deploy_shows_what_is_pending_and_the_request_that_is_running(self):
-        # section 11: the state `changing: deploy migrate` with `pending` and a request left `running`,
+        # section 11: the state `changing: deploy 7` with `pending` and a request left `running`,
         # which is what the host's refusal sends the owner to turpin status to judge
-        self.reply(state="changing: deploy migrate", last_request={"request_id": "q-1", "outcome": "running"},
+        self.reply(state="changing: deploy 7", last_request={"request_id": "q-1", "outcome": "running"},
                    pending={"n": 3, "sha": "b" * 40, "version": "0.11.0", "images": {"server": "sha256:" + "3" * 64},
                             "record": None, "deployed": None},
                    previous={"n": 1, "sha": "c" * 40, "version": "", "images": {"server": "sha256:" + "4" * 64},
                              "record": None, "deployed": "2026-10-01T00:00:00Z"})
         out = self.main("status", "production")[1].splitlines()
-        self.assertEqual("state: changing: deploy migrate", out[2])
+        self.assertEqual("state: changing: deploy 7", out[2])
         self.assertEqual(f"pending: deploy 3 commit {'b' * 40} version 0.11.0 smoke not passed", out[4])
         self.assertEqual("last request: q-1 running", out[5])
         self.assertIn(f"previous: deploy 1 commit {'c' * 40} version - smoke passed 2026-10-01T00:00:00Z", out)
 
     def test_a_first_deploy_killed_part_way_shows_its_pending_deploy_though_nothing_is_current(self):
-        self.reply(state="preparing: deploy-folder", current=None, previous=None, running=[], host_files=[],
+        self.reply(state="preparing: 6", current=None, previous=None, running=[], host_files=[],
                    last_request={"request_id": "q-2", "outcome": "running"},
                    pending={"n": 1, "sha": "b" * 40, "version": "", "images": {}, "record": None, "deployed": None})
         out = self.main("status", "production")[1].splitlines()
@@ -581,7 +581,7 @@ class StatusCommand(CommandsBase):
                           "current: none"], out[4:])
 
     def test_a_pending_deploy_whose_folder_was_not_written_says_so(self):
-        self.reply(state="preparing: deploy-folder", pending={"n": 4}, previous=None)
+        self.reply(state="preparing: 6", pending={"n": 4}, previous=None)
         out = self.main("status", "production")[1].splitlines()
         self.assertIn("pending: deploy 4 (folder not written)", out)
 

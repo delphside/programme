@@ -3,7 +3,7 @@
 # the copy of the payload into the new deploy folder (design §11):
 #   fail   the copy fails
 #   kill   the deploy step and the turpin-host that started it are killed outright, as a
-#          reboot would, leaving the folder empty and `preparing: deploy-folder`
+#          reboot would, leaving the folder empty and `preparing: 6`
 set -uo pipefail
 last="${*: -1}"
 if [[ -n "${STUB_CP:-}" && "$last" == */deploys/*/payload ]]; then

@@ -133,3 +133,25 @@ class WorkloadReachesTheHost(unittest.TestCase):
     def test_the_host_reads_it(self):
         cut = board.shipping_module().host_profile({"application": "a", "turpin": {"workload": "jobs", "candidates": "c"}})
         self.assertEqual({"application": "a", "turpin": {"workload": "jobs"}}, cut)
+
+
+class OneDefinitionForTheHostAndTheController(unittest.TestCase):
+    """docs/1.10, one place for each rule: the environment-name pattern, the `{env}` placeholder and the default
+    workload are defined in `lib/common.sh`, and `settings` reads them there, so the two sides cannot differ."""
+
+    def shell_accepts(self, name):
+        import subprocess
+        from .test_turpin_core import DELIVER
+        return subprocess.run(["bash", "-c", '. "$1/lib/common.sh"; env_name_ok "$2"', "_", str(DELIVER), name]).returncode == 0
+
+    def test_the_shell_and_python_accept_the_same_names(self):
+        import re
+        from turpinlib import settings
+        for name in ("e3", "e3-a", "3e", "E3", "e_3", "-e3", "e3/../x", "", "e 3", "e3\n"):
+            with self.subTest(name):
+                self.assertEqual(re.fullmatch(settings.ENV_NAME_PATTERN, name) is not None, self.shell_accepts(name))
+
+    def test_the_placeholder_and_the_default_workload_are_the_shell_ones(self):
+        from turpinlib import settings
+        self.assertEqual("{env}", settings.ENV_PLACEHOLDER)
+        self.assertEqual(Workload.SERVICE.value, settings.DEFAULT_WORKLOAD)

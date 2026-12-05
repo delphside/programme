@@ -317,6 +317,8 @@ deploy_dir()  { printf '%s/deploys/%s' "${ENVDIR:?}" "$1"; }
 # `current`'s (design §11). A deploy that recorded none, or a folder with no meta.json, is a `service` one.
 WORKLOAD_SERVICE=service
 WORKLOAD_JOBS=jobs
+# workload_from_profile: the workload a profile on standard input names; absent is the default, `service`
+workload_from_profile() { jq -r --arg d "$WORKLOAD_SERVICE" '.turpin.workload // $d'; }
 workload_of() {   # N
   local w; w="$(jq -r '.workload // empty' "$(deploy_dir "$1")/meta.json" 2>/dev/null || true)"
   printf '%s' "${w:-$WORKLOAD_SERVICE}"
@@ -426,16 +428,22 @@ host_root() { printf '%s' "${TURPIN_HOST_ROOT:-}"; }
 # An environment's name is a path component of its state folder and run folder and of a host file's
 # destination (design §11, *Host files per environment*), so it holds no `/` or `..`. A bad name in a
 # profile is the controller's fundamental error (exit 2); one given as an argument is a usage error here.
-ENV_NAME_PATTERN='^[a-z0-9][a-z0-9-]*$'
+# (the one definition: `turpinlib/settings.py` reads this line, as it reads `ENV_PLACEHOLDER` and `WORKLOAD_SERVICE`)
+ENV_NAME_PATTERN='[a-z0-9][a-z0-9-]*'
+ENV_PLACEHOLDER='{env}'
 EXIT_USAGE=64
-env_name_ok() { [[ "$1" =~ $ENV_NAME_PATTERN ]]; }
+env_name_ok() { [[ "$1" =~ ^$ENV_NAME_PATTERN$ ]]; }
 # expand_dest DEST ENV: every `{env}` in a host file's destination is the environment's name; a `src` is never expanded
-expand_dest() { printf '%s' "${1//\{env\}/$2}"; }
+expand_dest() { printf '%s' "${1//"$ENV_PLACEHOLDER"/$2}"; }
 # check_env_arg NAME: a name given as a command's argument; nothing has changed when it stops
 check_env_arg() {
   env_name_ok "$1" && return 0
   warn "environment name '$1' does not match $ENV_NAME_PATTERN: nothing was changed"
+  # this stop is before any request's files exist, so its result line is made here, as every host stop has one
+  local keep="${TURPIN_NOTE:-}" tmp; tmp="$(mktemp)"; TURPIN_NOTE="$tmp"
   note_result error HOST_USAGE "environment name '$1' does not match $ENV_NAME_PATTERN"
+  printf '@result %s\n' "$(result_from_notes "$EXIT_USAGE")" >&2 || true
+  rm -f -- "$tmp"; TURPIN_NOTE="$keep"
   exit "$EXIT_USAGE"
 }
 
@@ -491,15 +499,23 @@ proc_pids() {
 # judged again just before it, and the new request checks its own files once it holds the lock
 # (`proc_reassert`).
 proc_cleanup() {
-  local pid k
+  local pid k f mark fresh
+  mark="$(mktemp "$1/.cleanup.XXXXXX")"
   for pid in $(proc_pids "$1"); do
     proc_live "$1" "$pid" && continue
+    # a file newer than this cleanup is a request's that began since: it is never judged by a stale record
+    fresh=0
+    for f in "$1"/{process,note,request,interrupted,payload,holder}."$pid" "$1/process.$pid".*; do
+      [[ -e "$f" && "$f" -nt "$mark" ]] && fresh=1
+    done
+    [[ $fresh -eq 0 ]] || continue
     for k in "${PROCESS_KINDS[@]}"; do
       proc_live "$1" "$pid" && break
       rm -rf -- "${1:?}/$k.$pid"
     done
     proc_live "$1" "$pid" || rm -f -- "$1/process.$pid".*
   done
+  rm -f -- "$mark"
   return 0
 }
 

@@ -70,6 +70,7 @@ def run(args: Args, ctx: Context) -> Result:
         return Result(Outcome.ERROR, ErrorType.TECHNICAL, False,
                       told.reason if told is not None and told.reason else Reason.DEPLOY_LIVE_WITH_ERRORS.value,
                       message=f"the rollback is done, but a step after it failed on the host (the message above): "
-                              f"run turpin status {env.name} to see what it holds",
+                              f"run turpin status {env.name} to see what it holds, and turpin status {env.name} --resync "
+                              "to make the run folder match the record",
                       cause=told)
     return Result.ok()

@@ -590,6 +590,8 @@ class EntryScript(Isolated):
         tool = self.dir / "tool"
         shutil.copytree(DELIVER / "turpinlib", tool / "turpinlib", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy(DELIVER / "turpin", tool / "turpin")
+        (tool / "lib").mkdir()
+        shutil.copy(DELIVER / "lib" / "common.sh", tool / "lib" / "common.sh")      # `settings` reads the shared definitions
         return tool
 
     def test_a_symlink_to_the_entry_script_finds_the_package(self):

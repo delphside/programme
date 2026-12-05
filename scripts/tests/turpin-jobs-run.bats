@@ -131,7 +131,7 @@ unplant() { rm -f "$HOOKCTL/plant-$1" "$HOOKCTL/plant-$1.exit"; }
   run_folder_ok e3
 }
 
-@test "the_hooks_and_the_pull_see_the_state_the_design_lists_and_the_run_folder_equal_to_it (S141, C54, R92)" {
+@test "the_host_is_preparing_while_the_pull_and_pre_deploy_run_and_changing_from_step_7 (S141, C54, R92)" {
   ship e3; assert_success; ship e3; assert_success
   : > "$W/logs/pull-probe.log"; rm -f "$HOOKLOG.probe"
   ship e3; assert_success
@@ -161,7 +161,40 @@ probe smoke changing: deploy 9 / changing: deploy 9"
   run_folder_ok e3
 }
 
-@test "a_deploy_refused_by_the_state_gate_leaves_state_and_current_env_untouched (S163, C50, R96)" {
+@test "a_first_deploy_failing_at_migrate_shows_the_hooks_changing_and_ends_failed_with_no_previous_deploy (S141, C54, R92)" {
+  rm -f "$HOOKLOG.probe"; hook_exit migrate 1
+  ship e4; assert_failure 1
+  assert_equal "$(grep -c . "$HOOKLOG.probe")" 4
+  grep -q '^probe pre-deploy preparing: [0-9]* / preparing: [0-9]*$' "$HOOKLOG.probe"
+  grep -q '^probe save-state changing: deploy [0-9]* / changing: deploy [0-9]*$' "$HOOKLOG.probe"
+  grep -q '^probe restore-state changing: deploy [0-9]* / changing: deploy [0-9]*$' "$HOOKLOG.probe"
+  assert_equal "$(rec e4 state)" "failed, no previous deploy"
+  run_folder_ok e4
+}
+
+@test "a_waiting_deploy_changes_nothing_that_runs_while_it_is_preparing (S141, C54, R92)" {
+  ship e3; assert_success
+  local root; root="$(hroot e3)"
+  # the pre-deploy also logs a digest of everything on the host that a deploy changes, at each entry
+  awk -v r="$root" '{print} /^name=/{print "find " r "/.docker/images " r "/.docker/compose " r "/var/lib/turpin-run " r "/opt " r "/etc -type f 2>/dev/null | sort | xargs -r sha256sum | sha256sum | sed \"s/^/snap /\" >> \"${HOOKLOG}.snap\""}' \
+    "$W/work/turpin/hooks/pre-deploy" > "$W/work/turpin/hooks/pre-deploy.new"
+  mv "$W/work/turpin/hooks/pre-deploy.new" "$W/work/turpin/hooks/pre-deploy"; chmod +x "$W/work/turpin/hooks/pre-deploy"
+  commit_all "app 0.10.2 api 1.0: snapshot hook"
+  rm -f "$HOOKLOG.probe" "$HOOKLOG.snap"
+  hook_exit pre-deploy "75 2"
+  local env_before; env_before="$(cat "$(rf e3)/current.env")"
+  ship e3 --wait=5; assert_success
+  assert_equal "$(grep -c '^probe pre-deploy' "$HOOKLOG.probe")" 3
+  assert_equal "$(grep '^probe pre-deploy' "$HOOKLOG.probe" | sort -u | wc -l)" 1
+  grep -q '^probe pre-deploy preparing: [0-9]* / preparing: [0-9]*$' "$HOOKLOG.probe"
+  assert_equal "$(grep -c '^snap' "$HOOKLOG.snap")" 3
+  assert_equal "$(sort -u "$HOOKLOG.snap" | wc -l)" 1
+  assert_equal "$(rec e3 state)" finished
+  [ "$(cat "$(rf e3)/current.env")" != "$env_before" ]
+  run_folder_ok e3
+}
+
+@test "a_request_that_writes_no_state_leaves_the_run_folders_state_untouched (S163, C50, R96)" {
   ship e3; assert_success
   host_record_set rehearsal e3 '.state = "failed: the restore did not complete" | .pending = 1'
   echo "failed: the restore did not complete" > "$(rf e3)/state"
@@ -339,7 +372,7 @@ plant_run() {
   assert_output --partial "$(rf e3)"
   assert_equal "$(rec e3 state)" finished
   assert_equal "$(lr e3 outcome)" failed
-  ! grep -q '^== save-state' "$HOOKLOG"
+  never grep -q '^== save-state' "$HOOKLOG"
   # case B: removed; the stub smoke of another deploy plants it: the pivot stands and the error is exit 3
   unplant pre-deploy; rm -rf "$(rf e3)/state"; echo finished > "$(rf e3)/state"
   plant smoke state-dir
@@ -405,7 +438,7 @@ plant_run() {
   assert_equal "$(rec e3 state)" finished
   [ "$(jq -r 'has("rollback_from")' "$(sf e3)/state.json")" = false ]
   assert_equal "$(lr e3 outcome)" failed
-  ! grep -q '^== restore-state' "$HOOKLOG"
+  never grep -q '^== restore-state' "$HOOKLOG"
 }
 
 # kind_world KIND: the environment (e3 for jobs, e4 for service) with two finished deploys of that workload, in $E
@@ -420,7 +453,7 @@ nodrift() {   # ENV: the record is as it was but for last_request
 }
 norm_rec() { jq -cS 'del(.last_request)' "$(sf "$1")/state.json"; }
 
-@test "a_rollbacks_restore_state_exit_1_is_a_refusal_that_writes_the_state_back_on_either_workload (S157 cases 1 to 7, C57, R93)" {
+@test "a_rollbacks_restore_state_exit_1_refuses_and_writes_the_state_back (S157 cases 1 to 7, C57, R93)" {
   local kind
   for kind in jobs service; do
     kind_world "$kind"
@@ -508,19 +541,22 @@ norm_rec() { jq -cS 'del(.last_request)' "$(sf "$1")/state.json"; }
   done
 }
 
-@test "a_rollback_killed_while_restore_state_runs_is_refused_or_failed_by_what_the_stub_had_copied (S157 cases 9 and 10, C57, R93)" {
-  kind_world jobs
-  # case 9: killed before the stub copied anything, then run again with the stub exiting 1: refused
-  hook_exit restore-state kill
-  run d rollback "$E"; assert_failure
-  hook_clear restore-state
-  assert_equal "$(rec "$E" state)" "changing: rollback 2"
-  hook_exit restore-state 1
-  run d rollback "$E"
-  assert_failure 1
-  assert_equal "$(lr "$E" outcome)" refused
-  assert_equal "$(rec "$E" state)" finished
-  hook_clear restore-state
+@test "a_rollback_killed_during_restore_state_is_refused_before_the_copy_and_fails_after_it_began (S157 cases 9 and 10, C57, R93)" {
+  local kind
+  for kind in jobs service; do
+    kind_world "$kind"
+    # case 9: killed before the stub copied anything, then run again with the stub exiting 1: refused
+    hook_exit restore-state kill
+    run d rollback "$E"; assert_failure
+    hook_clear restore-state
+    assert_equal "$(rec "$E" state)" "changing: rollback 2"
+    hook_exit restore-state 1
+    run d rollback "$E"
+    assert_failure 1
+    assert_equal "$(lr "$E" outcome)" refused
+    assert_equal "$(rec "$E" state)" finished
+    hook_clear restore-state
+  done
   # case 10: killed after the stub began its copy (a marker), run again: the stub finds the marker and exits 2
   cat > "$W/work/turpin/hooks/restore-state" <<'EOF'
 #!/usr/bin/env bash
@@ -531,24 +567,26 @@ if [[ -e "${HOOKCTL}/begin-and-die" ]]; then : > "$m"; kill -9 "$PPID"; sleep 1;
 exit 0
 EOF
   chmod +x "$W/work/turpin/hooks/restore-state"
-  ship e3; assert_success; ship e3; assert_success
-  : > "$HOOKCTL/begin-and-die"
-  run d rollback e3; assert_failure
-  rm -f "$HOOKCTL/begin-and-die"
-  assert_equal "$(rec e3 state)" "changing: rollback 2"
-  local cur; cur="$(rec e3 current)"
-  run d rollback e3
-  assert_failure 1
-  assert_equal "$(lr e3 outcome)" failed
-  assert_equal "$(rec e3 state)" "changing: rollback 2"
-  assert_equal "$(rec e3 current)" "$cur"
-  commit_change next; build_ok "$SHA"
-  run d deploy e3 "$SHA"; assert_failure 1; assert_output --partial "turpin rollback ENV"
+  for kind in jobs service; do
+    rm -f "$HOOKCTL/copy-begun"
+    kind_world "$kind"
+    : > "$HOOKCTL/begin-and-die"
+    run d rollback "$E"; assert_failure
+    rm -f "$HOOKCTL/begin-and-die"
+    assert_equal "$(rec "$E" state)" "changing: rollback 2"
+    local cur; cur="$(rec "$E" current)"
+    run d rollback "$E"
+    assert_failure 1
+    assert_equal "$(lr "$E" outcome)" failed
+    assert_equal "$(rec "$E" state)" "changing: rollback 2"
+    assert_equal "$(rec "$E" current)" "$cur"
+    commit_change next; build_ok "$SHA"
+    run d deploy "$E" "$SHA"; assert_failure 1; assert_output --partial "turpin rollback ENV"
+  done
 }
 
-@test "an_unwritable_state_folder_after_restore_state_exits_70_and_the_rerun_is_refused (S157 case 11, C57, R93)" {
+@test "a_write_back_and_an_outcome_that_both_fail_leave_changing_rollback_2_and_running_and_exit_70_and_a_rerun_tries_again (S157 case 11, C57, R93)" {
   [ "$(id -u)" != 0 ] || skip "root writes into a read-only folder: the case needs a deploy user other than root"
-  kind_world jobs
   cat > "$W/work/turpin/hooks/restore-state" <<'EOF'
 #!/usr/bin/env bash
 echo "== restore-state $*" >> "${HOOKLOG:-/dev/null}"
@@ -556,21 +594,24 @@ if [[ -e "${HOOKCTL}/lock-folder" ]]; then chmod 0555 "$TURPIN_STATE"; fi
 exit 1
 EOF
   chmod +x "$W/work/turpin/hooks/restore-state"
-  ship e3; assert_success; ship e3; assert_success
-  : > "$HOOKCTL/lock-folder"
-  run d rollback e3
-  chmod 0700 "$(sf e3)"
-  assert_failure 70
-  assert_output --partial "$(sf e3)"
-  assert_equal "$(lr e3 outcome)" running
-  assert_equal "$(rec e3 state)" "changing: rollback 2"
-  rm -f "$HOOKCTL/lock-folder"
-  run d rollback e3
-  assert_failure 1
-  assert_equal "$(lr e3 outcome)" refused
+  local kind
+  for kind in jobs service; do
+    kind_world "$kind"
+    : > "$HOOKCTL/lock-folder"
+    run d rollback "$E"
+    chmod 0700 "$(sf "$E")"
+    assert_failure 70
+    assert_output --partial "$(sf "$E")"
+    assert_equal "$(lr "$E" outcome)" running
+    assert_equal "$(rec "$E" state)" "changing: rollback 2"
+    rm -f "$HOOKCTL/lock-folder"
+    run d rollback "$E"
+    assert_failure 1
+    assert_equal "$(lr "$E" outcome)" refused
+  done
 }
 
-@test "host_install_makes_every_environments_run_folder_filled_from_its_record_and_changes_nothing_when_run_again (S159, C58, C50, R82, R94, R96)" {
+@test "the_run_folder_is_made_by_host_install_and_env_create_and_removed_by_env_destroy (S159, C58, C50, R82, R94, R96)" {
   ship e3; assert_success
   # an ephemeral environment made before the change, and a host with none of the run folders
   mkdir -p "$W/payload"; cp -a "$W/work/turpin/hooks" "$W/payload/hooks"
@@ -608,6 +649,37 @@ EOF
   assert_equal "$(find "$root" -type f -printf '%p %i %T@\n' | sort)" "$before"
 }
 
+@test "host_install_fills_only_a_run_folder_that_lacks_one_takes_no_lock_and_makes_no_state_folder_for_another_environment (S159, C58, R82, R94)" {
+  ship e3; assert_success; ship e4; assert_success
+  local before after
+  # e4's run folder lags its record by a planted write, and e4's lock is held by a request in progress
+  echo "changing: deploy 9" > "$(rf e4)/state"
+  before="$(find "$(rf e4)" -type f -printf '%p %i %T@ %s\n' | sort; cat "$(rf e4)/state")"
+  # e5 has no run folder; e8 has neither a run folder nor a state folder
+  rm -rf "$(rf e5)"
+  rm -rf "$(sf e5)"
+  lock_hold rehearsal e4
+  host_install e3
+  lock_release
+  # an existing folder's files are left alone, a lagging one included
+  after="$(find "$(rf e4)" -type f -printf '%p %i %T@ %s\n' | sort; cat "$(rf e4)/state")"
+  assert_equal "$after" "$before"
+  # no state folder was made for e5, and so no run folder was
+  [ ! -e "$(sf e5)" ]
+  [ ! -e "$(rf e5)" ]
+  # a state folder that has its `.env` and no run folder is given one, filled from its record, with no lock taken
+  mkdir -p "$(sf e5)"; : > "$(sf e5)/.env"
+  lock_hold rehearsal e5
+  host_install e3
+  lock_release
+  assert_equal "$(cat "$(rf e5)/state")" none
+  [ ! -e "$(rf e5)/current.env" ]
+  # another environment's state folder without its `.env` is not an environment's: nothing is made for it
+  mkdir -p "$(hroot e3)/var/lib/turpin/acme/e9"
+  host_install e3
+  [ ! -e "$(hroot e3)/var/lib/turpin-run/acme/e9" ]
+}
+
 # rec_of PID: what `process.PID` holds for a live process: the boot ID and the start time
 rec_of() {
   local stat f; stat="$(cat "/proc/$1/stat")"; stat="${stat##*) }"; read -ra f <<< "$stat"
@@ -615,7 +687,7 @@ rec_of() {
 }
 per_pid_files() { ls -A "$(sf "$1")" | grep -E '^(process|note|request|interrupted|payload|holder)\.' || true; }
 
-@test "a_holder_whose_process_is_not_the_one_that_wrote_it_counts_as_dead_and_the_next_deploy_removes_its_files (S164 a b, C62, R97)" {
+@test "a_process_id_is_live_only_where_its_process_file_exists_and_its_boot_id_and_start_time_match (S164 a b, C62, R97)" {
   ship e3; assert_success
   local d; d="$(sf e3)"
   sleep 600 & local x=$!
@@ -636,7 +708,7 @@ per_pid_files() { ls -A "$(sf "$1")" | grep -E '^(process|note|request|interrupt
   kill "$x" 2>/dev/null || true
 }
 
-@test "a_live_deploys_holder_is_live_and_a_check_a_refused_repeat_and_an_ordinary_request_leave_none (S164 c d e g, C62, R97)" {
+@test "only_a_deploy_or_rollback_holding_the_lock_and_running_writes_a_holder_file_and_removes_it_on_exit (S164 c d e g, C62, R97)" {
   ship e3; assert_success; ship e3; assert_success
   local d; d="$(sf e3)"
   # (e) none left after an ordinary deploy and rollback
@@ -648,7 +720,7 @@ per_pid_files() { ls -A "$(sf "$1")" | grep -E '^(process|note|request|interrupt
   ( cd "$W/work" && "$TURPIN" deploy e3 "$SHA" --check > "$W/chk.out" 2>&1 ) &
   local i; for i in $(seq 1 300); do [[ -e "$HOOKCTL/pre-deploy.reached" ]] && break; sleep 0.1; done
   [ -e "$HOOKCTL/pre-deploy.reached" ]
-  ! ls "$d" | grep -q '^holder\.'
+  [ "$(ls "$d" | grep -c '^holder\.')" = 0 ]
   ls "$d" | grep -q '^process\.'
   hook_release pre-deploy; wait
   hook_clear pre-deploy
@@ -682,7 +754,7 @@ per_pid_files() { ls -A "$(sf "$1")" | grep -E '^(process|note|request|interrupt
   [ -z "$(per_pid_files e5)" ]
 }
 
-@test "the_cleanup_at_step_1_leaves_the_files_of_a_live_process_id_and_removes_the_rest (S164 f, C62, R97)" {
+@test "cleanup_removes_the_files_of_each_dead_process_id_so_a_waiters_interrupt_survives (S164 f, C62, R97)" {
   ship e3; assert_success
   local d; d="$(sf e3)"
   sleep 600 & local live=$!
@@ -729,12 +801,65 @@ EOF
   : > "$W/go"
   for i in $(seq 1 100); do [[ -e "$d/process.$p" ]] && break; sleep 0.05; done
   [ ! -e "$d/holder.$p" ]; [ ! -d "$d/payload.$p" ]              # both gone while it waits for the lock
-  run d status e3; refute_output --partial "a request is running" || true
+  run d status e3; assert_success
+  assert_output --partial "last request: $ID1 running"      # the deploy holding the lock is the one running ...
+  refute_output --partial "$ID2"                            # ... and the waiting request is not shown as running
   # the cleanup that judged the waiter's own record stale: its record is overwritten with a dead one and its request file removed
   printf 'x 1\n' > "$d/process.$p"; rm -f "$d/request.$p" "$d/note.$p"
   hook_release migrate
   for i in $(seq 1 600); do [[ -f "$W/b.status" ]] && break; sleep 0.1; done
   assert_equal "$(cat "$W/b.status")" 0
   assert_equal "$(rec e3 state)" finished
+  kill "$(cat "$W/a.holder")" "$(cat "$W/b.holder")" 2>/dev/null || true
+}
+
+@test "a_waiter_whose_dropped_input_was_recorded_in_a_file_a_cleanup_removed_still_stops_when_it_gets_the_lock (S164 h, C62, R97)" {
+  ship e3; assert_success
+  local d; d="$(sf e3)"
+  commit_change race; build_ok "$SHA"
+  mkreq_e e3 "$SHA" "$ID1"
+  # a deploy holds the lock; a second request waits for it, its process ID known ahead because a wrapper execs turpin-host
+  hook_hold migrate
+  mkfifo "$W/a.in"
+  ( env TURPIN_HOST_ROOT="$(hroot e3)" "$TURPIN_HOST" deploy acme e3 < "$W/a.in" > "$W/a.out" 2>&1 & echo $! > "$W/a.pid"; wait ) &
+  ( cat "$W/request.json"; exec sleep 600 ) > "$W/a.in" &
+  echo $! > "$W/a.holder"
+  local i; for i in $(seq 1 300); do [[ -e "$HOOKCTL/migrate.reached" ]] && break; sleep 0.1; done
+  # the waiter: planted files under its process ID, before it starts (h), are removed as it starts
+  mkreq_e e3 "$SHA" "$ID2" ; jq -c '.lock_wait = 5' "$W/request.json" > "$W/request.b.json"
+  rm -f "$W/go"
+  cat > "$W/wrap" <<EOF
+#!/usr/bin/env bash
+echo \$\$ > "$W/b.pid"
+while [ ! -e "$W/go" ]; do sleep 0.05; done
+exec env TURPIN_HOST_ROOT="$(hroot e3)" TURPIN_WAIT_UNIT=1 "$TURPIN_HOST" deploy acme e3
+EOF
+  chmod +x "$W/wrap"
+  mkfifo "$W/b.in"
+  ( "$W/wrap" < "$W/b.in" > "$W/b.out" 2>&1; echo $? > "$W/b.status" ) &
+  ( cat "$W/request.b.json"; exec sleep 600 ) > "$W/b.in" &
+  echo $! > "$W/b.holder"
+  for i in $(seq 1 100); do [[ -s "$W/b.pid" ]] && break; sleep 0.05; done
+  local p; p="$(cat "$W/b.pid")"
+  : > "$d/holder.$p"; mkdir "$d/payload.$p"
+  : > "$W/go"
+  for i in $(seq 1 100); do [[ -e "$d/process.$p" ]] && break; sleep 0.05; done
+  [ ! -e "$d/holder.$p" ]; [ ! -d "$d/payload.$p" ]              # both gone while it waits for the lock
+  run d status e3; assert_success
+  assert_output --partial "last request: $ID1 running"      # the deploy holding the lock is the one running ...
+  refute_output --partial "$ID2"                            # ... and the waiting request is not shown as running
+  # the cleanup that judged the waiter's own record stale: its record is overwritten with a dead one and its request file removed
+  # its input ends while it waits, and a cleanup that judged its record stale removes the file that recorded it
+  kill -STOP "$p"
+  kill "$(cat "$W/b.holder")" 2>/dev/null || true
+  for i in $(seq 1 100); do [[ -e "$d/interrupted.$p" ]] && break; sleep 0.05; done
+  [ -e "$d/interrupted.$p" ]
+  printf 'x 1\n' > "$d/process.$p"; rm -f "$d/request.$p" "$d/note.$p" "$d/interrupted.$p"
+  kill -CONT "$p"
+  hook_release migrate
+  for i in $(seq 1 600); do grep -q '^@result' "$W/b.out" 2>/dev/null && break; sleep 0.1; done
+  grep -q "interrupted before" "$W/b.out"                    # it stopped at its first look: its deploy was not run
+  for i in $(seq 1 100); do [[ "$(rec e3 state)" == finished ]] && break; sleep 0.1; done
+  assert_equal "$(rec e3 current)" 2                        # only the first deploy ran
   kill "$(cat "$W/a.holder")" "$(cat "$W/b.holder")" 2>/dev/null || true
 }

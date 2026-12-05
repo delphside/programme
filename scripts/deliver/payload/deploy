@@ -67,7 +67,7 @@ while IFS= read -r line; do
   printf '%s=%s\n' "$(image_var "${line%%=*}")" "${line#*=}" >> "$DIR/turpin.env" || step6_failed "cannot write turpin.env"
 done <<< "$H_IMAGES"
 jq -c 'select(.record != null) | .record' "$REQ" > "$DIR/record.json" || step6_failed "cannot write record.json"
-WORKLOAD="$(jq -r --arg d "$WORKLOAD_SERVICE" '.turpin.workload // $d' "$PJSON")"
+WORKLOAD="$(workload_from_profile < "$PJSON")"
 jq -nc --argjson n "$N" --slurpfile r "$REQ" --argjson join "$JOIN" --argjson hf "$HOST_FILES" --arg project "$PROJECT" --arg workload "$WORKLOAD" \
   '$r[0] as $q | {n:$n, project:$project, lock:($q.lock // null), sha:$q.sha, version:$q.version, images:$q.images, role:$q.role, record:$q.record, join:$join, host_files:($hf==1), workload:$workload, deployed:null, smoke:null}' \
   > "$DIR/meta.new" || step6_failed "cannot write meta.json"

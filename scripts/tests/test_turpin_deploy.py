@@ -610,6 +610,7 @@ class AfterTheHost(Deploying):
         self.assertEqual(3, code)
         self.assertEqual(["0.10.2"], self.settled)
         self.assertIn("the next deploy repeats it", err)
+        self.assertIn("turpin status production --resync", err)
 
     def test_a_repeat_answered_with_exit_3_goes_on_to_settle_as_the_first_answer_would_have(self):
         told = {"outcome": "error", "type": "technical", "blip": False, "reason": "HOST_PRUNE_FAILED", "domain": "turpin",
