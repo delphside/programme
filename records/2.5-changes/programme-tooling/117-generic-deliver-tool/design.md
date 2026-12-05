@@ -2647,12 +2647,14 @@ writing their step to `state.json`:
 10. the pivot: write `current.env`, then one write: `previous` becomes
     `current`, `current` becomes `pending`, `pending` and `target` are
     cleared, `installed_host_files` becomes `pending`'s, the state `finished`;
-    then prune images under the registry address, and `deploys/<n>` folders,
-    other than current and previous (local images are untouched). A pruned
-    folder keeps only its `meta.json`, which holds the whole record and is
-    under a kilobyte, and one without a
-    `meta.json` is removed, so the host keeps the history of what it tried:
-    which commit, version and record, and when `smoke` passed, if it did.
+    then prune images under the registry address, keeping those of every
+    environment's `current`, `previous` and `pending` on the host and of
+    every live request's `request.PID` (local images are untouched), and this
+    environment's `deploys/<n>` folders other than current and previous. A
+    pruned folder keeps only its `meta.json`, which holds the whole record and
+    is under a kilobyte, and one without a `meta.json` is removed, so the host
+    keeps the history of what it tried: which commit, version and record, and
+    when `smoke` passed, if it did.
 
 **Step 10 is the deploy's [pivot](#errors-results-and-the-pivot).** A failure
 before it stops the deploy and exits by its type, after the restore where one

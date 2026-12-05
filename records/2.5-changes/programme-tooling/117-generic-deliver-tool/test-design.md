@@ -474,7 +474,7 @@ scenarios of their own: S108 and S109.
 | S161 | A lag planted as S139 (a), with `state.json` `preparing`, `finished` and `restored` in turn, and then with `current.env` missing and with another deploy's on `finished`: `turpin status`; `turpin status ENV --resync`; the lag again, then a deploy. Then, on the `finished` lag: a rollback; a repeat of a recorded deploy under its `request_id`; a deploy refused because another process holds the lock; a deploy under `--check`; `turpin-host compose`; a repeat, under its `request_id`, of a request recorded `running`. Then `turpin status` with a dead-request plant (a `holder.PID` whose `process.PID` is dead, no live request) in each case: (a) `state.json` `preparing`, the run folder's `state` `changing`, `last_request` `running` (S139 (d)); (b) `state.json` `finished`, the run folder's `state` `changing`, `last_request` `running`; (c) `state.json` and `state` `changing: deploy 8`, `last_request` `running`; (d) `state.json` `changing: rollback 3`, `state` the same, `last_request` `failed`; (e) `state.json` and `state` `preparing: 3`, `last_request` `running`, no lag; (f) `state.json` and `state` `failed: the restore did not complete`, `last_request` `failed`; (g) `state.json` `finished`, the run folder in step, `last_request` `running`. Then `turpin status` while a deploy is live (a stub `migrate` waiting, having rewritten the run folder's `state` to `finished` to plant a lag). | C60, C61, R96 | status shows both states and, for the S139 (a) lag plants, which record no `last_request` `running`, names `--resync` each time; `--resync` rewrites the files out of step, `current.env` then `state`, and leaves everything else byte-equal, `state.json` included (O1's snapshot); the deploy, the rollback and the repeat answered from the record re-sync; the lock-held, `--check`, `compose` and `running` repeat requests leave the lag; status of the dead-request plants: (a) says the request died part-way and names a new deploy, not `--resync`; (b) says it died part-way and names `--resync`; (c) says it died part-way and names `turpin rollback ENV`, not `--resync`; (d) shows the `failed` outcome, names `turpin rollback ENV`, and does not say a request is running; (e) says it died part-way and names a new deploy, not `--resync`; (f) names `turpin rollback ENV`; (g) says it died part-way and names nothing else; status with a live deploy shows it running and names nothing else | CI (bats) |
 | S162 | A directory planted at `state`'s path in the run folder, so a rename onto it fails, and removed again between cases. Case A: the stub `pre-deploy` of a deploy from `finished` plants it. Case B: removed; the stub `smoke` of another deploy plants it. Case C: left in place, a new deploy, then `turpin status ENV --resync`. Case D: removed, `turpin status ENV --resync`. Case E: the run folder in step with `state.json` but made unwritable (mode 0555), a rollback from `finished` with a `previous`. Case F: the run folder made writable again (mode 0755); the stub `restore-state` of a rollback plants the directory. Case G: state `failed: the restore did not complete`, planted as S140 leaves it, with the run folder's `state` equal to it and no directory; the stub `restore-state` of the rollback that runs the restore again plants the directory. | C50, R96 | case A: the step-6 write of `state` fails and is logged as a warning; step 7's write of `state` fails before `state.json` moves, so the deploy stops as a stop before step 7 does, exit 70 naming the run folder, `state.json` written back to `finished` (the write-back's own `state` failure a warning), `last_request` `failed`, no `save-state` call; case B: the pivot's `state.json` write stands, `current` the new deploy, `current.env` the new one's, a logged error naming the run folder and `turpin status ENV --resync`, exit 3, `last_request` exit 3 with outcome `finished`; case C: the deploy stops at its step-1 re-sync, exit 70 naming the run folder, no hook run, `state.json` and `last_request` as found, and `--resync` exits 70; case D: `state` reads `finished`, exit 0; case E: the re-sync rewrites nothing, then the step-1 write of `state` fails, exit 70 naming the run folder, `state.json` as found (`finished`, no `rollback_from`), `last_request` `failed`, no `restore-state` call; case F: the rollback's pivot write stands, `state.json` `restored`, a logged error naming the run folder and `--resync`, exit 3, the writes of `state` at steps 2 to 4 logged as warnings, `last_request` exit 3 with outcome `finished`; case G: the restore's end write stands, `state.json` `restored`, a logged error naming the run folder and `--resync`, exit 3, `last_request` exit 3 with outcome `finished`, the run folder's `state` still `failed: the restore did not complete` | CI (bats) |
 | S163 | A deploy refused by the state gate (state `failed: the restore did not complete`) with the run folder in step, `state`'s inode and modification time recorded first. | C50, R96 | `last_request` `refused`, exit 1; `state`'s and `current.env`'s inodes and modification times unchanged | CI (bats) |
-| S164 | `process.PID` and `holder.PID` files planted in the state folder: (a) a `holder.PID` whose `process.PID` names a live process that is not `turpin-host` (a stub `sleep`), with a start time that differs, and `last_request` `running`; (b) the same, the start time matching the stub and only the boot ID differing (a reboot); (c) a live deploy's own, a stub `migrate` waiting; (d) the files, if any, left by `--check`, a repeat refused as recorded `running`, a repeat answered from the record, a request waiting for the lock, `turpin-host compose` and `--resync`; (e) after an ordinary deploy and rollback; (f) a waiter's `interrupted.PID` with a `process.PID` matching a live stub `sleep`, planted before a deploy, and beside it a second set of files (`interrupted.PID`, `payload.PID` and `note.PID`) under another process ID whose `process.PID` is dead, and a third set under a process ID with no `process.PID`; (g) a rollback on a host with no `state.json`, which refuses; (h) a `holder.PID` and a `payload.PID` planted under the process ID a new deploy is given, known ahead because a wrapper `exec`s `turpin-host`, the deploy then waiting for the lock. Then `turpin status`, and a new deploy. | C62, R97 | (a) and (b) count as dead: status says the request died part-way, and the next deploy removes the files; (c) live, so status shows it running; (d) no `holder.PID` ever appears, and a refused or answered repeat writes none; (e) none left; (f) the deploy's cleanup at step 1 leaves the live process ID's files and removes the others; (g) the refusal names the fallback the request carries, `state.json` is still absent, and no per-process-ID file is left after it exits; (h) both are gone while the deploy waits for the lock, and status does not show it running | CI (bats) |
+| S164 | `process.PID` and `holder.PID` files planted in the state folder: (a) a `holder.PID` whose `process.PID` names a live process that is not `turpin-host` (a stub `sleep`), with a start time that differs, and `last_request` `running`; (b) the same, the start time matching the stub and only the boot ID differing (a reboot); (c) a live deploy's own, a stub `migrate` waiting; (d) the files, if any, left by `--check`, a repeat refused as recorded `running`, a repeat answered from the record, a request waiting for the lock, `turpin-host compose` and `--resync`; (e) after an ordinary deploy and rollback; (f) a waiter's `interrupted.PID` with a `process.PID` matching a live stub `sleep`, planted before a deploy, and beside it a second set of files (`interrupted.PID`, `payload.PID` and `note.PID`) under another process ID whose `process.PID` is dead, and a third set under a process ID with no `process.PID`; (g) a rollback on a host with no `state.json`, which refuses; (h) a `holder.PID` and a `payload.PID` planted under the process ID a new deploy is given, known ahead because a wrapper `exec`s `turpin-host`, the deploy then waiting for the lock; (i) a dead process ID's files dated after the cleanup starts, a dead request's leftover `.process-new.PID.*` record and a stale `.cleanup.*` mark. Then `turpin status`, and a new deploy. | C62, R97 | (a) and (b) count as dead: status says the request died part-way, and the next deploy removes the files; (c) live, so status shows it running; (d) no `holder.PID` ever appears, and a refused or answered repeat writes none; (e) none left; (f) the deploy's cleanup at step 1 leaves the live process ID's files and removes the others; (g) the refusal names the fallback the request carries, `state.json` is still absent, and no per-process-ID file is left after it exits; (h) both are gone while the deploy waits for the lock, and status does not show it running; (i) the newer files are left, the leftover record and the stale mark are removed, and a request's temporary record never matches `process.PID.*` | CI (bats) |
 
 ## 6. Refusals and successes
 
@@ -1093,60 +1093,35 @@ Bats tests, in `scripts/tests/turpin-*.bats`.
 
 Bats tests unless marked.
 
-- `a_profile_without_workload_deploys_as_a_service_and_gains_only_current_env_and_the_workload_field` (S131, S150)
-- `a_malformed_workload_exits_2_naming_the_key_and_changes_nothing` (S131)
-- `a_jobs_deploy_runs_no_compose_and_leaves_no_container_running` (S132)
-- `a_jobs_deploy_copies_its_joined_files_and_runs_none` (S133)
-- `a_jobs_hook_is_told_its_deploy_and_images_and_given_no_compose_command` (S134)
 - `a_jobs_image_gone_by_step_9_fails_the_exact_bytes_check_and_restores` (S135)
 - `a_local_jobs_deploy_checks_the_image_id_and_label` (S136)
 - `a_jobs_first_deploys_restore_neither_brings_down_nor_starts_a_container` (S137)
 - `current_env_names_the_current_deploys_images_after_every_deploy_restore_and_rollback` (S138)
-- `a_first_deploys_restore_removes_current_env` (S138, S139)
 - `a_kill_between_current_env_and_the_state_is_ended_by_rollback_rewriting_it` (S139)
 - `a_directory_where_current_env_goes_fails_the_pivot_and_the_restore_and_a_rollback_ends_it` (S140)
 - `the_host_is_preparing_while_the_pull_and_pre_deploy_run_and_changing_from_step_7` (S141)
 - `a_waiting_deploy_changes_nothing_that_runs_while_it_is_preparing` (S141)
 - `a_deploy_to_one_environment_leaves_the_others_on_its_host_untouched` (S142)
 - `a_dest_naming_env_is_installed_at_the_environments_own_path` (S143)
-- `a_src_naming_env_is_read_literally` (S143)
-- `status_compares_host_files_with_env_expanded` (S143)
 - `an_expanded_destination_off_the_allowlist_refuses_until_host_install` (S144)
 - `two_environments_on_one_host_may_both_install_host_files_only_where_every_dest_names_env` (S145)
 - `an_older_installed_set_without_env_refuses_the_other_environment` (S145)
 - `host_install_writes_a_line_for_each_environment_on_the_host_and_keeps_the_others` (S146)
-- `the_allowlist_keeps_an_expanded_line_while_that_environments_deploy_lists_it` (S146)
 - `turpin_host_compose_refuses_a_jobs_workload_with_exit_1` (S147)
-- `turpin_host_compose_acts_as_currents_workload_not_the_profiles` (S147)
 - `status_shows_the_workload_and_a_jobs_environments_images_on_the_host` (S148)
-- `status_reports_a_missing_jobs_image_as_a_difference` (S148)
 - `a_jobs_deploy_after_a_service_one_stops_nothing_and_a_service_deploy_after_jobs_starts_its_containers` (S149)
 - `a_restore_or_rollback_acts_as_the_workload_it_ends_on_and_brings_down_the_service_deploy_it_leaves` (S149)
-- `the_payload_carries_the_workload_and_an_edit_to_it_ships` (unittest, S151)
 - `env_create_for_jobs_makes_no_compose_project` (S152)
 - `a_rollbacks_restore_state_exit_1_refuses_and_writes_the_state_back` (S157)
-- `a_rollbacks_restore_state_other_failure_leaves_changing_rollback` (S157, S101)
-- `a_restores_restore_state_exit_1_is_a_failure_of_the_restore` (S157)
-- `a_refused_rollback_is_answered_from_the_record_on_a_repeat` (S157)
-- `a_rollback_rerun_resumes_at_its_step_and_runs_restore_state_only_from_step_2` (S157 cases 8, 9)
 - `a_write_back_and_an_outcome_that_both_fail_leave_changing_rollback_2_and_running_and_exit_70_and_a_rerun_tries_again` (S157 case 11)
 - `a_rollback_killed_during_restore_state_is_refused_before_the_copy_and_fails_after_it_began` (S157 cases 9, 10)
 - `the_run_folder_is_made_by_host_install_and_env_create_and_removed_by_env_destroy` (S159)
-- `state_in_the_run_folder_follows_state_json_and_a_lag_is_corrected_by_the_next_request` (S159, S161)
+- `state_in_the_run_folder_follows_state_json_and_a_lag_is_corrected_by_the_next_request` (S161)
 - `an_environment_name_outside_lower_case_letters_digits_and_hyphens_exits_2_for_a_key_and_64_for_an_argument` (S160)
-- `state_is_written_before_state_json_into_changing_and_after_it_otherwise` (S139, S162)
-- `a_failed_state_write_before_state_json_stops_the_request_with_exit_70_and_one_in_steps_3_to_6_is_only_a_warning` (S162 case A)
-- `a_failed_state_write_after_state_json_into_a_run_state_exits_3_where_the_request_would_exit_0` (S162 case B)
 - `a_failed_state_write_before_state_json_at_a_rollbacks_step_1_leaves_the_state_as_found` (S162 case E)
-- `a_rollbacks_pivot_whose_state_write_fails_exits_3_with_the_outcome_finished` (S162 case F)
-- `a_restore_re_run_whose_end_state_write_fails_exits_3_with_the_outcome_finished` (S162 case G)
 - `a_request_that_writes_no_state_leaves_the_run_folders_state_untouched` (S163)
-- `a_failed_re_sync_stops_the_request_with_exit_70_and_writes_nothing` (S162 case C)
 - `host_install_fills_a_new_run_folder_from_state_json_and_the_current_deploy` (S159)
-- `a_deploy_or_rollback_not_refused_before_its_re_sync_or_under_check_re_syncs_before_it_acts_and_resync_writes_nothing_else` (S161, S139)
-- `status_tells_a_live_request_from_a_dead_one_and_reports_each_condition_that_holds` (S161)
 - `a_process_id_is_live_only_where_its_process_file_exists_and_its_boot_id_and_start_time_match` (S164)
-- `a_request_removes_every_file_under_its_own_process_id_before_it_writes_process_pid` (S164 case h)
 - `only_a_deploy_or_rollback_holding_the_lock_and_running_writes_a_holder_file_and_removes_it_on_exit` (S164)
 - `cleanup_removes_the_files_of_each_dead_process_id_so_a_waiters_interrupt_survives` (S164 case f)
 - `a_dest_without_env_is_fine_where_the_other_environment_installs_no_host_files` (S145 d)
@@ -1169,6 +1144,11 @@ Bats tests unless marked.
 - `the_acme_suite_with_no_workload_key_and_with_service_leaves_identical_docker_logs_and_state_folders` (S150)
 - `three_jobs_deploys_in_a_row_keep_exactly_current_and_previous_images_present` (S132)
 - `a_cleanup_leaves_a_dead_process_ids_files_that_are_newer_than_it_and_removes_the_temporary_files_and_marks_it_finds` (S164 i)
+- unittest `WorkloadKey`: `test_absent_is_service`, `test_service_and_jobs`, `test_a_value_that_is_neither_names_the_key` (S131)
+- unittest `EnvironmentNames`: `test_conforming_names_are_accepted`, `test_the_others_are_refused_naming_the_key`, `test_an_argument_that_does_not_match_is_a_usage_error_naming_it` (S160)
+- unittest `NoMutualRemoval`: its six tests (S145)
+- unittest `WorkloadReachesTheHost.test_the_host_reads_it` (S151)
+- unittest `OneDefinitionForTheHostAndTheController`: its two tests (S160)
 
 ### Errors, results and the pivot
 
