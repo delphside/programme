@@ -60,6 +60,17 @@ def pull_request_names(title: str, body: str) -> set[int]:
     return found
 
 
+def pull_names(title: str, body: str, branch: str | None) -> set[int]:
+    """Every issue an open pull request names: by its title and body
+    (`pull_request_names`) or by its branch's name (`branch_issue`). The one
+    place that says which pull requests belong to an issue."""
+    found = pull_request_names(title or "", body or "")
+    number = branch_issue(branch) if branch else None
+    if number:
+        found.add(number)
+    return found
+
+
 def branch_issue(branch: str) -> int | None:
     """The issue a branch is for, from its name: `N-…`, or the older `issue-N-…`.
 

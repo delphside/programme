@@ -150,6 +150,42 @@ class OwnerTurn(Flow):
         self.expect("one write", [(TLE, 1, "Claimed by", "technical-lead")],
                     self.writes_to("Claimed by"))
 
+    def test_ci5_a_part_holders_claim_is_kept_and_a_role_left_is_replaced(self):
+        """C8: at `Design and Test Approach` the test manager has a part, so a claim
+        of its is not rewritten to the design authority; a role with no part is."""
+        for n, role in ((1, "test-manager"), (2, "technical-lead")):
+            self.w.add_issue(TLE, n, "Project", since=D(days=1),
+                             fields={"Project State": "Design and Test Approach",
+                                     "Workstream": "Tooling", "Turn": "Claude",
+                                     "Claimed by": f"{role} {LINK}"})
+        self.go()
+        self.expect("the part-holder's kept", f"test-manager {LINK}",
+                    self.w.field(TLE, 1, "Claimed by"))
+        self.expect("a role with no part replaced", "design-authority",
+                    self.w.field(TLE, 2, "Claimed by"))
+
+    def test_a_stale_claim_is_offered_only_where_a_thread_holds_it(self):
+        """C4: a claim of a role alone has no thread to offer the item to."""
+        for n, claim in ((1, "technical-lead"), (2, f"technical-lead {LINK}")):
+            self.w.add_issue(TLE, n, "Project", since=D(days=9),
+                             fields={"Project State": "Development", "Workstream": "Tooling",
+                                     "Turn": "Claude", "Route": "Production Release",
+                                     "Claimed by": claim})
+        sweep = self.survey()
+        got = {v.obs.raw.number: v.offered for v in sweep.verdicts}
+        self.expect("role alone is not offered", {1: False, 2: True}, got)
+
+    def test_a_list_cuts_a_boxs_text_at_60_and_waiting_on_does_not(self):
+        """C6: `board-actions.py` shows 60 characters of a box; `Waiting on`, more."""
+        import os
+        os.environ["BOARD_REPOSITORY"] = TLE
+        text = "confirm " + "the long wording " * 5
+        self.owner_box_project(1, body=PREVIEW + f"- [ ] **owner** — {text}\n")
+        self.go()
+        self.expect("the field holds it whole", text.strip(), self.waiting(TLE, 1))
+        out = self.actions("--quick", "--no-colour").out
+        self.expect("the list cuts it", (True, False), (text[:60] in out, text[:61] in out))
+
     # -- the test manager's conditions -----------------------------------
 
     def test_a1_a_failed_reader_keeps_its_items_fields_and_the_run_exits_2_then_recovers(self):
@@ -289,6 +325,45 @@ class OwnerTurn(Flow):
                     (self.turn_of(TLE, 1), self.turn_of(TLE, 2)))
         self.expect("never blank", (None, None), (self.waiting(TLE, 1), self.waiting(TLE, 2)))
 
+    def test_a6_a_threads_hold_comes_back_when_the_source_that_overrode_it_clears(self):
+        """A6, C1: a thread's `Hold` on a state that implies none (its reason, a
+        linked open issue, holds) is overridden by a due source and restored
+        once the source clears, and is never reported as an invalid hold."""
+        dep = "\n## Dependencies and related work\n\nWaits on #50\n"
+        due = "**Next review due:** 2026-11-10 — **owner**\n"
+        later = "**Next review due:** 2026-12-30 — **owner**\n"
+        self.proj(50, "Development", D(days=1))
+        self.proj(1, "Development", D(days=1), turn="Hold", body=due + dep)
+        self.go()
+        self.expect("owner wins", "Owner", self.turn_of(TLE, 1))
+        self.w.issues[(TLE, 1)]["body"] = later + dep
+        self.go()
+        self.expect("the Hold is back", ("Hold", None),
+                    (self.turn_of(TLE, 1), self.waiting(TLE, 1)))
+        self.expect("and no report of an invalid hold", [],
+                    [a for a in self.verdict(TLE, 1).attention if a.kind == flow.INVALID_HOLD])
+        self.go()
+        self.expect("it stays", "Hold", self.turn_of(TLE, 1))
+        self.w.issues[(TLE, 1)]["body"] = later
+        self.go()
+        self.expect("its reason gone, the holder's", "Claude", self.turn_of(TLE, 1))
+
+    def test_a6_a_valid_thread_hold_keeps_a_state_of_the_owners_from_waiting_on_him(self):
+        """C2: a Triage Requirement with no workstream, held by a thread for a valid
+        reason, is not waiting on the owner; the sweep and the list agree."""
+        import os
+        os.environ["BOARD_REPOSITORY"] = TLE
+        dep = "## Dependencies and related work\n\nWaits on #50\n"
+        self.proj(50, "Development", D(days=1))
+        self.req(1, "Triage", D(days=1), ws=None, turn="Hold", body=dep)
+        self.req(2, "Triage", D(days=1), ws=None)
+        self.go()
+        self.expect("held: not the owner's", (None, "Hold"),
+                    (self.waiting(TLE, 1), self.turn_of(TLE, 1)))
+        self.expect("unheld: his", "comment first: triage", self.waiting(TLE, 2))
+        out = self.actions("--quick", "--no-colour").out
+        self.expect("the list agrees", (False, True), ("#1 " in out, "#2 " in out))
+
     def test_a7_waiting_on_follows_the_tables_order_not_the_order_the_sources_were_read(self):
         """A7, F3: with the sources given in reverse order, the first shown is
         still the decision's."""
@@ -346,6 +421,14 @@ class OwnerTurn(Flow):
         self.go()
         self.expect("an answered row is not due", None, self.waiting(TLE, 5))
 
+    def test_a9_an_owner_row_is_due_at_once_at_project_closedown(self):
+        """A9, C10: at `Project Closedown` the 7 days are over, so an unanswered
+        row is due however recently the item arrived."""
+        self.proj(1, "Project Closedown", D(hours=2), body=ROWS)
+        self.go()
+        self.expect("due", ("Owner", "R1: every row of the view says what waits"),
+                    (self.turn_of(TLE, 1), self.waiting(TLE, 1)))
+
     def test_a10_a_reply_from_another_leaves_a_marked_comment_due_and_the_marker_must_open_it(self):
         """A10, R4, F4: only the owner's comment answers; the marker is on the
         first line."""
@@ -393,6 +476,11 @@ class OwnerTurn(Flow):
         self.w.add_pull(TLE, 70, reviewers=1, body="Refs #3", commit_age=D(hours=1))
         self.req(4, SCOPE, D(days=1), comments=(("a-thread", MARKED, D(hours=3)),))
         self.req(5, SCOPE, D(days=1))
+        self.proj(6, "Development", D(days=1))
+        self.req(7, "Triage", D(days=1), ws=None, turn="Hold",
+                 body="## Dependencies and related work\n\nWaits on #6\n")
+        self.req(8, "Triage", D(days=1), ws=None)
+        self.go()
         sweep = self.survey()
         out = self.actions("--quick", "--no-colour").out
         listed = {int(line.split()[0][1:]) for line in out.splitlines()
@@ -406,7 +494,9 @@ class OwnerTurn(Flow):
                 more = f" (+{len(v.waits) - 1} more)" if len(v.waits) > 1 else ""
                 self.expect(f"#{v.obs.raw.number} the same first record",
                             True, f"{first.said or first.asked}{more}" in out)
-                self.expect(f"#{v.obs.raw.number} Waiting on", text is not None, True)
+                if not v.obs.pull:
+                    self.expect(f"#{v.obs.raw.number} Waiting on", text,
+                                self.w.field(TLE, v.obs.raw.number, "Waiting on"))
 
     # -- more of the design ----------------------------------------------
 
@@ -453,5 +543,6 @@ class OwnerTurn(Flow):
                      flow.strip_ledger(self.w.pinned_body())))
         self.expect("no such item", 2, flow.run(NOW, item=name(TLE, 999),
                                                  say=lambda t: None, complain=lambda t: None))
-        self.expect("a bad name", 2, flow.run(NOW, item="nonsense",
-                                              say=lambda t: None, complain=lambda t: None))
+        self.expect("a bad name is a usage error", 64,
+                    flow.run(NOW, item="nonsense", say=lambda t: None,
+                             complain=lambda t: None))

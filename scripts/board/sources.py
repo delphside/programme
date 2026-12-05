@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from typing import Callable, Sequence
 
 from . import profile
-from .refs import branch_issue, pull_request_names
+from .refs import pull_names
 from .model import (PR_STATE, Comment, Link, MergedPull, Milestone, Observed,
                     OpenItem, RawBoardItem, RawIssue, RawPullRequest, RawSubIssue)
 from .vocabulary import (
@@ -1785,9 +1785,9 @@ def observe(repo: str, only: tuple[str, int] | None = None) -> list[Observed]:
         kind, entry = job
         if entry["number"] == only[1]:
             return True
-        return kind == "pull" and (
-            only[1] in pull_request_names(entry.get("title") or "", entry.get("body") or "")
-            or branch_issue((entry.get("head") or {}).get("ref") or "") == only[1])
+        return kind == "pull" and only[1] in pull_names(
+            entry.get("title") or "", entry.get("body") or "",
+            (entry.get("head") or {}).get("ref"))
 
     def one(job):
         kind, entry = job

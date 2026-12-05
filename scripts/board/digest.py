@@ -990,23 +990,26 @@ def build(open_snapshot: Snapshot, closed_snapshot: Snapshot | None,
     d.by_type = collections.Counter(kind_of(i.raw) for i in issues)
     d.tooling = d.by_type.get(CHANGE_TOOLING, 0)
 
-    # Pull requests are in the snapshot for this: a review waiting is his.
+    # Pull requests are in the snapshot for this: a review waiting is his. The
+    # digest reads only the sources an issue shows by itself (`turn.py`'s
+    # header): it makes no call per issue, so a post-deployment row, a marked
+    # comment, a pull request naming an issue and a thread's `Hold` are not read.
     for issue in everything:
         found = waiting_on_owner(issue)
         if found:
-            d.waiting.append((issue.number, issue.title, found[0].said or found[0].asked))
+            d.waiting.append((issue.number, issue.title, found[0].shown))
 
     # The other repositories' open pull requests: the programme's own are the
     # owner's to review too, and a list that left them out said nothing waited
     # while two did.
     for repository, found in (other_prs or {}).items():
         for raw in found:
-            found = waiting_on_owner(classify(raw))
-            if found and repository in private_repositories:
+            waits = waiting_on_owner(classify(raw))
+            if waits and repository in private_repositories:
                 d.waiting_private[repository] = d.waiting_private.get(repository, 0) + 1
-            elif found:
+            elif waits:
                 d.waiting.append((f"{repository}#{raw.number}", raw.title,
-                                  found[0].said or found[0].asked))
+                                  waits[0].shown))
     d.waiting_unread = list(unread)
 
     closed_raw = list(closed_snapshot.issues) if closed_snapshot else []

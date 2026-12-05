@@ -28,7 +28,7 @@ REST (so it runs from a cloud session), judges each against the flow table
 
 `--item` judges and writes one item and records its ledger entry, leaving the
 stalled list as the last complete run wrote it. It exits 0, or 2 where a read or
-a write failed.
+a write failed, or 64 where the item is not `OWNER/REPO#N`.
 
 It refuses, naming it, when the pinned issue is missing. The ledger is all it
 remembers between runs; a dry run reads it and writes nothing, the ledger

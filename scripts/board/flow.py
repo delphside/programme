@@ -67,6 +67,7 @@ from .model import (
     HOLD_ON_SENDER, FLOW, Flow, Issue, Observed, ParentProject, StandaloneProject,
     WorkPackage, classify, flow_row, owes_no_review, role_turn, section, ROLE_DESIGN,
 )
+from .cli import EX_USAGE
 from .sources import Unavailable
 from .turn import ORDER, Facts, Waiting, waiting_on_owner, waiting_text
 from .vocabulary import (
@@ -307,6 +308,8 @@ class Verdict:
     # What is due on the owner, in the order of `turn.SOURCES`, and the sources
     # whose read failed (each with the item's name, for the run's failures).
     waits: list[Waiting] = field(default_factory=list)
+    # A `Hold` holds for the item, so a state of the owner's is not his to move.
+    held: bool = False
     failures: list[str] = field(default_factory=list)
 
     @property
@@ -325,7 +328,7 @@ class Verdict:
     def offered(self) -> bool:
         """A claim on a stalled item is stale: the item is offered to the
         role's current thread and the claim kept (S-G9)."""
-        return self.stalled and self.claim is not None
+        return self.stalled and self.claim is not None and self.claim.thread is not None
 
 
 # --------------------------------------------------------------------------
@@ -406,10 +409,7 @@ class Context:
         in the title or body, or by the branch's name."""
         found = []
         for p in self.pulls.get(repo, ()):
-            named = refs.pull_request_names(p.raw.title, p.raw.body)
-            if p.raw.head_ref and refs.branch_issue(p.raw.head_ref):
-                named.add(refs.branch_issue(p.raw.head_ref))
-            if number in named:
+            if number in refs.pull_names(p.raw.title, p.raw.body, p.raw.head_ref):
                 found.append(p)
         return found
 
@@ -720,7 +720,11 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
     hold_applies = (row.hold in (HOLD_ON_NAMED, HOLD_ON_SENDER)
                     or (row.hold == HOLD_ON_RELEASE
                         and (issue.step == PROJ_DEPLOYMENT or RELEASE_CHECK in raw.labels)))
-    thread_hold = cur == TURN_HOLD and not sweep_set
+    # A thread's `Hold`, as the sweep sees it: one it set (not what the sweep last
+    # wrote), or one an owner source overrode and the sweep last wrote `Owner`
+    # over, which comes back once nothing is due and its reason still holds.
+    overridden = cur == TURN_OWNER and sweep_set and derived != TURN_OWNER
+    thread_hold = (cur == TURN_HOLD and not sweep_set) or overridden
     reason: Reason | None = None
     if hold_applies or thread_hold:
         reason = hold_reason(obs, issue, ctx, since)
@@ -730,13 +734,13 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
     if hold_applies:
         final = TURN_HOLD if reason.valid else derived
     kept = False
-    if thread_hold:
-        if reason.valid:
-            final, kept = TURN_HOLD, True
-        else:
-            v.attention.append(Attention(INVALID_HOLD, role, reason.text))
+    if thread_hold and reason.valid:
+        final, kept = TURN_HOLD, True
+    elif thread_hold and not overridden:
+        v.attention.append(Attention(INVALID_HOLD, role, reason.text))
     elif hold_applies and not reason.valid and (row.hold == HOLD_ON_NAMED or cur == TURN_HOLD):
         v.attention.append(Attention(INVALID_HOLD, role, reason.text))
+    v.held = reason is not None and reason.valid
     resting_turn = final
 
     # **Whenever a source of his is due, `Turn` is `Owner`**, whatever role holds
@@ -745,15 +749,15 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
     # covers as it was, and the run fails (exit 2).
     facts = Facts(
         today=ctx.today, now=ctx.now, owner=ctx.owner, since=lambda: since,
-        held=kept and reason is not None and reason.valid,
+        held=lambda: v.held,
         pulls=lambda: ctx.awaiting_review_naming(obs.repo, raw.number),
         comments=lambda: ctx.comments(obs.repo, raw.number),
-        release_closed=lambda: _release_closed(obs, issue, ctx, since))
+        release_closed=lambda: release_closed(obs, issue, ctx, since))
     failed: list = []
     v.waits = waiting_on_owner(issue, facts, failed)
     v.failures += [f"{obs.name}: reading {name}: {exc}" for name, exc in failed]
     if v.waits:
-        final = TURN_OWNER
+        final, kept = TURN_OWNER, False
     elif failed:
         # Nothing is due among what could be read, and something could not be
         # read: the `Turn` stays as it was, never cleared.
@@ -767,7 +771,7 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
             v.writes.append(Write(obs.repo, raw.number, "field", TURN, final))
     v.written_turn = (seen.turn if seen else None) if kept else final
     _waiting_on(v, raw.fields.get(WAITING_ON), obs, failed)
-    _claim(v, role, malformed, obs)
+    _claim(v, role, [p[0] for p in row.parts], malformed, obs)
     # The owner has a part in a state only while he has something to do in it:
     # his own sources (`turn.waiting_on_owner`) say so, not the state alone.
     parts = tuple(p for p in row.parts if p[0] != ROLE_OWNER or v.waits)
@@ -799,7 +803,7 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
     return v
 
 
-def _release_closed(obs: Observed, issue: Issue, ctx: Context,
+def release_closed(obs: Observed, issue: Issue, ctx: Context,
                     since: datetime | None) -> datetime | None:
     """When the release a `Release Check` package waited for closed, or None
     while it is still waiting."""
@@ -825,14 +829,16 @@ def _waiting_on(v: Verdict, current: str | None, obs: Observed, failed: list) ->
         v.writes.append(Write(obs.repo, obs.raw.number, "field", WAITING_ON, wanted))
 
 
-def _claim(v: Verdict, role: str | None, malformed: bool, obs: Observed) -> None:
+def _claim(v: Verdict, role: str | None, parts: Sequence[str], malformed: bool,
+           obs: Observed) -> None:
     """Plan the write of `Claimed by` (design.md of #303, *Claims*): the holding
-    role alone on an item with no claim, or where the claim names another role;
-    a thread's link under the same role is kept. A malformed claim is reported
+    role alone on an item with no claim, or where the claim names a role the item
+    has left, one that neither holds the state nor has a part in it; a thread's
+    link under the holder or a part-holder is kept. A malformed claim is reported
     and left for a person."""
     if role is None or malformed:
         return
-    if v.claim is None or v.claim.role != role:
+    if v.claim is None or v.claim.role not in (role, *parts):
         v.writes.append(Write(obs.repo, obs.raw.number, "field", CLAIMED_BY, role))
         v.claim = Claim(role)
 
@@ -1201,14 +1207,15 @@ def run(now: datetime, dry_run: bool = False, board=sources,
     Given `item` (`owner/repo#N`), just that item is judged and written, and its
     ledger entry recorded: a thread that has recorded the owner's answer clears
     `Turn` and `Waiting on` at once (#303, T2). The stalled list is left as it
-    was, and the run exits 0, or 2 where a read or a write failed."""
+    was, and the run exits 0, or 2 where a read or a write failed, or 64 where
+    `item` is not `owner/repo#N`."""
     complain = complain or (lambda text: print(text, file=sys.stderr))
     only = None
     if item is not None:
         found = ITEM.match(item)
         if found is None:
             complain(f"board-flow: --item {item!r} is not owner/repo#N")
-            return EXIT_FAILED
+            return EX_USAGE
         only = (found.group(1), int(found.group(2)))
     try:
         sweep = survey(now, board, require_pinned=True, only=only)
