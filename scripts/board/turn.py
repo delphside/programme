@@ -21,7 +21,10 @@ is a report that gets skimmed, and then the one line that mattered is missed.
 | a comment marked `**For the owner:**` | no comment of his follows it |
 
 Each is read into one `Waiting`, and the sweep, `board-actions.py` and the
-digest all read them here.
+digest all read them here. The sweep and `board-actions.py` read all seven. The
+digest makes no call per issue, so it reads only what an issue shows by itself:
+no post-deployment row (its age is a call), no marked comment, no pull request
+naming an issue, and no thread `Hold`.
 
 **The fourth source was underivable until 2026-09-18.** Bodies used `- [ ]` for
 work of every kind and nothing distinguished a box the owner must tick from one
@@ -46,6 +49,7 @@ from .model import (
     REVIEW_DUE_DAYS,
     ROLE_OWNER,
     TURN,
+    TURN_HOLD,
     TURN_OWNER,
     Box,
     Comment,
@@ -202,6 +206,13 @@ class Waiting:
     said: str = ""
 
     @property
+    def shown(self) -> str:
+        """What a list says for it: a box's text is cut at `LIST_WIDTH`, which
+        `Waiting on` is not."""
+        text = self.said or self.asked
+        return text[:LIST_WIDTH] if self.source == "checkbox" else text
+
+    @property
     def age(self) -> float:
         return self.days if self.days is not None else (self.issue.quiet_days or 0.0)
 
@@ -219,9 +230,11 @@ class Waiting:
             age = f"{int(days)}d {'waiting' if self.dated else 'quiet'}"
         more = f" (+{self.more} more)" if self.more else ""
         return (f"#{self.issue.number} {self.issue.title}  —  "
-                f"{self.said or self.asked}{more}  ({age})")
+                f"{self.shown}{more}  ({age})")
 
 
+# How much of a box's text a list shows.
+LIST_WIDTH = 60
 # The longest `Waiting on` may be, its `(+N more)` suffix included. An estimate
 # of the view's column at its default width, which #303's UA1 checks.
 WAITING_ON_LIMIT = 120
@@ -232,6 +245,10 @@ ROW_DUE_DAYS = 7
 
 def _none() -> None:
     return None
+
+
+def _no() -> bool:
+    return False
 
 
 def _no_numbers() -> Sequence[int]:
@@ -253,8 +270,10 @@ class Facts:
     owner: str = ""
     # When the item reached the state it is in.
     since: Callable[[], datetime | None] = _none
-    # A thread's `Hold` holds, so the item is not the owner's to move.
-    held: bool = False
+    # A valid `Hold` applies, so the item is not the owner's to move
+    # (`flow.judge_issue` works it out; the list asks it of the sweep's judgement).
+    held: Callable[[], bool] = _no
+
     # The numbers of the pull requests awaiting review that name the item.
     pulls: Callable[[], Sequence[int]] = _no_numbers
     comments: Callable[[], Sequence[Comment]] = _no_comments
@@ -317,16 +336,16 @@ def _row(issue: Issue, facts: Facts) -> list[Waiting]:
 
 
 def _state(issue: Issue, facts: Facts) -> list[Waiting]:
-    if facts.held:
-        return []
+    waiting = None
     if isinstance(issue, Ticket):
         row = flow_row(issue)
         if row is not None and row.role == ROLE_OWNER and issue.step != TKT_WAITING_ON_SENDER:
-            return [Waiting(issue, row.owes, "state")]
+            waiting = Waiting(issue, row.owes, "state")
     if (isinstance(issue, Requirement) and issue.step == REQ_TRIAGE
             and not issue.field(WORKSTREAM)):
-        return [Waiting(issue, "comment first: triage", "state")]
-    return []
+        waiting = Waiting(issue, "comment first: triage", "state")
+    # Asked last: a `Hold` is judged only for an item that would otherwise wait.
+    return [waiting] if waiting is not None and not facts.held() else []
 
 
 MARKER = "**For the owner:**"
@@ -428,9 +447,7 @@ def waiting_on_claude(issue: Issue) -> Waiting | None:
 
     mine = due_boxes(issue, CLAUDE)
     if mine:
-        first = mine[0].text
-        more = f" (+{len(mine) - 1} more)" if len(mine) > 1 else ""
-        return Waiting(issue, f"{first[:60]}{more}", "checkbox")
+        return Waiting(issue, mine[0].text, "checkbox", more=len(mine) - 1)
     return None
 
 
@@ -454,14 +471,20 @@ def _owner_facts(snapshot: Snapshot, raw, dated: bool, today: date, now: datetim
 
     def release_closed() -> datetime | None:
         repo = repository()
-        milestones = sources.milestones_of(repo)
-        state = next((m.state for m in milestones if m.title == raw.milestone), None)
+        ctx = flow.Context([], now)
+        state = next((m.state for m in ctx.milestones(repo) if m.title == raw.milestone), None)
         obs = Observed(repo=repo, raw=raw, milestone_state=state)
-        ctx = type("Ctx", (), {"milestones": staticmethod(lambda _repo: milestones)})
-        reason = flow.release_wait(obs, classify(raw), ctx, since())
-        return reason.ended_at if reason is not None and not reason.valid else None
+        return flow.release_closed(obs, classify(raw), ctx, since())
 
-    return Facts(today=today, now=now, owner=profile_owner(), since=since,
+    def held() -> bool:
+        # A `Hold` is judged where its reasons are read, once, by the sweep's
+        # own judgement of the one item (`flow.Verdict.held`).
+        if raw.fields.get(TURN) != TURN_HOLD:
+            return False
+        sweep = flow.survey(now, only=(repository(), raw.number))
+        return any(v.held for v in sweep.verdicts if v.obs.raw.number == raw.number)
+
+    return Facts(today=today, now=now, owner=profile_owner(), since=since, held=held,
                  pulls=lambda: awaiting.get(raw.number, ()), comments=comments,
                  release_closed=release_closed)
 
@@ -517,10 +540,7 @@ def _owner_waits(snapshot: Snapshot, dated: bool,
     awaiting: dict[int, list[int]] = {}
     for issue in issues:
         if isinstance(issue, PullRequest) and issue.step == PR_AWAITING_REVIEW:
-            named = refs.pull_request_names(issue.title, issue.body)
-            if issue.raw.head_ref and refs.branch_issue(issue.raw.head_ref):
-                named.add(refs.branch_issue(issue.raw.head_ref))
-            for n in named:
+            for n in refs.pull_names(issue.title, issue.body, issue.raw.head_ref):
                 awaiting.setdefault(n, []).append(issue.number)
     repository = lambda: "/".join(sources._repository())
     out = []
