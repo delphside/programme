@@ -17,7 +17,8 @@ without the prefix.
 A `###` section for each workstream with artefacts or a boundary to record; its
 artefacts go in the section's table, and the Owns cell lists them only for a
 workstream with no section. A boundary `####` section per neighbour where
-this application splits differently or has its own instance to name, its
+this application has its own split or a shared mechanism's owner to record, as
+1.3 *The lines between the other generic workstreams* lists, its
 heading saying where the line falls; leave it out where there is none.
 
 The table of generic workstreams with no instance stays, each with its reason;
