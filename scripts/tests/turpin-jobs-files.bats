@@ -65,6 +65,29 @@ concurrent_deploy() {
   assert_equal "$(rec e3 state)" finished
 }
 
+@test "a_prune_lets_go_of_the_images_of_a_request_that_died (S142, R84, R14)" {
+  ship e4; assert_success
+  ship e3; assert_success
+  # e4 deploys build B and is held at pre-deploy, its images pulled; the host process is then killed outright
+  commit_change "B"; build_ok "$SHA"; local B="$SHA"
+  hook_hold pre-deploy
+  concurrent_deploy e4 "$B" 4; local p4=$!
+  local i; for i in $(seq 1 300); do [[ -e "$HOOKCTL/pre-deploy.reached" ]] && break; sleep 0.1; done
+  [ -e "$HOOKCTL/pre-deploy.reached" ]
+  local req pid digest
+  req="$(ls "$(sf e4)"/request.* | head -1)"; pid="${req##*/request.}"
+  digest="$(jq -r '.images | to_entries[0].value' "$req")"
+  [ -e "$(hroot e4)/.docker/images/${digest#sha256:}.json" ]
+  kill -9 "$pid"
+  rm -f "$HOOKCTL/pre-deploy"
+  hook_release pre-deploy
+  wait "$p4" || true
+  [ -e "$req" ]                                   # its request file is left behind by the kill
+  # e3's deploy prunes: nothing live names the dead request's image, so it goes
+  ship e3; assert_success
+  [ ! -e "$(hroot e4)/.docker/images/${digest#sha256:}.json" ]
+}
+
 @test "a_dest_naming_env_is_installed_at_the_environments_own_path (S143, C51, R88)" {
   mkdir -p "$W/work/ops"; printf 'literal\n' > "$W/work/ops/{env}.sh"
   retarget 'workload = "jobs"' '' '[[turpin.host_files]]

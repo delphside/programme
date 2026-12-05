@@ -813,6 +813,11 @@ per_pid_files() { ls -A "$(sf "$1")" | grep -E '^(process|note|request|interrupt
   assert_success
   [ -e "$d/.process-new.$lone.new" ]; [ ! -e "$d/.process-new.$lone.old" ]
   rm -f "$d/.mark" "$d/note.$lone" "$d/.process-new.$lone.new"
+  # proc_clear takes a request's own temporary record away with the rest of its files
+  : > "$d/.process-new.$lone.xyz"; : > "$d/note.$lone"
+  run bash -c '. "$1/lib/common.sh"; proc_clear "$2" "$3"' _ "$(dirname "$TURPIN_HOST")" "$d" "$lone"
+  assert_success
+  [ ! -e "$d/.process-new.$lone.xyz" ]; [ ! -e "$d/note.$lone" ]
 }
 
 @test "a_request_whose_process_files_were_removed_by_a_cleanup_that_judged_a_stale_record_dead_writes_them_again (S164 h, C62, R97)" {
