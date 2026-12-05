@@ -1102,6 +1102,7 @@ Bats tests unless marked.
 - `the_host_is_preparing_while_the_pull_and_pre_deploy_run_and_changing_from_step_7` (S141)
 - `a_waiting_deploy_changes_nothing_that_runs_while_it_is_preparing` (S141)
 - `a_deploy_to_one_environment_leaves_the_others_on_its_host_untouched` (S142)
+- `a_deploy_leaves_the_images_another_environments_running_deploy_has_pulled_but_not_yet_recorded` (S142)
 - `a_dest_naming_env_is_installed_at_the_environments_own_path` (S143)
 - `an_expanded_destination_off_the_allowlist_refuses_until_host_install` (S144)
 - `two_environments_on_one_host_may_both_install_host_files_only_where_every_dest_names_env` (S145)
