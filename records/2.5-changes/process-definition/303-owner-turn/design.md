@@ -79,6 +79,31 @@ several sources due it shows the first in the table's order, then
 
 **Moving over** (R6) is the technical test TT1, before WP B merges.
 
+## The simple core
+
+The owner asked for something simple and resilient under the sources
+(2026-12-05). The core is three properties, and every source is built to
+them:
+
+- **One shape for every ask.** Each source is read into the same small
+  record: the item, what is asked and since when. `Turn` and `Waiting on`
+  are worked out from that list alone, so a new source is one reader, and
+  the derivation never changes.
+- **Recomputed from scratch each run.** The sweep keeps no state about owner
+  waits: it reads each issue as it stands, works out both fields and writes
+  only what differs. A missed event, a failed write or a thread that forgets
+  is put right by the next daily run, and `--item` (T2) only makes that
+  sooner.
+- **It fails towards showing him.** A source that cannot be read leaves
+  `Turn` and `Waiting on` as they were, and the sweep reports it (exit 2):
+  an ask never disappears because a read failed. The plain **owner** box is
+  the fallback for everything: any ask a thread cannot fit to another source
+  is written as a box.
+
+The comment fallback (R4) and the owner-held states are the least simple
+readers, so each sits behind the record and can be switched off in the
+board settings without touching the rest.
+
 ## Claims
 
 The standing rules on claims are in
