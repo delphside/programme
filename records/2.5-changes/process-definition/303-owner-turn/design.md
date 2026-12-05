@@ -81,28 +81,29 @@ several sources due it shows the first in the table's order, then
 
 ## The simple core
 
-The owner asked for something simple and resilient under the sources
-(2026-12-05). The core is three properties, and every source is built to
-them:
+Under the sources is a simple core of three properties, which every source is
+built to:
 
-- **One shape for every ask.** Each source is read into the same small
-  record: the item, what is asked and since when. `Turn` and `Waiting on`
-  are worked out from that list alone, so a new source is one reader, and
-  the derivation never changes.
-- **Recomputed from scratch each run.** The sweep keeps no state about owner
-  waits: it reads each issue as it stands, works out both fields and writes
-  only what differs. A missed event, a failed write or a thread that forgets
-  is put right by the next daily run, and `--item` (T2) only makes that
-  sooner.
-- **It fails towards showing him.** A source that cannot be read leaves
-  `Turn` and `Waiting on` as they were, and the sweep reports it (exit 2):
-  an ask never disappears because a read failed. The plain **owner** box is
-  the fallback for everything: any ask a thread cannot fit to another source
-  is written as a box.
+- **Every ask has one shape.** Each source is read into the same small
+  record: the item, the source, what is asked and since when. `Turn` =
+  `Owner` and `Waiting on` are worked out from those records alone, the
+  first by the sources table's order, so a new source is one more reader and
+  the working-out stays the same.
+- **The sweep works each wait out afresh every run.** Between runs it keeps
+  only its ledger: each item's state, when the state began and the `Turn` it
+  last wrote. It reads each issue as it stands, works out both fields from
+  the sources and the ledger, and writes only what differs. A missed event or
+  a failed write is put right by the next daily sweep; `--item`
+  ([T2](#t2-when-turn-clears)) only makes that sooner.
+- **It fails towards showing him.** Where a source cannot be read, each item
+  it covers keeps `Turn` and `Waiting on` as they were, and the sweep reports
+  it: exit 2 for a failed read, or *needs a look* for an issue whose fields
+  cannot be read. An ask stays shown when a read fails, and an answer that is
+  not yet recorded leaves the ask shown.
 
-The comment fallback (R4) and the owner-held states are the least simple
-readers, so each sits behind the record and can be switched off in
-`config/programme.toml` without touching the rest.
+**A thread writes an ask as an owner box** unless it is a choice with
+options, which is a decision. The marked comment (R4) is only for an ask that
+is already in a comment on GitHub.
 
 ## Claims
 
@@ -128,10 +129,10 @@ it.
 The *Owner's turn* view ([1.6](../../../../docs/1.6-github-project-board.md))
 gains two columns, `Waiting on` and `Claimed by`.
 
-## Questions for the owner
+## Questions answered by the owner
 
 In the programme's order: document structure, functional, technical, then
-delivery. The owner answered all eight on 2026-12-05, each as recommended.
+delivery.
 
 ### D1 Document structure
 
