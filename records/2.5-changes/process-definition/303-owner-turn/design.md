@@ -42,7 +42,8 @@ flowchart LR
 ```
 
 **Every owner wait has a source the tools can read**, and the sweep derives
-`Turn` and `Waiting on` from the sources alone (R2). The sources are those
+`Turn` and `Waiting on` from the sources (R2), with its ledger supplying
+only since when an item has been in its state. The sources are those
 `turn.waiting_on_owner` and the flow table (`model.FLOW`,
 [1.2 §2.24](../../../../docs/1.2-change-lifecycle.md#224-whose-move-it-is-the-flow-and-the-daily-sweep))
 read today, with four differences: the thread-set `Owner` goes, Preview boxes
@@ -68,6 +69,12 @@ thread ticks the box, fills the row, or moves the decision or the state, then
 refreshes that item ([T2](#t2-when-turn-clears)). A comment answered on GitHub
 needs no thread (R4).
 
+**A thread writes an ask in one of three forms**: an owner box, an owner row
+of the post-deployment checks, or, for a choice with options, a decision. A
+thread marks a comment `**For the owner:**` only where the ask is already in a
+comment of its own: it edits that comment, or posts a new one that quotes the
+ask.
+
 **`Turn` = `Owner` whenever one of his sources is due**, whatever role holds
 the phase ([F2](#f2-owner-wins-the-turn)). Otherwise `Turn` is derived as
 today: the holder's, or `Hold` with a valid reason. The sweep rewrites any
@@ -86,24 +93,21 @@ built to:
 
 - **Every ask has one shape.** Each source is read into the same small
   record: the item, the source, what is asked and since when. `Turn` =
-  `Owner` and `Waiting on` are worked out from those records alone, the
-  first by the sources table's order, so a new source is one more reader and
+  `Owner` whenever any record is due, and `Waiting on` shows the first due
+  record in the sources table's order. A new source is one more reader, and
   the working-out stays the same.
 - **The sweep works each wait out afresh every run.** Between runs it keeps
-  only its ledger: each item's state, when the state began and the `Turn` it
-  last wrote. It reads each issue as it stands, works out both fields from
-  the sources and the ledger, and writes only what differs. A missed event or
+  only its ledger
+  ([1.6](../../../../docs/1.6-github-project-board.md)), which supplies each
+  record's since when. It reads each issue as it stands, works out both fields,
+  and writes only what differs. A missed event or
   a failed write is put right by the next daily sweep; `--item`
   ([T2](#t2-when-turn-clears)) only makes that sooner.
-- **It fails towards showing him.** Where a source cannot be read, each item
-  it covers keeps `Turn` and `Waiting on` as they were, and the sweep reports
-  it: exit 2 for a failed read, or *needs a look* for an issue whose fields
-  cannot be read. An ask stays shown when a read fails, and an answer that is
-  not yet recorded leaves the ask shown.
-
-**A thread writes an ask as an owner box** unless it is a choice with
-options, which is a decision. The marked comment (R4) is only for an ask that
-is already in a comment on GitHub.
+- **The sweep fails towards showing him.** Where the sweep cannot read a
+  source, each item the source covers keeps `Turn` and `Waiting on` as they
+  were, and the sweep reports it with the exit status and *needs a look* that
+  [1.1](../../../../docs/1.1-programme-tooling.md) gives for the daily sweep.
+  An ask stays shown until its answer is recorded.
 
 ## Claims
 
