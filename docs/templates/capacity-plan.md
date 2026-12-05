@@ -7,8 +7,9 @@ may change are docs/1.2, *Which document goes where*. The application's own
 answers (who measures it, where the numbers come from, its resources and the
 commands that read them) are in a README beside its plans.
 
-Guidance is in comments like this one, and is deleted as you go. Italic text is
-a placeholder. Everything else is kept.
+The rules the plan follows are 1.4's, under its register. Guidance is in
+comments like this one, and is deleted as you go. Italic text is a placeholder.
+Everything else is kept.
 -->
 
 # Capacity plan, *Month Year*
@@ -19,8 +20,7 @@ elsewhere or estimated, and which.*
 ## What is consumed, against what ceiling
 
 <!--
-Every resource. An absent ceiling is a finding. The rows are the application's
-own.
+Every resource. The rows are the application's own.
 -->
 
 | Resource | Consumed | Ceiling | Headroom |
@@ -54,10 +54,7 @@ built.*
 ## What is not known, and is the next thing worth measuring
 
 <!--
-The gaps. A measurement of an idle service says nothing about load: say so
-every time it is true.
-
-Anything with no ceiling set belongs here until one is set.
+The gaps, including any resource with no ceiling set.
 -->
 
 *The gaps, and what to measure next.*
@@ -81,15 +78,7 @@ from the application's checkout:
 ### What the forecast says, and how much to believe it
 
 <!--
-Paste the summary table. Read the `forecast` column first. Its word comes from
-the fit's relative root mean square error (RRMSE):
-
-| Forecast | RRMSE | What the plan does with it |
-| --- | --- | --- |
-| *reliable* | at most 5% | plan against it |
-| *possibly inaccurate* | at most 15% | say so beside any reading of it |
-| *inaccurate* | above 15% | plan against no such row: measure it more, or ask why the metric is volatile |
-| *not enough data* | none: fewer than three measurements, or a mean of zero | say so beside any reading of it |
+Paste the summary table. Read the `forecast` column first, as 1.4's rules say.
 -->
 
 *Paste the summary table here.*
@@ -136,8 +125,7 @@ An application that serves no transactions answers *none, because…*. Until its
 thresholds are derived, say which issue will derive them (Tile Lite Elite's is
 delphside/tile-lite-elite#405 *WP C Del 4 of 6: Thresholds and limits*).
 
-Recompute these every month, in this order, and say where a recomputed
-threshold disagrees with the limits configured:
+The order to recompute them in:
 
 - the utilisation threshold is the share of the ceiling the owner allows load
   to use, set for normal running and for degraded running;
