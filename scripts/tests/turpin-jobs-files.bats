@@ -21,7 +21,7 @@ ship() {   # ENV [flags]
 
 allow() { cat "$(hroot "${1:-e3}")/etc/turpin/acme/host_files.allow" 2>/dev/null; }   # [ENV]
 
-@test "deploying_one_environment_never_removes_the_images_of_another_on_the_host (S142, R84, R14)" {
+@test "a_deploy_to_one_environment_leaves_the_others_on_its_host_untouched (S142, R84, R14)" {
   ship e4; assert_success
   local d4 n; d4="$(rec e4 current)"
   local img; img="$(sed 's/^[^@]*@//' "$(rf e4)/current.env")"
@@ -36,7 +36,7 @@ allow() { cat "$(hroot "${1:-e3}")/etc/turpin/acme/host_files.allow" 2>/dev/null
   assert_equal "$(cat "$(rf e3)/current.env")" "$(cat "$(rf e4)/current.env")"
 }
 
-@test "an_env_in_a_destination_is_expanded_and_the_source_is_read_literally (S143, C51, R88)" {
+@test "a_dest_naming_env_is_installed_at_the_environments_own_path (S143, C51, R88)" {
   mkdir -p "$W/work/ops"; printf 'literal\n' > "$W/work/ops/{env}.sh"
   retarget 'workload = "jobs"' '' '[[turpin.host_files]]
 src = "ops/{env}.sh"
@@ -67,7 +67,7 @@ mode = "0755"'
   [ -f "$r/opt/acme/e3/literal-e3.sh" ]
 }
 
-@test "a_deploy_whose_expanded_line_no_host_install_wrote_is_refused_naming_it_and_host_install (S144, R88)" {
+@test "an_expanded_destination_off_the_allowlist_refuses_until_host_install (S144, R88)" {
   commit_change one; build_ok "$SHA"
   # the allowlist as an older host-install wrote it: no line for e3
   sed -i '/acme-hourly@e3/d; /run-e3/d' "$(hroot e3)/etc/turpin/acme/host_files.allow"
@@ -82,13 +82,17 @@ mode = "0755"'
   [ -f "$(hroot e3)/etc/systemd/system/acme-hourly@e3.service" ]
 }
 
-@test "two_environments_on_one_host_install_host_files_only_where_every_dest_names_its_environment (S145, C52, R89)" {
+@test "two_environments_on_one_host_may_both_install_host_files_only_where_every_dest_names_env (S145, C52, R89)" {
   local installed
   # (a) every dest names its environment: both deploy, each at its own path
   ship e3; assert_success
   ship e4; assert_success
   [ -f "$(hroot e3)/opt/acme/e3/run-e3.sh" ]; [ -f "$(hroot e4)/opt/acme/e4/run-e4.sh" ]
-  [ -f "$(hroot e3)/opt/acme/e3/run-e3.sh" ]
+  # O34: e4's deploy left e3's record, run folder and files as e3's deploy made them
+  assert_equal "$(rec e3 current)" 1; assert_equal "$(rec e3 state)" finished
+  assert_equal "$(cat "$(rf e3)/state")" finished
+  cmp "$(sf e3)/deploys/1/turpin.env" "$(rf e3)/current.env"
+  [ -f "$(hroot e3)/etc/systemd/system/acme-hourly@e3.service" ]
   # (b) one dest without {env}: both refuse, naming the environments and the dest, through deploy and host-install
   retarget 'workload = "jobs"' '' '[[turpin.host_files]]
 src = "ops/run.sh"
@@ -127,7 +131,7 @@ mode = "0755"'
   [ -f "$(hroot e3)/opt/acme/shared.sh" ]
 }
 
-@test "a_dest_without_env_in_another_environments_installed_set_refuses_the_deploy_and_host_install (S145 e, R89)" {
+@test "an_older_installed_set_without_env_refuses_the_other_environment (S145 e, R89)" {
   ship e3; assert_success
   ship e4; assert_success
   # e4's current deploy, from an older profile, installed a dest with no {env}
@@ -142,7 +146,7 @@ mode = "0755"'
   assert_output --partial "/opt/acme/old.sh"
 }
 
-@test "host_install_writes_a_line_per_environment_keeps_the_others_and_drops_a_line_nothing_lists (S146, C53, R90)" {
+@test "host_install_writes_a_line_for_each_environment_on_the_host_and_keeps_the_others (S146, C53, R90)" {
   # after host-install e3 (the world's): lines for e3 and e4 only, none for e5 (host_files = false) or e6 (another host)
   run allow e3
   assert_output --partial "/etc/systemd/system/acme-hourly@e3.service"
@@ -209,7 +213,11 @@ mode = "0755"'
     run d status "$bad"
     assert_failure 64
     run bash -c "env TURPIN_HOST_ROOT='$(hroot e3)' '$TURPIN_HOST' status acme '$bad' --json"
-    assert_failure
+    assert_failure 64
+    assert_output --partial "@result"                       # a stop of the host has its result line, as every one does
+    run bash -c "env TURPIN_HOST_ROOT='$(hroot e3)' '$TURPIN_HOST' deploy acme '$bad' < /dev/null"
+    assert_failure 64
+    assert_output --partial "@result"
     assert_equal "$(runs)" "$before"
   done
   run bash -c "printf 's\n' | '$TURPIN' env create 'E3'"; assert_failure 64

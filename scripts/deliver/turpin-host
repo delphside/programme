@@ -164,6 +164,8 @@ request_reassert() {
   [[ "$(cat "$envdir/process.$$" 2>/dev/null)" == "$(proc_record "$$")" ]] || proc_write "$envdir"
   [[ -f "$REQ" ]] || printf '%s\n' "$REQ_LINE" > "$REQ"
   [[ -f "$TURPIN_NOTE" ]] || : > "$TURPIN_NOTE"
+  # a watcher that has ended recorded the dropped input in a file that may since have been cleaned up
+  if [[ -n "$WATCHER_PID" ]] && ! kill -0 "$WATCHER_PID" 2>/dev/null; then : > "$TURPIN_INTERRUPT_FILE"; fi
 }
 
 # request_peek ENVDIR: read `last_request`. A repeat of one still `running` is refused; a repeat of one answered is kept
@@ -517,8 +519,8 @@ cmd_allowlist() {
           meta="${st%/}/deploys/$n/meta.json"
           [[ "$(jq -r '.host_files' "$meta" 2>/dev/null)" == true ]] || continue
           # each deploy's `dest` is expanded with the name of the state folder it is read from before it is matched
-          if jq -e --arg d "$dest" --arg s "$src" --arg m "$mode" --arg e "$(basename "${st%/}")" \
-            'any((.turpin.host_files // [])[]; (.dest | gsub("\\{env\\}"; $e)) == $d and .src == $s and (((.mode // "0644") | ltrimstr("0")) == ($m | ltrimstr("0"))))' "$pj" >/dev/null 2>&1; then
+          if jq -e --arg d "$dest" --arg s "$src" --arg m "$mode" --arg e "$(basename "${st%/}")" --arg ph "$ENV_PLACEHOLDER" \
+            'any((.turpin.host_files // [])[]; (.dest | split($ph) | join($e)) == $d and .src == $s and (((.mode // "0644") | ltrimstr("0")) == ($m | ltrimstr("0"))))' "$pj" >/dev/null 2>&1; then
             used=1; break 2
           fi
         done
@@ -573,7 +575,8 @@ live_request() {
 jobs_images_present() {
   local line ref
   while IFS= read -r line; do
-    ref="${line#*=}"; [[ "$ref" == *@sha256:* ]] || continue
+    ref="${line#*=}"; [[ -n "$ref" ]] || continue
+    # a `--local` deploy names an image by its id, which is its own digest here
     docker image inspect "$ref" >/dev/null 2>&1 && printf '%s\n' "${ref#*@}"
   done < "$ENVDIR/deploys/$1/turpin.env"
   return 0
@@ -792,7 +795,7 @@ cmd_env() {
   [[ -f "$prof" ]] || die "TURPIN_PROFILE must name the application's profile (app-profile.toml or the payload's profile.json)"
   local pj; if [[ "$prof" == *.json ]]; then pj="$(cat "$prof")"; else pj="$(toml_to_json "$prof")"; fi
   local app prefix home project envdir user workload
-  workload="$(jq -r --arg d "$WORKLOAD_SERVICE" '.turpin.workload // $d' <<< "$pj")"
+  workload="$(workload_from_profile <<< "$pj")"
   app="$(jq -r '.application // empty' <<< "$pj")"
   prefix="$(jq -r '.turpin.ephemeral.user_prefix // empty' <<< "$pj")"
   home="$(jq -r '.turpin.ephemeral.home // empty' <<< "$pj")"
@@ -838,6 +841,16 @@ cmd_env() {
   esac
 }
 
+# run-folder APP ENV: run by `turpin host-install`: fills the environment's run folder from its record where it has none
+# (design §11, *The run folder*). It takes no lock and leaves an existing folder's files alone.
+cmd_run_folder() {
+  local envdir; check_env_arg "$2"
+  envdir="$(env_dir "$1" "$2")"; ENVDIR="$envdir"
+  [[ -d "$envdir" ]] || die "$1 $2 has no state folder: run turpin host-install $2"
+  [[ -z "$(ls -A "$(run_folder "$envdir")" 2>/dev/null)" ]] || return 0
+  run_resync "$envdir" || REASON=HOST_RUN_FOLDER_FAILED unexpected_stop "the run folder $(run_folder "$envdir") could not be filled from state.json"
+}
+
 main() {
   local sub="${1:-}"; shift || true
   case "$sub" in
@@ -849,6 +862,7 @@ main() {
     login) [[ $# -ge 2 ]] || die "usage: turpin-host login APP COMPONENT [ENV] < user-and-token"; cmd_login "$@" ;;
     root-ops) cmd_root_ops "$@" ;;
     env) cmd_env "$@" ;;
+    run-folder) [[ $# -eq 2 ]] || die "usage: turpin-host run-folder APP ENV"; cmd_run_folder "$@" ;;
     *) die "usage: turpin-host deploy|rollback|status|compose|login|allowlist|env|root-ops" ;;
   esac
 }

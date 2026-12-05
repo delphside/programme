@@ -6,6 +6,9 @@ Deployment settings (where things are) are environment variables, named here
 and read where they are used.
 """
 
+import re
+from pathlib import Path
+
 # A registry call and an `ssh` call that may be retried get three attempts,
 # waiting 2 seconds, then 4 (design §13).
 RETRY_ATTEMPTS = 3
@@ -47,7 +50,18 @@ PROFILE_FILE = "app-profile.toml"
 # An environment's name, in the profile and for an ephemeral one: a path component of its state folder, its run
 # folder and a host file's destination, so it holds no `/` or `..`. `lib/common.sh`'s `ENV_NAME_PATTERN` is the
 # same pattern, for the host.
-ENV_NAME_PATTERN = r"[a-z0-9][a-z0-9-]*"
+def _shell_setting(name: str) -> str:
+    """A value `lib/common.sh` defines for the host and the controller alike: one definition, read here."""
+    text = (Path(__file__).resolve().parents[1] / "lib" / "common.sh").read_text()
+    found = re.search(rf"^{name}=(?:'([^']*)'|(\S+))\s*$", text, re.M)
+    if found is None:
+        raise RuntimeError(f"lib/common.sh does not define {name}")
+    return found.group(1) if found.group(1) is not None else found.group(2)
+
+
+ENV_NAME_PATTERN = _shell_setting("ENV_NAME_PATTERN")
+ENV_PLACEHOLDER = _shell_setting("ENV_PLACEHOLDER")        # a host file's `dest` is expanded with the environment's name
+DEFAULT_WORKLOAD = _shell_setting("WORKLOAD_SERVICE")      # what an absent `[turpin].workload` is
 
 # The registry adapter (design §3 *The registry address*, *Logins*). Read from
 # the machine's `APP.env`, or the host's `.env`; never from the profile.

@@ -187,7 +187,7 @@ class _Reader:
 
     def workload(self, turpin: Mapping[str, Any]) -> Workload:
         """`[turpin].workload`: `service` or `jobs`; absent is `service`."""
-        text = self.get(turpin, "turpin.workload", str, "a string", False, Workload.SERVICE.value)
+        text = self.get(turpin, "turpin.workload", str, "a string", False, settings.DEFAULT_WORKLOAD)
         try:
             return Workload(text)
         except ValueError:

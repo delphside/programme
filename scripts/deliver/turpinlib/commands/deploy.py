@@ -198,7 +198,8 @@ def run(args: Args, ctx: Context) -> Result:
         errors.append(Result(Outcome.ERROR, ErrorType.TECHNICAL, False,
                              told.reason if told is not None and told.reason else Reason.DEPLOY_LIVE_WITH_ERRORS.value,
                              message="the deploy is live, but a step after it failed on the host: "
-                                     "the next deploy repeats it",
+                                     f"the next deploy repeats it, and turpin status {name} --resync "
+                                     "makes the run folder match the record",
                              cause=told))
     settles = env.role is Role.PRODUCTION and resolved.record is not None
     if call.interrupted:

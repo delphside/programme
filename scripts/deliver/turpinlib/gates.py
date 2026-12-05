@@ -59,7 +59,7 @@ def check_flags_for_role(log: RunLog, env: Environment, unrecorded: bool, off_le
                                      metadata={"flag": flag, "environment": env.name})
 
 
-ENV_PLACEHOLDER = "{env}"
+ENV_PLACEHOLDER = settings.ENV_PLACEHOLDER
 
 
 def host_files_conflict(prof: Profile, env: Environment, templates: Sequence[str],

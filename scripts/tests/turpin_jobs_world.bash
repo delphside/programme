@@ -129,6 +129,10 @@ machine_of() { case "$1" in e6) echo prod ;; preview) echo local ;; *) echo rehe
 # erun ENV: the state folder of an environment of the jobs world; rf: its run folder
 sf() { host_state_dir "$(machine_of "$1")" "$1"; }
 rf() { printf '%s/hosts/%s/var/lib/turpin-run/acme/%s' "$W" "$(machine_of "$1")" "$1"; }
+# never CMD...: a test line that fails where CMD succeeds. A bare `! CMD` part-way through a test checks nothing:
+# bats runs with `set -e`, which ignores a negated command.
+never() { if "$@"; then return 1; fi; }
+
 hroot() { printf '%s/hosts/%s' "$W" "$(machine_of "$1")"; }
 current_env() { cat "$(rf "$1")/current.env" 2>/dev/null; }
 run_state() { cat "$(rf "$1")/state" 2>/dev/null; }
@@ -140,7 +144,7 @@ probe_hook() {
   local hook line
   line='r="${TURPIN_STATE/\/var\/lib\/turpin\//\/var\/lib\/turpin-run\/}"; echo "probe $name $(jq -r .state "$TURPIN_STATE/state.json") / $(cat "$r/state" 2>/dev/null)" >> "${HOOKLOG}.probe"'
   for hook in pre-deploy save-state migrate smoke restore-state; do
-    awk -v l="$line" '{print} /^name=/{print l}' "$W/work/turpin/hooks/$hook" > "$W/work/turpin/hooks/$hook.new"
+    PROBE_LINE="$line" awk '{print} /^name=/{print ENVIRON["PROBE_LINE"]}' "$W/work/turpin/hooks/$hook" > "$W/work/turpin/hooks/$hook.new"
     mv "$W/work/turpin/hooks/$hook.new" "$W/work/turpin/hooks/$hook"; chmod +x "$W/work/turpin/hooks/$hook"
   done
 }

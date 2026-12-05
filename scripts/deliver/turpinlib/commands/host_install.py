@@ -91,28 +91,23 @@ def state_files(prof: Profile, env: Environment, sudo: str) -> list[str]:
 
 
 def run_folders(prof: Profile, env: Environment, sudo: str) -> list[str]:
-    """The run folders of the application's environments on `env`'s machine (design §11, *The run folder*): the
-    application's and each environment's, 0755 and owned by the user running this script, who writes them; each is
-    filled from its environment's `state.json` and current deploy (`status --resync`, which writes nothing else), so
-    `state` reads `none` where there is no deploy yet."""
+    """The run folders of the application's environments on this machine (design §11, *The run folder*): the
+    application's, and one for each environment that has a state folder with its `.env` (an ephemeral one included)
+    and no run folder yet, made 0755 and owned by the user running this script, who writes them, and filled from the
+    environment's `state.json` by `turpin-host run-folder`. It takes no lock, leaves a folder that exists as it is, and
+    makes no state folder: only `host-install ENV` makes ENV's."""
     owner = '-o "$(id -un)" -g "$(id -gn)"'
+    app_run = under_root(f"{RUN_DIR}/{prof.application}")
     lines = [f"{sudo} install -d -m 0755 {under_root(RUN_DIR)}",
-             f"{sudo} install -d -m 0755 {owner} {under_root(f'{RUN_DIR}/{prof.application}')}"]
-    for other in prof.environments.values():
-        if other.machine != env.machine:
-            continue
-        folder = under_root(f"{RUN_DIR}/{prof.application}/{other.name}")
-        lines.append(f"{sudo} install -d -m 0755 {owner} {folder}")
-        lines.append(f'TURPIN_LIB="$R{LIB_DIR}" "$R{HOST_PATH}" status {shlex.quote(prof.application)} '
-                     f'{shlex.quote(other.name)} --json --resync >/dev/null')
-    # an environment made on this machine (an ephemeral one, `turpin env create`) has a state folder with its `.env`
-    # and no entry in the profile: its run folder is made and filled the same way
+             f"{sudo} install -d -m 0755 {owner} {app_run}"]
     app_state = f"{STATE_DIR}/{prof.application}"
+    app = shlex.quote(prof.application)
     lines.append(
         f'for d in "$R"{shlex.quote(app_state)}/*/; do n="$(basename "$d")"; [ -f "$d/.env" ] || continue; '
-        f'case "$n" in *[!a-z0-9-]*|-*) continue ;; esac; '
-        f'{sudo} install -d -m 0755 {owner} "$R"{shlex.quote(RUN_DIR + "/" + prof.application)}/"$n"; '
-        f'TURPIN_LIB="$R{LIB_DIR}" "$R{HOST_PATH}" status {shlex.quote(prof.application)} "$n" --json --resync >/dev/null; done')
+        f'[[ "$n" =~ ^{settings.ENV_NAME_PATTERN}$ ]] || continue; '
+        f'[ -z "$(ls -A {app_run}/"$n" 2>/dev/null)" ] || continue; '
+        f'{sudo} install -d -m 0755 {owner} {app_run}/"$n"; '
+        f'TURPIN_STATE_DIR={STATE_DIR} TURPIN_LIB="$R{LIB_DIR}" "$R{HOST_PATH}" run-folder {app} "$n"; done')
     return lines
 
 
