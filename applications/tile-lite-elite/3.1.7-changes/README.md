@@ -46,9 +46,10 @@ diagram or a schema edits its numbered document in the same commits as the
 code ([1.2 §2.4](../../../docs/1.2-change-lifecycle.md#24-where-a-document-lives-about-the-work-or-a-product-of-it)),
 so every commit is internally consistent.
 
-The exception is a change still waiting for its code: a diagram of the *agreed*
-design may live in the change document, and the change's author moves it into
-its permanent home as the code lands.
+The exception is a change still waiting for its code: a diagram or a schema of
+the *agreed* design may live in the change document, and the change's author
+moves it into its numbered document on the code's branch, in the same commits
+as the code.
 
 **A change document is written to be argued with**, so it may record what was
 rejected and why.
