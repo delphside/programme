@@ -30,6 +30,7 @@ TICKET_STATE = "Ticket State"
 DECISION_STATE = "Decision State"
 TURN = "Turn"
 CLAIMED_BY = "Claimed by"
+WAITING_ON = "Waiting on"
 WORKSTREAM = "Workstream"
 ROUTE = "Route"
 TYPE_OF_CHANGE = "Type of change"
@@ -188,6 +189,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
     TYPE_OF_CHANGE: TYPES_OF_CHANGE,
     WORKSTREAM: (),
     CLAIMED_BY: (),
+    WAITING_ON: (),
     PRIORITY: (),
     EFFORT: (),
     # On the Projects board, not an organisation issue field: `PROJECT_FIELDS`.
@@ -196,7 +198,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
 
 # Fields the `issueFields` query cannot show, because only single-selects carry
 # options and it reads those: the check says it did not look at them.
-TEXT_FIELDS = (CLAIMED_BY,)
+TEXT_FIELDS = (CLAIMED_BY, WAITING_ON)
 
 # The fields read from the Projects board (`sources.project_field_options`)
 # rather than from the organisation's issue fields.

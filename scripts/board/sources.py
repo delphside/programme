@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from typing import Callable, Sequence
 
 from . import profile
+from .refs import branch_issue, pull_request_names
 from .model import (PR_STATE, Comment, Link, MergedPull, Milestone, Observed,
                     OpenItem, RawBoardItem, RawIssue, RawPullRequest, RawSubIssue)
 from .vocabulary import (
@@ -1748,20 +1749,50 @@ def _observe_pull(rest: _Rest, repo: str, p: dict) -> Observed:
                     head_sha=(p.get("head") or {}).get("sha"), draft=bool(p.get("draft")))
 
 
-def observe(repo: str) -> list[Observed]:
+def _listed(kind: str, entry: dict, repo: str) -> Observed:
+    """An item as its listing shows it: no field, timeline or review read. Enough
+    to say it is open and, for a pull request, what it names."""
+    raw = RawIssue(
+        number=entry["number"], title=entry.get("title") or "", state="OPEN",
+        body=entry.get("body") or "", issue_type=(
+            TYPE_PULL_REQUEST if kind == "pull" else (entry.get("type") or {}).get("name")),
+        fields={}, sub_issues=(), parent=None, milestone=None, labels=frozenset(),
+        head_ref=(entry.get("head") or {}).get("ref"))
+    return Observed(repo=repo, raw=raw, pull=kind == "pull", fields_visible=False)
+
+
+def observe(repo: str, only: tuple[str, int] | None = None) -> list[Observed]:
     """Every open issue and pull request of `repo` (`owner/name`) over REST.
 
     The listings are read first, then each item's own reads (sub-issues,
     dependencies, timeline, reviews) a few at a time: they are independent, and a
     board of a hundred items made one after another took over two minutes. The
-    order of the result is the listings'. A failed read names the item."""
+    order of the result is the listings'. A failed read names the item.
+
+    Given `only` (a repository and a number), the own reads are made for that
+    item alone, and for the pull requests of its repository that name it; every
+    other item is as its listing shows it (`fields_visible` false)."""
     listing = _Rest()
     jobs = [("issue", n) for n in listing.items(f"repos/{repo}/issues?state=open")
             if "pull_request" not in n]
     jobs += [("pull", p) for p in listing.items(f"repos/{repo}/pulls?state=open")]
 
+    def wanted(job) -> bool:
+        if only is None:
+            return True
+        if only[0].lower() != repo.lower():
+            return False
+        kind, entry = job
+        if entry["number"] == only[1]:
+            return True
+        return kind == "pull" and (
+            only[1] in pull_request_names(entry.get("title") or "", entry.get("body") or "")
+            or branch_issue((entry.get("head") or {}).get("ref") or "") == only[1])
+
     def one(job):
         kind, entry = job
+        if not wanted(job):
+            return _listed(kind, entry, repo)
         try:
             return (_observe_issue if kind == "issue" else _observe_pull)(_Rest(), repo, entry)
         except Unavailable as exc:

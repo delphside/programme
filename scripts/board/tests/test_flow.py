@@ -525,7 +525,7 @@ class Turns(Flow):
         self.proj(1, "Development", D(hours=1), turn="Claude")
         self.decision(3, "Asked", D(hours=1), turn="Owner")
         self.go()
-        self.expect("no write", [], self.fields_written())
+        self.expect("no write", [], self.turns_written())
 
     def test_item_with_no_derivable_turn_and_none_set_is_reported_lost(self):
         """S16: an item whose holder the table cannot place and with no Turn is
@@ -659,28 +659,24 @@ class Turns(Flow):
         self.go()
         self.expect("and it needed no GraphQL", 0, self.w.graphql_calls)
 
-    def test_owner_set_turn_with_an_approval_comment_is_kept(self):
-        """S15, M10: a thread-set Owner with its approval comment is kept within the
-        bound and stalls under the owner past it; once he has commented, it is the
-        thread's again."""
+    def test_a_thread_set_owner_with_no_source_due_is_rewritten(self):
+        """R6: a thread's `Owner` with an approval comment, or none, is the
+        sweep's to rewrite once none of his sources is due, whoever answered;
+        the comment alone asks nothing (only the marker does)."""
         scope = "Scope, Options and Dependencies"
         self.req(1, scope, D(days=2), turn="Owner", comments=(("a-thread", "Please approve X", D(days=1)),))
-        self.req(2, scope, D(days=9), turn="Owner", comments=(("a-thread", "Please approve X", D(days=8)),))
         self.req(3, scope, D(days=2), turn="Owner")
         self.req(4, scope, D(days=2), turn="Owner",
                  comments=(("a-thread", "Please approve X", D(days=1)),
                            (OWNER_LOGIN, "Approved", D(hours=1))))
-        self.expect("kept, and the rest rewritten",
-                    [(TLE, 3, "Claude"), (TLE, 4, "Claude")], self.turns_written_by_go())
-        self.expect("past the bound under the owner", {name(TLE, 2)}, self.stalled())
-        self.expect("the owner holds it", "owner", self.verdict(TLE, 2).role)
-
+        self.expect("every one rewritten",
+                    [(TLE, 1, "Claude"), (TLE, 3, "Claude"), (TLE, 4, "Claude")],
+                    self.turns_written_by_go())
 
     def test_a_turn_the_sweep_wrote_is_its_to_rewrite_but_a_threads_is_kept(self):
         """S15, M10: joint triage. Triage with no workstream is the owner's and the
         sweep writes Owner; he comments, Claude comments and moves it to Scope with
-        a workstream: the Owner is the sweep's own, so it is rewritten. A thread's
-        Owner set after the sweep wrote Claude is kept while its approval is asked."""
+        a workstream: the Owner is the sweep's own, so it is rewritten."""
         scope = "Scope, Options and Dependencies"
         self.req(1, "Triage", D(hours=2), ws=None,
                  comments=(("a-thread", "Joint triage: what is this?", D(hours=1)),))
@@ -693,12 +689,13 @@ class Turns(Flow):
         self.w.log.clear()
         self.expect("rewritten to the derived value", [(TLE, 1, "Claude")],
                     self.turns_written_by_go())
-        # A thread sets Owner over the sweep's Claude, and asks.
+        # A thread sets Owner over the sweep's Claude and asks in a comment with
+        # no marker: nothing of his is due, so the sweep puts it right.
         issue["_fields"]["Turn"] = "Owner"
         issue["_comments"].append({"user": {"login": "a-thread"}, "body": "Please approve X",
                                    "created_at": ago(minutes=5)})
         self.w.log.clear()
-        self.expect("kept", [], self.turns_written_by_go())
+        self.expect("rewritten", [(TLE, 1, "Claude")], self.turns_written_by_go())
 
     def test_a_dry_run_reads_the_ledger_and_writes_nothing(self):
         """S39: the ledger ages an item the field events say is new; a dry run uses
@@ -729,7 +726,7 @@ class Turns(Flow):
         self.go()
         issue = self.w.issues[(TLE, 1)]
         issue["_fields"]["Requirement State"] = "Candidate Project 1"
-        issue["_events"].append({"event": "issue_field_changed", "created_at": ago(days=1)})
+        issue["_events"][:] = [{"event": "issue_field_changed", "created_at": ago(days=1)}]
         self.expect("a day old", D(days=1), self.verdict(TLE, 1).age)
 
 
@@ -1148,20 +1145,25 @@ class Lists(Flow):
         self.expect("coordinator is refused", 2, self.actions("--role", "coordinator").code)
 
     def test_owners_list_adds_turn_owner_items_and_keeps_its_five_sources(self):
-        """S33, O13: the owner's list holds a Turn = Owner requirement, a Decision at
-        Asked, a pull request awaiting review and a work package in User testing
-        with an unticked owner box."""
+        """S33, O13: the owner's list holds a requirement with a comment marked for
+        him, a Decision at Asked, a pull request awaiting review and a work package
+        in User testing with an unticked owner box; a `Turn` of `Owner` with no
+        source behind it is no wait."""
         os.environ["BOARD_REPOSITORY"] = TLE
-        self.req(1, "Scope, Options and Dependencies", D(days=2), turn="Owner")
+        self.req(1, "Scope, Options and Dependencies", D(days=2), turn="Claude",
+                 comments=(("a-thread", "**For the owner:** approve X", D(days=1)),))
         self.decision(2, "Asked", D(days=2), turn="Owner")
         self.w.add_pull(TLE, 3, reviewers=1)
         self.proj(4, "User testing", D(days=2), turn="Claude",
                   body="## Functional user tests — Preview\n\n- [ ] **owner** — try it\n")
+        self.req(6, "Scope, Options and Dependencies", D(days=2), turn="Owner")
         self.req(5, "Scope, Options and Dependencies", D(days=2), turn="Claude")
         out = self.actions("--quick", "--no-colour").out
-        for n, what in ((1, "Turn = Owner"), (2, "decision"), (3, "pull request"), (4, "browser test")):
+        for n, what in ((1, "marked comment"), (2, "decision"), (3, "pull request"),
+                        (4, "owner box")):
             self.expect(what, True, f"#{n} " in out)
         self.expect("not the thread's own", False, "#5 " in out)
+        self.expect("and a bare Turn = Owner is no source", False, "#6 " in out)
 
     def test_every_open_item_has_exactly_one_holder_across_all_lists(self):
         """S34, O14: an item in each multi-actor state has one holder, and the other
@@ -1422,7 +1424,7 @@ class TheLedger(Flow):
 
     def test_an_item_with_no_ledger_entry_has_its_turn_judged_afresh(self):
         """Nothing says who set a Turn: a Hold is kept only while a Hold reason
-        holds, an Owner only while an approval request is pending."""
+        holds, and an Owner with no source of his due is rewritten (#303, R6)."""
         asked = (("a-thread", "Please approve X", D(hours=1)),)
         answered = asked + ((OWNER_LOGIN, "Approved", D(minutes=5)),)
         self.req(1, self.SCOPE, D(days=1), turn="Hold")
@@ -1432,8 +1434,9 @@ class TheLedger(Flow):
         self.req(5, self.SCOPE, D(days=1), turn="Owner")
         self.expect("the Hold with no reason is reported", [name(TLE, 1)],
                     [n for n, _ in self.attention("invalid hold")])
-        self.expect("rewritten but the held and the asked",
-                    [(TLE, 1, "Claude"), (TLE, 3, "Claude"), (TLE, 5, "Claude")],
+        self.expect("rewritten but the held one",
+                    [(TLE, 1, "Claude"), (TLE, 3, "Claude"), (TLE, 4, "Claude"),
+                     (TLE, 5, "Claude")],
                     self.turns_written_by_go())
 
     def test_a_pinned_body_without_a_readable_ledger_is_listed_but_not_on_the_first_run(self):

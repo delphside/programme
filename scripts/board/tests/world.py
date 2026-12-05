@@ -39,7 +39,8 @@ FIELDS = {
     "Ticket State": (48733274, "single_select"),
     "Workstream": (46217763, "single_select"),
     "Route": (46415058, "single_select"),
-    "Claimed by": (49999001, "text"),
+    "Claimed by": (49935438, "text"),
+    "Waiting on": (50911315, "text"),
 }
 BY_ID = {fid: name for name, (fid, _) in FIELDS.items()}
 
