@@ -24,7 +24,8 @@ REST (so it runs from a cloud session), judges each against the flow table
   * rewrites the body of the pinned stalled-list issue (titled by
     `flow.STALLED_LIST_TITLE`, in the programme repository), says it did, and
     prints the same list by role. The body ends with the ledger: each item's state, when the
-    sweep first saw it there, and the `Turn` the sweep last wrote.
+    sweep first saw it there, the `Turn` the sweep last wrote, and whether it
+    stands in for a thread's `Hold`.
 
 `--item` judges and writes one item and records its ledger entry, leaving the
 stalled list as the last complete run wrote it. It exits 0, or 2 where a read or

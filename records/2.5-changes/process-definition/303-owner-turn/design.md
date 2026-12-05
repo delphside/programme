@@ -43,7 +43,8 @@ flowchart LR
 
 **Every owner wait has a source the tools can read**, and the sweep derives
 `Turn` and `Waiting on` from the sources (R2), with its ledger supplying
-only since when an item has been in its state. The sources are those
+since when an item has been in its state, the `Turn` last written and whether
+it stands in for a thread's `Hold`. The sources are those
 `turn.waiting_on_owner` and the flow table (`model.FLOW`,
 [1.2 §2.24](../../../../docs/1.2-change-lifecycle.md#224-whose-move-it-is-the-flow-and-the-daily-sweep))
 read today, with four differences: the thread-set `Owner` goes, Preview boxes
@@ -56,8 +57,8 @@ new. The order of this table is the order `Waiting on` uses:
 | a pull request awaiting his review | `PR State` is `Awaiting review` | `review PR #N` | the review is given |
 | an owner recurrence | its date has come (`turn.due_recurrences`) | the recurrence's text | its next date is written |
 | an unticked **owner** box | `turn.due_boxes` says so, with [F1](#f1-a-box-behind-an-unticked-box)'s order | the box's text | the box is ticked |
-| an unanswered **owner** row of *Post-deployment checks against requirements* | the row's check starts `**owner:**` and its last cell is empty, at `Post-deployment`, 7 days after reaching it (a `Release Check` package: from its release milestone's close); at `Project Closedown`, at once | the requirement and its check | the last cell is filled |
-| a state the owner holds | a Ticket state whose flow-table row gives `Owner`, except `Waiting on sender`, or a Requirement at `Triage` with no workstream, which the sweep gives the owner; in either case no valid `Hold` applies | the row's `owes`; for the Requirement, `comment first: triage` | the state moves |
+| an unanswered **owner** row of *Post-deployment checks against requirements* | the row's check starts `**owner:**` and its last cell is empty, at `Post-deployment`: 7 days after reaching it, or for a `Release Check` package from its release milestone's close; at `Project Closedown`: at once | the requirement and its check | the last cell is filled |
+| a state the owner holds | a Ticket state whose flow-table row gives `Owner`, except `Waiting on sender`, or a Requirement at `Triage` with no workstream, which the sweep gives the owner; in either case no valid `Hold` applies | the row's `owes`; for the Requirement, `comment first: triage` | a workstream is set, or the state moves |
 | a comment marked for him, the fallback (R4) | its first line starts `**For the owner:**`, and no comment of his follows it | the rest of that line | he comments after it |
 
 A pull request takes no issue field, so its wait shows on each issue its
@@ -78,8 +79,9 @@ ask.
 **`Turn` = `Owner` whenever one of his sources is due**, whatever role holds
 the phase ([F2](#f2-owner-wins-the-turn)). Otherwise `Turn` is derived as
 today: the holder's, or `Hold` with a valid reason. A valid thread `Hold` that
-a due source overrode is recorded in the ledger and comes back when it clears. The sweep rewrites any
-`Owner` with no due source (R6).
+a due source overrode is recorded in the ledger and comes back once no source
+is due, while its reason still holds. The sweep rewrites any `Owner` with no
+due source (R6).
 
 **`Waiting on`** is a text issue field that the sweep writes and clears. With
 several sources due it shows the first in the table's order, then
@@ -100,7 +102,8 @@ built to:
 - **The sweep works each wait out afresh every run.** Between runs it keeps
   only its ledger
   ([1.6](../../../../docs/1.6-github-project-board.md)), which supplies each
-  record's since when. It reads each issue as it stands, works out both fields,
+  record's since when, the `Turn` last written and whether it stands in for a
+  thread's `Hold`. It reads each issue as it stands, works out both fields,
   and writes only what differs. A missed event or
   a failed write is put right by the next daily sweep; `--item`
   ([T2](#t2-when-turn-clears)) only makes that sooner.
@@ -224,8 +227,8 @@ Decided by the owner, 2026-12-05: option 1.
 - **Capacity**: one more field write per changed item per sweep, and one per
   `--item` run. The comments of each open issue are read once per sweep, adding
   about 28 s to each sweep, and about 22 s to each `board-actions.py` run,
-  which also surveys once more an item held by a `Hold` that would otherwise
-  wait. The sweep's reads and writes stay within the token's hourly REST limit,
+  which makes one more read for each held item that has a source due. The
+  sweep's reads and writes stay within the token's hourly REST limit,
   which `gh api rate_limit` reported as 15,000 for the session's token on
   2026-12-05.
 - **Failure**: a write that fails leaves the old value, which the next sweep
