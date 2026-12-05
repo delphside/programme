@@ -29,9 +29,8 @@ repositories, read over REST:
   several, so a person moves it.
 
 **The ledger** is the one thing remembered between runs: a JSON block in an HTML
-comment at the foot of the pinned issue's body, which only the sweep writes. For
-each open item it holds its state, when the sweep first saw it in that state,
-and the `Turn` the sweep last wrote. Over REST the timeline says that a field
+comment at the foot of the pinned issue's body, which only the sweep writes. What it
+holds for each open item is in docs/1.6 *What is held in GitHub*. Over REST the timeline says that a field
 changed, not which field or to what, so the age of a state cannot be read from
 GitHub once the sweep writes fields itself: its own `Turn` write would restart
 the clock. An item with no entry (or one whose state has changed since) is aged
@@ -304,8 +303,9 @@ class Verdict:
     resting: str | None = None
     claim: Claim | None = None
     parts: tuple[tuple[str, str], ...] = ()
-    # The ledger's two facts about it: when its state began, and the `Turn` the
-    # sweep has written (unchanged where it left a thread's `Turn` alone).
+    # The ledger's facts about it: when its state began, the `Turn` the sweep
+    # has written (unchanged where it left a thread's `Turn` alone), and whether
+    # the sweep stands in for a thread's `Hold`.
     since: datetime | None = None
     written_turn: str | None = None
     standing_hold: bool = False
