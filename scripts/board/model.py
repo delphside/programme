@@ -170,6 +170,16 @@ class Box:
 
 
 @dataclass(frozen=True)
+class PlacedBox:
+    """A box and where it sits: `section` identifies the nearest heading above
+    it, `path` names the headings that hold it, outermost first."""
+
+    section: int
+    path: tuple[str, ...]
+    box: Box
+
+
+@dataclass(frozen=True)
 class RawSubIssue:
     number: int
     issue_type: str | None
@@ -471,6 +481,49 @@ class Issue:
             # sits mid-line, so `.strip("*")` leaves `review due:** 2026-…`.
             out.append(Recurring(when, label,
                                  line.replace("*", "").strip(" -\u2014\t")))
+        return out
+
+    def placed_boxes(self) -> list[PlacedBox]:
+        """Every box in body order, with the section it sits in: the nearest
+        heading above it, and the names of the headings that hold that one."""
+        out: list[PlacedBox] = []
+        stack: list[tuple[int, str]] = []
+        key = -1
+        for i, line in enumerate(self.body.splitlines()):
+            head = re.match(r"^(#{1,6})\s+(.*?)\s*$", line)
+            if head:
+                level = len(head.group(1))
+                while stack and stack[-1][0] >= level:
+                    stack.pop()
+                stack.append((level, head.group(2)))
+                key = i
+                continue
+            m = _BOX.match(line)
+            if m:
+                who = m.group(2)
+                label = None if not who else (OWNER if who.lower() == "owner" else CLAUDE)
+                out.append(PlacedBox(key, tuple(name for _, name in stack),
+                                     Box(m.group(1).lower() == "x", label, m.group(3).strip())))
+        return out
+
+    def owner_rows(self, heading: str) -> list[tuple[str, str]]:
+        """The rows of the table under `heading` whose check is the owner's and
+        whose last cell is empty, as (the first cell, what the check says after
+        its `**owner:**`). A row's check is its second cell."""
+        out = []
+        seen_header = False
+        for line in self.section(heading).splitlines():
+            stripped = line.strip()
+            if not stripped.startswith("|"):
+                continue
+            if re.match(r"^\|[\s:-]+\|", stripped):
+                continue
+            if not seen_header:
+                seen_header = True
+                continue
+            cells = [c.strip() for c in stripped.strip("|").split("|")]
+            if len(cells) >= 3 and not cells[-1] and cells[1].lower().startswith("**owner:**"):
+                out.append((cells[0], cells[1][len("**owner:**"):].strip()))
         return out
 
     def boxes_in(self, heading: str) -> list[Box]:

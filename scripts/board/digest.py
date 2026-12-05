@@ -992,20 +992,21 @@ def build(open_snapshot: Snapshot, closed_snapshot: Snapshot | None,
 
     # Pull requests are in the snapshot for this: a review waiting is his.
     for issue in everything:
-        w = waiting_on_owner(issue)
-        if w:
-            d.waiting.append((issue.number, issue.title, w.asked))
+        found = waiting_on_owner(issue)
+        if found:
+            d.waiting.append((issue.number, issue.title, found[0].said or found[0].asked))
 
     # The other repositories' open pull requests: the programme's own are the
     # owner's to review too, and a list that left them out said nothing waited
     # while two did.
     for repository, found in (other_prs or {}).items():
         for raw in found:
-            w = waiting_on_owner(classify(raw))
-            if w and repository in private_repositories:
+            found = waiting_on_owner(classify(raw))
+            if found and repository in private_repositories:
                 d.waiting_private[repository] = d.waiting_private.get(repository, 0) + 1
-            elif w:
-                d.waiting.append((f"{repository}#{raw.number}", raw.title, w.asked))
+            elif found:
+                d.waiting.append((f"{repository}#{raw.number}", raw.title,
+                                  found[0].said or found[0].asked))
     d.waiting_unread = list(unread)
 
     closed_raw = list(closed_snapshot.issues) if closed_snapshot else []

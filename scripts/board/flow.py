@@ -13,10 +13,13 @@ repositories, read over REST:
   type's starting state. A non-requirement with no workstream is raised with
   the owner. A pull request is never given a type or an issue field.
 * It derives the item's holder and `Turn` from the table and writes the `Turn`
-  where it differs. A `Turn` is kept only where a thread set it: one that is not
-  what the sweep last wrote (the ledger, below). A thread-set `Owner` with an
-  approval comment, and a `Hold` whose reason still holds, are kept; any other
-  is overwritten.
+  where it differs. `Turn` is `Owner` whenever a source of his is due
+  (`turn.SOURCES`, read afresh each run), whatever role holds the phase, and
+  `Waiting on` says what; a `Hold` whose reason still holds is kept, and any
+  other `Turn` is overwritten. A source that cannot be read leaves what it covers
+  as it was, and the run exits 2.
+* It writes `Claimed by` as the holding role where an item has no claim or the
+  claim names another role, and keeps a thread's link under the same role.
 * It lists what has stalled: an item past its bound, by the role that holds
   it, with its claim. A claim that is stale is kept and the item offered to the
   role's current thread.
@@ -65,15 +68,19 @@ from .model import (
     WorkPackage, classify, flow_row, owes_no_review, role_turn, section, ROLE_DESIGN,
 )
 from .sources import Unavailable
-from .turn import waiting_on_owner
+from .turn import ORDER, Facts, Waiting, waiting_on_owner, waiting_text
 from .vocabulary import (
+    WAITING_ON, PR_AWAITING_REVIEW, PR_STATE,
     PROJ_CLOSEDOWN, PROJ_DEPLOYMENT, PROJ_DESIGN, PROJ_DEVELOPMENT,
     PROJ_POST_DEPLOYMENT, PROJ_USER_TESTING, PR_DRAFTING, REQ_ON_HOLD,
     REQ_TRIAGE, TKT_PENDING, TKT_WAITING_ON_SENDER, TYPE_DECISION,
     TYPE_PROJECT, TYPE_PULL_REQUEST, TYPE_REQUIREMENT, TYPE_TICKET)
 
 SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
-SESSION_LINK = re.compile(r"https://claude\.ai/code/session_[A-Za-z0-9_-]+")
+# A thread's link: the project thread's address, which the owner can open, or
+# the older `session_` form.
+THREAD_LINK = re.compile(r"https://claude\.ai/code/(?:session_[A-Za-z0-9_-]+"
+                         r"|project/[A-Za-z0-9_-]+\?thread=[A-Za-z0-9_-]+)")
 _URL = re.compile(r"https?://[^\s)>\]]+")
 _REVIEW_DATE = re.compile(r"(?im)\breview(?:\s+date)?\b[^\n]*?(\d{4}-\d{2}-\d{2})")
 _REF = re.compile(r"(?:(?P<repo>[\w.-]+/[\w.-]+))?#(?P<n>\d+)\b"
@@ -233,9 +240,10 @@ def parse_claim(text: str | None) -> tuple[Claim | None, bool]:
 
 
 def pull_claim(body: str) -> Claim | None:
-    """A pull request's claim: the project thread its body's attribution line
-    links (S-G16). The last such link is the line at the foot."""
-    links = SESSION_LINK.findall(body or "")
+    """A pull request's claim: the thread its body's attribution line links
+    (S-G16), a project thread's address or a `session_` link. The last such
+    link is the line at the foot."""
+    links = THREAD_LINK.findall(body or "")
     return Claim(ROLE_AUTHOR, links[-1]) if links else None
 
 
@@ -296,6 +304,10 @@ class Verdict:
     written_turn: str | None = None
     writes: list[Write] = field(default_factory=list)
     attention: list[Attention] = field(default_factory=list)
+    # What is due on the owner, in the order of `turn.SOURCES`, and the sources
+    # whose read failed (each with the item's name, for the run's failures).
+    waits: list[Waiting] = field(default_factory=list)
+    failures: list[str] = field(default_factory=list)
 
     @property
     def name(self) -> str:
@@ -382,6 +394,12 @@ class Context:
         if key not in self._commits:
             self._commits[key] = self.board.commit_time(repo, sha)
         return self._commits[key]
+
+    def awaiting_review_naming(self, repo: str, number: int) -> list[int]:
+        """The numbers of the open pull requests awaiting review that name
+        issue `number` of `repo`."""
+        return [p.raw.number for p in self.pulls_naming(repo, number)
+                if p.raw.fields.get(PR_STATE) == PR_AWAITING_REVIEW]
 
     def pulls_naming(self, repo: str, number: int) -> list[Observed]:
         """The open pull requests of `repo` for issue `number`: by the `Refs`
@@ -505,14 +523,6 @@ def hold_reason(obs: Observed, issue: Issue, ctx: Context,
     return Reason(False, "no reason is named under Dependencies and related work")
 
 
-def owner_approval_pending(obs: Observed, ctx: Context) -> bool:
-    """Whether a thread-set `Turn` = `Owner` still has its approval comment: the
-    latest comment is not the owner's, so what he is to approve is asked and
-    unanswered (M10). Once he comments the move is the thread's again."""
-    comments = ctx.comments(obs.repo, obs.raw.number)
-    return bool(comments) and comments[-1].author.lower() != ctx.owner
-
-
 # --------------------------------------------------------------------------
 # missed events
 # --------------------------------------------------------------------------
@@ -601,6 +611,8 @@ def judge_pull(obs: Observed, ctx: Context) -> Verdict:
         v.state, v.owes = NO_REVIEW_OWED, "merge it on green: no review is owed"
     v.since = ctx.state_since(obs, v.state)
     v.age = None if v.since is None else ctx.now - v.since
+    v.waits = waiting_on_owner(issue, Facts(today=ctx.today, now=ctx.now, owner=ctx.owner,
+                                            since=lambda: v.since))
     _stall(v)
     return v
 
@@ -697,11 +709,11 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
                           f"name{'' if len(named) > 1 else 's'} it; move it if that merge "
                           "delivered it"))
 
-    # What `Turn` says. A `Turn` is kept only where a thread set it: one that is
-    # what the sweep last wrote (the ledger) is the sweep's to rewrite. With no
-    # ledger entry nothing says who set it, so it is judged afresh: a `Hold` is
-    # kept only while a Hold reason holds, an `Owner` only while an approval
-    # request is pending, and any other is overwritten.
+    # What `Turn` says. The holder's `Turn` is derived from the table. A thread's
+    # `Hold` is kept only while a reason holds; a `Turn` that is what the sweep
+    # last wrote (the ledger) is the sweep's to rewrite. With no ledger entry
+    # nothing says who set it, so it is judged afresh: a `Hold` is kept only
+    # while a Hold reason holds, and any other is overwritten.
     seen = ctx.ledger.get(obs.name)
     sweep_set = cur is not None and seen is not None and cur == seen.turn
     derived = role_turn(role)
@@ -725,9 +737,27 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
             v.attention.append(Attention(INVALID_HOLD, role, reason.text))
     elif hold_applies and not reason.valid and (row.hold == HOLD_ON_NAMED or cur == TURN_HOLD):
         v.attention.append(Attention(INVALID_HOLD, role, reason.text))
-    if cur == TURN_OWNER and not sweep_set and derived != TURN_OWNER \
-            and owner_approval_pending(obs, ctx):
-        final, role, kept = TURN_OWNER, ROLE_OWNER, True
+    resting_turn = final
+
+    # **Whenever a source of his is due, `Turn` is `Owner`**, whatever role holds
+    # the phase (#303, F2). The sources are read afresh each run
+    # (`turn.waiting_on_owner`); a source that cannot be read leaves what it
+    # covers as it was, and the run fails (exit 2).
+    facts = Facts(
+        today=ctx.today, now=ctx.now, owner=ctx.owner, since=lambda: since,
+        held=kept and reason is not None and reason.valid,
+        pulls=lambda: ctx.awaiting_review_naming(obs.repo, raw.number),
+        comments=lambda: ctx.comments(obs.repo, raw.number),
+        release_closed=lambda: _release_closed(obs, issue, ctx, since))
+    failed: list = []
+    v.waits = waiting_on_owner(issue, facts, failed)
+    v.failures += [f"{obs.name}: reading {name}: {exc}" for name, exc in failed]
+    if v.waits:
+        final = TURN_OWNER
+    elif failed:
+        # Nothing is due among what could be read, and something could not be
+        # read: the `Turn` stays as it was, never cleared.
+        final, kept = cur, True
     if cur != final:
         if final is None:
             # A state with no holder (a closed Ticket): never write a null, take
@@ -736,12 +766,12 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
         else:
             v.writes.append(Write(obs.repo, raw.number, "field", TURN, final))
     v.written_turn = (seen.turn if seen else None) if kept else final
+    _waiting_on(v, raw.fields.get(WAITING_ON), obs, failed)
+    _claim(v, role, malformed, obs)
     # The owner has a part in a state only while he has something to do in it:
     # his own sources (`turn.waiting_on_owner`) say so, not the state alone.
-    parts = tuple(p for p in row.parts if p[0] != ROLE_OWNER or waiting_on_owner(issue))
+    parts = tuple(p for p in row.parts if p[0] != ROLE_OWNER or v.waits)
     v.role, v.turn, v.owes, v.parts = role, final, row.owes, parts
-    if role != row.role and role == ROLE_OWNER:
-        v.owes = "approve, or answer, as the latest comment asks"
 
     # How long it has sat.
     v.bound = row.bound
@@ -759,7 +789,7 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
     if start is None and row.bound is not None:
         v.attention.append(Attention(NOT_VISIBLE, role, "its age could not be read"))
 
-    v.resting = _resting(v, row, resting_parent)
+    v.resting = _resting(v, row, resting_parent, resting_turn)
     if issue.step == TKT_PENDING and typ == TYPE_TICKET:
         _pending(v, obs, ctx)
     elif issue.step == REQ_ON_HOLD and typ == TYPE_REQUIREMENT:
@@ -769,10 +799,48 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
     return v
 
 
-def _resting(v: Verdict, row: Flow, resting_parent: bool) -> str | None:
+def _release_closed(obs: Observed, issue: Issue, ctx: Context,
+                    since: datetime | None) -> datetime | None:
+    """When the release a `Release Check` package waited for closed, or None
+    while it is still waiting."""
+    reason = release_wait(obs, issue, ctx, since)
+    return reason.ended_at if reason is not None and not reason.valid else None
+
+
+def _waiting_on(v: Verdict, current: str | None, obs: Observed, failed: list) -> None:
+    """Plan the write of `Waiting on`: the text of what is due, or the field
+    taken off where nothing is. Where a source failed, the field is left as it
+    was unless a source before every failed one is due, which fixes the text's
+    first part (the count may be short, and the next run corrects it)."""
+    wanted = waiting_text(v.waits)
+    if failed:
+        first = min(ORDER.index(w.source) for w in v.waits) if v.waits else len(ORDER)
+        if not v.waits or any(ORDER.index(name) < first for name, _ in failed):
+            return
+    if wanted == current:
+        return
+    if wanted is None:
+        v.writes.append(Write(obs.repo, obs.raw.number, "clear", WAITING_ON))
+    else:
+        v.writes.append(Write(obs.repo, obs.raw.number, "field", WAITING_ON, wanted))
+
+
+def _claim(v: Verdict, role: str | None, malformed: bool, obs: Observed) -> None:
+    """Plan the write of `Claimed by` (design.md of #303, *Claims*): the holding
+    role alone on an item with no claim, or where the claim names another role;
+    a thread's link under the same role is kept. A malformed claim is reported
+    and left for a person."""
+    if role is None or malformed:
+        return
+    if v.claim is None or v.claim.role != role:
+        v.writes.append(Write(obs.repo, obs.raw.number, "field", CLAIMED_BY, role))
+        v.claim = Claim(role)
+
+
+def _resting(v: Verdict, row: Flow, resting_parent: bool, turn: str | None) -> str | None:
     if resting_parent:
         return "waiting on its work packages"
-    if v.turn == TURN_HOLD and not row.stalls_under_hold:
+    if turn == TURN_HOLD and not row.stalls_under_hold:
         return "held"
     return None
 
@@ -843,9 +911,12 @@ class Sweep:
                 continue
             prior = self.prior.get(v.name)
             undone = [] if made is None else [w for w in v.writes if w not in made]
-            if any(w.name != TURN for w in undone):
+            # Only a type or state write not made makes the entry untrue: a
+            # `Claimed by` or `Waiting on` is rewritten by the next run.
+            if any(w.name not in (TURN, CLAIMED_BY, WAITING_ON) for w in undone):
                 continue
-            turn = (prior.turn if prior else None) if undone else v.written_turn
+            turn = ((prior.turn if prior else None)
+                    if any(w.name == TURN for w in undone) else v.written_turn)
             out[v.name] = Seen(v.state, v.since, turn)
         for name, entry in self.prior.items():
             if name in self.open_names and name not in out:
@@ -903,21 +974,30 @@ def field_ids(observed: Sequence[Observed]) -> dict[str, int]:
 
 
 def survey(now: datetime, board=sources, repositories: Sequence[str] | None = None,
-           require_pinned: bool = False) -> Sweep:
+           require_pinned: bool = False, only: tuple[str, int] | None = None) -> Sweep:
     """Read every repository and judge every open item; write nothing. Raises
     `Unavailable` where a listing could not be read, `Refusal` where a pinned
-    issue is required and missing."""
+    issue is required and missing.
+
+    Given `only` (a repository and a number), just that item is read in full
+    and judged: the rest are listed, so what the judgement needs from them (that
+    they are open, which pull requests name the item) is there."""
     observed: list[Observed] = []
     for repo in repositories or profile.watched_repositories():
-        observed += board.observe(repo)
+        observed += board.observe(repo, only=only) if only else board.observe(repo)
     pinned = find_pinned(observed)
     if require_pinned and pinned is None:
         raise Refusal(f"there is no open issue titled {STALLED_LIST_TITLE!r} in "
                       f"{programme_repository()}: create it by hand, then run again")
-    items = [o for o in observed if o is not pinned]
+    everything = [o for o in observed if o is not pinned]
+    items = [o for o in everything
+             if only is None or (o.repo.lower(), o.raw.number) == (only[0].lower(), only[1])]
+    if only is not None and not items:
+        raise Refusal(f"{only[0]}#{only[1]} is not an open issue or pull request of the "
+                      "programme's repositories")
     prior = parse_ledger(pinned.raw.body) if pinned is not None else {}
     ctx = Context(observed, now, board, prior)
-    sweep = Sweep([], pinned, now=now, prior=prior, open_names={o.name for o in items})
+    sweep = Sweep([], pinned, now=now, prior=prior, open_names={o.name for o in everything})
     if pinned is not None and ledger_lost(pinned.raw.body):
         sweep.notices.append(Attention(
             LEDGER_LOST, ROLE_OWNER,
@@ -929,6 +1009,7 @@ def survey(now: datetime, board=sources, repositories: Sequence[str] | None = No
             sweep.verdicts.append(judge(o, ctx))
         except Unavailable as exc:
             sweep.failures.append(f"{o.name}: {exc}")
+    sweep.failures += [text for v in sweep.verdicts for text in v.failures]
     sweep.planned = [w for v in sweep.verdicts for w in v.writes]
     return sweep
 
@@ -1087,17 +1168,50 @@ def render_role(sweep: Sweep, role: str, workstream: str | None = None) -> str:
 # the command
 # --------------------------------------------------------------------------
 
+
+def _finish_item(sweep: Sweep, board, dry_run: bool, say: Callable[[str], None],
+                 complain: Callable[[str], None]) -> int:
+    """The end of a run for one item: report its failures and record its ledger
+    entry under the stalled list the last complete run wrote."""
+    for failure in sweep.failures:
+        complain(f"board-flow: {failure}")
+    if not dry_run:
+        kept = strip_ledger(sweep.pinned.raw.body)
+        sweep.body = (kept + "\n\n" if kept else "") + render_ledger(sweep.ledger)
+        try:
+            board.rewrite_body(sweep.pinned.repo, sweep.pinned.raw.number, sweep.body)
+        except Unavailable as exc:
+            complain(f"board-flow: could not record the ledger in {sweep.pinned.name}: {exc}")
+            return EXIT_FAILED
+    return EXIT_FAILED if sweep.failures else EXIT_CLEAN
+
 EXIT_CLEAN, EXIT_STALLED, EXIT_FAILED = 0, 1, 2
+
+
+ITEM = re.compile(r"^([\w.-]+/[\w.-]+)#([1-9]\d*)$")
 
 
 def run(now: datetime, dry_run: bool = False, board=sources,
         say: Callable[[str], None] = print,
-        complain: Callable[[str], None] | None = None) -> int:
+        complain: Callable[[str], None] | None = None,
+        item: str | None = None) -> int:
     """One daily sweep. Exits 0 when nothing is stalled or needs a look, 1 when
-    something is, 2 when it could not finish; a failed run never exits 1 (S-G21)."""
+    something is, 2 when it could not finish; a failed run never exits 1 (S-G21).
+
+    Given `item` (`owner/repo#N`), just that item is judged and written, and its
+    ledger entry recorded: a thread that has recorded the owner's answer clears
+    `Turn` and `Waiting on` at once (#303, T2). The stalled list is left as it
+    was, and the run exits 0, or 2 where a read or a write failed."""
     complain = complain or (lambda text: print(text, file=sys.stderr))
+    only = None
+    if item is not None:
+        found = ITEM.match(item)
+        if found is None:
+            complain(f"board-flow: --item {item!r} is not owner/repo#N")
+            return EXIT_FAILED
+        only = (found.group(1), int(found.group(2)))
     try:
-        sweep = survey(now, board, require_pinned=True)
+        sweep = survey(now, board, require_pinned=True, only=only)
     except Refusal as exc:
         complain(f"board-flow: refusing: {exc}")
         return EXIT_FAILED
@@ -1113,6 +1227,9 @@ def run(now: datetime, dry_run: bool = False, board=sources,
         perform(sweep, board)
         for w in sweep.made:
             say(f"wrote {w}")
+
+    if only is not None:
+        return _finish_item(sweep, board, dry_run, say, complain)
 
     if sweep.failures:
         complain("board-flow: the run did not finish:")

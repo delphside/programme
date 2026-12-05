@@ -71,6 +71,7 @@ merged_lookback_days = 30
 # carries a value, or the write fails naming it.
 "Turn" = 49935304
 "Claimed by" = 49935438
+"Waiting on" = 50911315
 "Project State" = 46162136
 "Requirement State" = 46185224
 "Decision State" = 46531431

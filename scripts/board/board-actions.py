@@ -87,12 +87,21 @@ def main(argv=None) -> int:
         print(f"cannot say: {exc}", file=sys.stderr)
         return 2
 
-    text, count = render(snapshot, colour=not args.no_colour,
-                         dated=not args.quick,
-                         who=CLAUDE if args.claude else OWNER)
+    failed: list = []
+    try:
+        text, count = render(snapshot, colour=not args.no_colour,
+                             dated=not args.quick,
+                             who=CLAUDE if args.claude else OWNER, failed=failed)
+    except Unavailable as exc:
+        print(f"cannot say: {exc}", file=sys.stderr)
+        return 2
     print(text)
+    for what, exc in failed:
+        print(f"cannot say for {what}: {exc}", file=sys.stderr)
     print(f"\033[2mfetched in {snapshot.window:.1f}s, "
           f"reported in {time.time() - started:.1f}s total\033[0m")
+    if failed:
+        return 2
     return 1 if (args.exit_code and count) else 0
 
 

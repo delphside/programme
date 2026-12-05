@@ -3,6 +3,7 @@
 
     programme/scripts/board/board-flow.py             # sweep, write, publish the stalled list
     programme/scripts/board/board-flow.py --dry-run   # say what it would write; write nothing
+    programme/scripts/board/board-flow.py --item OWNER/REPO#N   # judge and write one item at once
 
 Reads every open issue and pull request in the programme's repositories over
 REST (so it runs from a cloud session), judges each against the flow table
@@ -10,10 +11,13 @@ REST (so it runs from a cloud session), judges each against the flow table
 
   * writes R7's starting types and states, and each issue's `Turn`, one call per
     item that changed. A pull request is never given a type or an issue field;
-  * keeps a thread-set `Owner` with an approval comment, and a `Hold` whose
-    reason still holds; a `Turn` that is what the sweep last wrote, or any other,
-    is overwritten by the derived value;
-  * keeps a stale claim and offers the item to the role's current thread;
+  * sets `Turn` to `Owner` whenever a source of his is due (`turn.SOURCES`), and
+    writes `Waiting on` with the first such source and `(+N more)`; keeps a
+    `Hold` whose reason still holds; any other `Turn` is overwritten by the
+    derived value;
+  * writes `Claimed by` as the holding role where an item has none or the claim
+    names another role; keeps a thread's link, and a stale claim, and offers the
+    item to the role's current thread;
   * moves a work package whose release milestone closed; a merged pull request
     that names a package still before its merge is only listed, under "needs a
     look";
@@ -21,6 +25,10 @@ REST (so it runs from a cloud session), judges each against the flow table
     `flow.STALLED_LIST_TITLE`, in the programme repository), says it did, and
     prints the same list by role. The body ends with the ledger: each item's state, when the
     sweep first saw it there, and the `Turn` the sweep last wrote.
+
+`--item` judges and writes one item and records its ledger entry, leaving the
+stalled list as the last complete run wrote it. It exits 0, or 2 where a read or
+a write failed.
 
 It refuses, naming it, when the pinned issue is missing. The ledger is all it
 remembers between runs; a dry run reads it and writes nothing, the ledger
@@ -52,12 +60,16 @@ def main(argv=None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true",
                     help="print each write the run would make; write nothing")
+    ap.add_argument("--item", metavar="OWNER/REPO#N",
+                    help="judge and write just this item, and record its ledger entry: "
+                         "a thread that has recorded the owner's answer refreshes "
+                         "`Turn` and `Waiting on` at once")
     ap.add_argument("--now", help="judge as of this ISO time instead of now (for a test)")
     args = ap.parse_args(argv)
     now = flow.parse_time(args.now) if args.now else datetime.now(timezone.utc)
     if now is None:
         ap.error(f"--now {args.now!r} is not an ISO time")
-    return flow.run(now, dry_run=args.dry_run)
+    return flow.run(now, dry_run=args.dry_run, item=args.item)
 
 
 if __name__ == "__main__":

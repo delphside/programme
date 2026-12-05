@@ -17,8 +17,16 @@ from board.model import RawIssue, RawSubIssue, classify
 from board.obligations import Answer, assess
 from board.sources import pr_state
 from board.turn import (REVIEW_DUE_DAYS, boxes_are_due, due_boxes,
-                        waiting_on_claude, waiting_on_owner, whats_waiting)
+                        waiting_on_claude, whats_waiting)
+from board.turn import waiting_on_owner as _every_record_on_owner
 from board.sources import Snapshot
+
+
+def waiting_on_owner(issue):
+    """The first record due on the owner, or None: these tests ask what is his
+    and from which source, the full list being the sweep's."""
+    found = _every_record_on_owner(issue)
+    return found[0] if found else None
 
 
 def issue(number=1, kind="Project", fields=None, subs=(), parent=None,
@@ -410,10 +418,10 @@ One.
                         getattr(waiting_on_claude(d(state)), "source", None))
             self.expect(f"{state} is not the owner's", None, waiting_on_owner(d(state)))
         self.expect("sign-off asks for a sign-off", "read the decision and sign it off",
-                    waiting_on_owner(d("Documented Ready for Sign-Off")).asked)
+                    waiting_on_owner(d("Documented Ready for Sign-Off")).said)
         wp = classify(issue(1, parent=2, fields={"Project State": "User testing", "Route": "x"},
-                            body="## Functional user tests — Preview\n\n- [ ] click it\n"))
-        self.expect("an untested delivery is his", "user testing",
+                            body="## Functional user tests — Preview\n\n- [ ] **owner** — click it\n"))
+        self.expect("an untested delivery is his", "checkbox",
               getattr(waiting_on_owner(wp), "source", None))
         done = classify(issue(1, parent=2, fields={"Project State": "User testing", "Route": "x"},
                               body="## Functional user tests — Preview\n\n- [x] clicked\n"))
@@ -583,7 +591,8 @@ One.
         # Labelling made 126 boxes visible at once. Listing every one of the owner's
         # turns R1 into everything that will ever need him, which is the report that
         # gets skimmed.
-        req = classify(issue(1, kind="Requirement", fields={"Requirement State": "Triage"},
+        req = classify(issue(1, kind="Requirement",
+                             fields={"Requirement State": "Triage", "Workstream": "Tooling"},
                              body="- [ ] **owner** — future evidence\n"))
         self.expect("a requirement's evidence box is never due", False, boxes_are_due(req))
         self.expect("so it is not reported as waiting", None, waiting_on_owner(req))
