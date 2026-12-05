@@ -101,8 +101,8 @@ them:
   is written as a box.
 
 The comment fallback (R4) and the owner-held states are the least simple
-readers, so each sits behind the record and can be switched off in the
-board settings without touching the rest.
+readers, so each sits behind the record and can be switched off in
+`config/programme.toml` without touching the rest.
 
 ## Claims
 
