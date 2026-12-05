@@ -44,7 +44,7 @@ flowchart LR
 **Every owner wait has a source the tools can read**, and the sweep derives
 `Turn` and `Waiting on` from the sources (R2), with its ledger supplying
 since when an item has been in its state, the `Turn` last written and whether
-it stands in for a thread's `Hold`. The sources are those
+the sweep stands in for a thread's `Hold`. The sources are those
 `turn.waiting_on_owner` and the flow table (`model.FLOW`,
 [1.2 §2.24](../../../../docs/1.2-change-lifecycle.md#224-whose-move-it-is-the-flow-and-the-daily-sweep))
 read today, with four differences: the thread-set `Owner` goes, Preview boxes
@@ -68,7 +68,8 @@ labels say: the **owner** ones are the owner-box source.
 **Recording his answer is the thread's move.** He answers in the chat; the
 thread ticks the box, fills the row, or moves the decision or the state, then
 refreshes that item ([T2](#t2-when-turn-clears)). A comment answered on GitHub
-needs no thread (R4).
+needs no thread (R4). At triage he comments on the issue first, and the thread
+then sets the workstream.
 
 **A thread writes an ask in one of three forms**: an owner box, an owner row
 of the post-deployment checks, or, for a choice with options, a decision. A
@@ -77,7 +78,7 @@ comment of its own: it edits that comment, or posts a new one that quotes the
 ask.
 
 **`Turn` = `Owner` whenever one of his sources is due**, whatever role holds
-the phase ([F2](#f2-owner-wins-the-turn)). Otherwise `Turn` is derived as
+the state ([F2](#f2-owner-wins-the-turn)). Otherwise `Turn` is derived as
 today: the holder's, or `Hold` with a valid reason. A valid thread `Hold` that
 a due source overrode is recorded in the ledger and comes back once no source
 is due, while its reason still holds. The sweep rewrites any `Owner` with no
@@ -102,8 +103,8 @@ built to:
 - **The sweep works each wait out afresh every run.** Between runs it keeps
   only its ledger
   ([1.6](../../../../docs/1.6-github-project-board.md)), which supplies each
-  record's since when, the `Turn` last written and whether it stands in for a
-  thread's `Hold`. It reads each issue as it stands, works out both fields,
+  record's since when, the `Turn` last written and whether the sweep stands in
+  for a thread's `Hold`. It reads each issue as it stands, works out both fields,
   and writes only what differs. A missed event or
   a failed write is put right by the next daily sweep; `--item`
   ([T2](#t2-when-turn-clears)) only makes that sooner.
@@ -227,7 +228,9 @@ Decided by the owner, 2026-12-05: option 1.
 - **Capacity**: one more field write per changed item per sweep, and one per
   `--item` run. The comments of each open issue are read once per sweep, adding
   about 28 s to each sweep, and about 22 s to each `board-actions.py` run,
-  which makes one more read for each held item that has a source due. The
+  which surveys a held item afresh (a listing of each watched repository
+  and the item's own reads) where its state would otherwise put it on the
+  owner. The
   sweep's reads and writes stay within the token's hourly REST limit,
   which `gh api rate_limit` reported as 15,000 for the session's token on
   2026-12-05.
