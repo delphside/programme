@@ -378,6 +378,54 @@ class OwnerTurn(Flow):
         self.go()
         self.expect("the reason gone, the holder's", "Claude", self.turn_of(TLE, 2))
 
+    HOLD_DEP = "\n## Dependencies and related work\n\nWaits on #50\n"
+    HOLD_DUE = "**Next review due:** 2026-11-10 — **owner**\n"
+    HOLD_LATER = "**Next review due:** 2026-12-30 — **owner**\n"
+
+    def overridden_hold(self):
+        """A thread's `Hold` that a due recurrence overrode: the ledger stands in."""
+        self.proj(50, "Development", D(days=1))
+        self.proj(1, "Development", D(days=1), turn="Hold",
+                  body=self.HOLD_DUE + self.HOLD_DEP)
+        self.go()
+        self.expect("overridden", "Owner", self.turn_of(TLE, 1))
+        self.expect("the ledger stands in", True,
+                    flow.parse_ledger(self.w.pinned_body())[name(TLE, 1)].hold)
+
+    def ledger_h(self):
+        """The ledger's `h` for #1, as the pinned issue holds it."""
+        return flow.parse_ledger(self.w.pinned_body())[name(TLE, 1)].hold
+
+    def test_k7_a_failed_read_while_the_reason_is_briefly_invalid_keeps_the_stand_in(self):
+        """K1: with a read failing and nothing read due, the ledger keeps what it
+        held (`h`), though the reason is invalid for one run; the next run, with
+        the reason and the read back, brings the `Hold` back."""
+        self.overridden_hold()
+        self.w.issues[(TLE, 1)]["body"] = self.HOLD_LATER
+        self.w.fail_reads["issues/1/comments"] = "HTTP 502"
+        self.expect("exit 2", 2, self.go().code)
+        self.expect("`Turn` kept", "Owner", self.turn_of(TLE, 1))
+        self.expect("the ledger's `h` kept", True, self.ledger_h())
+        self.w.fail_reads.clear()
+        self.w.issues[(TLE, 1)]["body"] = self.HOLD_LATER + self.HOLD_DEP
+        self.go()
+        self.expect("the Hold is back", "Hold", self.turn_of(TLE, 1))
+
+    def test_k8_a_refused_write_keeps_the_stand_in_the_ledger_held(self):
+        """K1: the write that takes the `Owner` off is refused while the reason is
+        invalid: the board still holds `Owner`, so the ledger keeps `h`; the next
+        run, the reason back and the write allowed, brings the `Hold` back."""
+        self.overridden_hold()
+        self.w.issues[(TLE, 1)]["body"] = self.HOLD_LATER
+        self.w.refuse_writes.add("fakeorg/tile-lite-elite/issues/1")
+        self.expect("exit 2", 2, self.go().code)
+        self.expect("`Turn` as it was", "Owner", self.turn_of(TLE, 1))
+        self.expect("the ledger's `h` kept", True, self.ledger_h())
+        self.w.refuse_writes.clear()
+        self.w.issues[(TLE, 1)]["body"] = self.HOLD_LATER + self.HOLD_DEP
+        self.go()
+        self.expect("the Hold is back", "Hold", self.turn_of(TLE, 1))
+
     def test_k2_a_hold_on_a_state_of_the_owners_comes_back_when_another_source_clears(self):
         """K2: a thread's valid `Hold` on a Triage requirement with no workstream, and
         on an owner-held Ticket state, overridden by a marked comment, is `Hold`
