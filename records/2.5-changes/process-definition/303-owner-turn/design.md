@@ -111,6 +111,8 @@ first.
 
 ### D1 Document structure
 
+Decided by the owner, 2026-12-05: option 1.
+
 1. This file, in the project's own folder, holding the design and the test
    approach. Recommended: one small file, reviewed alone.
 2. Amending #176's design and test design: one place, but it reopens a
