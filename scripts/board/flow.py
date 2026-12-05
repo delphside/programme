@@ -147,11 +147,14 @@ _LAST_RUN_STAMP = re.compile(r"(?m)^Last complete run: (\d{4}-\d{2}-\d{2})T[\d:]
 class Seen:
     """What the sweep remembers of one item: the state it saw, when it first saw
     the item in that state, and the `Turn` it last wrote (None where it has
-    written none, or a thread has set the `Turn` since)."""
+    written none, or a thread has set the `Turn` since). `hold` says the sweep is
+    standing in for a thread's `Hold`: it wrote `Owner` over one (or wrote it
+    back), so the `Hold` returns while its reason holds and nothing is due."""
 
     state: str
     since: datetime
     turn: str | None = None
+    hold: bool = False
 
 
 def _ledger_data(body: str | None) -> dict | None:
@@ -190,17 +193,19 @@ def parse_ledger(body: str | None) -> dict[str, Seen]:
         if since is None or not isinstance(entry.get("s"), str):
             continue
         turn = entry.get("t")
-        out[name] = Seen(entry["s"], since, turn if isinstance(turn, str) else None)
+        out[name] = Seen(entry["s"], since, turn if isinstance(turn, str) else None,
+                         entry.get("h") is True)
     return out
 
 
 def render_ledger(ledger: dict[str, Seen]) -> str:
     """The ledger as compact JSON with short keys (`s` state, `d` since, `t`
-    the `Turn` last written, left out where there is none). GitHub caps a body
+    the `Turn` last written, `h` that the sweep stands in for a thread's `Hold`;
+    each left out where there is none). GitHub caps a body
     at 65,536 characters, which holds about 500 entries at the longest names
     and states (measured 2026-11-15); the board held 88 open items then."""
-    data = {name: ({"s": e.state, "d": stamp(e.since), "t": e.turn} if e.turn
-                   else {"s": e.state, "d": stamp(e.since)})
+    data = {name: {"s": e.state, "d": stamp(e.since),
+                   **({"t": e.turn} if e.turn else {}), **({"h": True} if e.hold else {})}
             for name, e in sorted(ledger.items())}
     return ("<!-- board-flow-ledger\n"
             + json.dumps(data, separators=(",", ":"), sort_keys=True) + "\n-->\n")
@@ -303,6 +308,7 @@ class Verdict:
     # sweep has written (unchanged where it left a thread's `Turn` alone).
     since: datetime | None = None
     written_turn: str | None = None
+    standing_hold: bool = False
     writes: list[Write] = field(default_factory=list)
     attention: list[Attention] = field(default_factory=list)
     # What is due on the owner, in the order of `turn.SOURCES`, and the sources
@@ -721,10 +727,12 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
                     or (row.hold == HOLD_ON_RELEASE
                         and (issue.step == PROJ_DEPLOYMENT or RELEASE_CHECK in raw.labels)))
     # A thread's `Hold`, as the sweep sees it: one it set (not what the sweep last
-    # wrote), or one an owner source overrode and the sweep last wrote `Owner`
-    # over, which comes back once nothing is due and its reason still holds.
-    overridden = cur == TURN_OWNER and sweep_set and derived != TURN_OWNER
-    thread_hold = (cur == TURN_HOLD and not sweep_set) or overridden
+    # wrote), or one the sweep stands in for (the ledger's `hold`): it wrote
+    # `Owner` over it while a source was due, and writes it back once nothing is
+    # due and its reason still holds.
+    standing = (sweep_set and seen.hold and cur in (TURN_OWNER, TURN_HOLD))
+    overridden = standing and cur == TURN_OWNER
+    thread_hold = (cur == TURN_HOLD and not sweep_set) or standing
     reason: Reason | None = None
     if hold_applies or thread_hold:
         reason = hold_reason(obs, issue, ctx, since)
@@ -741,6 +749,7 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
     elif hold_applies and not reason.valid and (row.hold == HOLD_ON_NAMED or cur == TURN_HOLD):
         v.attention.append(Attention(INVALID_HOLD, role, reason.text))
     v.held = reason is not None and reason.valid
+    live_hold = thread_hold and v.held
     resting_turn = final
 
     # **Whenever a source of his is due, `Turn` is `Owner`**, whatever role holds
@@ -762,6 +771,9 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
         # Nothing is due among what could be read, and something could not be
         # read: the `Turn` stays as it was, never cleared.
         final, kept = cur, True
+    v.standing_hold = live_hold and (final == TURN_OWNER or standing)
+    if failed and not v.waits:
+        v.standing_hold = bool(seen and seen.hold)
     if cur != final:
         if final is None:
             # A state with no holder (a closed Ticket): never write a null, take
@@ -769,7 +781,9 @@ def judge_issue(obs: Observed, ctx: Context) -> Verdict:
             v.writes.append(Write(obs.repo, raw.number, "clear", TURN))
         else:
             v.writes.append(Write(obs.repo, raw.number, "field", TURN, final))
-    v.written_turn = (seen.turn if seen else None) if kept else final
+    # A `Hold` the sweep writes back is its own write; a thread's own is not.
+    v.written_turn = final if (not kept or (v.standing_hold and final == TURN_HOLD)) \
+        else (seen.turn if seen else None)
     _waiting_on(v, raw.fields.get(WAITING_ON), obs, failed)
     _claim(v, role, [p[0] for p in row.parts], malformed, obs)
     # The owner has a part in a state only while he has something to do in it:
@@ -921,9 +935,10 @@ class Sweep:
             # `Claimed by` or `Waiting on` is rewritten by the next run.
             if any(w.name not in (TURN, CLAIMED_BY, WAITING_ON) for w in undone):
                 continue
-            turn = ((prior.turn if prior else None)
-                    if any(w.name == TURN for w in undone) else v.written_turn)
-            out[v.name] = Seen(v.state, v.since, turn)
+            lost = any(w.name == TURN for w in undone)
+            turn = (prior.turn if prior else None) if lost else v.written_turn
+            hold = bool(prior and prior.hold) if lost else v.standing_hold
+            out[v.name] = Seen(v.state, v.since, turn, hold)
         for name, entry in self.prior.items():
             if name in self.open_names and name not in out:
                 out[name] = entry
