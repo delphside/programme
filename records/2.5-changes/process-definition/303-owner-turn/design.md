@@ -106,8 +106,7 @@ gains two columns, `Waiting on` and `Claimed by`.
 ## Questions for the owner
 
 In the programme's order: document structure, functional, technical, then
-delivery. Claude puts each to the owner on a card, the recommended option
-first.
+delivery. The owner answered all eight on 2026-12-05, each as recommended.
 
 ### D1 Document structure
 
@@ -122,6 +121,8 @@ Decided by the owner, 2026-12-05: option 1.
 
 ### F1 A box behind an unticked box
 
+Decided by the owner, 2026-12-05: option 1.
+
 1. A box is due only once every earlier box in its section is ticked.
    Recommended: delphside/infrastructure#19's upgrade box would have waited
    until the local session recorded the hosts' waiting packages, the box
@@ -131,6 +132,8 @@ Decided by the owner, 2026-12-05: option 1.
 
 ### F2 Owner wins the turn
 
+Decided by the owner, 2026-12-05: option 1.
+
 1. While any of his sources is due, `Turn` is `Owner`, even where a thread
    holds the phase; the thread still sees the item on its own list.
    Recommended: the view then shows everything that waits on him.
@@ -139,11 +142,15 @@ Decided by the owner, 2026-12-05: option 1.
 
 ### F3 Several waits
 
+Decided by the owner, 2026-12-05: option 1.
+
 1. `Waiting on` shows the first due source, then `(+N more)`. Recommended:
    one line fits the column.
 2. It lists every source: complete, but cut off in the column.
 
 ### F4 The comment fallback's marker
+
+Decided by the owner, 2026-12-05: option 1.
 
 1. A comment whose first line starts `**For the owner:**`. Recommended: a
    fixed marker is the one content check R4 needs.
@@ -152,12 +159,16 @@ Decided by the owner, 2026-12-05: option 1.
 
 ### T1 Where the sources are read
 
+Decided by the owner, 2026-12-05: option 1.
+
 1. `turn.waiting_on_owner` returns every due source, and the sweep,
    `board-actions.py` and the session-start list all read it. Recommended:
    one reading of what waits on him.
 2. The sweep gets its own reader: two readings that can disagree.
 
 ### T2 When Turn clears
+
+Decided by the owner, 2026-12-05: option 1.
 
 1. `board-flow.py --item owner/repo#N` judges and writes one item at once, so
    a thread that records his answer clears it within the hour. Recommended:
@@ -166,6 +177,8 @@ Decided by the owner, 2026-12-05: option 1.
    the next morning.
 
 ### P1 Deliveries
+
+Decided by the owner, 2026-12-05: option 1.
 
 1. Two work packages. Recommended:
 
