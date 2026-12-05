@@ -10,12 +10,7 @@ records/2.1.
 
 - Keep the title for the record being written, and omit a table that has no
   rows.
-- A 3.n.5 keeps the design authority row, the release manager and
-  environments manager row, and the security row (the controls only), and
-  leaves the others to [2.2](../../records/2.2-roles.md).
-- Release manager and environments manager are one row while one holder holds
-  both.
-- Security's policy is 2.2's.
+- Which roles a 3.n.5 holds is the table in 1.7 *Who holds each role*.
 - Link any 2.2 holder you name.
 -->
 
