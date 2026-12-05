@@ -47,8 +47,15 @@ case "${1:-}" in
     if [[ -n "${STUB_READ_DENY:-}" && "$repo" =~ $STUB_READ_DENY ]]; then echo "denied" >&2; exit 1; fi
     m="$R/$repo/meta/${d#sha256:}.json"; [[ -f "$m" ]] || { echo "manifest unknown" >&2; exit 1; }
     jq -c --arg ref "$ref" --arg id "sha256:$(printf 'id-%s' "$d" | sha256sum | cut -d' ' -f1)" \
-      '{Id:$id, RepoDigests:[$ref], Config:{Labels:.Labels}}' "$m" > "$S/images/${d#sha256:}.json"
-    [[ -d "$R/$repo/payload/${d#sha256:}" ]] && cp -a "$R/$repo/payload/${d#sha256:}" "$S/images/${d#sha256:}.payload"
+      '{Id:$id, RepoDigests:[$ref], Config:{Labels:.Labels}}' "$m" > "$S/images/${d#sha256:}.json.$$"
+    # as a real pull does, whole or not at all: two pulls of one image at once (two environments of a host) never show
+    # the other a half-written file
+    if [[ -d "$R/$repo/payload/${d#sha256:}" ]]; then
+      rm -rf "$S/images/${d#sha256:}.payload.$$"
+      cp -a "$R/$repo/payload/${d#sha256:}" "$S/images/${d#sha256:}.payload.$$" \
+        && { [[ -d "$S/images/${d#sha256:}.payload" ]] && rm -rf "$S/images/${d#sha256:}.payload.$$" || mv -T "$S/images/${d#sha256:}.payload.$$" "$S/images/${d#sha256:}.payload"; }
+    fi
+    mv -f "$S/images/${d#sha256:}.json.$$" "$S/images/${d#sha256:}.json"
     ;;
   image)
     case "$2" in

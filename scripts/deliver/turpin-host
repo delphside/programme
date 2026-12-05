@@ -7,6 +7,8 @@
 #                                                out of the image, run its steps
 #   turpin-host rollback APP ENV < request.json
 #   turpin-host status APP ENV --json
+#   turpin-host run-folder APP ENV   fill the environment's run folder from its record where it has no files
+#                                     (run by host-install; takes no lock)
 #   turpin-host compose APP ENV ARGS...   Compose against `current`, as the deploy runs it,
 #                                          holding the environment's lock
 #   turpin-host env create|destroy NAME
@@ -520,7 +522,7 @@ cmd_allowlist() {
           [[ "$(jq -r '.host_files' "$meta" 2>/dev/null)" == true ]] || continue
           # each deploy's `dest` is expanded with the name of the state folder it is read from before it is matched
           if jq -e --arg d "$dest" --arg s "$src" --arg m "$mode" --arg e "$(basename "${st%/}")" --arg ph "$ENV_PLACEHOLDER" \
-            'any((.turpin.host_files // [])[]; (.dest | split($ph) | join($e)) == $d and .src == $s and (((.mode // "0644") | ltrimstr("0")) == ($m | ltrimstr("0"))))' "$pj" >/dev/null 2>&1; then
+            "$JQ_EXPAND_DEST"'any((.turpin.host_files // [])[]; (.dest | expand_dest($ph; $e)) == $d and .src == $s and (((.mode // "0644") | ltrimstr("0")) == ($m | ltrimstr("0"))))' "$pj" >/dev/null 2>&1; then
             used=1; break 2
           fi
         done
@@ -846,8 +848,11 @@ cmd_env() {
 cmd_run_folder() {
   local envdir; check_env_arg "$2"
   envdir="$(env_dir "$1" "$2")"; ENVDIR="$envdir"
-  [[ -d "$envdir" ]] || die "$1 $2 has no state folder: run turpin host-install $2"
   [[ -z "$(ls -A "$(run_folder "$envdir")" 2>/dev/null)" ]] || return 0
+  if [[ ! -d "$envdir" ]]; then      # no state folder, and none is made: nothing has been deployed
+    run_state_write "$envdir" none || REASON=HOST_RUN_FOLDER_FAILED unexpected_stop "the run folder $(run_folder "$envdir") could not be written"
+    return 0
+  fi
   run_resync "$envdir" || REASON=HOST_RUN_FOLDER_FAILED unexpected_stop "the run folder $(run_folder "$envdir") could not be filled from state.json"
 }
 
@@ -863,7 +868,7 @@ main() {
     root-ops) cmd_root_ops "$@" ;;
     env) cmd_env "$@" ;;
     run-folder) [[ $# -eq 2 ]] || die "usage: turpin-host run-folder APP ENV"; cmd_run_folder "$@" ;;
-    *) die "usage: turpin-host deploy|rollback|status|compose|login|allowlist|env|root-ops" ;;
+    *) die "usage: turpin-host deploy|rollback|status|run-folder|compose|login|allowlist|env|root-ops" ;;
   esac
 }
 main "$@"

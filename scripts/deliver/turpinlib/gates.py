@@ -62,6 +62,11 @@ def check_flags_for_role(log: RunLog, env: Environment, unrecorded: bool, off_le
 ENV_PLACEHOLDER = settings.ENV_PLACEHOLDER
 
 
+def expand_dest(dest: str, name: str) -> str:
+    """A host file's `dest` for the environment `name`: every placeholder is the name (design §11)."""
+    return dest.replace(ENV_PLACEHOLDER, name)
+
+
 def host_files_conflict(prof: Profile, env: Environment, templates: Sequence[str],
                         installed: Mapping[str, Sequence[str]]) -> None:
     """The *no mutual removal* gate (§9, *Host files per environment*): two environments of one application on
@@ -78,7 +83,7 @@ def host_files_conflict(prof: Profile, env: Environment, templates: Sequence[str
         return
 
     def expand(name: str) -> list[tuple[str, bool]]:
-        return [(t.replace(ENV_PLACEHOLDER, name), ENV_PLACEHOLDER in t) for t in templates]
+        return [(expand_dest(t, name), ENV_PLACEHOLDER in t) for t in templates]
 
     judged = {env.name: expand(env.name)}
     for other in prof.environments.values():
@@ -86,7 +91,7 @@ def host_files_conflict(prof: Profile, env: Environment, templates: Sequence[str
             continue
         entries = expand(other.name) if other.host_files else []
         for dest in installed.get(other.name, ()):
-            entries.append((dest, any(ENV_PLACEHOLDER in t and t.replace(ENV_PLACEHOLDER, other.name) == dest
+            entries.append((dest, any(ENV_PLACEHOLDER in t and expand_dest(t, other.name) == dest
                                       for t in templates)))
         if entries:
             judged[other.name] = entries

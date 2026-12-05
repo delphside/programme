@@ -141,8 +141,8 @@ root_ops() {   # ARGS...: through the one sudo rule, unless already root
 # host_files_list N: the host files deploy N's payload lists, as [{src, dest, mode, enable}], each `dest` with every `{env}`
 # replaced by this environment's name; a `src` is read literally (design §11, *Host files per environment*)
 host_files_list() {
-  jq -c --arg env "$H_ENV" --arg ph "$ENV_PLACEHOLDER" '[(.turpin.host_files // [])[]
-    | {src: .src, dest: (.dest | split($ph) | join($env)), mode: (.mode // "0644"), enable: (.enable // false)}]' \
+  jq -c --arg env "$H_ENV" --arg ph "$ENV_PLACEHOLDER" "$JQ_EXPAND_DEST"'[(.turpin.host_files // [])[]
+    | {src: .src, dest: (.dest | expand_dest($ph; $env)), mode: (.mode // "0644"), enable: (.enable // false)}]' \
     "$(deploy_dir "$1")/payload/profile.json"
 }
 
@@ -162,7 +162,7 @@ host_files_allowed_gate() {
       done < "$allow"
     fi
     [[ $found -eq 1 ]] || missing+="${missing:+ }$dest"
-  done < <(jq -r --arg env "$H_ENV" --arg ph "$ENV_PLACEHOLDER" '(.turpin.host_files // [])[] | [.src, (.dest | split($ph) | join($env)), (.mode // "0644")] | @tsv' "$PJSON")
+  done < <(jq -r --arg env "$H_ENV" --arg ph "$ENV_PLACEHOLDER" "$JQ_EXPAND_DEST"'(.turpin.host_files // [])[] | [.src, (.dest | expand_dest($ph; $env)), (.mode // "0644")] | @tsv' "$PJSON")
   [[ -z "$missing" ]] || REASON=HOST_FILE_NOT_ALLOWED gate_fail allowed-host-files "$missing is not on the host's allowlist for $H_APP: run turpin host-install $H_ENV, then deploy again"
   gate_ok allowed-host-files
 }

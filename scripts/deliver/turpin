@@ -17,6 +17,11 @@ if sys.version_info < (3, 11, 4):
 # The real folder, so a symlink to this script (on a PATH) still finds the package.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# `turpinlib.settings` reads the definitions the host shares from `lib/common.sh`, which sits beside this script.
+if not (Path(__file__).resolve().parent / "lib" / "common.sh").is_file():
+    print("turpin: lib/common.sh is missing beside this script: the tool is not installed whole", file=sys.stderr)
+    sys.exit(2)
+
 from turpinlib import cli  # noqa: E402
 
 sys.exit(cli.main(sys.argv[1:]))
