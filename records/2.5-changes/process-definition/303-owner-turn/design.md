@@ -26,11 +26,13 @@ faults:
 
 ```mermaid
 flowchart LR
-    box["owner box, due"] --> sweep
-    dec["decision, asked of him"] --> sweep
-    pr["pull request awaiting his review,<br/>on the issue it names"] --> sweep
-    rec["owner recurrence, due"] --> sweep
-    com["comment marked for him,<br/>no reply yet (fallback)"] --> sweep
+    dec["1 decision, asked of him"] --> sweep
+    pr["2 pull request awaiting his review,<br/>on the issue it names"] --> sweep
+    rec["3 owner recurrence, due"] --> sweep
+    box["4 owner box, due"] --> sweep
+    row["5 owner post-deployment row, due"] --> sweep
+    state["6 state the owner holds"] --> sweep
+    com["7 comment marked for him,<br/>no reply yet (fallback)"] --> sweep
     sweep[["daily sweep,<br/>or one item at once"]] --> turn["Turn = Owner"]
     sweep --> wait["Waiting on = what"]
     sweep --> claim["Claimed by = role, or role and thread"]
@@ -41,8 +43,11 @@ flowchart LR
 
 **Every owner wait has a source the tools can read**, and the sweep derives
 `Turn` and `Waiting on` from the sources alone (R2). The sources are those
-`turn.waiting_on_owner` and the flow table read today, in today's order, less
-the thread-set `Owner`, plus a post-deployment row and the comment fallback:
+`turn.waiting_on_owner` and the flow table (`model.FLOW`,
+[1.2 §2.24](../../../../docs/1.2-change-lifecycle.md#224-whose-move-it-is-the-flow-and-the-daily-sweep))
+read today, with four differences: the thread-set `Owner` goes, Preview boxes
+count by their label, and the post-deployment row and the comment fallback are
+new. The order of this table is the order `Waiting on` uses:
 
 | Source | Due when | `Waiting on` says | Clears when |
 | --- | --- | --- | --- |
@@ -50,18 +55,18 @@ the thread-set `Owner`, plus a post-deployment row and the comment fallback:
 | a pull request awaiting his review | `PR State` is `Awaiting review` | `review PR #N` | the review is given |
 | an owner recurrence | its date has come (`turn.due_recurrences`) | the recurrence's text | its next date is written |
 | an unticked **owner** box | `turn.due_boxes` says so, with [F1](#f1-a-box-behind-an-unticked-box)'s order | the box's text | the box is ticked |
-| an unanswered **owner** row of *Post-deployment checks against requirements* | the item is at `Post-deployment`, the row's check starts `**owner:**`, and its last cell is empty | the requirement and its check | the last cell is filled |
-| a state the owner holds | the flow table gives the owner the state: a Ticket's, or a Requirement at `Triage` with no workstream | the state's *owes* | the state moves |
+| an unanswered **owner** row of *Post-deployment checks against requirements* | the row's check starts `**owner:**` and its last cell is empty, at `Post-deployment` or `Project Closedown`, once the review is due (7 days, or the release a `Release Check` package waits for) | the requirement and its check | the last cell is filled |
+| a state the owner holds | the state's flow-table row gives `Turn` = `Owner` and no valid `Hold` applies: a Ticket's, except `Waiting on sender`, or a Requirement at `Triage` with no workstream | the row's `owes`; for the Requirement, `comment first: triage` | the state moves |
 | a comment marked for him, the fallback (R4) | its first line starts `**For the owner:**`, and no comment of his follows it | the rest of that line | he comments after it |
 
-A pull request takes no issue field, so its row shows on each issue its `Refs`
-names. A `User testing` item's unticked Preview boxes count as their labels
-say: the **owner** ones are the owner-box row.
+A pull request takes no issue field, so its wait shows on each issue its
+`Refs` names. A `User testing` item's unticked Preview boxes count as their
+labels say: the **owner** ones are the owner-box row.
 
 **Recording his answer is the thread's move.** He answers in the chat; the
-thread ticks the box, fills the row or moves the decision, then refreshes that
-item ([T2](#t2-when-turn-clears)). A comment answered on GitHub needs no
-thread (R4).
+thread ticks the box, fills the row, or moves the decision or the state, then
+refreshes that item ([T2](#t2-when-turn-clears)). A comment answered on GitHub
+needs no thread (R4).
 
 **`Turn` = `Owner` whenever one of his sources is due**, whatever role holds
 the phase ([F2](#f2-owner-wins-the-turn)). Otherwise `Turn` is derived as
@@ -180,7 +185,7 @@ first.
   rewrites; the sweep's exit 2 reports it, as today.
 - **Limits and timeouts**: `Waiting on` is cut to 120 characters with `…`, so
   one line fits the view's column. The number is an estimate of the column at
-  its default width, which UA1 checks.
+  its default width, which the user acceptance test UA1 checks.
 - **Secrets and access**: none, because the sweep already holds the token that
   writes `Turn`.
 
