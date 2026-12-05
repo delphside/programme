@@ -46,7 +46,7 @@ run_folder_ok() {   # ENV
 inode() { stat -c %i "$1"; }
 workloads() { printf 'services: {}\n' > "$W/work/docker-compose.yml"; }
 
-@test "the_life_of_current_env_for_jobs_and_for_service (S138, C50, R82, R83)" {
+@test "current_env_names_the_current_deploys_images_after_every_deploy_restore_and_rollback (S138, C50, R82, R83)" {
   local kind
   for kind in jobs service; do
     workloads
@@ -108,7 +108,7 @@ EOF
 plant() { printf '%s\n' "$2" > "$HOOKCTL/plant-$1"; }          # HOOK WHAT
 unplant() { rm -f "$HOOKCTL/plant-$1" "$HOOKCTL/plant-$1.exit"; }
 
-@test "a_directory_where_current_env_goes_fails_the_pivot_and_the_restore_and_a_rollback_ends_it (S140, C50, R82)" {
+@test "a_directory_where_current_env_goes_fails_the_pivot_and_the_restore_and_a_rollback_ends_it (S140, C50, R82, R96)" {
   ship e3; assert_success
   plant_hook migrate; plant migrate current.env-dir
   ship e3
@@ -119,9 +119,11 @@ unplant() { rm -f "$HOOKCTL/plant-$1" "$HOOKCTL/plant-$1.exit"; }
   unplant migrate
   commit_change again; build_ok "$SHA"
   # with the directory still there the step-1 re-sync of any request fails first (exit 70), naming the run folder
+  local found; found="$(cat "$(sf e3)/state.json")"
   run d deploy e3 "$SHA"
   assert_failure 70
   assert_output --partial "$(rf e3)"
+  assert_equal "$(cat "$(sf e3)/state.json")" "$found"      # state.json, last_request included, as found
   rmdir "$(rf e3)/current.env"
   run d deploy e3 "$SHA"
   assert_failure 1
@@ -165,6 +167,7 @@ probe smoke changing: deploy 9 / changing: deploy 9"
   rm -f "$HOOKLOG.probe"; hook_exit migrate 1
   ship e4; assert_failure 1
   assert_equal "$(grep -c . "$HOOKLOG.probe")" 4
+  grep -q '^probe migrate changing: deploy [0-9]* / changing: deploy [0-9]*$' "$HOOKLOG.probe"
   grep -q '^probe pre-deploy preparing: [0-9]* / preparing: [0-9]*$' "$HOOKLOG.probe"
   grep -q '^probe save-state changing: deploy [0-9]* / changing: deploy [0-9]*$' "$HOOKLOG.probe"
   grep -q '^probe restore-state changing: deploy [0-9]* / changing: deploy [0-9]*$' "$HOOKLOG.probe"
@@ -215,7 +218,7 @@ plant_run() {
   [[ -z "${3:-}" ]] || cp "$(sf "$1")/deploys/$3/turpin.env" "$(rf "$1")/current.env"
 }
 
-@test "kill_windows_between_the_two_writes_are_corrected_by_the_next_request (S139, C50, R94, R96)" {
+@test "a_kill_between_current_env_and_the_state_is_ended_by_rollback_rewriting_it (S139, C50, R94, R96)" {
   # (a) state.json finished, the run folder still changing, and current.env another deploy's
   ship e3; assert_success; ship e3; assert_success; ship e3; assert_success
   host_record_set rehearsal e3 '.current = 2 | .state = "finished"'
@@ -261,7 +264,7 @@ plant_run() {
   assert_equal "$(rec e4 current)" "$prev"; assert_equal "$(rec e4 state)" restored; run_folder_ok e4
 }
 
-@test "the_run_folder_lag_is_shown_and_resync_corrects_only_it_and_which_requests_re_sync (S161, C60, C61, R96)" {
+@test "state_in_the_run_folder_follows_state_json_and_a_lag_is_corrected_by_the_next_request (S161, C60, C61, R96)" {
   ship e3; assert_success; ship e3; assert_success
   local st
   for st in "preparing: 6" finished restored; do
@@ -408,7 +411,8 @@ plant_run() {
   plant restore-state state-dir
   run d rollback e3
   assert_failure 3
-  assert_output --partial "$(rf e3)"; assert_output --partial "--resync"
+  assert_output --partial "$(rf e3)"; assert_output --partial "the rollback is done, but a step after it failed"
+  assert_output --partial "turpin status e3 --resync"      # the controller's message names the rerun
   assert_equal "$(rec e3 state)" restored
   assert_equal "$(lr e3 exit)" 3; assert_equal "$(lr e3 outcome)" finished
   unplant restore-state; rm -rf "$(rf e3)/state"; echo restored > "$(rf e3)/state"
@@ -427,7 +431,7 @@ plant_run() {
   [ -d "$(rf e3)/state" ]
 }
 
-@test "an_unwritable_run_folder_stops_a_rollback_at_its_first_write_of_state (S162 E, C50, R96)" {
+@test "a_failed_state_write_before_state_json_at_a_rollbacks_step_1_leaves_the_state_as_found (S162 E, C50, R96)" {
   [ "$(id -u)" != 0 ] || skip "root writes into a read-only folder: the case needs a deploy user other than root"
   ship e3; assert_success; ship e3; assert_success
   chmod 0555 "$(rf e3)"
@@ -649,32 +653,35 @@ EOF
   assert_equal "$(find "$root" -type f -printf '%p %i %T@\n' | sort)" "$before"
 }
 
-@test "host_install_fills_only_a_run_folder_that_lacks_one_takes_no_lock_and_makes_no_state_folder_for_another_environment (S159, C58, R82, R94)" {
+@test "host_install_fills_a_new_run_folder_from_state_json_and_the_current_deploy (S159, C58, R82, R94)" {
   ship e3; assert_success; ship e4; assert_success
   local before after
   # e4's run folder lags its record by a planted write, and e4's lock is held by a request in progress
   echo "changing: deploy 9" > "$(rf e4)/state"
   before="$(find "$(rf e4)" -type f -printf '%p %i %T@ %s\n' | sort; cat "$(rf e4)/state")"
-  # e5 has no run folder; e8 has neither a run folder nor a state folder
-  rm -rf "$(rf e5)"
-  rm -rf "$(sf e5)"
+  # e3 (deployed) has no run folder; e5 (a profile environment) has neither a run folder nor a state folder
+  rm -rf "$(rf e3)" "$(rf e5)" "$(sf e5)"
   lock_hold rehearsal e4
   host_install e3
   lock_release
   # an existing folder's files are left alone, a lagging one included
   after="$(find "$(rf e4)" -type f -printf '%p %i %T@ %s\n' | sort; cat "$(rf e4)/state")"
   assert_equal "$after" "$before"
-  # no state folder was made for e5, and so no run folder was
+  # the deployed environment's folder is filled from its record and its current deploy
+  run_folder_ok e3
+  assert_equal "$(cat "$(rf e3)/state")" finished
+  # the profile environment with no state folder gets a run folder reading none, and no state folder is made
   [ ! -e "$(sf e5)" ]
-  [ ! -e "$(rf e5)" ]
-  # a state folder that has its `.env` and no run folder is given one, filled from its record, with no lock taken
-  mkdir -p "$(sf e5)"; : > "$(sf e5)/.env"
-  lock_hold rehearsal e5
-  host_install e3
-  lock_release
   assert_equal "$(cat "$(rf e5)/state")" none
   [ ! -e "$(rf e5)/current.env" ]
-  # another environment's state folder without its `.env` is not an environment's: nothing is made for it
+  assert_equal "$(stat -c %a "$(rf e5)")" 755
+  # a state folder that has its `.env` and no run folder (an ephemeral environment) is given one, with no lock taken
+  mkdir -p "$(sf e7)"; : > "$(sf e7)/.env"
+  lock_hold rehearsal e7
+  host_install e3
+  lock_release
+  assert_equal "$(cat "$(rf e7)/state")" none
+  # a state folder without its `.env` is not an environment's, and is not in the profile: nothing is made for it
   mkdir -p "$(hroot e3)/var/lib/turpin/acme/e9"
   host_install e3
   [ ! -e "$(hroot e3)/var/lib/turpin-run/acme/e9" ]
@@ -769,6 +776,26 @@ per_pid_files() { ls -A "$(sf "$1")" | grep -E '^(process|note|request|interrupt
   kill "$live" 2>/dev/null || true
 }
 
+@test "a_cleanup_leaves_a_dead_process_ids_files_that_are_newer_than_it_and_removes_the_temporary_files_and_marks_it_finds (S164 i, C62, R97)" {
+  ship e3; assert_success
+  local d; d="$(sf e3)"
+  # a request that began after the cleanup did writes under a process ID whose old record is stale: its files, dated
+  # ahead of the cleanup, are never judged by that record
+  local fresh=999993 old=999994
+  printf 'x 1\n' > "$d/process.$fresh"; : > "$d/note.$fresh"; : > "$d/.process-new.$fresh.abcdef"
+  touch -d '+1 hour' "$d/process.$fresh" "$d/note.$fresh" "$d/.process-new.$fresh.abcdef"
+  # a dead request's leftovers: a half-written record, and the mark of a cleanup that was killed
+  printf 'x 1\n' > "$d/process.$old"; : > "$d/.process-new.$old.abcdef"; : > "$d/.cleanup.abcdef"
+  ship e3; assert_success
+  [ -e "$d/process.$fresh" ]; [ -e "$d/note.$fresh" ]; [ -e "$d/.process-new.$fresh.abcdef" ]
+  [ ! -e "$d/process.$old" ]; [ ! -e "$d/.process-new.$old.abcdef" ]
+  [ ! -e "$d/.cleanup.abcdef" ]
+  [ -z "$(ls -A "$d" | grep '^\.cleanup\.' || true)" ]
+  # the file a request writes its record to before the rename is not one that cleanup removes under a process ID
+  run bash -c '. "$1/lib/common.sh"; mv() { shopt -s nullglob; local m=("$D/process.$$".*); echo "matching ${#m[@]}"; command mv "$@"; }; D="$2"; proc_write "$2"' _ "$(dirname "$TURPIN_HOST")" "$d"
+  assert_success; assert_output "matching 0"
+}
+
 @test "a_request_whose_process_files_were_removed_by_a_cleanup_that_judged_a_stale_record_dead_writes_them_again (S164 h, C62, R97)" {
   ship e3; assert_success
   local d; d="$(sf e3)"
@@ -848,7 +875,6 @@ EOF
   run d status e3; assert_success
   assert_output --partial "last request: $ID1 running"      # the deploy holding the lock is the one running ...
   refute_output --partial "$ID2"                            # ... and the waiting request is not shown as running
-  # the cleanup that judged the waiter's own record stale: its record is overwritten with a dead one and its request file removed
   # its input ends while it waits, and a cleanup that judged its record stale removes the file that recorded it
   kill -STOP "$p"
   kill "$(cat "$W/b.holder")" 2>/dev/null || true

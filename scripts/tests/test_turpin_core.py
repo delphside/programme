@@ -602,6 +602,14 @@ class EntryScript(Isolated):
         self.assertEqual(0, done.returncode)
         self.assertIn("usage: turpin build", done.stdout)
 
+    def test_a_tool_copied_without_lib_says_so_in_one_line_and_exits_2(self):
+        tool = self.copy_tool()
+        (tool / "lib" / "common.sh").unlink()
+        done = subprocess.run([str(tool / "turpin"), "--help"], capture_output=True, text=True)
+        self.assertEqual((2, ""), (done.returncode, done.stdout))
+        self.assertEqual(1, len(done.stderr.strip().splitlines()))
+        self.assertIn("lib/common.sh", done.stderr)
+
     def test_the_entry_script_below_python_3_11_4_says_so_and_exits_2(self):
         tool = self.copy_tool()
         text = (tool / "turpin").read_text().replace("(3, 11, 4)", "(99, 0)")

@@ -92,18 +92,22 @@ def state_files(prof: Profile, env: Environment, sudo: str) -> list[str]:
 
 def run_folders(prof: Profile, env: Environment, sudo: str) -> list[str]:
     """The run folders of the application's environments on this machine (design §11, *The run folder*): the
-    application's, and one for each environment that has a state folder with its `.env` (an ephemeral one included)
-    and no run folder yet, made 0755 and owned by the user running this script, who writes them, and filled from the
-    environment's `state.json` by `turpin-host run-folder`. It takes no lock, leaves a folder that exists as it is, and
-    makes no state folder: only `host-install ENV` makes ENV's."""
+    application's, and one for each environment of the profile on the machine and each with a state folder holding
+    its `.env` (an ephemeral one) that has no run folder yet. It is made 0755 and owned by the user running this
+    script, who writes it, and filled from the environment's `state.json` by `turpin-host run-folder`, which writes
+    `state` `none` where there is no state folder. It takes no lock, leaves a folder that exists as it is, and makes
+    no state folder: only `host-install ENV` makes ENV's."""
     owner = '-o "$(id -un)" -g "$(id -gn)"'
     app_run = under_root(f"{RUN_DIR}/{prof.application}")
     lines = [f"{sudo} install -d -m 0755 {under_root(RUN_DIR)}",
              f"{sudo} install -d -m 0755 {owner} {app_run}"]
     app_state = f"{STATE_DIR}/{prof.application}"
     app = shlex.quote(prof.application)
+    # the profile's environments on this machine, then each state folder with a `.env` (an ephemeral one): the host
+    # fills a folder from the record where there is one and writes `none` where there is none
+    names = " ".join(shlex.quote(e.name) for e in prof.environments.values() if e.machine == env.machine)
     lines.append(
-        f'for d in "$R"{shlex.quote(app_state)}/*/; do n="$(basename "$d")"; [ -f "$d/.env" ] || continue; '
+        f'for n in {names} $(for d in "$R"{shlex.quote(app_state)}/*/; do [ -f "$d/.env" ] && basename "$d"; done); do '
         f'[[ "$n" =~ ^{settings.ENV_NAME_PATTERN}$ ]] || continue; '
         f'[ -z "$(ls -A {app_run}/"$n" 2>/dev/null)" ] || continue; '
         f'{sudo} install -d -m 0755 {owner} {app_run}/"$n"; '
@@ -119,7 +123,7 @@ def host_file_lines(prof: Profile, env: Environment | None) -> list[tuple[str, s
              if e.host_files and (env is None or e.machine == env.machine)]
     lines = []
     for f in prof.host_files:
-        dests = sorted({f.dest.replace(gates.ENV_PLACEHOLDER, n) for n in names}) if gates.ENV_PLACEHOLDER in f.dest else [f.dest]
+        dests = sorted({gates.expand_dest(f.dest, n) for n in names}) if gates.ENV_PLACEHOLDER in f.dest else [f.dest]
         lines += [(dest, f.src, f.mode, "true" if f.enable else "false") for dest in dests]
     return lines
 

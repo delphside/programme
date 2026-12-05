@@ -30,7 +30,12 @@ allow() { cat "$(hroot "${1:-e3}")/etc/turpin/acme/host_files.allow" 2>/dev/null
   [ -e "$(hroot e4)/.docker/images/${img#sha256:}.json" ]
   # both deploy at once
   commit_change "both"; build_ok "$SHA"
-  run bash -c "cd '$W/work' && '$TURPIN' deploy e3 '$SHA' > '$W/o3' 2>&1 & cd '$W/work' && '$TURPIN' deploy e4 '$SHA' > '$W/o4' 2>&1 & wait"
+  ( cd "$W/work" && "$TURPIN" deploy e3 "$SHA" > "$W/o3" 2>&1; echo $? > "$W/s3" ) &
+  local p3=$!
+  ( cd "$W/work" && "$TURPIN" deploy e4 "$SHA" > "$W/o4" 2>&1; echo $? > "$W/s4" ) &
+  wait $p3 $!
+  [ "$(cat "$W/s3")" = 0 ] || { cat "$W/o3" >&3; false; }
+  [ "$(cat "$W/s4")" = 0 ] || { cat "$W/o4" >&3; false; }
   assert_equal "$(rec e3 state)" finished
   assert_equal "$(rec e4 state)" finished
   assert_equal "$(cat "$(rf e3)/current.env")" "$(cat "$(rf e4)/current.env")"

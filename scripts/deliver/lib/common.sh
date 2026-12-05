@@ -435,6 +435,9 @@ EXIT_USAGE=64
 env_name_ok() { [[ "$1" =~ ^$ENV_NAME_PATTERN$ ]]; }
 # expand_dest DEST ENV: every `{env}` in a host file's destination is the environment's name; a `src` is never expanded
 expand_dest() { printf '%s' "${1//"$ENV_PLACEHOLDER"/$2}"; }
+# the same expansion for a `jq` filter: `jq --arg ph "$ENV_PLACEHOLDER" "$JQ_EXPAND_DEST"' ... expand_dest($ph; $name) ...'`
+JQ_EXPAND_DEST='def expand_dest($ph; $name): split($ph) | join($name);'
+
 # check_env_arg NAME: a name given as a command's argument; nothing has changed when it stops
 check_env_arg() {
   env_name_ok "$1" && return 0
@@ -470,7 +473,8 @@ proc_record() { printf '%s %s' "$(host_boot_id)" "$(proc_start "$1" || true)"; }
 
 # proc_write ENVDIR: this process's `process.PID`, by rename so that cleanup never reads a partial file
 proc_write() {
-  local tmp; tmp="$(mktemp "$1/process.$$.XXXXXX")"
+  # not `process.PID.*`: a cleanup that judges a stale record under a reused process ID removes those
+  local tmp; tmp="$(mktemp "$1/.process-new.$$.XXXXXX")"
   proc_record "$$" > "$tmp"; mv -fT -- "$tmp" "$1/process.$$"
 }
 
@@ -492,6 +496,11 @@ proc_pids() {
     b="${f##*/}"; b="${b#*.}"; b="${b%%.*}"
     [[ "$b" =~ ^[0-9]+$ ]] && printf '%s\n' "$b"
   done | sort -u
+  for f in "$1"/.process-new.*; do      # a request killed between writing its record and renaming it
+    [[ -e "$f" ]] || continue
+    b="${f##*/.process-new.}"; b="${b%%.*}"
+    [[ "$b" =~ ^[0-9]+$ ]] && printf '%s\n' "$b"
+  done | sort -u
 }
 
 # proc_cleanup ENVDIR: with the lock held, remove the files of each process ID that is not live. A reused
@@ -499,24 +508,32 @@ proc_pids() {
 # judged again just before it, and the new request checks its own files once it holds the lock
 # (`proc_reassert`).
 proc_cleanup() {
-  local pid k f mark fresh
+  local pid k mark
+  rm -f -- "$1"/.cleanup.*      # a cleanup that was killed left its mark: they run under the lock, so none is in use
   mark="$(mktemp "$1/.cleanup.XXXXXX")"
   for pid in $(proc_pids "$1"); do
     proc_live "$1" "$pid" && continue
-    # a file newer than this cleanup is a request's that began since: it is never judged by a stale record
-    fresh=0
-    for f in "$1"/{process,note,request,interrupted,payload,holder}."$pid" "$1/process.$pid".*; do
-      [[ -e "$f" && "$f" -nt "$mark" ]] && fresh=1
-    done
-    [[ $fresh -eq 0 ]] || continue
+    proc_fresh "$1" "$pid" "$mark" && continue
     for k in "${PROCESS_KINDS[@]}"; do
       proc_live "$1" "$pid" && break
+      proc_fresh "$1" "$pid" "$mark" && break
       rm -rf -- "${1:?}/$k.$pid"
     done
-    proc_live "$1" "$pid" || rm -f -- "$1/process.$pid".*
+    proc_live "$1" "$pid" || proc_fresh "$1" "$pid" "$mark" || rm -f -- "$1/.process-new.$pid".*
   done
   rm -f -- "$mark"
   return 0
+}
+
+# proc_fresh ENVDIR PID MARK: is a file under that process ID as new as the mark, or newer? It is then a request's
+# that began since the cleanup did, and a stale record never judges it. A file written in the mark's own clock tick
+# counts as new, so the judgement errs towards leaving a file for the next cleanup.
+proc_fresh() {
+  local f
+  for f in "$1"/{process,note,request,interrupted,payload,holder}."$2" "$1/.process-new.$2".*; do
+    [[ -e "$f" && ! "$f" -ot "$3" ]] && return 0
+  done
+  return 1
 }
 
 # ---------------------------------------------------------------- the run folder

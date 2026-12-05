@@ -15,6 +15,8 @@ import re
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Callable, Mapping, TypeVar
 
+from . import settings
+
 T = TypeVar("T")
 
 # --------------------------------------------------------------- exit statuses
@@ -601,4 +603,4 @@ class Profile:
     deployed_field: str | None
     environments: Mapping[str, Environment]
     build_args: Mapping[str, str] = field(default_factory=dict)   # `[turpin.build].args`: build argument to its source
-    workload: Workload = Workload.SERVICE
+    workload: Workload = Workload(settings.DEFAULT_WORKLOAD)
