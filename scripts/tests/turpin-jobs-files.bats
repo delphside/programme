@@ -21,6 +21,11 @@ ship() {   # ENV [flags]
 
 allow() { cat "$(hroot "${1:-e3}")/etc/turpin/acme/host_files.allow" 2>/dev/null; }   # [ENV]
 
+# concurrent_deploy ENV SHA N: deploy in the background, its output in $W/oN and its exit status in $W/sN
+concurrent_deploy() {
+  ( cd "$W/work" && rc=0; "$TURPIN" deploy "$1" "$2" > "$W/o$3" 2>&1 || rc=$?; echo "$rc" > "$W/s$3" ) &
+}
+
 @test "a_deploy_to_one_environment_leaves_the_others_on_its_host_untouched (S142, R84, R14)" {
   ship e4; assert_success
   local d4 n; d4="$(rec e4 current)"
@@ -30,15 +35,34 @@ allow() { cat "$(hroot "${1:-e3}")/etc/turpin/acme/host_files.allow" 2>/dev/null
   [ -e "$(hroot e4)/.docker/images/${img#sha256:}.json" ]
   # both deploy at once
   commit_change "both"; build_ok "$SHA"
-  ( cd "$W/work" && "$TURPIN" deploy e3 "$SHA" > "$W/o3" 2>&1; echo $? > "$W/s3" ) &
-  local p3=$!
-  ( cd "$W/work" && "$TURPIN" deploy e4 "$SHA" > "$W/o4" 2>&1; echo $? > "$W/s4" ) &
-  wait $p3 $!
+  concurrent_deploy e3 "$SHA" 3; local p3=$!
+  concurrent_deploy e4 "$SHA" 4; local p4=$!
+  wait "$p3" || true; wait "$p4" || true
   [ "$(cat "$W/s3")" = 0 ] || { cat "$W/o3" >&3; false; }
   [ "$(cat "$W/s4")" = 0 ] || { cat "$W/o4" >&3; false; }
   assert_equal "$(rec e3 state)" finished
   assert_equal "$(rec e4 state)" finished
   assert_equal "$(cat "$(rf e3)/current.env")" "$(cat "$(rf e4)/current.env")"
+}
+
+@test "a_deploy_leaves_the_images_another_environments_running_deploy_has_pulled_but_not_yet_recorded (S142, R84, R14)" {
+  ship e4; assert_success
+  ship e3; assert_success
+  # e4 deploys build B and is held at pre-deploy (step 5): its images are pulled and not yet in its record
+  commit_change "B"; build_ok "$SHA"; local B="$SHA"
+  hook_hold pre-deploy
+  concurrent_deploy e4 "$B" 4; local p4=$!
+  local i; for i in $(seq 1 300); do [[ -e "$HOOKCTL/pre-deploy.reached" ]] && break; sleep 0.1; done
+  [ -e "$HOOKCTL/pre-deploy.reached" ]
+  rm -f "$HOOKCTL/pre-deploy"                     # e3's own pre-deploy runs free
+  # meanwhile e3 deploys another build to its end, its prune included
+  ship e3; assert_success
+  hook_release pre-deploy
+  wait "$p4" || true
+  [ "$(cat "$W/s4")" = 0 ] || { cat "$W/o4" >&3; false; }
+  assert_equal "$(rec e4 state)" finished
+  assert_equal "$(rec e4 current)" 2
+  assert_equal "$(rec e3 state)" finished
 }
 
 @test "a_dest_naming_env_is_installed_at_the_environments_own_path (S143, C51, R88)" {

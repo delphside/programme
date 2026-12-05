@@ -486,7 +486,7 @@ proc_live() {
 }
 
 # proc_clear ENVDIR PID: every file under that process ID
-proc_clear() { local k; for k in "${PROCESS_KINDS[@]}"; do rm -rf -- "${1:?}/$k.$2"; done; rm -f -- "$1/process.$2".*; }
+proc_clear() { local k; for k in "${PROCESS_KINDS[@]}"; do rm -rf -- "${1:?}/$k.$2"; done; rm -f -- "$1/.process-new.$2".*; }
 
 # proc_pids ENVDIR: the process IDs the state folder holds files for, one a line
 proc_pids() {
@@ -519,9 +519,19 @@ proc_cleanup() {
       proc_fresh "$1" "$pid" "$mark" && break
       rm -rf -- "${1:?}/$k.$pid"
     done
-    proc_live "$1" "$pid" || proc_fresh "$1" "$pid" "$mark" || rm -f -- "$1/.process-new.$pid".*
+    # only temporary records the cleanup found: one a request under a reused ID has begun since is not older than the mark
+    proc_live "$1" "$pid" || proc_rm_old_temps "$1" "$pid" "$mark"
   done
   rm -f -- "$mark"
+  return 0
+}
+
+# proc_rm_old_temps ENVDIR PID MARK: remove that process ID's temporary records that are strictly older than the mark
+proc_rm_old_temps() {
+  local f
+  for f in "$1/.process-new.$2".*; do
+    [[ -e "$f" && "$f" -ot "$3" ]] && rm -f -- "$f"
+  done
   return 0
 }
 

@@ -338,7 +338,7 @@ restore() {
 # ------------------------------------------------------------------ pruning, after the pivot
 
 # prune_host_images: keep the current, previous and pending sets of every environment on
-# this host (and of every application); remove the rest. Only images from the registry
+# this host (and of every application), and the images of every request that is running on it; remove the rest. Only images from the registry
 # are considered, so a local image such as a fallback's `:latest` is never touched.
 prune_host_images() {
   local keep="" line repo digest id f st n state_root rc=0
@@ -349,6 +349,13 @@ prune_host_images() {
     for n in $(state_get "${st%/}" | jq -r '[.current, .previous, .pending] | map(select(. != null)) | .[]'); do
       f="${st%/}/deploys/$n/meta.json"
       [[ -f "$f" ]] && keep+="$(jq -r '.images[]?' "$f")"$'\n'
+    done
+    # a request still running on this host has pulled its images at step 3 and records them in `meta.json` only at
+    # step 6: its `request.PID` names them, and a process that is live is judged as the cleanup judges it
+    for f in "${st%/}"/request.*; do
+      [[ -f "$f" ]] || continue
+      n="${f##*/request.}"
+      [[ "$n" =~ ^[0-9]+$ ]] && proc_live "${st%/}" "$n" && keep+="$(jq -r '.images[]?' "$f" 2>/dev/null)"$'\n'
     done
   done
   while read -r line; do
