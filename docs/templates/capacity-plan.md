@@ -8,9 +8,8 @@ answers (who measures it, where the numbers come from, its resources and the
 commands that read them) are in a README beside its plans.
 
 The rules the plan follows are in docs/1.4, *The register*, under
-`capacity-plan`. Guidance is in
-comments like this one, and is deleted as you go. Italic text is a placeholder.
-Everything else is kept.
+`capacity-plan`. Guidance is in comments like this one, and is deleted as you
+go. Italic text is a placeholder. Everything else is kept.
 -->
 
 # Capacity plan, *Month Year*
@@ -35,7 +34,7 @@ so.*
 ## Which number moves first
 
 <!--
-What to name here is in docs/1.4's rules.
+What to name here is in docs/1.4, *The register*, under `capacity-plan`.
 -->
 
 *The resource, the mechanism and the issue that owns any bound still to be
@@ -119,7 +118,8 @@ Then say what it means, which the table cannot:
 
 <!--
 Until the application's thresholds are derived, say which issue will derive
-them (Tile Lite Elite's is delphside/tile-lite-elite#405 *WP C Del 4 of 6: Thresholds and limits*).
+them (Tile Lite Elite's is delphside/tile-lite-elite#405
+*WP C Del 4 of 6: Thresholds and limits*).
 
 What the table's steps mean:
 
