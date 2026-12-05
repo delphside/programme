@@ -450,7 +450,7 @@ scenarios of their own: S108 and S109.
 | S137 | A `jobs` first deploy to a bare environment that has hand-installed host files and a running container of another project. It fails at `migrate`, at the step-9 check and at `smoke`; then a fresh deploy. | R79, R83, R68 | O24 without its container parts: `restore-state` called, no `compose down`, no `docker start`, no `docker stop`, the other container untouched, host files back as R68 says, no `current.env`, state `failed, no previous deploy`, the fallback named. The fresh deploy gives O30. | CI (bats) |
 | S138 | The life of `current.env`, run once for `jobs` and once for `service`: bare; deploy 1; deploy 2; deploy 3 failing at `migrate`; `turpin rollback`; deploy 4 failing at `migrate` whose restore's `restore-state` exits 1 once (a restore's exit 1 is a failure, R93), then `turpin rollback`. | C50 | absent; O31 naming 1; O31 naming 2 with a new inode; still 2; O31 naming 1; unchanged while the state is `failed: the restore did not complete`, then O31 naming `current` | CI (bats) |
 | S139 | Planted kill windows (as X9c, a kill between two writes cannot be provoked): (a) `state.json` `finished` and `last_request` `finished`, the run folder's `state` `changing: deploy 9` and `current.env` = deploy 3's; `turpin status`, then a new deploy. (b) `state.json` and `state` both `changing: deploy 9`, `current` 2, `pending` 3, `current.env` = deploy 3's; a new deploy, then `turpin rollback`. (c) The same on a first deploy, with no `current`. (d) `state.json` `preparing`, `state` `changing: deploy 7` (killed after the first write of a move into `changing`); a new deploy. (e) `state.json` `changing: rollback 5` with `current.env` = `previous`'s; `turpin rollback`. | C50, R94, R96 | (a) status shows both and names `--resync`; the deploy re-syncs `state` to `finished` after taking the lock, then runs to O4. (b) the deploy refused, naming `turpin rollback ENV`; then O31 naming 2, `restored`. (c) `current.env` removed, `failed, no previous deploy`. (d) the run folder re-synced to `preparing`, and the deploy runs. (e) the rollback run again from step 5 to O28, with O31 naming the former `previous`. | CI (bats) |
-| S140 | A directory planted at `current.env`'s path, so that the pivot's write fails and the restore's own write fails too; a new deploy; the directory removed; a new deploy; `turpin rollback`. | C50 | the state never `finished`; the deploy fails before the pivot and its restore runs, ending `failed: the restore did not complete`, exit 1, `last_request` `failed`; the new deploy, with the directory still there, stops at its step-1 re-sync, exit 70 naming the run folder; after the removal a new deploy is refused, naming `turpin rollback ENV`, and `turpin rollback` runs the restore again, to `restored` with O31 naming `current` | CI (bats) |
+| S140 | A directory planted at `current.env`'s path, so that the pivot's write fails and the restore's own write fails too; a new deploy; the directory removed; a new deploy; `turpin rollback`. | C50 | the state never `finished`; the deploy fails before the pivot and its restore runs, ending `failed: the restore did not complete`, exit 1, `last_request` `failed`; the second deploy, with the directory still there, stops at its step-1 re-sync, exit 70 naming the run folder, `state.json` and `last_request` as found; after the removal the third deploy is refused, naming `turpin rollback ENV`, and `turpin rollback` runs the restore again, to `restored` with O31 naming `current` | CI (bats) |
 | S141 | Stub hooks and the stub `docker pull` log `state.json`'s `state` and the run folder's `state` on entry, for: a deploy; one failing at `smoke`; a rollback; a first deploy failing at `migrate`; one whose `pre-deploy` answers 75 twice under `--wait` before passing, with the containers, images, host files and `current.env` compared between the waits; one whose `pre-deploy` answers 75 without `--wait`. | C54, R92 | pull `preparing` (step 3); `pre-deploy` `preparing`; `save-state`, `migrate` and `smoke` `changing: deploy 7`, `changing: deploy 7` and `changing: deploy 9`; `restore-state` `changing: deploy`, or `changing: rollback` in the rollback. Never `finished`, `restored` or absent while a hook runs, and the run folder's `state` equal to `state.json`'s at each entry. The state values begin as R92 lists. The runs end `finished`, `restored`, `restored` and `failed, no previous deploy`; the waiting deploy reads `preparing` at each wait with O1's snapshot unchanged, then `changing` from step 7; the 75 without `--wait` leaves the state as found. | CI (bats) |
 | S142 | `jobs` environments e3 and e4 on one stub host, with no `lock` key: deploy e3 three times while e4 sits at an old build; deploy e3 and e4 at once. | R84, R14 | O34 for e4 after each e3 deploy, and e4's `current` and `previous` images still present; both concurrent deploys reach O30 | CI (bats) |
 | S143 | Host files `/etc/systemd/system/acme-hourly@{env}.service` (enable), `/opt/acme/{env}/run-{env}.sh` and one whose `src` is `ops/{env}.sh` (a file literally so named in the payload), deployed to e3. Then `status`; the file edited by hand, `status`; a deploy dropping it; `turpin rollback`. | C51, R88 | O33, every `{env}` of a `dest` replaced and the `src` read literally, never expanded and not refused; `status` quiet, then reporting the edit; the expanded file removed; the expanded file back | CI (bats) |
@@ -623,7 +623,7 @@ scenarios of their own: S108 and S109.
 | R93 | S157 |
 | R94 | S139, S156, S158, S159 |
 | R95 | S160 |
-| R96 | S139, S159, S161, S162, S163 |
+| R96 | S139, S140, S159, S161, S162, S163 |
 | R97 | S161, S164 |
 
 | scenario | rules |
@@ -769,7 +769,7 @@ scenarios of their own: S108 and S109.
 | S137 | R79, R83, R68 |
 | S138 | R82, R83 |
 | S139 | R82, R94, R96 |
-| S140 | R82 |
+| S140 | R82, R96 |
 | S141 | R84, R92 |
 | S142 | R84, R14 |
 | S143 | R88, R13 |
@@ -1104,7 +1104,7 @@ Bats tests unless marked.
 - `current_env_names_the_current_deploys_images_after_every_deploy_restore_and_rollback` (S138)
 - `a_first_deploys_restore_removes_current_env` (S138, S139)
 - `a_kill_between_current_env_and_the_state_is_ended_by_rollback_rewriting_it` (S139)
-- `a_failed_current_env_write_at_the_pivot_restores_and_a_failed_restore_write_is_incomplete` (S140)
+- `a_directory_where_current_env_goes_fails_the_pivot_and_the_restore_and_a_rollback_ends_it` (S140)
 - `the_host_is_preparing_while_the_pull_and_pre_deploy_run_and_changing_from_step_7` (S141)
 - `a_waiting_deploy_changes_nothing_that_runs_while_it_is_preparing` (S141)
 - `a_deploy_to_one_environment_leaves_the_others_on_its_host_untouched` (S142)
