@@ -794,6 +794,25 @@ per_pid_files() { ls -A "$(sf "$1")" | grep -E '^(process|note|request|interrupt
   # the file a request writes its record to before the rename is not one that cleanup removes under a process ID
   run bash -c '. "$1/lib/common.sh"; mv() { shopt -s nullglob; local m=("$D/process.$$".*); echo "matching ${#m[@]}"; command mv "$@"; }; D="$2"; proc_write "$2"' _ "$(dirname "$TURPIN_HOST")" "$d"
   assert_success; assert_output "matching 0"
+  # a temporary record alone (a kill inside proc_write leaves no `process.PID` beside it) is found and removed
+  local lone=999995
+  : > "$d/.process-new.$lone.abcdef"
+  ship e3; assert_success
+  [ ! -e "$d/.process-new.$lone.abcdef" ]
+  # a file from the cleanup mark's own clock tick counts as new, whatever the file
+  : > "$d/.mark"; : > "$d/note.$lone"; touch -r "$d/.mark" "$d/note.$lone"
+  run bash -c '. "$1/lib/common.sh"; proc_fresh "$2" "$3" "$2/.mark"' _ "$(dirname "$TURPIN_HOST")" "$d" "$lone"
+  assert_success
+  touch -d '-1 hour' "$d/note.$lone"
+  run bash -c '. "$1/lib/common.sh"; proc_fresh "$2" "$3" "$2/.mark"' _ "$(dirname "$TURPIN_HOST")" "$d" "$lone"
+  assert_failure
+  # a temporary record a request began after the mark is not removed, though the cleanup judged its process ID dead
+  : > "$d/.process-new.$lone.new"; touch -d '+1 hour' "$d/.process-new.$lone.new"
+  : > "$d/.process-new.$lone.old"; touch -d '-1 hour' "$d/.process-new.$lone.old"
+  run bash -c '. "$1/lib/common.sh"; proc_rm_old_temps "$2" "$3" "$2/.mark"' _ "$(dirname "$TURPIN_HOST")" "$d" "$lone"
+  assert_success
+  [ -e "$d/.process-new.$lone.new" ]; [ ! -e "$d/.process-new.$lone.old" ]
+  rm -f "$d/.mark" "$d/note.$lone" "$d/.process-new.$lone.new"
 }
 
 @test "a_request_whose_process_files_were_removed_by_a_cleanup_that_judged_a_stale_record_dead_writes_them_again (S164 h, C62, R97)" {
