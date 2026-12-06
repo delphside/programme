@@ -382,6 +382,16 @@ fmt_case() {   # <cargo-fmt-exit> <file>
   assert_success
 }
 
+@test "branch: a web session's own claude/ branch may carry them, by its pull request" {
+  commit_on claude/x CLAUDE.md
+  assert_success
+}
+
+@test "branch: but a branch only containing claude in its name is still refused" {
+  commit_on 399-claude-x CLAUDE.md
+  assert_equal "$status" 1
+}
+
 @test "branch: on main they are ordinary" {
   commit_on main CLAUDE.md
   assert_success
