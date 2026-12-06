@@ -8,9 +8,9 @@
 
 The rule is `programme/scripts/board/documents.py`'s. The pre-commit hook asks this
 before committing a programme document on a branch, which it refuses (`branch`:
-all of them but a pin move made on its own; the hook skips
-this on a `claude/…` branch), or an application document on
-`main`, which it warns about (#421 R5).
+all of them but a pin move made on its own; the hook skips this on a
+`claude/…` branch), or an application document on `main`, which it warns
+about (#421 R5).
 """
 
 from __future__ import annotations
