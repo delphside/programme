@@ -190,14 +190,15 @@ fi
 # `--no-verify`, in the same shape as the check above it -- it is asking *did
 # you mean this*, not forbidding it.
 #
-# **The one exception is a pin move made on its own**: a web session cannot push
+# **One exception is a pin move made on its own**: a web session cannot push
 # to `main`, so it carries that commit in a pull request (docs/1.1). Staged with
-# anything else, the pin is still refused.
+# anything else on another branch, the pin is still refused.
 #
-# **A web session's own `claude/` branch passes** (owner, 2026-12-06): it
-# cannot push to `main`, so its branch and pull request are only how a change
-# straight to `main` gets there (docs/1.2), and the pull request's review rounds
-# are the check. Refusing it made every such session ask the owner for
+# **The other is a branch named `claude/…`, a web session's own** (owner,
+# 2026-12-06), which passes whatever programme documents it carries: a web
+# session cannot push to `main`, so its branch and pull request are only how a
+# change straight to `main` gets there (docs/1.2), and the pull request's review
+# rounds are the check. Refusing it made every such session ask the owner for
 # `--no-verify`.
 #
 # **The list is the model's**, `programme/scripts/board/documents.py` (#421), asked

@@ -356,8 +356,9 @@ fmt_case() {   # <cargo-fmt-exit> <file>
 
 @test "branch: a pin move on its own is allowed, carried in a pull request" {
   # docs/1.1: a web session cannot push to main, so it moves the pin by a
-  # pull request, and refusing it here left that session no way to.
-  commit_on claude/x programme
+  # pull request, and refusing it here left that session no way to. Not on a
+  # claude/ branch, which passes whatever it carries, so this tests the pin.
+  commit_on 399-x programme
   assert_success
 }
 
@@ -390,6 +391,13 @@ fmt_case() {   # <cargo-fmt-exit> <file>
 @test "branch: but a branch only containing claude in its name is still refused" {
   commit_on 399-claude-x CLAUDE.md
   assert_equal "$status" 1
+  assert_output --partial "programme's own documents belong on main"
+}
+
+@test "branch: and so is one starting claude without the slash" {
+  commit_on claudex CLAUDE.md
+  assert_equal "$status" 1
+  assert_output --partial "programme's own documents belong on main"
 }
 
 @test "branch: on main they are ordinary" {
