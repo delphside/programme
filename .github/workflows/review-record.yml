@@ -1,23 +1,22 @@
 # Gates each pull request on whether its *Review rounds* record is one the
 # weekly digest can read (docs/1.1 *Claude's tooling* gives the form, and
-# docs/1.11 what the digest counts). A finding fails the job, so the check can
-# be a required status check and a finding blocks the merge: the owner chose
-# this on 2026-12-07 (the W50 digest), once the check's false warnings were
-# fixed. Each finding is also an error annotation and a line of the step
-# summary, for whoever writes the record to fix before the merge rather than
-# after the week's digest has miscounted it (the W47 and W48 digests, lesson 1).
-# A pull request whose changed files all owe no review rounds may leave the
-# section out (docs/1.1 *what owes none*), which the check judges from the
-# files it is given.
+# docs/1.11 what the digest counts). A finding fails the job, so the check is
+# a required status check and a finding blocks the merge. Each finding is also
+# an error annotation and a line of the step summary, for whoever writes the
+# record to fix before the merge rather than after the week's digest has
+# miscounted it. A pull request whose changed files all owe no review rounds
+# may leave the section out (docs/1.1 *what owes none*), which the check
+# judges from the files it is given.
 #
 # The check is `board-review-record.py`, run from the pull request's own
 # checkout: each application's copy of this workflow runs it from the head of
 # `main`, whose parser the weekly digest reads with, and here a change to the
 # parser is judged by the parser it brings. The body comes from the event and
 # the changed files from the REST API, which the token's `pull-requests: read`
-# allows. The workflow does only the mechanics: the rules are in the script. A
-# pull request a bot opened owes no record, and is skipped; a required check
-# treats a skipped job as passing.
+# allows; `PROGRAMME_CONFIG` names the programme file at the checkout's top.
+# The workflow does only the mechanics: the rules are in the script. A pull
+# request a bot opened owes no record, and is skipped; a required check treats
+# a skipped job as passing.
 name: Review record
 
 on:
@@ -48,8 +47,9 @@ jobs:
         env:
           BODY: ${{ github.event.pull_request.body }}
           GH_TOKEN: ${{ github.token }}
+          PROGRAMME_CONFIG: config/programme.toml
         run: |
-          gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --jq '.[].filename' > files.txt
+          gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --jq '.[] | .filename, (.previous_filename // empty)' > files.txt
           set -o pipefail
           status=0
           printf '%s\n' "$BODY" | python3 scripts/board/board-review-record.py --files-from files.txt --exit-code | tee report.txt || status=$?

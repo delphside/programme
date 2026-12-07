@@ -87,12 +87,10 @@ live_default = "../programme"
 submodule = "programme"
 
 [review_record]
-# Files that owe no review rounds, so a pull request whose changed files all
-# match leaves its *Review rounds* section out without a finding (docs/1.1 *what
-# owes none*): a record, or a change document that is not a runbook, under one of
-# these prefixes. A path containing `runbook` owes rounds, wherever it is. The
-# programme submodule's own path (`programme.submodule`), an application's pin
-# move, owes none too. Read by `board/digest.py`.
+# The paths under which a pull request may leave its *Review rounds* section out
+# (docs/1.1 *what owes none*): its changed files must all be under one of these
+# and hold no `runbook`, or be the programme submodule's path. Read by
+# `board/digest.py`.
 owes_none_prefixes = ["records/", "applications/"]
 
 [records]

@@ -480,7 +480,7 @@ class DocumentReviews(Cases):
                     [n for _, n, _ in unrecorded(prs)])
         text = render(digest(reviews=review_rounds(prs), unrecorded=unrecorded(prs)))
         self.expect("named in the digest", True,
-                    "Merged with neither *Review rounds* nor `None owed`: o/p#3, o/p#6." in text)
+                    "Merged with neither *Review rounds* nor `None owed`, and with files that owe a record or are unread: o/p#3, o/p#6." in text)
         self.expect("the review of the reviews has a place", True,
                     "### Review of the reviews" in text)
 
@@ -1706,6 +1706,23 @@ class AlsoWithSeveralReviewers(Cases):
                     any("minor" in p for p in record_problems(body("(also truth) minor"))))
 
 
+class AlsoOnlyInMarkers(Cases):
+    PROSE = "- R1 reader — 1.5 *One home* — the rule (stated in 1.2; also 1.4) is copied (from a fix to R1 truth)"
+
+    def test_prose_in_the_text_is_no_marker(self):
+        c = RoundCount().add(self.PROSE)
+        self.expect("credits only its reviewer", {"reader": 1}, dict(c.by_reviewer))
+        self.expect("and gives no warning", [], [p for p in record_problems(record(
+            RecordProblems.GOOD.replace("- R1 reader — x — y", self.PROSE))) if "also" in p or "1.4" in p])
+        prose2 = "- R1 reader — x — the rule (also 1.4) is copied"
+        self.expect("an `(also …)` in the text", {"reader": 1}, dict(RoundCount().add(prose2).by_reviewer))
+
+    def test_trailing_and_leading_markers_still_read(self):
+        for line in ("- R1 reader — x — y (also truth)", "- R1 reader — x — y (from a fix to R1 truth) (also truth)",
+                     "- R1 reader (also truth) — x — y", "- R1 reader — x — the rule (stated) is copied (also truth)"):
+            self.expect(line, {"reader": 1, "truth": 1}, dict(RoundCount().add(line).by_reviewer))
+
+
 class AlsoInsideAnotherMarker(Cases):
     FIX = "- R3 change — x — y (from a fix to R3 reader; also truth)"
 
@@ -1740,6 +1757,11 @@ class RecordedOnWithItsOwnLines(Cases):
 
     OWN = ("Recorded on o/p#9\n\n" + DOCLINE + "- R1 reader — x — y (also truth)\n- R1 none\n- R2 truth — x — z\n"
            "- owner — not reviewed")
+
+    def test_the_digest_says_which_files_were_unread(self):
+        text = render(digest(unrecorded=[("o/p", 4, "t")], changed_unread=[("o/p", 4)]))
+        self.expect("named", True, "*Not read:* the changed files of o/p#4" in text)
+        self.expect("the label", True, "and with files that owe a record or are unread: o/p#4." in text)
 
     def test_it_is_a_record_with_costed_findings(self):
         prs = [pr(1, self.OWN)]
@@ -1797,7 +1819,9 @@ class TheReferenceReviewer(Cases):
         self.expect("found", (1, 1), (c.found["R0"], c.found["reference"]))
         self.expect("no line unread", [], c.unread_lines)
         self.expect("by round, R0 first", True, c.value().index("R0 ") < c.value().index("R1 "))
-        self.expect("none read", True, "R0" in "".join(l for l in self.ROUND0.splitlines() if "none" in l))
+        c = RoundCount().add("- R0 none\n- R0 cost: reference 120k, 4 runs", rounds=True)
+        self.expect("a round 0 none and a cost line with no estimate are read", ({"R0": 120.0, "reference": 120.0}, 0, 0, 0),
+                    (dict(c.spent), c.unread_costs, c.unread_figures, len(c.unread_lines)))
 
     def test_the_check_has_none_for_a_round_0_record(self):
         self.expect("none", [], record_problems("## Review rounds\n\n" + self.ROUND0))
