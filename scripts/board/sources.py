@@ -76,7 +76,7 @@ query($owner:String!, $repo:String!, $cursor:String) {
         number title state body createdAt updatedAt headRefName
         author { __typename }
         isDraft reviewDecision headRefOid
-        latestOpinionatedReviews(first:20) { nodes { state commit { oid } } }
+        latestOpinionatedReviews(first:20, writersOnly:true) { nodes { state commit { oid } } }
         reviewRequests(first:1) { totalCount }
         milestone { title }
         labels(first:20) { nodes { name } }
@@ -328,7 +328,8 @@ def _to_raw(node: dict) -> RawIssue:
 
 def _ladder_inputs(node: dict) -> tuple[bool, str | None, int]:
     """(draft, review decision, reviews requested) from a pull request node:
-    how GitHub's answer is read as `pr_state`'s inputs, in one place.
+    how GitHub's answer is read as three of `pr_state`'s inputs, in one place.
+    The fourth, whether an approval is stale, is `_graphql_stale_approval`.
 
     No decision comes back as null from GraphQL and as "" through
     `gh pr list`; both mean nobody has decided.
@@ -339,7 +340,9 @@ def _ladder_inputs(node: dict) -> tuple[bool, str | None, int]:
 
 
 def _graphql_stale_approval(node: dict) -> bool:
-    """Whether a pull request node's approval is older than its head."""
+    """Whether a pull request node's approval is older than its head.
+    `writersOnly` matches GitHub's `reviewDecision`; the REST reader counts all
+    reviewers, as it cannot tell who may write."""
     reviews = ((node.get("latestOpinionatedReviews") or {}).get("nodes")) or []
     return approval_is_stale(
         node.get("reviewDecision") or None, node.get("headRefOid"),
@@ -1035,7 +1038,7 @@ def pull_requests() -> tuple[RawPullRequest, ...]:
         pullRequests(first:100, after:$cursor, states:[OPEN, MERGED, CLOSED]) {
           pageInfo { hasNextPage endCursor }
           nodes { id number state isDraft reviewDecision body headRefOid
-                  latestOpinionatedReviews(first:20) { nodes { state commit { oid } } }
+                  latestOpinionatedReviews(first:20, writersOnly:true) { nodes { state commit { oid } } }
                   reviewRequests { totalCount } reviews { totalCount } } } } }"""
     out: list[RawPullRequest] = []
     cursor = None

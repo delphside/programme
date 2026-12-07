@@ -252,6 +252,60 @@ class TheRestFallback(Cases):
                     {30: "Awaiting review", 31: "Approved", 32: "Approved",
                      33: "Changes requested"}, got)
 
+    def test_another_reviewers_comment_or_dismissal_at_the_head_covers_no_approval(self):
+        # Only an approving review of the head covers it (owner, 2026-12-07).
+        def review(state, commit, login):
+            return {"state": state, "user": {"login": login}, "commit_id": commit}
+        table = rest_table()
+        table[f"{REST_BASE}/pulls?state=open"] = [
+            open_pr(n, head={"ref": f"b{n}", "sha": "new"}) for n in (40, 41)]
+        table[f"{REST_BASE}/pulls/40/reviews"] = [review("APPROVED", "old", "o"),
+                                                  review("COMMENTED", "new", "p")]
+        table[f"{REST_BASE}/pulls/41/reviews"] = [review("APPROVED", "old", "o"),
+                                                  review("DISMISSED", "new", "p")]
+        got = {i.number: i.fields[PR_STATE] for i in self.fetch(Gh(rest=table)).issues
+               if i.issue_type == "PullRequest"}
+        self.expect("REST: a comment at the head", "Awaiting review", got[40])
+        self.expect("REST: a dismissal at the head", "Awaiting review", got[41])
+
+        def node(n, state):
+            return dict(G_PR, number=n, headRefName=f"b{n}", reviewDecision="APPROVED",
+                        headRefOid="new", latestOpinionatedReviews={"nodes": [
+                            {"state": "APPROVED", "commit": {"oid": "old"}},
+                            {"state": state, "commit": {"oid": "new"}}]})
+        got = {i.number: i.fields[PR_STATE] for i in self.fetch(
+            Gh(graphql=graphql_for([], [node(40, "COMMENTED"), node(41, "DISMISSED")]))).issues}
+        self.expect("GraphQL: the same", {40: "Awaiting review", 41: "Awaiting review"}, got)
+
+    def test_the_boards_writer_reads_a_stale_approval(self):
+        def node(n, reviews, head="new"):
+            return {"id": f"PR_{n}", "number": n, "state": "OPEN", "isDraft": False,
+                    "reviewDecision": "APPROVED", "body": "", "headRefOid": head,
+                    "reviewRequests": {"totalCount": 0}, "reviews": {"totalCount": 1},
+                    "latestOpinionatedReviews": {"nodes": [
+                        {"state": s, "commit": {"oid": c}} for s, c in reviews]}}
+        nodes = [node(1, [("APPROVED", "old")]), node(2, [("APPROVED", "new")]),
+                 node(3, [("APPROVED", "old"), ("COMMENTED", "new")])]
+        with mock.patch.object(sources.subprocess, "run", Gh(graphql=graphql_for([], nodes))):
+            got = {p.number: p.stale_approval for p in sources.pull_requests()}
+        self.expect("stale only where no approval is of the head",
+                    {1: True, 2: False, 3: True}, got)
+
+    def test_the_rest_observer_reads_a_stale_approval(self):
+        class Rest:
+            def __init__(self, commit):
+                self.commit = commit
+
+            def list(self, path):
+                if path.endswith("/reviews"):
+                    return [{"state": "APPROVED", "user": {"login": "o"}, "commit_id": self.commit}]
+                return []
+        pull = open_pr(50, head={"ref": "b50", "sha": "new"})
+        old = sources._observe_pull(Rest("old"), OWNER_REPO, pull)
+        now = sources._observe_pull(Rest("new"), OWNER_REPO, pull)
+        self.expect("approved before the head moved", "Awaiting review", old.raw.fields[PR_STATE])
+        self.expect("approved at the head", "Approved", now.raw.fields[PR_STATE])
+
     def test_graphql_that_answers_is_not_replaced(self):
         gh = Gh(graphql=graphql_for([graphql_issue(12)], []), rest=rest_table())
         self.fetch(gh, with_pull_requests=False)
