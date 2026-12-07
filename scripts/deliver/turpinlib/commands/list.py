@@ -1,8 +1,12 @@
-"""`turpin list ENV`: the release records beside what ENV runs (design §6, R40).
+"""`turpin list [ENV]` (design §6, R40).
 
-One line per release tag, oldest first: version, commit, when it was made, and a mark on the
-one whose images are the ones ENV runs now. A tag with no record is history, and says so.
-The read is safe to repeat, so a blip reading the host is retried.
+With no ENV, one line per environment in the profile, by name: its role, the machine it
+runs on and its URL where it has one. That reads the profile alone: no host, tag or registry.
+
+With ENV, the release records beside what ENV runs. One line per release tag, oldest first:
+version, commit, when it was made, and a mark on the one whose images are the ones ENV runs
+now. A tag with no record is history, and says so. The read is safe to repeat, so a blip
+reading the host is retried.
 """
 
 from __future__ import annotations
@@ -12,16 +16,32 @@ from ..cli import Args, Context
 from ..model import BusinessError, Reason, Result, TechnicalError
 from .status import environment_of
 
-USAGE = "usage: turpin list ENV\n"
-MIN_ARGS = MAX_ARGS = 1
+USAGE = "usage: turpin list [ENV]\n"
+MIN_ARGS, MAX_ARGS = 0, 1
 ENV_ARG = 0      # the environment's name is checked as the front end reads the arguments
 FLAGS: dict[str, str] = {}
+
+
+def list_environments(prof) -> Result:
+    """One aligned line for each environment of the profile, sorted by name."""
+    envs = [prof.environments[name] for name in sorted(prof.environments)]
+    if not envs:
+        print("the profile has no environments")
+        return Result.ok()
+    name_w = max(len(e.name) for e in envs)
+    role_w = max(len(e.role.value) for e in envs)
+    host_w = max(len(e.machine) for e in envs)
+    for e in envs:
+        print(f"{e.name:<{name_w}}  role {e.role.value:<{role_w}}  host {e.machine:<{host_w}}  {e.url or ''}".rstrip())
+    return Result.ok()
 
 
 def run(args: Args, ctx: Context) -> Result:
     repo = profile.repo_dir()
     prof = profile.read_working_tree(repo)
     ctx.start_log(prof.application)
+    if not args.positional:
+        return list_environments(prof)
     name = args.positional[0]
     env = environment_of(prof, name)
     try:

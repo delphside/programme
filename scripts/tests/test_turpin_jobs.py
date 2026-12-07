@@ -66,6 +66,17 @@ class EnvironmentNames(unittest.TestCase):
                 self.assertIn(repr(name), str(caught.exception))
         self.assertEqual(["e3"], parse_args(["e3"], status).positional)
 
+    def test_an_optional_name_is_checked_only_where_it_is_given(self):
+        """S165: `list` takes no name or one; a name given is checked as ever, and a second is too many."""
+        from turpinlib.commands import list as list_command
+        self.assertEqual([], parse_args([], list_command).positional)
+        self.assertEqual(["e3"], parse_args(["e3"], list_command).positional)
+        with self.assertRaises(UsageError) as caught:
+            parse_args(["E3"], list_command)
+        self.assertIn("'E3'", str(caught.exception))
+        with self.assertRaises(UsageError):
+            parse_args(["e3", "e4"], list_command)
+
 
 class NoMutualRemoval(unittest.TestCase):
     """S145: two environments of one application on one machine that install host files refuse unless every
