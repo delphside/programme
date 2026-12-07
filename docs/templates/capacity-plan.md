@@ -2,7 +2,8 @@
 <!--
 Copy to the application's capacity plans,
 `3.n.3-capacity-plan/<OWNER>_CP_<yyyy>_<mm>.md` (`<OWNER>` is the application's
-code in records/2.1), and fill it in. Where the plan goes, its name and when it
+code in records/2.1, and `<yyyy>_<mm>` the plan's year and month), and fill it
+in. Where the plan goes, its name and when it
 may change are docs/1.2, *Which document goes where*. The application's own
 answers (who measures it, where the numbers come from, its resources and the
 commands that read them) are in a README beside its plans.
