@@ -8,10 +8,11 @@ without its fence, as a saved reply (**Settings** > **Saved replies**).
 ````markdown
 <!--
 The rule is docs/1.2 *What triage asks*.
-Type of change, Effort, Priority, Workstream and Requirement State (on a
-requirement) are set in the sidebar.
-Context and What triage found are never blank: where triage found nothing new,
-say so. Add the impact where it is not obvious.
+The fields triage sets in the sidebar depend on the issue's level: 1.6 *Which
+level carries which field* lists them.
+*Context* and *What triage found that the raiser did not know* are never
+blank: where triage found nothing new, say so. Add the impact where it is not
+obvious.
 Delete this comment.
 -->
 
@@ -29,5 +30,5 @@ Delete this comment.
 
 ### What triage found that the raiser did not know
 
-*What the raiser did not know, and its impact.*
+*What the raiser did not know, and its impact where it is not obvious.*
 ````
