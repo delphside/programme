@@ -103,9 +103,8 @@ fi
 # the parent project that owns them, and a release's testing record where the
 # application's `3.n.7-changes/README.md` puts it. Both are under this
 # application's change documents, `3.n.7-changes/` in the programme
-# repository's live checkout (`PROGRAMME_DIR`, see `board/records.py`; #485).
-# The programme's own, in `records/2.5-changes/`, are in
-# `<workstream>/<issue>-<name>/`.
+# repository's live checkout (`PROGRAMME_DIR`, see `board/records.py`; #485),
+# and the programme's own in `records/2.5-changes/<workstream>/<issue>-<name>/`.
 # A missing checkout fails the check, saying where it looked: a placement check
 # that finds no documents because it looked nowhere would report everything in
 # place.
