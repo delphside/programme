@@ -17,8 +17,9 @@ A template says **what must be included**; the worked examples beside it show
 - **Italic text is a placeholder**, replaced with the application's or the
   change's own.
 - **A letter or a word in code font standing for a value is a placeholder
-  too**: `n` in `3.n.x`, `(3+n)`, `CODE` and `owner/repository`. The
-  template's comment names each one it uses.
+  too**: `n` in `3.n.x`, `(3+n)`, `CODE`, `owner/repository` and a name in
+  angle brackets, such as `<application>` or `<issue>`. The template's
+  comment names each one it uses.
 - **Everything else is kept as written**: the headings, the column order and
   any wording the tooling reads, which the comment names.
 

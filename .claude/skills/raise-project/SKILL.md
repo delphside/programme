@@ -322,7 +322,8 @@ mutation is rejected, read its input type:
 
 The `non-functional` option of `Type of change` is not cached: name it in the
 REST call, or read its ID with the query that follows. The programme's own
-Delivery Tooling workstream is not cached either.
+Delivery Tooling workstream is not cached either, nor are Advent of Code's
+workstreams, AOC: Solutions and AOC: Delivery Tooling.
 
 **These IDs are a cache and can go stale.** If one is rejected, re-read them at
 organisation level, as `board/sources.py` does:

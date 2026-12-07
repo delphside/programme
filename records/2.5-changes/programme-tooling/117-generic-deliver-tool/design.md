@@ -2350,7 +2350,7 @@ production deploy, an error after the deploy's
   - Which issues need confirming is the board model's rule (`milestone.py`'s
     `unconfirmed`), the one copy every gate shares; `turpin` only asks and passes
     the answers in.
-  - Without `--expect`, `turpin release` asks for each: *Project APP#N has this
+  - Without `--expect`, `turpin release` asks for each: *Issue APP#N has this
     milestone but is not explicitly mentioned in a commit. Confirm that #N is in
     this build [y/N]*. Only `y` or `yes` confirms; anything else, an end of input
     included, leaves it unconfirmed.

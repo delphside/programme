@@ -7,11 +7,10 @@
 // its default. Add a line here with its reason rather than reformatting a
 // document to satisfy a rule nobody agreed to.
 {
-  // Line length (default 80). The docs are prose-first and hard-wrapped by
-  // hand at whatever width reads well, and the reference documents (4.2,
-  // 4.3, 4.5) carry wide tables whose cells cannot wrap at all. Enforcing a
-  // column limit would reformat nearly every file to no benefit: it changes
-  // nothing about how GitHub renders them.
+  // Line length (default 80). Prose is wrapped at 80 by hand, as 1.5's
+  // "Wrap prose at 80 characters" says, but the same rule keeps a table, a
+  // code line, a link, YAML front matter and a freshness stamp on one line
+  // whatever their length, which this rule would report.
   "MD013": false,
 
   // Table pipe spacing — wants `| a | b |` where these docs write `|a|b|`.

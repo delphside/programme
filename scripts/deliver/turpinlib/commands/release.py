@@ -397,7 +397,7 @@ class Release:
 
     def ask_to_confirm(self, number: int) -> bool:
         """Ask whether an issue in the milestone, which no commit names, is in this build."""
-        print(f"Project {self.prof.application}#{number} has this milestone but is not explicitly mentioned in a "
+        print(f"Issue {self.prof.application}#{number} has this milestone but is not explicitly mentioned in a "
               f"commit. Confirm that #{number} is in this build [y/N] ", end="", file=sys.stderr, flush=True)
         yes = sys.stdin.readline().strip().lower() in ("y", "yes")
         self.log.event("confirm-issue", issue=number, answer="yes" if yes else "no")
