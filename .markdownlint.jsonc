@@ -1,16 +1,15 @@
 // Config for markdownlint (the VS Code extension and markdownlint-cli2 both
-// read this file). Without it, the default ruleset reports ~900 "issues"
-// across docs/, ~95% of them from two purely cosmetic rules the docs have
-// never followed — enough noise to bury the handful that actually matter.
+// read this file). Without it, the default ruleset reports hundreds of lines
+// the house style (1.5) allows, enough noise to bury the handful that matter.
 //
 // Only rules deliberately turned off are listed; everything else stays at
 // its default. Add a line here with its reason rather than reformatting a
-// document to satisfy a rule nobody agreed to.
+// document to satisfy a rule 1.5 does not hold.
 {
   // Line length (default 80). Prose is wrapped at 80 by hand, as 1.5's
-  // "Wrap prose at 80 characters" says, but the same rule keeps a table, a
-  // code line, a link, YAML front matter and a freshness stamp on one line
-  // whatever their length, which this rule would report.
+  // *Wrap prose at 80 characters* says, but that rule also keeps a table, a
+  // code line, a link inside a paragraph and a freshness stamp on one line
+  // whatever their length, which MD013 would report.
   "MD013": false,
 
   // Table pipe spacing — wants `| a | b |` where these docs write `|a|b|`.
