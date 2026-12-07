@@ -15,7 +15,7 @@ login = "delphside"
 # `board-digest.py` reads the open pull requests of each one other than the
 # application's own, and of `programme.repository`, for what is waiting on the
 # owner. Remove a repository from here when it is archived.
-repositories = ["dark-portal", "infrastructure", "programme", "service-desk", "tile-lite-elite"]
+repositories = ["advent-of-code", "dark-portal", "infrastructure", "programme", "service-desk", "tile-lite-elite"]
 
 [board]
 # The one programme board.
