@@ -9,8 +9,9 @@
   `<N>-post-deployment-review.md`, where `N` is the work package's issue
   number, and section 6 is also copied into the issue body under
   `## Lessons learnt`.
-- A work package that delegates its lessons writes `Delegated to #<parent>`
-  under `## Lessons learnt` and no review.
+- A work package that delegates its lessons writes `Delegated to #<parent>`,
+  where `<parent>` is its parent's issue number, under `## Lessons learnt` and
+  no review.
 
 **Findings**: Claude takes them to the next weekly digest, and a finding that
 needs a change is raised as
