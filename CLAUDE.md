@@ -180,9 +180,9 @@ docs/1.6 records the app it works through.
   review surface, restating nothing the issue or documents hold. Where his
   review is owed (docs/1.2 §2.2), add the owner as reviewer at creation and ask
   in the chat; he approves, and Claude merges by rebase and fast-forward.
-- **Approved with comments stays approved; after *changes requested*, fix
-  and re-request the review** (docs/1.2 §3.5), or it stays with the author
-  and never reaches the owner's list.
+- **Approved with comments stays approved, for the commit approved; a later
+  push reopens it. After *changes requested*, fix and re-request the
+  review** (docs/1.2 §3.5), or it stays with the author.
 - **Commits and pull requests say `Refs #N`, never `Closes #N`** (owner,
   2026-10-26; docs/1.2 §2.5): no merge closes an issue, and GitHub's
   auto-close is off (docs/1.6). The deploy settles its milestone; the rest is

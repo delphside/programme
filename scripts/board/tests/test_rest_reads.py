@@ -218,6 +218,40 @@ class TheRestFallback(Cases):
         self.expect("a dismissed approval and a comment are no decision",
                     "Awaiting review", got[25])
 
+    def test_an_approval_older_than_the_head_is_awaiting_review_on_both_routes(self):
+        # An approval covers the commit approved (owner, 2026-12-07).
+        def review(state, commit, login="o"):
+            return {"state": state, "user": {"login": login}, "commit_id": commit}
+        table = rest_table()
+        table[f"{REST_BASE}/pulls?state=open"] = [
+            open_pr(n, head={"ref": f"b{n}", "sha": "new"}) for n in (30, 31, 32, 33)]
+        table[f"{REST_BASE}/pulls/30/reviews"] = [review("APPROVED", "old")]
+        table[f"{REST_BASE}/pulls/31/reviews"] = [review("APPROVED", "new")]
+        table[f"{REST_BASE}/pulls/32/reviews"] = [review("APPROVED", "old"),
+                                                  review("APPROVED", "new", "p")]
+        table[f"{REST_BASE}/pulls/33/reviews"] = [review("APPROVED", "old"),
+                                                  review("CHANGES_REQUESTED", "new", "p")]
+        got = {i.number: i.fields[PR_STATE] for i in self.fetch(Gh(rest=table)).issues
+               if i.issue_type == "PullRequest"}
+        self.expect("REST: approved before the head moved", "Awaiting review", got[30])
+        self.expect("REST: approved at the head", "Approved", got[31])
+        self.expect("REST: one reviewer's approval at the head is enough", "Approved", got[32])
+        self.expect("REST: changes requested wins", "Changes requested", got[33])
+
+        def node(n, decision, reviews, head="new"):
+            return dict(G_PR, number=n, headRefName=f"b{n}", reviewDecision=decision,
+                        headRefOid=head, latestOpinionatedReviews={"nodes": [
+                            {"state": s, "commit": {"oid": c}} for s, c in reviews]})
+        nodes = [node(30, "APPROVED", [("APPROVED", "old")]),
+                 node(31, "APPROVED", [("APPROVED", "new")]),
+                 node(32, "APPROVED", [("APPROVED", "old"), ("APPROVED", "new")]),
+                 node(33, "CHANGES_REQUESTED", [("APPROVED", "old"), ("CHANGES_REQUESTED", "new")])]
+        got = {i.number: i.fields[PR_STATE] for i in
+               self.fetch(Gh(graphql=graphql_for([], nodes))).issues}
+        self.expect("GraphQL: the same four answers",
+                    {30: "Awaiting review", 31: "Approved", 32: "Approved",
+                     33: "Changes requested"}, got)
+
     def test_graphql_that_answers_is_not_replaced(self):
         gh = Gh(graphql=graphql_for([graphql_issue(12)], []), rest=rest_table())
         self.fetch(gh, with_pull_requests=False)

@@ -75,7 +75,8 @@ query($owner:String!, $repo:String!, $cursor:String) {
       nodes {
         number title state body createdAt updatedAt headRefName
         author { __typename }
-        isDraft reviewDecision
+        isDraft reviewDecision headRefOid
+        latestOpinionatedReviews(first:20) { nodes { state commit { oid } } }
         reviewRequests(first:1) { totalCount }
         milestone { title }
         labels(first:20) { nodes { name } }
@@ -101,14 +102,27 @@ def _repository_query(parts: str) -> str:
     return f'{{ repository(owner:"{owner}", name:"{name}") {{ {parts} }} }}'
 
 
+def approval_is_stale(review: str | None, head: str | None,
+                      approved_commits: Iterable[str | None]) -> bool:
+    """Whether an approval does not cover the head: the decision is approved,
+    the head is known, and no approving review is of the head commit. An
+    approval covers the commit approved (owner, 2026-12-07). Both readers
+    compute it here from what GitHub gives them: the commits their latest
+    approving reviews are of, and the head's.
+    """
+    return review == "APPROVED" and bool(head) and head not in set(approved_commits)
+
+
 def pr_state(draft: bool, review: str | None, reviewers: int,
-             state: str | None = None) -> str:
+             state: str | None = None, stale_approval: bool = False) -> str:
     """GitHub's own state, read as the board's `PR State`: the one ladder.
 
     The model reads pull requests with it and `programme/scripts/board/board-pr-state.py`
     writes the field with it, so the board and the action list cannot disagree
     about whose turn it is. Merged and closed come before anything else, then
     draft, approval, whether a review is requested, then changes requested.
+    An approval that does not cover the head (`stale_approval`) is not one: the
+    pull request is awaiting review, the owner's turn.
     """
     if state == "MERGED":
         return PR_MERGED
@@ -117,7 +131,7 @@ def pr_state(draft: bool, review: str | None, reviewers: int,
     if draft:
         return PR_DRAFTING
     if review == "APPROVED":
-        return PR_APPROVED
+        return PR_AWAITING_REVIEW if stale_approval else PR_APPROVED
     if reviewers:
         # A review re-requested after changes were requested is awaiting
         # review again, though GitHub keeps the old decision (#251).
@@ -324,8 +338,18 @@ def _ladder_inputs(node: dict) -> tuple[bool, str | None, int]:
             (node.get("reviewRequests") or {}).get("totalCount", 0))
 
 
+def _graphql_stale_approval(node: dict) -> bool:
+    """Whether a pull request node's approval is older than its head."""
+    reviews = ((node.get("latestOpinionatedReviews") or {}).get("nodes")) or []
+    return approval_is_stale(
+        node.get("reviewDecision") or None, node.get("headRefOid"),
+        [(r.get("commit") or {}).get("oid") for r in reviews
+         if r and r.get("state") == "APPROVED"])
+
+
 def _pr_to_raw(node: dict) -> RawIssue:
-    state = pr_state(*_ladder_inputs(node), node.get("state"))
+    state = pr_state(*_ladder_inputs(node), node.get("state"),
+                     _graphql_stale_approval(node))
     return RawIssue(
         number=node["number"],
         title=node.get("title") or "",
@@ -1010,7 +1034,8 @@ def pull_requests() -> tuple[RawPullRequest, ...]:
       repository(owner:$owner, name:$repo) {
         pullRequests(first:100, after:$cursor, states:[OPEN, MERGED, CLOSED]) {
           pageInfo { hasNextPage endCursor }
-          nodes { id number state isDraft reviewDecision body
+          nodes { id number state isDraft reviewDecision body headRefOid
+                  latestOpinionatedReviews(first:20) { nodes { state commit { oid } } }
                   reviewRequests { totalCount } reviews { totalCount } } } } }"""
     out: list[RawPullRequest] = []
     cursor = None
@@ -1026,6 +1051,7 @@ def pull_requests() -> tuple[RawPullRequest, ...]:
             out.append(RawPullRequest(
                 number=n["number"], node_id=n["id"], state=n.get("state") or "",
                 draft=draft, review=review, reviewers=reviewers,
+                stale_approval=_graphql_stale_approval(n),
                 reviews=(n.get("reviews") or {}).get("totalCount", 0),
                 body=n.get("body") or ""))
         if not block["pageInfo"]["hasNextPage"]:
@@ -1337,20 +1363,23 @@ def _rest_to_raw(rest: _Rest, owner: str, repo: str, n: dict) -> RawIssue:
         closed_at=n.get("closed_at"))
 
 
-def _rest_review_decision(rest: _Rest, owner: str, repo: str, number: int) -> str | None:
-    """GraphQL's `reviewDecision`, from each reviewer's latest decisive review:
-    a change requested wins, then approval; a dismissed one stands for no
-    decision, and a comment is not a decision."""
-    latest: dict[str, str] = {}
+def _rest_review(rest: _Rest, owner: str, repo: str, number: int,
+                 head: str | None) -> tuple[str | None, bool]:
+    """(decision, approval is stale): GraphQL's `reviewDecision`, from each
+    reviewer's latest decisive review, a change requested winning, then
+    approval; a dismissed one stands for no decision, and a comment is not a
+    decision. The approval is stale where no approving review is of `head`."""
+    latest: dict[str, tuple[str, str | None]] = {}
     for r in rest.list(f"repos/{owner}/{repo}/pulls/{number}/reviews"):
         if r.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
-            latest[(r.get("user") or {}).get("login") or ""] = r["state"]
-    states = set(latest.values())
+            latest[(r.get("user") or {}).get("login") or ""] = (r["state"], r.get("commit_id"))
+    states = {state for state, _ in latest.values()}
     if "CHANGES_REQUESTED" in states:
-        return "CHANGES_REQUESTED"
+        return "CHANGES_REQUESTED", False
     if "APPROVED" in states:
-        return "APPROVED"
-    return None
+        return "APPROVED", approval_is_stale(
+            "APPROVED", head, [c for state, c in latest.values() if state == "APPROVED"])
+    return None, False
 
 
 def _rest_pull_requests(rest: _Rest, owner: str, repo: str, pr_states: str) -> list[RawIssue]:
@@ -1361,14 +1390,15 @@ def _rest_pull_requests(rest: _Rest, owner: str, repo: str, pr_states: str) -> l
         state = "MERGED" if p.get("merged_at") else (p.get("state") or "").upper()
         if state not in wanted:
             continue
-        decision = None
+        decision, stale = None, False
         if state == "OPEN":
-            decision = _rest_review_decision(rest, owner, repo, p["number"])
+            decision, stale = _rest_review(rest, owner, repo, p["number"],
+                                           (p.get("head") or {}).get("sha"))
         reviewers = len(p.get("requested_reviewers") or []) + len(p.get("requested_teams") or [])
         out.append(RawIssue(
             number=p["number"], title=p.get("title") or "", state=state,
             body=p.get("body") or "", issue_type=TYPE_PULL_REQUEST,
-            fields={PR_STATE: pr_state(bool(p.get("draft")), decision, reviewers, state)},
+            fields={PR_STATE: pr_state(bool(p.get("draft")), decision, reviewers, state, stale)},
             sub_issues=(), parent=None, milestone=(p.get("milestone") or {}).get("title"),
             labels=frozenset(label["name"] for label in p.get("labels") or []),
             created_at=p.get("created_at"), updated_at=p.get("updated_at"),
@@ -1731,14 +1761,15 @@ def _observe_pull(rest: _Rest, repo: str, p: dict) -> Observed:
     """A pull request, its `PR State` derived from REST as `_rest_pull_requests`
     does: it is never read from the board (GraphQL only), and never typed."""
     owner, _, name = repo.partition("/")
-    decision = _rest_review_decision(rest, owner, name, p["number"])
+    decision, stale = _rest_review(rest, owner, name, p["number"],
+                                   (p.get("head") or {}).get("sha"))
     reviewers = len(p.get("requested_reviewers") or []) + len(p.get("requested_teams") or [])
     events = rest.list(f"repos/{repo}/issues/{p['number']}/timeline")
     milestone = p.get("milestone") or {}
     raw = RawIssue(
         number=p["number"], title=p.get("title") or "", state="OPEN",
         body=p.get("body") or "", issue_type=TYPE_PULL_REQUEST,
-        fields={PR_STATE: pr_state(bool(p.get("draft")), decision, reviewers, "OPEN")},
+        fields={PR_STATE: pr_state(bool(p.get("draft")), decision, reviewers, "OPEN", stale)},
         sub_issues=(), parent=None, milestone=milestone.get("title"),
         labels=frozenset(label["name"] for label in p.get("labels") or []),
         created_at=p.get("created_at"), updated_at=p.get("updated_at"),

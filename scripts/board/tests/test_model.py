@@ -376,6 +376,19 @@ One.
         self.expect("no reviewer and no decision is still drafting",
               "Drafting", pr_state(False, None, 0))
 
+    def test_an_approval_covers_only_the_commit_approved(self):
+        """an approval older than the head is awaiting review, the owner's turn"""
+        self.expect("approved at the head", "Approved",
+              pr_state(False, "APPROVED", 0, "OPEN", False))
+        self.expect("approved at an older commit", "Awaiting review",
+              pr_state(False, "APPROVED", 0, "OPEN", True))
+        self.expect("changes requested is unaffected", "Changes requested",
+              pr_state(False, "CHANGES_REQUESTED", 0, "OPEN", True))
+        self.expect("a draft is still a draft", "Drafting",
+              pr_state(True, "APPROVED", 0, "OPEN", True))
+        self.expect("merged is still merged", "Merged",
+              pr_state(False, "APPROVED", 0, "MERGED", True))
+
     def test_an_age_is_named_for_what_it_is(self):
         """an age is named for what it is"""
         w = Waiting(classify(issue(1, kind="Requirement")), "do it", "checkbox")

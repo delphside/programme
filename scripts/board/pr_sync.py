@@ -56,7 +56,7 @@ class Drift:
 
 def want(pr: RawPullRequest) -> str:
     """The `PR State` GitHub's own state gives this pull request."""
-    return pr_state(pr.draft, pr.review, pr.reviewers, pr.state)
+    return pr_state(pr.draft, pr.review, pr.reviewers, pr.state, pr.stale_approval)
 
 
 def requests_nobody(pr: RawPullRequest) -> bool:
