@@ -99,12 +99,13 @@ else
   python3 "$SELF/check-doc-links.py" || FAILED=1
 fi
 
-# The convention (#156): design and test documents live in an issue folder
-# named for the issue that owns them — or for the parent issue where there is a
-# workstream — and a release's testing record in a release folder. Both under
-# this application's change documents, `3.n.7-changes/` in the programme
-# repository's live checkout (`PROGRAMME_DIR`, see `board/records.py`; #485),
-# which is where they moved to.
+# The convention (#156): design and test documents live in a folder named for
+# the parent project that owns them, and a release's testing record where the
+# application's `3.n.7-changes/README.md` puts it. Both are under this
+# application's change documents, `3.n.7-changes/` in the programme
+# repository's live checkout (`PROGRAMME_DIR`, see `board/records.py`; #485).
+# The programme's own, in `records/2.5-changes/`, are in
+# `<workstream>/<issue>-<name>/`.
 # A missing checkout fails the check, saying where it looked: a placement check
 # that finds no documents because it looked nowhere would report everything in
 # place.
@@ -144,8 +145,7 @@ placement_strays() {   # <programme root> <folder>...: prints each stray, return
       if [[ "$folder" == */records/2.5-changes ]]; then
         echo "          → <workstream>/<issue>-<name>/ for a design or test document"
       else
-        echo "          → workstreams/<workstream>/<issue>-<name>/ for a design or test document"
-        echo "            releases/<version>/ for a release's testing record (#156)"
+        echo "          → its project's folder, or a release's, as the folder's README.md says (#156)"
       fi
       stray=1
     done < <(find "$folder" -maxdepth 1 -name '*.md' -printf '%f\n' 2>/dev/null | sort)
