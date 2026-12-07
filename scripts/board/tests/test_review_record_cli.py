@@ -53,13 +53,28 @@ class TheCommand(unittest.TestCase):
             self.assertNotIn("records/a.md", done.stdout)
 
     def test_it_runs_as_the_workflow_runs_it(self):
-        """From the repository's top, with PROGRAMME_CONFIG as review-record.yml sets it."""
+        """From the repository's top, with the `PROGRAMME_CONFIG` and the jq filter
+        that `review-record.yml` itself sets and uses."""
         import os
+        import re
+        import shutil
         import subprocess
         import sys
+
+        import yaml
         top = Path(__file__).resolve().parents[3]
+        workflow = yaml.safe_load((top / ".github" / "workflows" / "review-record.yml").read_text())
+        step = next(st for st in workflow["jobs"]["check"]["steps"] if st.get("name") == "Check the record")
+        self.assertEqual("config/programme.toml", step["env"].get("PROGRAMME_CONFIG"))
+        filter_ = re.search(r"--jq '([^']*)'", step["run"]).group(1)
+        # The filter reads what `sources.pull_files` reads: each file and the name a renamed one had.
+        self.assertEqual(".[] | .filename, (.previous_filename // empty)", filter_)
+        if shutil.which("jq"):
+            listing = json.dumps([{"filename": "records/b.md", "previous_filename": "docs/a.md"}, {"filename": "programme"}])
+            names = subprocess.run(["jq", "-r", filter_], input=listing, capture_output=True, text=True).stdout
+            self.assertEqual("records/b.md\ndocs/a.md\nprogramme\n", names)
         env = {k: v for k, v in os.environ.items() if not k.startswith("PROGRAMME_")}
-        env["PROGRAMME_CONFIG"] = "config/programme.toml"
+        env["PROGRAMME_CONFIG"] = step["env"]["PROGRAMME_CONFIG"]
         with tempfile.TemporaryDirectory() as tmp:
             files = Path(tmp) / "files.txt"
             files.write_text("records/2.4-weekly-digest/a.md\n")

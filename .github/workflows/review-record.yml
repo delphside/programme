@@ -1,7 +1,8 @@
 # Gates each pull request on whether its *Review rounds* record is one the
 # weekly digest can read (docs/1.1 *Claude's tooling* gives the form, and
-# docs/1.11 what the digest counts). A finding fails the job, so the check is
-# a required status check and a finding blocks the merge. Each finding is also
+# docs/1.11 what the digest counts). A finding fails the job, and the
+# programme's `default branch checks` ruleset requires the check, so a finding
+# blocks the merge. Each finding is also
 # an error annotation and a line of the step summary, for whoever writes the
 # record to fix before the merge rather than after the week's digest has
 # miscounted it. A pull request whose changed files all owe no review rounds
