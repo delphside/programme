@@ -320,12 +320,14 @@ mutation is rejected, read its input type:
 | … Post-deployment | `IFSSO_kgDOBNDpVw` |
 | … Project Closedown | `IFSSO_kgDOBNU2qA` |
 
-These options are not cached: name them in the REST call, or read their IDs
-with the query that follows:
+These options are not cached:
 
 - `non-functional`, of `Type of change`;
 - the programme's own `Delivery Tooling` workstream;
 - Advent of Code's workstreams, `AOC: Solutions` and `AOC: Delivery Tooling`.
+
+Name them in the REST call, or read their IDs with the query under *These IDs
+are a cache*.
 
 **These IDs are a cache and can go stale.** If one is rejected, re-read them at
 organisation level, as `board/sources.py` does:

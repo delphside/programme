@@ -101,10 +101,10 @@ fi
 
 # The convention (#156): design and test documents live in a folder named for
 # the parent project that owns them, and a release's testing record where the
-# application's `3.n.7-changes/README.md` puts it. Both are under this
-# application's change documents, `3.n.7-changes/` in the programme
-# repository's live checkout (`PROGRAMME_DIR`, see `board/records.py`; #485),
-# and the programme's own in `records/2.5-changes/<workstream>/<issue>-<name>/`.
+# application's `3.n.7-changes/README.md` puts it. An application's are under
+# its `3.n.7-changes/`, in the programme repository's live checkout
+# (`PROGRAMME_DIR`, see `board/records.py`; #485); the programme's own are in
+# `records/2.5-changes/<workstream>/<issue>-<name>/`.
 # A missing checkout fails the check, saying where it looked: a placement check
 # that finds no documents because it looked nowhere would report everything in
 # place.
@@ -162,8 +162,6 @@ if (( PROGRAMME_ONLY )); then
     profile_file=("$app"/3.*.6-*.md)
     # An application folder with no profile has no grandfathered list, so none of
     # its change documents is exempt: every one at the top of its folder is a stray.
-    # (Infrastructure has a change-documents folder and no profile yet: it is checked
-    # with an empty list, and fails only if a document is put at the top of it.)
     [[ ! -e "${profile_file[0]}" ]] && continue
     if [[ ${#profile_file[@]} -ne 1 ]]; then
       echo "  AMBIGUOUS several programme profiles in $app (3.n.6-*.md)"
