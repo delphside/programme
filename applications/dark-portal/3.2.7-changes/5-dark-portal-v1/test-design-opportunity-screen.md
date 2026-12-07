@@ -429,7 +429,7 @@ proposed value:
   ⌊*B*(*U*under)⌋ − 1 whole copper, under both lines, so only high-volume
   separates the two.
 - **Dip share**: *H* hours compared, the smallest multiple of 100 for which
-  *s* × *H* is whole; dip hours *s* × *H* (lasting), *s* × *H* − 1 (one-off)
+  *s* × *H* is whole and *H* ≥ *L* (TD-K2 needs both); dip hours *s* × *H* (lasting), *s* × *H* − 1 (one-off)
   and *s* × *H* + 1 (lasting).
 
 The worked datasets below are at the proposed values, for illustration; the
@@ -496,14 +496,27 @@ generated ones reduce to them when the macros return those values.
   one 900.00 other than h0 becomes 945.01: 9, `one-off`; one becomes 945.00:
   still 10. Variant: 11. For S18, 20 more held hours, at 900.00 or under but
   each a sell-out, a missing row or a partial fill: counts unchanged.
-- **TD-K2, today's line.** TD-K's 100 hours, preceded by 265 held hours
-  outside today's window, so that an hour early in the window has its own *U*
-  from them. (a) Those hours at 1300.00: an early hour at 1000.00 (one of
-  TD-K's 39) has its own line 1170.00, so it is under its own line and over
-  today's 945.00: not a dip; dip hours 10 of 100. (b) Those hours at 800.00:
-  one of TD-K's 1000.00 hours, early in the window, becomes 940.00, over its
-  own line 720.00 and under today's: a dip. *U* stays 1050.00 (49 values
-  under it); dip hours 11 of 100, `lasting`.
+- **TD-K2, today's line.** TD-K's *H* hours (100), held one after another and
+  ending at h0, so the first of them, *K1*, is *H* − 1 hours before h0. Before
+  them, *W* − *H* missed hours (236), generated from *W*, then a block of
+  *H* − 1 held counting hours (99) ending *W* hours before h0. The block is
+  outside today's window, which runs from *W* − 1 hours before h0, so today's
+  *U*, range and line are TD-K's: 1050.00, 1000.00 to 1100.00, line 945.00.
+  *K1*'s own window runs back *W* − 1 hours from *K1* and holds the whole
+  block, so *K1*'s own *U* is over *H* counting hours (the block and *K1*),
+  at least *L* (72) since the generator takes *H* ≥ *L*. *K1*'s span is
+  *W* − *H* + 1 (237), which counting ignores.
+  - (a) The block at 1300.00, *K1* one of TD-K's 39 hours at 1000.00. *K1*'s
+    own *U*: 100 values, 1000.00 then 99 at 1300.00, position 49.5, 1300.00;
+    its own line 1170.00. *K1* is under its own line and over today's: not a
+    dip. Dip hours 10 of 100, `lasting`.
+  - (b) The block at 800.00, *K1* at 940.00 in place of one of TD-K's 1000.00
+    hours. *K1*'s own *U*: 99 at 800.00 then 940.00, position 49.5, 800.00;
+    its own line 720.00. *K1* is over its own line and under today's: a dip.
+    Today's 100 values: 10 at 900.00, 940.00, 38 at 1000.00, 2 at 1050.00, 49
+    at 1100.00; positions 49 and 50 are 1050.00, so *U* 1050.00, *p25* 1000.00
+    (24.75), *p75* 1100.00 (74.25), line 945.00. Dip hours 11 of 100,
+    `lasting`.
 - **TD-RK, ranking.** Three opportunities with margins 52,500.00, 10,000.00
   and 1,000.00, in that order; two more with equal margins, items 20 and 7,
   ordered 7 then 20; and a lake with none.
