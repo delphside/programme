@@ -15,8 +15,8 @@ settled by delphside/dark-portal#55 *Design Turpin adoption for Dark Portal*
 at rebase. A rule, condition or outcome
 marked *changed*, after its ID, took a new meaning at 7469707, 342ef8d or
 d545f03; a new ID is one those versions added. Migration 6's shape (columns
-added null, nothing backfilled) is #8 decision 8 (owner, 2026-12-07).
-#8 decisions 1 to 7 (owner, 2026-12-07) are taken as the
+added null, nothing backfilled) is #8 decision 8 (owner, 2026-12-07);
+decisions 1 to 7 (owner, 2026-12-07) are taken as the
 documents state them; delphside/dark-portal#8's
 body lists them in its Decisions table.
 Rules of #7 that 5.2.4 reuses are cited by their ID in #7's specification
