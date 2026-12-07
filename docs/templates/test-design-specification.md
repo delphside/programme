@@ -19,7 +19,7 @@ Worked example:
 records/2.5-changes/process-definition/176-project-board-flow/test-design.md
 -->
 
-Project: #N *title* ·
+Project: `#N` *title* ·
 type of change: *functional, or the change's own* ·
 route: *Production Release, or the change's own* ·
 release: *X.Y.Z, or not applicable*
@@ -48,8 +48,8 @@ the scenarios cite them. -->
 
 ## 3. Outcomes
 
-<!-- Phrase each outcome as something observable: "the request is refused with
-400 and the body names the seat", not "it works". -->
+<!-- Phrase each outcome as something observable: Tile Lite Elite's "the
+request is refused with 400 and the body names the seat", not "it works". -->
 
 | ID | Outcome |
 | --- | --- |
@@ -58,8 +58,8 @@ the scenarios cite them. -->
 ## 4. Matrix
 
 <!-- Where two dimensions cross (D1 and a second, D2, defined in section 2),
-add a table. Mark a combination that cannot occur with a dash (—), so that
-impossible is distinguishable from untested. -->
+add a table. Mark a combination that cannot occur `n/a`, so that impossible is
+distinguishable from untested. -->
 
 | | *D2.1* | *D2.2* |
 | --- | --- | --- |
@@ -102,8 +102,8 @@ impossible is distinguishable from untested. -->
 
 ## 9. Test names
 
-<!-- Name each test for the behaviour, for example
-`delete_refused_while_a_game_is_waiting`, not `s1`. -->
+<!-- Name each test for the behaviour, as Tile Lite Elite's
+`deleting_a_user_through_the_cli` does, not `s1`. -->
 
 ## 10. Gaps
 

@@ -37,10 +37,13 @@ gives:
   replace it with `Recorded on <owner>/<repo>#<N>`;
 - otherwise replace it with the record.
 
-The board tooling reads the headings, the `No review owed`, `None owed` and
-`Recorded on` openings and the `Claims:` line, so keep them as written
+The board tooling reads these, so keep them as written
 ([1.6](https://github.com/delphside/programme/blob/main/docs/1.6-github-project-board.md#what-the-tooling-reads-and-would-break-on)
-says what reads each).
+says what reads each):
+
+- the `##` headings;
+- the `No review owed`, `None owed` and `Recorded on` openings;
+- the `Claims:` line.
 -->
 
 Refs #N

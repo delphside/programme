@@ -6,33 +6,29 @@ folder per parent project. The layout is `<workstream>/<issue>-<name>/`, as
 sets out; a work package's design goes in its parent's folder.
 
 - The programme's projects belong to Process Definition, Programme Tooling and
-  Delivery Tooling ([2.6](../2.6-workstreams.md)). A Delivery Tooling project
-  is filed under `programme-tooling/`, as
-  [117-generic-deliver-tool](programme-tooling/117-generic-deliver-tool/) is.
-- A new folder takes its delphside/programme issue number. The folders for 100,
-  117, 176 and 303 carry delphside/programme's numbers; the others carry
-  delphside/tile-lite-elite's.
-- [process-review.md](process-definition/process-review.md) and
-  [glossary.md](process-definition/glossary.md) sit directly in
-  `process-definition/` and are closed records.
+  Delivery Tooling ([2.6](../2.6-workstreams.md)).
+- A new folder takes its delphside/programme issue number.
+- `process-review.md` and `glossary.md` sit directly in `process-definition/`
+  and are closed records.
 
 | Folder | Holds |
 | --- | --- |
-| [process-definition/](process-definition/) | the rules, and the documents that state them; [glossary.md](process-definition/glossary.md) holds the early decisions |
+| [process-definition/](process-definition/) | the rules, and the documents that state them; [glossary.md](process-definition/glossary.md) holds decisions D1 to D38, and [process-review.md](process-definition/process-review.md) a review of the process against published practice |
 | [programme-tooling/](programme-tooling/) | the programme's own scripts, hooks, skills and agents, the board model, this repository's design and the generic deliver tool |
 
-The project folders are
-[100-1.5-gaps](process-definition/100-1.5-gaps/),
-[176-project-board-flow](process-definition/176-project-board-flow/),
-[206-how-we-use-github](process-definition/206-how-we-use-github/),
-[303-owner-turn](process-definition/303-owner-turn/),
-[427-documentation-by-type](process-definition/427-documentation-by-type/) and
-[515-support-desk](process-definition/515-support-desk/) in Process
-Definition, and
-[117-generic-deliver-tool](programme-tooling/117-generic-deliver-tool/),
-[383-one-board-model](programme-tooling/383-one-board-model/) and
-[485-programme-repository](programme-tooling/485-programme-repository/) in
-Programme Tooling.
+The project folders:
+
+| Folder | Workstream | Issue |
+| --- | --- | --- |
+| [100-1.5-gaps](process-definition/100-1.5-gaps/) | Process Definition | delphside/programme#100 |
+| [176-project-board-flow](process-definition/176-project-board-flow/) | Process Definition | delphside/programme#176 |
+| [206-how-we-use-github](process-definition/206-how-we-use-github/) | Process Definition | delphside/tile-lite-elite#206 |
+| [303-owner-turn](process-definition/303-owner-turn/) | Process Definition | delphside/programme#303 |
+| [427-documentation-by-type](process-definition/427-documentation-by-type/) | Process Definition | delphside/tile-lite-elite#427 |
+| [515-support-desk](process-definition/515-support-desk/) | Process Definition | delphside/tile-lite-elite#515 |
+| [117-generic-deliver-tool](programme-tooling/117-generic-deliver-tool/) | Delivery Tooling | delphside/programme#117 |
+| [383-one-board-model](programme-tooling/383-one-board-model/) | Programme Tooling | delphside/tile-lite-elite#383 |
+| [485-programme-repository](programme-tooling/485-programme-repository/) | Programme Tooling | delphside/tile-lite-elite#485 |
 
 ## What a parent project's folder holds
 
