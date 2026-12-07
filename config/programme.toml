@@ -87,10 +87,8 @@ live_default = "../programme"
 submodule = "programme"
 
 [review_record]
-# The paths under which a pull request may leave its *Review rounds* section out
-# (docs/1.1 *what owes none*): its changed files must all be under one of these
-# and hold no `runbook`, or be the programme submodule's path. Read by
-# `board/digest.py`.
+# The paths under which a pull request may leave its *Review rounds* section
+# out; docs/1.1 *what owes none* gives the rule.
 owes_none_prefixes = ["records/", "applications/"]
 
 [records]

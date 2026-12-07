@@ -503,13 +503,21 @@ def _credited(first: str, rest: str) -> set[str]:
 
 def markers(line: str) -> str:
     """A finding line's markers: those before its dash and the run of
-    parenthesised groups that ends its text. A parenthesis inside the text, such
-    as `(stated in 1.2; also 1.4)`, is prose and no marker."""
+    parenthesised groups that ends its text. A parenthesis inside the text is
+    prose; one that ends it is read as markers, so `(stated in 1.2; also 1.4)`
+    there is an `also` inside another marker only if the word after `also` is a
+    reviewer."""
     m = _FINDING.match(line)
     if not m:
         return line
     tail = _NOTES.search(m["text"].rstrip())
     return m["marks"] + " " + (tail.group(0) if tail else "")
+
+
+def _also_inside(text: str) -> list:
+    """The `also` inside another marker that name a known reviewer (not the
+    owner), so prose such as `(stated in 1.2; also 1.4)` is none."""
+    return [m for m in _ALSO_INSIDE.finditer(text) if m.group(2).lower() in REVIEWERS - {"owner"}]
 
 
 def also_reviewers(line: str) -> set[str]:
@@ -519,7 +527,7 @@ def also_reviewers(line: str) -> set[str]:
     line = markers(line)
     for m in _ALSO.finditer(line):
         out |= _credited(m.group(1), m.group(2))
-    for m in _ALSO_INSIDE.finditer(line):
+    for m in _also_inside(line):
         out |= _credited(m.group(2), m.group(3))
     return out
 
@@ -1034,7 +1042,7 @@ def record_problems(body: str, files: Sequence[str] | None = None) -> list[str]:
             problems.append("a finding line says minor, but every finding line counts as material, "
                             f"so minor findings stay out of the record: {line.strip()}")
     for line in unfenced:
-        if (m := _FINDING.match(line)) and not _NO_FINDING.fullmatch(m["text"].strip()) and _ALSO_INSIDE.search(markers(line)):
+        if (m := _FINDING.match(line)) and not _NO_FINDING.fullmatch(m["text"].strip()) and _also_inside(markers(line)):
             problems.append("an `also` inside another marker is not 1.1's form; "
                             f"write it as its own `(also …)` marker: {line.strip()}")
     if (named_pr := recorded_on(text)) and any(_COST.match(line) for line in unfenced):

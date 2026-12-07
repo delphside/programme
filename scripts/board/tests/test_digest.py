@@ -1717,6 +1717,21 @@ class AlsoOnlyInMarkers(Cases):
         prose2 = "- R1 reader — x — the rule (also 1.4) is copied"
         self.expect("an `(also …)` in the text", {"reader": 1}, dict(RoundCount().add(prose2).by_reviewer))
 
+    def test_a_trailing_also_inside_a_parenthesis_credits_only_a_known_reviewer(self):
+        line = "- R1 reader — x — the rule is copied (stated in 1.2; also 1.4)"
+        self.expect("credits nobody else", {"reader": 1}, dict(RoundCount().add(line).by_reviewer))
+        self.expect("no warning", [], [p for p in record_problems(record(
+            RecordProblems.GOOD.replace("- R1 reader — x — y", line))) if "also" in p or "1.4" in p])
+        line = "- R1 reader — x — y (from a fix to R1 reader; also truth)"
+        self.expect("a known reviewer is credited", {"reader": 1, "truth": 1}, dict(RoundCount().add(line).by_reviewer))
+        self.expect("and warned", True, any("inside another marker" in p for p in record_problems(record(
+            RecordProblems.GOOD.replace("- R1 reader — x — y", line)))))
+        line = "- R1 reader — x — y (also chnage)"
+        self.expect("a plain also with an unknown word still credits it", {"reader": 1, "chnage": 1},
+                    dict(RoundCount().add(line).by_reviewer))
+        self.expect("and draws the unknown-reviewer warning", True, any("(chnage;" in p for p in record_problems(
+            record(RecordProblems.GOOD.replace("- R1 reader — x — y", line)))))
+
     def test_trailing_and_leading_markers_still_read(self):
         for line in ("- R1 reader — x — y (also truth)", "- R1 reader — x — y (from a fix to R1 truth) (also truth)",
                      "- R1 reader (also truth) — x — y", "- R1 reader — x — the rule (stated) is copied (also truth)"):
