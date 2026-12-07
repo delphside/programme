@@ -7,6 +7,7 @@ sets out; a work package's design goes in its parent's folder.
 
 - The programme's projects belong to Process Definition, Programme Tooling and
   Delivery Tooling ([2.6](../2.6-workstreams.md)).
+- A Delivery Tooling project's folder is under `programme-tooling/`.
 - A new folder takes its delphside/programme issue number.
 - `process-review.md` and `glossary.md` sit directly in `process-definition/`
   and are closed records.

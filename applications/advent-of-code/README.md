@@ -19,4 +19,4 @@ released ([3.4.6](3.4.6-profile.md#versioning)).
 | 3.4.4 | [workstreams](3.4.4-workstreams.md) |
 | 3.4.5 | role holders: none yet |
 | 3.4.6 | [application profile](3.4.6-profile.md) |
-| 3.4.7 | change documents: none, as it runs no projects |
+| 3.4.7 | change documents: none yet |
