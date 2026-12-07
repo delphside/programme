@@ -70,7 +70,7 @@ The gates for the `production` role are tested in CI only. On real hosts they ar
 | R39 | The credential kinds are `oci-instance-principal`, `oci-api-key` and `docker-config`. Hosts log in by instance principal. | §3; owner 2026-10-28 |
 | R42 | The carried range starts at the release production runs, so a release made while an earlier one is undeployed carries both; an item named only by a commit a later commit in the range reverts is not carried, and a revert of a commit outside the range has no effect. | §9; §10 |
 | R43 | Settling a record settles the items of the earlier releases it carries (comment `..., deployed with vV`), closes their milestones, and takes a dropped item out of its milestone with a comment, leaving its state alone; a rerun changes nothing. | §12 |
-| R40 | `status ENV` shows the digests, the matching record, the `workload` (R86), the deploy state and host-file equality. `list ENV` shows the records beside what ENV runs. | §6 |
+| R40 | `status ENV` shows the digests, the matching record, the `workload` (R86), the deploy state and host-file equality. `list ENV` shows the records beside what ENV runs. `list` with no ENV shows the profile's environments, each with its role, host and URL, and reads no host. | §6 |
 | R44 | Each component has a registry login of its own. A component that only calls `skopeo` (the controller's reads, the copier, the builder's reads and pushes) uses its own auth file, `~/.config/turpin/auth/APP/COMPONENT.json` (directory 0700, file 0600), chosen by `REGISTRY_AUTH_FILE` alone; a component that calls `docker` (a deployer's pull) uses the machine user's own `docker` login; the builder pushes with its own auth file. `DOCKER_CONFIG` is never set, so contexts and builders stay. Components sharing a machine never replace one another's login. The one exception is an environment on the builder's machine (preview on the laptop), which shares the builder's `docker` login: `turpin login` refuses it and names `turpin login builder`, as does a refused pull. A `docker-config` auth file that is missing is refused, naming `turpin login COMPONENT`; a registry refusal names it too. | §3 |
 | R45 | The controller reads candidates and releases (digests, tags, records) with its own login, `[turpin].login`, and with no other. | §5; §3 |
 | R46 | `prune`: the controller chooses what to remove, and sends `turpin remove` on `[turpin.build].on` a request listing each candidate (commit, image) with its digest (`removes`) and the digests releases holds (`keep`). The builder removes each through the Artifacts API with its removal credential, only while the tag still has the digest sent, and refuses any digest in `keep`. A candidate it fails to remove, or refuses, is an error: the others are removed and the exit is 3. A tag moved to another digest, a tag already gone, and an image that carries a tag outside `removes` (a digest shared with a commit that is kept) are left, which is no error. The controller never removes. `--dry-run` sends nothing. | §6; §3 |
@@ -475,6 +475,7 @@ scenarios of their own: S108 and S109.
 | S162 | A directory planted at `state`'s path in the run folder, so a rename onto it fails, and removed again between cases. Case A: the stub `pre-deploy` of a deploy from `finished` plants it. Case B: removed; the stub `smoke` of another deploy plants it. Case C: left in place, a new deploy, then `turpin status ENV --resync`. Case D: removed, `turpin status ENV --resync`. Case E: the run folder in step with `state.json` but made unwritable (mode 0555), a rollback from `finished` with a `previous`. Case F: the run folder made writable again (mode 0755); the stub `restore-state` of a rollback plants the directory. Case G: state `failed: the restore did not complete`, planted as S140 leaves it, with the run folder's `state` equal to it and no directory; the stub `restore-state` of the rollback that runs the restore again plants the directory. | C50, R96 | case A: the step-6 write of `state` fails and is logged as a warning; step 7's write of `state` fails before `state.json` moves, so the deploy stops as a stop before step 7 does, exit 70 naming the run folder, `state.json` written back to `finished` (the write-back's own `state` failure a warning), `last_request` `failed`, no `save-state` call; case B: the pivot's `state.json` write stands, `current` the new deploy, `current.env` the new one's, a logged error naming the run folder and `turpin status ENV --resync`, exit 3, `last_request` exit 3 with outcome `finished`; case C: the deploy stops at its step-1 re-sync, exit 70 naming the run folder, no hook run, `state.json` and `last_request` as found, and `--resync` exits 70; case D: `state` reads `finished`, exit 0; case E: the re-sync rewrites nothing, then the step-1 write of `state` fails, exit 70 naming the run folder, `state.json` as found (`finished`, no `rollback_from`), `last_request` `failed`, no `restore-state` call; case F: the rollback's pivot write stands, `state.json` `restored`, a logged error naming the run folder and `--resync`, exit 3, the writes of `state` at steps 2 to 4 logged as warnings, `last_request` exit 3 with outcome `finished`; case G: the restore's end write stands, `state.json` `restored`, a logged error naming the run folder and `--resync`, exit 3, `last_request` exit 3 with outcome `finished`, the run folder's `state` still `failed: the restore did not complete` | CI (bats) |
 | S163 | A deploy refused by the state gate (state `failed: the restore did not complete`) with the run folder in step, `state`'s inode and modification time recorded first. | C50, R96 | `last_request` `refused`, exit 1; `state`'s and `current.env`'s inodes and modification times unchanged | CI (bats) |
 | S164 | `process.PID` and `holder.PID` files planted in the state folder: (a) a `holder.PID` whose `process.PID` names a live process that is not `turpin-host` (a stub `sleep`), with a start time that differs, and `last_request` `running`; (b) the same, the start time matching the stub and only the boot ID differing (a reboot); (c) a live deploy's own, a stub `migrate` waiting; (d) the files, if any, left by `--check`, a repeat refused as recorded `running`, a repeat answered from the record, a request waiting for the lock, `turpin-host compose` and `--resync`; (e) after an ordinary deploy and rollback; (f) a waiter's `interrupted.PID` with a `process.PID` matching a live stub `sleep`, planted before a deploy, and beside it a second set of files (`interrupted.PID`, `payload.PID` and `note.PID`) under another process ID whose `process.PID` is dead, and a third set under a process ID with no `process.PID`; (g) a rollback on a host with no `state.json`, which refuses; (h) a `holder.PID` and a `payload.PID` planted under the process ID a new deploy is given, known ahead because a wrapper `exec`s `turpin-host`, the deploy then waiting for the lock; (i) a dead process ID's files dated after the cleanup starts, a dead request's leftover `.process-new.PID.*` record and a stale `.cleanup.*` mark. Then `turpin status`, and a new deploy. | C62, R97 | (a) and (b) count as dead: status says the request died part-way, and the next deploy removes the files; (c) live, so status shows it running; (d) no `holder.PID` ever appears, and a refused or answered repeat writes none; (e) none left; (f) the deploy's cleanup at step 1 leaves the live process ID's files and removes the others; (g) the refusal names the fallback the request carries, `state.json` is still absent, and no per-process-ID file is left after it exits; (h) both are gone while the deploy waits for the lock, and status does not show it running; (i) the newer files are left, the leftover record and the stale mark are removed, and a request's temporary record never matches `process.PID.*` | CI (bats) |
+| S165 | `list` with no environment, on the dummy profile; then `list rehearsal nope`. | R40 | one line for each environment, by name, with its role, its host and its URL where it has one; no `ssh` call is made; two arguments are a usage error, exit 64 | CI |
 
 ## 6. Refusals and successes
 
@@ -569,7 +570,7 @@ scenarios of their own: S108 and S109.
 | R39 | S35 |
 | R42 | S60, S61, S62, S63, S64, S124 |
 | R43 | S61, S62, S64 |
-| R40 | S46, S148 |
+| R40 | S46, S148, S165 |
 | R41 | S39, S47 |
 | R44 | S65, S66 |
 | R45 | S65, S67 |
@@ -794,6 +795,7 @@ scenarios of their own: S108 and S109.
 | S162 | R96 |
 | S163 | R96 |
 | S164 | R97, R96 |
+| S165 | R40 |
 
 ## 8. Approach
 
@@ -906,6 +908,7 @@ A test of what `turpin` decides is a `unittest` test; one of what a host does (`
 - `deploy_after_a_failed_first_deploy_proceeds`
 - `ambiguous_short_sha_refuses`
 - `post_deploy_check_failure_is_reported_and_leaves_the_exit_code`
+- `list_with_no_environment_lists_each_environment_of_the_profile_with_its_role_host_and_url_and_asks_no_host` (S165)
 
 ### Hooks, `compose`, adopted hosts and the payload
 
@@ -1147,7 +1150,7 @@ Bats tests unless marked.
 - `three_jobs_deploys_in_a_row_keep_exactly_current_and_previous_images_present` (S132)
 - `a_cleanup_leaves_a_dead_process_ids_files_that_are_newer_than_it_and_removes_the_temporary_files_and_marks_it_finds` (S164 i)
 - unittest `WorkloadKey`: `test_absent_is_service`, `test_service_and_jobs`, `test_a_value_that_is_neither_names_the_key` (S131)
-- unittest `EnvironmentNames`: `test_conforming_names_are_accepted`, `test_the_others_are_refused_naming_the_key`, `test_an_argument_that_does_not_match_is_a_usage_error_naming_it` (S160)
+- unittest `EnvironmentNames`: `test_conforming_names_are_accepted`, `test_the_others_are_refused_naming_the_key`, `test_an_argument_that_does_not_match_is_a_usage_error_naming_it` (S160), `test_an_optional_name_is_checked_only_where_it_is_given` (S165)
 - unittest `NoMutualRemoval`: its six tests (S145)
 - unittest `WorkloadReachesTheHost.test_the_host_reads_it` (S151)
 - unittest `AProfileEdit.test_an_edit_of_the_workload_alone_ships`, in `scripts/board/tests/test_shipping.py` (S151)

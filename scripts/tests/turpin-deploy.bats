@@ -525,6 +525,18 @@ EOF
   assert_success
 }
 
+@test "list_with_no_environment_lists_each_environment_of_the_profile_with_its_role_host_and_url_and_asks_no_host (S165, R40)" {
+  local before; before="$(cat "$W/logs/ssh.log" 2>/dev/null | wc -l)"
+  run d list
+  assert_success
+  assert_output --regexp 'preview +role preview +host controller'
+  assert_output --regexp 'production +role production +host prod +http://prod.test'
+  assert_output --regexp 'rehearsal +role rehearsal +host rehearsal'
+  assert_equal "$(cat "$W/logs/ssh.log" 2>/dev/null | wc -l)" "$before"   # no host was asked
+  run d list rehearsal nope
+  assert_failure 64
+}
+
 # ---- design §11: state.json, the state table, the restore and the rollback --------------
 
 # four finished deploys (current 4, previous 3); SHA1..SHA4

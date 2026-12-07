@@ -32,7 +32,7 @@ usage: turpin build [REF] [--local]
        turpin release [--expect VERSION] [--commit REF] [--emergency REASON]
                       [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N]... [--check]
        turpin settle VERSION       turpin rollback ENV      turpin status ENV
-       turpin list ENV             turpin prune [--dry-run]
+       turpin list [ENV]           turpin prune [--dry-run]
        turpin login COMPONENT      (controller, builder, copier, or an ENV)
        turpin env create|destroy NAME      turpin host-install ENV|COPIER|BUILDER
        turpin promote APP      turpin remove APP
@@ -72,7 +72,8 @@ def _reason(flag: str, words: list[str]) -> str:
 def parse_args(argv: Sequence[str], module) -> Args:
     """Parse `argv` against what a command module declares: `FLAGS` (a name to
     "switch", "value" or "optional"), `GATE_FLAGS`, `MIN_ARGS`, `MAX_ARGS`, and `ENV_ARG`, the position of an
-    environment's name, which must match `settings.ENV_NAME_PATTERN` (a usage error, exit 64, naming it)."""
+    environment's name, which must match `settings.ENV_NAME_PATTERN` (a usage error, exit 64, naming it) where
+    the name is given: an optional name that is absent is not checked."""
     flags = getattr(module, "FLAGS", {})
     gate_flags = getattr(module, "GATE_FLAGS", ())
     args, words = Args(), list(argv)
@@ -105,7 +106,8 @@ def parse_args(argv: Sequence[str], module) -> Args:
     if not low <= len(args.positional) <= high:
         raise UsageError("missing argument" if len(args.positional) < low else "too many arguments")
     named = getattr(module, "ENV_ARG", None)        # the position of an environment's name among the arguments
-    if named is not None and not re.fullmatch(settings.ENV_NAME_PATTERN, args.positional[named]):
+    if named is not None and named < len(args.positional) \
+            and not re.fullmatch(settings.ENV_NAME_PATTERN, args.positional[named]):
         raise UsageError(f"the environment name {args.positional[named]!r} does not match "
                          f"{settings.ENV_NAME_PATTERN}: nothing was changed")
     check = getattr(module, "check_args", None)     # what only the command can tell is wrong with its flags
