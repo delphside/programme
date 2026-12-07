@@ -49,7 +49,7 @@ at the root of the application's repository.
 
 | Field | Value |
 | --- | --- |
-| scheme | `semver` or `date` |
+| scheme | `semver`, `date` or `none` |
 | commit stamp | *the commit-subject stamp (Tile Lite Elite's: `app <X.Y.Z> api <M.N>: <subject>`), or none* |
 
 ## Environments

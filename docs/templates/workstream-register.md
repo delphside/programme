@@ -1,5 +1,23 @@
 <!-- markdownlint-disable-file MD041 -->
 <!--
+The rule is [docs/1.3](../../docs/1.3-workstreams.md): *Generic workstreams*,
+*What makes something a workstream*, *How the names are written* and *The lines
+between the other generic workstreams*. Copy this file to
+`applications/<application>/3.n.4-workstreams.md`, where `n` is the
+application's index in records/2.1, and delete this comment. Keep the title;
+the intro links 1.3, 2.6 and this template. `<application>` is the
+application's folder name and `CODE` is its code in records/2.1.
+
+- A `###` section for each workstream with artefacts or a boundary to record.
+  Its artefacts go in the section's table; the Owns cell lists them only for
+  a workstream with no section.
+- A boundary `####` section per neighbour, only where this application has its
+  own split or a shared mechanism's owner to record. Its heading says where the
+  line falls.
+- The table of generic workstreams with no instance stays, each with its
+  reason. Process Definition and Programme Tooling are always in it.
+-->
+<!--
 The workstream register: this application's workstreams, each an instance of
 a generic one. The rule is docs/1.3, *Generic workstreams*, *What makes
 something a workstream* and *The lines between the other generic
@@ -37,7 +55,7 @@ are [1.3](../../docs/1.3-workstreams.md); the programme's own are in
 
 | Workstream | Instance of | Owns |
 | --- | --- | --- |
-| *the field's option: `CODE: name`, or the name alone if programme-wide* | *a generic workstream from 1.3, or those it merges; "the same" for a programme-wide option, or "a domain workstream"* | *what it owns; its main artefacts too, where it has no section below* |
+| *the field's option: `CODE: name`, or the name alone if programme-wide* | *a generic workstream from 1.3, or those it merges; "the same" for a programme-wide option, or "a domain workstream"* | *what it owns; its artefacts too, where it has no section of its own* |
 
 The generic workstreams with no instance here:
 
@@ -59,4 +77,4 @@ Application Architecture, what remains once the others are carved out).*
 
 #### *Where the line falls between this workstream and a neighbour*
 
-*Which side owns the shared part.*
+*Which side owns the shared part, and why.*
