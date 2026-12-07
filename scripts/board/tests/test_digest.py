@@ -27,7 +27,7 @@ import unittest
 from pathlib import Path
 
 from board.digest import (CONCLUDE, RoundCount, documents, note_records, review_rounds, unparsed, unrecorded, unlessoned_projects, lessons_in_notes, DRAFT, Digest, with_conclusions, Window, draft, in_window, issue_lessons,
-                          notes_for_write, notes_of, register_rows, render, section, MEASURED_AT, record_problems,
+                          notes_for_write, notes_of, register_rows, render, section, MEASURED_AT, REVIEWERS, readable, record_problems,
                           unread_round_lines)
 from board.model import RawIssue
 from board.sources import MergedPullRequest
@@ -1614,6 +1614,208 @@ class RecordedOnOwnerFormsCostRepeatsAndMinor(Cases):
         text = RecordProblems.GOOD.replace("- R1 reader — x — y",
                                            "- R1 truth — 1.5 — minor findings: a; b; c; d; e (count 5)")
         self.expect("warned", True, any("minor" in p for p in self.problems(text)))
+
+
+DOCLINE = "- doc: docs/a.md; type rule; words 5; change applied; lines 1; places 1; last review never; terms added 0\n"
+
+
+class OwesNoRoundsByFiles(Cases):
+    """A pull request with no *Review rounds* section whose changed files all owe
+    none (docs/1.1 *what owes none*) is no finding and is not unrecorded; the
+    files come from the programme file's `review_record` and `programme.submodule`."""
+
+    NO_SECTION = "Just a body"
+    MISSING = "there is no Review rounds section, or it is empty"
+
+    def test_records_and_change_documents_owe_none(self):
+        for files in (["records/2.4-weekly-digest/PRG_WD_2026_W50.md"],
+                      ["applications/tile-lite-elite/3.1.6-profile.md", "records/2.3-activity-log.csv"]):
+            self.expect(str(files), [], record_problems(self.NO_SECTION, files))
+            self.expect("empty section too", [], record_problems("## Review rounds\n\n---\n", files))
+            self.expect("and not unrecorded", [], unrecorded([pr(1, "")], {("o/p", 1): tuple(files)}))
+
+    def test_a_pin_move_owes_none(self):
+        self.expect("the submodule path alone", [], record_problems(self.NO_SECTION, ["programme"]))
+        self.expect("unrecorded leaves it out", [], unrecorded([pr(1, "")], {("o/p", 1): ("programme",)}))
+        self.expect("a path under it is not the pin", 1, len(record_problems(self.NO_SECTION, ["programme/docs/1.1.md"])))
+
+    def test_a_runbook_under_applications_still_owes_a_record(self):
+        files = ["applications/x/3.1.9-runbook-restore.md"]
+        found = record_problems(self.NO_SECTION, files)
+        self.expect("warned, naming it", True, len(found) == 1 and files[0] in found[0])
+        self.expect("unrecorded keeps it", [1], [n for _, n, _ in unrecorded([pr(1, "")], {("o/p", 1): tuple(files)})])
+        self.expect("case does not matter", 1, len(record_problems(self.NO_SECTION, ["records/Runbook.md"])))
+
+    def test_one_file_that_owes_a_record_makes_the_pull_request_owe_one(self):
+        files = ["records/a.md", "docs/1.1-programme-tooling.md", "scripts/board/digest.py", "docs/1.5.md", "README.md"]
+        found = record_problems(self.NO_SECTION, files)
+        self.expect("one finding", 1, len(found))
+        self.expect("names the files that owe, up to three", True,
+                    found[0].count("docs/1.1") == 1 and "scripts/board/digest.py" in found[0] and "docs/1.5.md" in found[0]
+                    and "README.md" not in found[0] and "records/a.md" not in found[0])
+        self.expect("unrecorded keeps it", [1], [n for _, n, _ in unrecorded([pr(1, "")], {("o/p", 1): tuple(files)})])
+
+    def test_no_files_do_not_owe_none(self):
+        self.expect("an empty list", [self.MISSING], record_problems(self.NO_SECTION, []))
+        self.expect("unrecorded keeps it", [1], [n for _, n, _ in unrecorded([pr(1, "")], {("o/p", 1): ()})])
+
+    def test_files_not_known_change_nothing(self):
+        self.expect("none", [self.MISSING], record_problems(self.NO_SECTION))
+        self.expect("none given", [self.MISSING], record_problems(self.NO_SECTION, None))
+        self.expect("unrecorded without files", [1], [n for _, n, _ in unrecorded([pr(1, "")])])
+        self.expect("a pull request whose files were unread stays unrecorded", [1, 2],
+                    [n for _, n, _ in unrecorded([pr(1, ""), pr(2, "")], {("o/p", 3): ("records/a.md",)})])
+
+    def test_a_section_is_judged_whatever_the_files(self):
+        self.expect("a good record with code files", [], record_problems(record(RecordProblems.GOOD), ["scripts/a.py"]))
+        self.expect("a bad one with records", True,
+                    bool(record_problems(record("- R1 reader — x — y"), ["records/a.md"])))
+
+    def test_the_setting_is_read_from_the_programme_file(self):
+        from board import profile
+        self.expect("prefixes", ["records/", "applications/"],
+                    profile.programme_file().strings("review_record.owes_none_prefixes"))
+
+
+class AlsoWithSeveralReviewers(Cases):
+    """`(also truth, change)` credits each known reviewer in it, and the first
+    word whatever it is; other words are notes."""
+
+    def test_every_known_reviewer_is_credited(self):
+        c = RoundCount().add("- R1 reader — x — y (also truth, change)\n- R1 cost: reader 5k, truth 5k, change 5k")
+        self.expect("by reviewer", {"reader": 1, "truth": 1, "change": 1}, dict(c.by_reviewer))
+        self.expect("one finding, found by both", (1, 1), (c.findings, c.both))
+        self.expect("found per reviewer", (1, 1, 1, 0), (c.found["reader"], c.found["truth"], c.found["change"], c.unfigured))
+
+    def test_a_note_is_not_a_reviewer(self):
+        c = RoundCount().add("- R1 reader — x — y (also truth, minor)")
+        self.expect("only truth", {"reader": 1, "truth": 1}, dict(c.by_reviewer))
+        c = RoundCount().add("- R1 reader — x — y (also truth, a note, owner)")
+        self.expect("neither a note nor the owner", {"reader": 1, "truth": 1}, dict(c.by_reviewer))
+
+    def test_the_check_reads_each_and_still_strips_the_marker(self):
+        body = lambda marker: record(RecordProblems.GOOD.replace("x — y", "x — y " + marker)
+                                     .replace("reader 5k, 80%", "reader 5k, truth 5k, change 5k"))
+        self.expect("all known", [], record_problems(body("(also truth, change)")))
+        self.expect("minor is not a warning", [], record_problems(body("(also truth, minor)")))
+        found = record_problems(body("(also chnage, truth)"))
+        self.expect("an unknown first word is still warned", True, any("(chnage;" in p for p in found))
+        found = record_problems(body("(also truth, chnage)"))
+        self.expect("a later unknown word is a note", [], found)
+        self.expect("minor outside the marker is warned", True,
+                    any("minor" in p for p in record_problems(body("(also truth) minor"))))
+
+
+class AlsoInsideAnotherMarker(Cases):
+    FIX = "- R3 change — x — y (from a fix to R3 reader; also truth)"
+
+    def test_the_fix_target_stops_at_the_semicolon_and_the_also_is_read(self):
+        c = RoundCount().add("- R3 change — x — y (from a fix to R3 reader; also truth)\n- R3 cost: change 5k, truth 5k")
+        self.expect("by reviewer", {"change": 1, "truth": 1}, dict(c.by_reviewer))
+        self.expect("found per reviewer", (1, 1), (c.found["change"], c.found["truth"]))
+        self.expect("crossed against {reader}", (1, 1), (c.from_fix, c.crossed))
+        c = RoundCount().add("- R3 reader — x — y (from a fix to R3 reader; also truth)")
+        self.expect("both, and not crossed by the reviewer it was fixed from", (1, 0), (c.both, c.crossed))
+        c = RoundCount().add("- R3 truth — x — y (from a fix to R3 reader; also change)")
+        self.expect("the also does not join the fix target", (1, 1), (c.from_fix, c.crossed))
+
+    def test_it_is_warned(self):
+        found = record_problems(record(RecordProblems.GOOD.replace("- R1 reader — x — y", self.FIX)))
+        self.expect("one warning, quoting the line", 1, len([p for p in found if "inside another marker" in p]))
+        self.expect("with the form", True, any("write it as its own `(also …)` marker: " + self.FIX in p for p in found))
+        good = RecordProblems.GOOD.replace("- R1 reader — x — y", "- R1 reader — x — y (from a fix to R3 reader) (also truth)")
+        good = good.replace("reader 5k, 80%", "reader 5k, truth 5k")
+        self.expect("its own marker is fine", [], record_problems(record(good)))
+
+    def test_minor_in_it_is_not_a_finding_of_minor(self):
+        found = record_problems(record(RecordProblems.GOOD.replace(
+            "x — y", "x — y (from a fix to R3 reader; also truth, minor)")))
+        self.expect("only the inside warning", 1, len([p for p in found if "inside another" in p]))
+        self.expect("no minor warning", [], [p for p in found if "says minor" in p])
+
+
+class RecordedOnWithItsOwnLines(Cases):
+    """`Recorded on X` followed by lines the digest reads is this pull request's
+    own record, its cost lines on X."""
+
+    OWN = ("Recorded on o/p#9\n\n" + DOCLINE + "- R1 reader — x — y (also truth)\n- R1 none\n- R2 truth — x — z\n"
+           "- owner — not reviewed")
+
+    def test_it_is_a_record_with_costed_findings(self):
+        prs = [pr(1, self.OWN)]
+        self.expect("a record of its own", 1, len(review_rounds(prs)))
+        self.expect("not unparsed, not unrecorded", ([], []), (unparsed(prs), unrecorded(prs)))
+        c = RoundCount().add(self.OWN, rounds=True)
+        self.expect("costed", (2, 2, 0, 0), (c.findings, c.costed_findings, c.uncosted, c.unfigured))
+        self.expect("by round", (1, 1), (c.found["R1"], c.found["R2"]))
+        self.expect("by reviewer", ({"reader": 1, "truth": 2}, 1, 2), (dict(c.by_reviewer), c.found["reader"], c.found["truth"]))
+        self.expect("no cost line of its own", 0, c.cost_lines)
+
+    def test_findings_outside_a_recorded_on_record_stay_uncosted(self):
+        c = RoundCount().add("- R1 reader — x — y")
+        self.expect("uncosted", (0, 1), (c.costed_findings, c.uncosted))
+        c = RoundCount().add(self.OWN)
+        self.expect("a record not read as a pull request's section too", (0, 2), (c.costed_findings, c.uncosted))
+
+    def test_the_check_asks_for_no_cost_line_and_no_figure(self):
+        found = record_problems("## Review rounds\n\n" + self.OWN)
+        self.expect("nothing", [], found)
+
+    def test_the_check_reads_it_like_any_record(self):
+        found = record_problems("## Review rounds\n\n" + self.OWN.replace("- owner — not reviewed\n", "").replace("\n- owner — not reviewed", ""))
+        self.expect("an owner line is still asked for", ["there is no owner line"], found)
+        found = record_problems("## Review rounds\n\n" + self.OWN.replace("(also truth)", "(also chnage)"))
+        self.expect("and an unknown reviewer is found", True, any("chnage" in p for p in found))
+
+    def test_a_cost_line_of_its_own_is_warned(self):
+        found = record_problems("## Review rounds\n\n" + self.OWN + "\n- R1 cost: reader 5k\n- R2 cost: truth 5k")
+        self.expect("one warning naming the pull request", 1,
+                    len([p for p in found if "recorded on o/p#9 has a cost line of its own" in p]))
+        self.expect("saying why", True, any("would count twice" in p for p in found))
+        self.expect("and no missing-cost finding", [], [p for p in found if "no cost line" in p])
+
+    def test_only_the_opening_is_unchanged(self):
+        for text in ("Recorded on o/p#9", "Recorded on o/p#9: one review of both pull requests, costed there"):
+            prs = [pr(1, text)]
+            self.expect("counts nothing", ([], [], []), (review_rounds(prs), unparsed(prs), unrecorded(prs)))
+            self.expect("no finding", [], record_problems("## Review rounds\n\n" + text))
+
+
+class TheReferenceReviewer(Cases):
+    ROUND0 = (DOCLINE + "- R0 reference — 1.5 *One home* — the fact is written twice\n- R0 none\n"
+              "- R0 cost: reference 120k, 85%, 4 runs\n- R1 none\n- R1 cost: reader 5k\n- owner — not reviewed")
+
+    def test_it_is_a_known_reviewer(self):
+        self.expect("known", True, "reference" in REVIEWERS)
+        self.expect("none is read as one of the digest's own lines", True, readable("- R0 none"))
+
+    def test_round_0_parses_everywhere_a_round_does(self):
+        c = RoundCount().add(self.ROUND0, rounds=True)
+        self.expect("finding", ({"reference": 1}, 1, 0, 0), (dict(c.by_reviewer), c.findings, c.uncosted, c.unfigured))
+        self.expect("cost", ({"R0": 120.0, "reference": 120.0, "R1": 5.0, "reader": 5.0}, 2),
+                    (dict(c.spent), c.cost_lines))
+        self.expect("found", (1, 1), (c.found["R0"], c.found["reference"]))
+        self.expect("no line unread", [], c.unread_lines)
+        self.expect("by round, R0 first", True, c.value().index("R0 ") < c.value().index("R1 "))
+        self.expect("none read", True, "R0" in "".join(l for l in self.ROUND0.splitlines() if "none" in l))
+
+    def test_the_check_has_none_for_a_round_0_record(self):
+        self.expect("none", [], record_problems("## Review rounds\n\n" + self.ROUND0))
+        text = self.ROUND0.replace("- R0 cost: reference 120k, 85%, 4 runs\n", "")
+        self.expect("a round 0 without cost is asked for it", ["no cost line for round R0"],
+                    [p for p in record_problems("## Review rounds\n\n" + text) if "cost" in p])
+        self.expect("by an unfigured reviewer", True,
+                    any("no figure" in p for p in record_problems(
+                        "## Review rounds\n\n" + self.ROUND0.replace("reference 120k", "reader 120k"))))
+
+    def test_round_0_under_a_document_heading(self):
+        text = ("- R0 cost: reference 30k\n- R1 cost: reader 4k\n\n#### docs/a.md\n" + DOCLINE
+                + "- R0 reference — 1.5 — x\n- R0 none\n\n#### docs/b.md\n" + DOCLINE.replace("a.md", "b.md")
+                + "- R0 none\n- R1 none\n- owner — not reviewed\n")
+        rows, lacking, unread = documents(text, "o/p#1")
+        self.expect("findings by document", [1, 0], [r.findings for r in rows])
+        self.expect("rounds of each document", [0, 1], [r.rounds for r in rows])
+        self.expect("no fault", [], record_problems("## Review rounds\n\n" + text))
 
 
 if __name__ == "__main__":

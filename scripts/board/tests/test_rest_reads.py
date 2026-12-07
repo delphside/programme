@@ -536,6 +536,20 @@ class EveryWatchedRepository(Cases):
         self.expect("only the removed one, from the second page", ({("fakeorg/programme", 5): ("gone.md",)}, ()),
                     (removed, unread))
 
+    def test_the_changed_files_are_every_file_with_its_old_name_and_a_refused_read_is_unread(self):
+        def call(args, **kw):
+            if "programme/pulls/5/files" in args[2]:
+                return Gh.done(1, err="HTTP 403")
+            return Gh.done(0, json.dumps([{"filename": "records/b.md", "status": "renamed", "previous_filename": "docs/a.md"},
+                                          {"filename": "programme", "status": "modified"}]))
+        prs = [sources.MergedPullRequest("fakeorg/programme", 5, "t", ""),
+               sources.MergedPullRequest("fakeorg/dark-portal", 6, "t", "")]
+        with mock.patch.object(sources.subprocess, "run", call):
+            changed, unread = sources.changed_files(prs)
+        self.expect("every file, and the name a renamed one had; the refused one unread",
+                    ({("fakeorg/dark-portal", 6): ("records/b.md", "docs/a.md", "programme")}, (("fakeorg/programme", 5),)),
+                    (changed, unread))
+
     def test_a_refused_files_read_is_unread_not_empty(self):
         prs = [sources.MergedPullRequest("fakeorg/programme", 5, "t", ""),
                sources.MergedPullRequest("fakeorg/dark-portal", 6, "t", "")]

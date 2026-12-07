@@ -755,6 +755,31 @@ def removed_files(found: Sequence[MergedPullRequest]) -> tuple[dict[tuple[str, i
     return removed, tuple(unread)
 
 
+def pull_files(repository: str, number: int) -> tuple[str, ...]:
+    """The paths a pull request changes, every page: each file's name, and the
+    name it had where it was renamed. Raises `Unavailable` where GitHub does not
+    answer, so a failed read is never taken for a pull request with no files."""
+    out: list[str] = []
+    for f in _Rest().items(f"repos/{repository}/pulls/{number}/files"):
+        out += [f["filename"], *([f["previous_filename"]] if f.get("previous_filename") else [])]
+    return tuple(out)
+
+
+def changed_files(found: Sequence[MergedPullRequest]) -> tuple[dict[tuple[str, int], tuple[str, ...]],
+                                                               tuple[tuple[str, int], ...]]:
+    """The files each of these merged pull requests changed, by (repository,
+    number), and the pull requests whose files could not be read: the same
+    reading as `removed_files`, for every file rather than the removed ones."""
+    changed: dict[tuple[str, int], tuple[str, ...]] = {}
+    unread = []
+    for p in found:
+        try:
+            changed[(p.repository, p.number)] = pull_files(p.repository, p.number)
+        except Unavailable:
+            unread.append((p.repository, p.number))
+    return changed, tuple(unread)
+
+
 _SEARCH_PAGES = 10
 
 

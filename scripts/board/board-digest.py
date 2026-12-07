@@ -31,8 +31,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from board import profile, records  # noqa: E402
-from board.digest import build, draft, elsewhere, notes_for_write, render, report_code, window_start  # noqa: E402
-from board.sources import Unavailable, fetch, merged_pull_requests, open_pull_requests, removed_files, visibility  # noqa: E402
+from board.digest import (build, draft, elsewhere, notes_for_write, render, report_code,  # noqa: E402
+                          window_start, without_section)
+from board.sources import Unavailable, changed_files, fetch, merged_pull_requests, open_pull_requests, removed_files, visibility  # noqa: E402
 
 
 def main(argv=None) -> int:
@@ -74,6 +75,9 @@ def main(argv=None) -> int:
         merged = None
     # What the other repositories' merged pull requests removed: one read each.
     removed, removed_unread = removed_files(elsewhere(merged or ()))
+    # The files of the pull requests with no record of their own, which may owe
+    # none (docs/1.1): a read each, for those only. One unread stays unrecorded.
+    changed, _ = changed_files(without_section([p for p in merged or () if not p.private]))
 
     # Pull requests waiting on the owner in the programme's and every other
     # repository the programme file names. This application's are in the snapshot.
@@ -89,7 +93,7 @@ def main(argv=None) -> int:
     registers = registers_file.read_text()
     digest = build(open_snapshot, closed, since=args.since, registers=registers,
                    merged_prs=merged, other_prs=other_prs, unread=unread,
-                   removed=removed, removed_unread=removed_unread,
+                   removed=removed, removed_unread=removed_unread, changed=changed,
                    private_repositories=private,
                    unread_repositories=merged.unread if merged is not None else ())
     text = render(digest, args.decided)

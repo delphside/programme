@@ -368,8 +368,35 @@ def _record(pr) -> str:
 
 def _no_record_of_its_own(text: str) -> bool:
     """Whether a record's text says it holds no rounds: `None owed`, or
-    `Recorded on owner/repo#N`, whose rounds are counted on that pull request."""
-    return _none_owed(text) or recorded_on(text) is not None
+    `Recorded on owner/repo#N` with no line the digest reads after it, whose
+    rounds are counted on that pull request. One opening `Recorded on` and
+    followed by such lines is this pull request's own record, its cost lines on
+    the named one."""
+    return _none_owed(text) or (recorded_on(text) is not None and not readable(text))
+
+
+def _owes_none_file(path: str, prefixes: Sequence[str], submodule: str) -> bool:
+    return path == submodule or (path.startswith(tuple(prefixes)) and "runbook" not in path.lower())
+
+
+def owes_no_rounds(files: Sequence[str] | None) -> bool:
+    """Whether a change to exactly these files owes no review rounds (docs/1.1
+    *what owes none*): every file is under one of the programme file's
+    `review_record.owes_none_prefixes` and is no runbook, or is the programme
+    submodule's own path, an application's pin move. No files, or files not
+    known (None), owe rounds."""
+    if not files:
+        return False
+    config = profile.programme_file()
+    prefixes = config.strings("review_record.owes_none_prefixes")
+    submodule = config.string("programme.submodule")
+    return all(_owes_none_file(f, prefixes, submodule) for f in files)
+
+
+def without_section(pull_requests) -> list:
+    """The merged pull requests `unrecorded` asks about: no *Review rounds*
+    section or an empty one, and not a bot's."""
+    return [pr for pr in pull_requests if not pr.bot and not _record(pr)]
 
 
 def review_rounds(pull_requests) -> list[tuple[str, int, str, str]]:
@@ -384,12 +411,14 @@ def review_rounds(pull_requests) -> list[tuple[str, int, str, str]]:
     return out
 
 
-def unrecorded(pull_requests) -> list[tuple[str, int, str]]:
+def unrecorded(pull_requests, files: dict | None = None) -> list[tuple[str, int, str]]:
     """Merged pull requests with no *Review rounds* section or an empty one,
     so a skipped review is told apart from a change that owed none. One a bot
-    opened owes none and is left out."""
-    return [(pr.repository, pr.number, pr.title) for pr in pull_requests
-            if not pr.bot and not _record(pr)]
+    opened owes none and is left out, and so is one whose changed files owe none
+    (`owes_no_rounds`): `files` maps (repository, number) to them, and a pull
+    request it has no entry for, its files unread, stays unrecorded."""
+    return [(pr.repository, pr.number, pr.title) for pr in without_section(pull_requests)
+            if not owes_no_rounds((files or {}).get((pr.repository, pr.number)))]
 
 
 def unparsed(pull_requests) -> list[tuple[str, int, str]]:
@@ -404,12 +433,17 @@ def unparsed(pull_requests) -> list[tuple[str, int, str]]:
 # (both credited). The docs/1.1 form puts the markers at the end.
 _FINDING = re.compile(r"^\s*(?:-\s*)?R\d+\s+(?P<who>\S+)(?:\s+and\s+R\d+\s+(?P<and>\S+))?"
                       r"(?P<marks>(?:\s+\([^)]*\))*)\s+—\s*(?P<text>.*)$")
-# `(also truth)`, or with words after the reviewer, `(also truth, minor)`.
-_ALSO = re.compile(r"\(also ([^\s,)]+)(?:,[^)]*)?\)")
+# `(also truth)`, with more reviewers or words after the first, `(also truth,
+# change)`, `(also truth, minor)`: the first word is a reviewer, and so is each
+# later word that is one.
+_ALSO = re.compile(r"\(also ([^\s,)]+)((?:,[^)]*)?)\)")
+# An `also` inside another marker, `(from a fix to R3 reader; also truth)`: read,
+# and reported, since 1.1 gives it as a marker of its own.
+_ALSO_INSIDE = re.compile(r"\(([^()]*?);\s*also\s+([^\s,;)]+)((?:,[^;)]*)?)\)")
 # `(from a fix to R3 truth)`, `(from a fix to R3 reader truth)` for a shared
 # finding, or `(from a fix to owner)`; an older record's bare `(from a fix)`
 # names no finding.
-_FROM_FIX = re.compile(r"\(from a fix(?: to (?:R\d+ )?([^)]+?))?\)")
+_FROM_FIX = re.compile(r"\(from a fix(?: to (?:R\d+ )?([^);]+?))?\s*(?:;[^)]*)?\)")
 _OWNER = re.compile(r"^\s*(?:-\s*)?owner\s+—\s*(.*)$")
 # What the owner's line says when he found nothing, or did not review.
 _OWNER_NO_FINDING = re.compile(r"(none|not reviewed|reviewed\s*[,—]\s*none)", re.I)
@@ -452,11 +486,34 @@ _TOKENS = re.compile(r"(?<![\w,.])(\d+(?:\.\d+)?)k\b", re.I)
 _ANY_K = re.compile(r"\d[\d,.]*k\b", re.I)
 # The pair whose shared findings are counted: the two document reviewers.
 PAIR = ("reader", "truth")
-REVIEWERS = {"reader", "truth", "change", "owner"}
+REVIEWERS = {"reader", "truth", "change", "reference", "owner"}
 
 
 # The line a new draft's *Notes* opens with; it is not a note.
 PLACEHOLDER = "Anything noticed during the week, for the review."
+
+
+def _credited(first: str, rest: str) -> set[str]:
+    """The reviewers an `also` marker credits: its first word, whatever it is,
+    and each later word that is a reviewer (not the owner)."""
+    return {first.lower()} | {w for w in re.split(r"[\s,]+", rest.lower()) if w in REVIEWERS - {"owner"}}
+
+
+def also_reviewers(line: str) -> set[str]:
+    """The reviewers a line's `(also …)` markers credit, and those of an `also`
+    inside another marker."""
+    out: set[str] = set()
+    for m in _ALSO.finditer(line):
+        out |= _credited(m.group(1), m.group(2))
+    for m in _ALSO_INSIDE.finditer(line):
+        out |= _credited(m.group(2), m.group(3))
+    return out
+
+
+def without_also(text: str) -> str:
+    """The text without its `also` markers, whole, and the `; also …` of one
+    inside another marker."""
+    return _ALSO_INSIDE.sub(lambda m: f"({m.group(1)})", _ALSO.sub("", text))
 
 
 def _reads(line: str) -> bool:
@@ -562,6 +619,9 @@ class RoundCount:
 
     def add(self, text: str, rounds: bool = False) -> "RoundCount":
         lines = (text or "").splitlines()
+        # A record opening `Recorded on X` and reading lines of its own: its
+        # cost lines are on X, so its findings are costed there.
+        costed_elsewhere = rounds and recorded_on(text or "") is not None
         self.unread_lines += unread_round_lines(text, rounds)
         # A record's cost lines first, so each finding is charged to its own round.
         costed: dict[str, set[str]] = {}
@@ -595,7 +655,7 @@ class RoundCount:
                     continue
                 n = self._weight(m["marks"] + " " + m["text"])
                 self.findings += n
-                who = {w.lower() for w in {m["who"], m["and"] or m["who"]} | set(_ALSO.findall(line))}
+                who = {w.lower() for w in {m["who"], m["and"] or m["who"]}} | also_reviewers(line)
                 round_ = f"R{int(_ROUND.match(line).group(1))}"
                 for reviewer in who:
                     self.by_reviewer[reviewer] += n
@@ -605,6 +665,11 @@ class RoundCount:
                     for reviewer in who & costed[round_]:
                         self.found[reviewer] += n
                     self.unfigured += n * bool(who - costed[round_])
+                elif costed_elsewhere:
+                    self.costed_findings += n
+                    self.found[round_] += n
+                    for reviewer in who:
+                        self.found[reviewer] += n
                 else:
                     self.uncosted += n
                 self.both += n * (set(PAIR) <= who)
@@ -887,21 +952,32 @@ def _repeated_costs(lines: list[str]) -> list[str]:
             for key, blocks in seen.items() if len(blocks) > 1]
 
 
-def record_problems(body: str) -> list[str]:
+def record_problems(body: str, files: Sequence[str] | None = None) -> list[str]:
     """What a pull request body's *Review rounds* section leaves the digest
     unable to read or count, one sentence each; empty when it is fine. A check
     run to report (`board-review-record.py`), built on the parser the digest
     reads with, so what it reports is what the digest would miss.
 
     A section opening `None owed`, or `Recorded on <owner>/<repo>#<N>` for a
-    review recorded in full on that pull request, has nothing to read."""
+    review recorded in full on that pull request, has nothing to read. `files`
+    are the paths the pull request changes, where known: with none of them
+    owing a record (`owes_no_rounds`) a missing section is no finding, and one
+    that is a finding names up to three that owe a record."""
     text = without_footers(section(body, "Review rounds"))
     if not text:
-        return ["there is no Review rounds section, or it is empty"]
+        if files is None:
+            return ["there is no Review rounds section, or it is empty"]
+        if owes_no_rounds(files):
+            return []
+        config = profile.programme_file()
+        prefixes, submodule = config.strings("review_record.owes_none_prefixes"), config.string("programme.submodule")
+        owing = [f for f in files if not _owes_none_file(f, prefixes, submodule)][:3]
+        return ["there is no Review rounds section, or it is empty"
+                + (f", and these changed files owe a record: {', '.join(owing)}" if owing else "")]
     if _no_record_of_its_own(text):
         return []
     problems = []
-    if opens_recorded_on(text):
+    if opens_recorded_on(text) and recorded_on(text) is None:
         problems.append("Recorded on names no pull request as owner/repo#N, so the digest reads the section "
                         "as a record of its own: " + text.strip().splitlines()[0].strip())
     count = RoundCount().add(text, rounds=True)
@@ -919,10 +995,12 @@ def record_problems(body: str) -> list[str]:
     if unread:
         problems.append(f"doc: fields not read: {unread}")
     lines = text.splitlines()
-    problems += _uncosted(lines)
+    # A record whose cost lines are on another pull request owes none of its own.
+    if not recorded_on(text):
+        problems += _uncosted(lines)
     for line in lines:
         if (m := _FINDING.match(line)) and not _NO_FINDING.fullmatch(m["text"].strip()):
-            named = {m["who"], m["and"] or m["who"]} | set(_ALSO.findall(line))
+            named = {m["who"], m["and"] or m["who"]} | also_reviewers(line)
             unknown = sorted({w.lower() for w in named} - REVIEWERS)
             if unknown:
                 problems.append(f"a finding names a reviewer the digest does not know ({', '.join(unknown)}; "
@@ -938,9 +1016,16 @@ def record_problems(body: str) -> list[str]:
                             f"or `<rule> — <finding>`) is not counted: {line.strip()}")
     for line in unfenced:
         if (m := _FINDING.match(line)) and not _NO_FINDING.fullmatch(m["text"].strip()) \
-                and _MINOR.search(_ALSO.sub("", m["marks"] + " " + m["text"])):
+                and _MINOR.search(without_also(m["marks"] + " " + m["text"])):
             problems.append("a finding line says minor, but every finding line counts as material, "
                             f"so minor findings stay out of the record: {line.strip()}")
+    for line in unfenced:
+        if (m := _FINDING.match(line)) and not _NO_FINDING.fullmatch(m["text"].strip()) and _ALSO_INSIDE.search(line):
+            problems.append("an `also` inside another marker is not 1.1's form; "
+                            f"write it as its own `(also …)` marker: {line.strip()}")
+    if (named_pr := recorded_on(text)) and any(_COST.match(line) for line in unfenced):
+        problems.append(f"a record whose cost is recorded on {named_pr} has a cost line of its own, "
+                        "which the digest would count twice")
     problems += _repeated_costs(unfenced)
     if count.unfigured:
         problems.append(f"findings by a reviewer their round's cost line gives no figure for: {count.unfigured}")
@@ -963,7 +1048,8 @@ def build(open_snapshot: Snapshot, closed_snapshot: Snapshot | None,
           unread: Sequence[str] = (), removed: dict | None = None,
           removed_unread: Sequence[tuple[str, int]] = (),
           private_repositories: Sequence[str] = (),
-          unread_repositories: Sequence[str] = ()) -> Digest:
+          unread_repositories: Sequence[str] = (),
+          changed: dict | None = None) -> Digest:
     d = Digest(since=since, until=until)
     start = window_start(since)
 
@@ -1023,7 +1109,7 @@ def build(open_snapshot: Snapshot, closed_snapshot: Snapshot | None,
     # A private repository's pull requests are counted, not read into the digest.
     public = [p for p in merged_prs if not p.private] if merged_prs is not None else None
     d.reviews = review_rounds(public) if public is not None else None
-    d.unrecorded = unrecorded(public) if public is not None else None
+    d.unrecorded = unrecorded(public, changed) if public is not None else None
     d.unparsed = unparsed(public) if public is not None else []
     d.private_unread = len(merged_prs) - len(public) if public is not None else 0
     d.problems = register_rows(registers, "The problem register")

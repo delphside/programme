@@ -40,6 +40,9 @@ repository = "fakeorg/fake-programme"
 live_default = "../fake-programme"
 submodule = "programme"
 
+[review_record]
+owes_none_prefixes = ["records/", "applications/"]
+
 [records]
 activity_register = "docs/1.4-programme-activities.md"
 activity_log = "records/2.3-activity-log.csv"

@@ -41,6 +41,7 @@ class TheDigestScript(Cases):
              mock.patch.object(bd, "visibility", return_value=seen), \
              mock.patch.object(bd, "merged_pull_requests", return_value=merged) as search, \
              mock.patch.object(bd, "removed_files", return_value=({("o/other", 2): ("x",)}, (("o/other", 9),))) as files, \
+             mock.patch.object(bd, "changed_files", return_value=(({("o/own", 1): ("records/a.md",)}), ())) as changed, \
              mock.patch.object(bd, "open_pull_requests", return_value=()), \
              mock.patch.object(bd, "build", side_effect=lambda *a, **kw: calls.update(kw)), \
              mock.patch.object(bd, "render", return_value=""):
@@ -49,6 +50,9 @@ class TheDigestScript(Cases):
         self.expect("the visibility read once is the search's", seen, search.call_args.args[1])
         self.expect("only other repositories' pull requests have their files read",
                     ["o/other"], [p.repository for p in files.call_args.args[0]])
+        self.expect("the files of the pull requests with no record of their own are read, for those only",
+                    ["o/own", "o/other"], [p.repository for p in changed.call_args.args[0]])
+        self.expect("and reach the digest", {("o/own", 1): ("records/a.md",)}, calls["changed"])
         self.expect("the files reach the digest", ({("o/other", 2): ("x",)}, [("o/other", 9)]),
                     (calls["removed"], list(calls["removed_unread"])))
         self.expect("private and unreadable repositories are counted only",

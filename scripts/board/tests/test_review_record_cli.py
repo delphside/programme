@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -37,6 +38,31 @@ class TheCommand(unittest.TestCase):
         self.assertEqual(1, done.returncode)
         self.assertEqual(["WARN review record: there is no owner line"], done.stdout.splitlines())
 
+    def test_files_from_a_file_judge_a_missing_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for lines, code in (("records/a.md\n\n  \nprogramme\n", 0), ("records/a.md\nscripts/a.py\n", 1),
+                                ("", 1), ("\n\n", 1)):
+                path = Path(tmp) / "files.txt"
+                path.write_text(lines)
+                done = run(COMMAND, "--files-from", str(path), "--exit-code", stdin="no section")
+                self.assertEqual(code, done.returncode, (lines, done.stdout, done.stderr))
+            path.write_text("records/a.md\nscripts/a.py\nscripts/b.py\n")
+            done = run(COMMAND, "--files-from", str(path), stdin="no section")
+            self.assertEqual(0, done.returncode)
+            self.assertIn("scripts/a.py, scripts/b.py", done.stdout)
+            self.assertNotIn("records/a.md", done.stdout)
+
+    def test_without_files_a_missing_section_is_still_a_finding(self):
+        done = run(COMMAND, "--exit-code", stdin="no section")
+        self.assertEqual((1, "WARN review record: there is no Review rounds section, or it is empty\n"),
+                         (done.returncode, done.stdout))
+
+    def test_a_files_from_file_that_cannot_be_read_is_exit_2(self):
+        done = run(COMMAND, "--files-from", "/nonexistent/files.txt", stdin=GOOD)
+        self.assertEqual(2, done.returncode)
+        self.assertIn("/nonexistent/files.txt", done.stderr)
+        self.assertEqual("", done.stdout)
+
     def test_a_bad_flag_or_pr_is_a_usage_error(self):
         self.assertEqual(64, run(COMMAND, "--nonsense").returncode)
         self.assertEqual(64, run(COMMAND, "--pr", "17").returncode)
@@ -63,10 +89,32 @@ class ReadingAPullRequest(unittest.TestCase):
 
         def gh(args, **kw):
             seen.append(args)
-            return mock.Mock(returncode=0, stdout=json.dumps({"body": GOOD}), stderr="")
+            data = [{"filename": "scripts/a.py"}] if "/files" in args[-1] else {"body": GOOD}
+            return mock.Mock(returncode=0, stdout=json.dumps(data), stderr="")
         code, lines = self.call(gh, "--pr", "o/r#7", "--exit-code")
         self.assertEqual((0, ["ok review record: nothing the digest would leave unread"]), (code, lines))
-        self.assertEqual(["gh", "api", "repos/o/r/pulls/7"], seen[0])
+        self.assertEqual(["gh", "api", "repos/o/r/pulls/7/files?per_page=100&page=1"], seen[0])
+        self.assertEqual(["gh", "api", "repos/o/r/pulls/7"], seen[1])
+
+    def test_the_files_are_read_by_rest_and_judge_a_missing_section(self):
+        def files(names):
+            def gh(args, **kw):
+                data = [{"filename": n} for n in names] if "/files" in args[-1] else {"body": "no section"}
+                return mock.Mock(returncode=0, stdout=json.dumps(data), stderr="")
+            return gh
+        self.assertEqual((0, ["ok review record: nothing the digest would leave unread"]),
+                         self.call(files(["records/a.md", "programme"]), "--pr", "o/r#7", "--exit-code"))
+        code, lines = self.call(files(["records/a.md", "scripts/a.py"]), "--pr", "o/r#7", "--exit-code")
+        self.assertEqual(1, code)
+        self.assertIn("scripts/a.py", lines[0])
+        self.assertNotIn("records/a.md", lines[0])
+
+    def test_files_that_cannot_be_read_cannot_judge(self):
+        def refused(args, **kw):
+            if "/files" in args[-1]:
+                return mock.Mock(returncode=1, stdout="", stderr="HTTP 403: refused")
+            return mock.Mock(returncode=0, stdout=json.dumps({"body": "no section"}), stderr="")
+        self.assertEqual(2, self.call(refused, "--pr", "o/r#7", "--exit-code")[0])
 
     def test_a_refused_read_cannot_judge(self):
         def refused(args, **kw):
