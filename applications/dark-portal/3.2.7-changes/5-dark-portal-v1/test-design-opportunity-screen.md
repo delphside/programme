@@ -94,13 +94,14 @@ sell price of 0 never listed) is in BV0.
 Each value cites the rule it comes from.
 
 - **D1, the hours that count towards *U*** (complete for the boundaries; UP1,
-  UP2, UP5): D1.1 71 counting hours · D1.2 72 · D1.3 73 · D1.4 0 · D1.5 the
-  hour 335 before, counted · D1.6 the hour 336 before, not counted · D1.7 an
+  UP2, UP5; *L* and *W* as part 8 defines them): D1.1 *L* − 1 counting hours ·
+  D1.2 *L* · D1.3 *L* + 1 · D1.4 0 · D1.5 the hour *W* − 1 before, counted ·
+  D1.6 the hour *W* before, not counted · D1.7 an
   hour whose fill covers fewer than its *N*, not counted · D1.8 a sell-out row,
   not counted · D1.9 a held hour with no row for the item, not counted · D1.10
   a missed hour, not held · D1.11 *changed*: the hour after a gap (span 2),
   counted · D1.12 *changed*: hours with different stored `default_n`, each at
-  its own · D1.13 many hours not counting beside exactly 72 that do.
+  its own · D1.13 many hours not counting beside exactly *L* that do.
 - **D2, the counting fill prices** (UP1, UP4, UP6): D2.1 odd count · D2.2
   *changed*: even count whose middles differ, interpolated · D2.3 every value
   equal · D2.4 one outlier far below · D2.5 *new*: an interpolation landing on
@@ -112,8 +113,9 @@ Each value cites the rule it comes from.
   D3.3 0.01 over · D3.4 over *U* · D3.5 null · D3.6 *changed*: covering fewer
   than *N* and under the line, screened · D3.7 *changed*: an unrounded buy line
   between two hundredths, *f* equal to the held line: listed (UP6).
-- **D4, high-volume** (OP3): D4.1 mean × *U* one copper under 1,000,000 · D4.2
-  exactly · D4.3 over · D4.4 no sales · D4.5 a span-2 hour left out of the mean
+- **D4, high-volume** (OP3; *T* as part 8 defines it): D4.1 mean × *U* one
+  copper under *T*, with *f* under the buy line, so that only high-volume
+  excludes it · D4.2 exactly *T* · D4.3 over · D4.4 no sales · D4.5 a span-2 hour left out of the mean
   · D4.6 a held span-1 hour with no row, counted as 0 · D4.7 the first hour
   collected.
 - **D5, *U* at the latest hour** (UP5, OP1): D5.1 present · D5.2 null.
@@ -122,7 +124,7 @@ Each value cites the rule it comes from.
 - **D7, the units below *U*** (CO4): D7.1 over several levels · D7.2 a level
   at *U*, not counted · D7.3 *changed*: units below *U* beyond the depth
   ladder's 48-hour cut-off, counted.
-- **D8, dip share** (DK1, DK2): D8.1 exactly 10% · D8.2 under · D8.3 over ·
+- **D8, dip share** (DK1, DK2; *s* as part 8 defines it): D8.1 exactly *s* · D8.2 under · D8.3 over ·
   D8.4 an hour at exactly today's line · D8.5 under its own line, over today's,
   not a dip · D8.6 over its own line, under today's, a dip · D8.7 *changed*: a
   held hour with no row, a sell-out or a partial fill under the line: in
@@ -136,7 +138,7 @@ Each value cites the rule it comes from.
   *changed*: no reference row, left out · D10.8 *new*: equal profits, ordered by
   item ID then unit price.
 - **D11, an hour in *how often*** (BV0, BV4, BV5): D11.1 lowest below · D11.2
-  equal · D11.3 sell-out row · D11.4 no row · D11.5 the hour 336 before · D11.6
+  equal · D11.3 sell-out row · D11.4 no row · D11.5 the hour *W* before · D11.6
   vendor sell price 0 · D11.7 *changed*: never below, no row · D11.8 *new*:
   equal hours, ordered by item ID · D11.9 *new*: no reference row, left out.
 - **D12, the transform's columns** (IH1): D12.1 at least *N* listed · D12.2
@@ -185,9 +187,9 @@ Each value cites the rule it comes from.
 | O17 | *changed*: on E6 a deploy from production's level applies migration 6 once, the next hourly run fills its hour and its export rewrites every exported hour's `item_hour` file, and the screen answers with no opportunity until the least hours accrue. |
 | O18 | The owner reads the tables and the chart in the notebook on E4 and judges them against the in-game auction house. |
 | O19 | *changed*: the first hour transformed after migration 6 has the three columns as O12 says; the hours before keep them null. |
-| O21 | *new*: an item has no usual price until 72 counting hours after the deploy, and has one at the 72nd. |
-| O22 | *new*: a lake rebuilt from bronze has `default_n`, `fill_price` and `fill_units` filled for every hour it replays, as O12 says; compared with the live lake it equals it in every column and hour except those three columns for hours before the deploy. |
 | O20 | *new*: every export hour file whose columns differ from the table's is rewritten, oldest first, and a run with nothing different writes nothing. |
+| O21 | *new*: an item has no usual price until *L* counting hours after the deploy, and has one at the *L*th. |
+| O22 | *new*: a lake rebuilt from bronze has `default_n`, `fill_price` and `fill_units` filled for every hour it replays, as O12 says; compared with the live lake it equals it in every column and hour except those three columns for hours before the deploy. |
 
 ## 4. Matrix
 
@@ -196,12 +198,12 @@ a usual price (D5.2 makes every cell O4).
 
 | | *f* below the line | *f* at the line | *f* 0.01 over | *f* null | *f* short of *N*, under the line |
 | --- | --- | --- | --- | --- | --- |
-| over 1,000,000 | O3 | O3 | O4 | O4 | O3, margin on `fill_units`; the latest hour in both dip counts |
-| exactly 1,000,000 | O3 | O3 | O4 | O4 | O3 |
+| over *T* | O3 | O3 | O4 | O4 | O3, margin on `fill_units`; the latest hour in both dip counts |
+| exactly *T* | O3 | O3 | O4 | O4 | O3 |
 | one copper under | O4 | O4 | O4 | O4 | O4 |
 | no sales | O4 | O4 | O4 | O4 | O4 |
 
-**Dip share against the kind** (over the hours compared).
+**Dip share against the kind** (over the hours compared), at the proposed *s* of 10%; part 8 gives the general form.
 
 | | 9 of 100 | 10 of 100 | 11 of 100 |
 | --- | --- | --- | --- |
@@ -222,8 +224,8 @@ a usual price (D5.2 makes every cell O4).
 | S1 | The transform writes the three columns (TD-T) | D12.1–7 | O12 |
 | S2 | Migration 6 on a lake of four weeks (TD-M) | D13.1–3 | O13 |
 | S3 | Migration 6 run twice | D13.5 | O14 |
-| S4 | *changed*: the first transforms after migration 6, to 72 counting hours (TD-M) | D13.4, D13.6, D13.7, D13.11 | O19, O21, O8 |
-| S5 | Least hours 71, 72, 73 among hours that do not count (TD-N) | D1.1–3, D1.7–9, D1.13, D5 | O1, O2 |
+| S4 | *changed*: the first transforms after migration 6, to *L* counting hours (TD-M) | D13.4, D13.6, D13.7, D13.11 | O19, O21, O8 |
+| S5 | Least hours *L* − 1, *L*, *L* + 1 among hours that do not count (TD-N) | D1.1–3, D1.7–9, D1.13, D5 | O1, O2 |
 | S6 | The window's edge and a span-2 hour (TD-W) | D1.5, D1.6, D1.10, D1.11 | O2 |
 | S7 | Each hour at its own *N* (TD-N2) | D1.12 | O2 |
 | S8 | Median and quartiles, odd count and outlier (TD-U) | D2.1, D2.4 | O2 |
@@ -234,7 +236,7 @@ a usual price (D5.2 makes every cell O4).
 | S13 | The turnover window's hours (TD-H2) | D4.4–7 | O4, the mean as OP3 |
 | S14 | One opportunity's columns (TD-U) | D6.1, D7.1, D7.2 | O3, O6, O7 |
 | S15 | The range at, inside and with no width (TD-R) | D6.2–4, D2.3 | O6 |
-| S16 | Dip share 9, 10, 11 of 100 (TD-K) | D8.1–4 | O8 |
+| S16 | Dip share just under, at and over *s* (TD-K) | D8.1–4 | O8 |
 | S17 | Today's buy line (TD-K2) | D8.5, D8.6 | O8 |
 | S18 | Missing rows, sell-outs and partial fills in neither count (TD-K) | D8.7 | O8 |
 | S19 | Ranking, ties and none (TD-RK) | D9.1–3 | O5 |
@@ -260,12 +262,12 @@ test each:
 
 | Excluded | Then included |
 | --- | --- |
-| S5: 71 counting hours, no usual price | one more, a usual price |
-| S10: *f* 0.01 over the line | *f* at the line |
-| S12: one copper under 1,000,000 | exactly 1,000,000 |
-| S16: 9 dips in 100, one-off | 10 in 100, lasting |
+| S5: *L* − 1 counting hours, no usual price | *L*, a usual price |
+| S10: *f* 0.01 over the held line | *f* at the held line |
+| S12: one copper under *T*, *f* under the line | exactly *T*, the same *f* |
+| S16: one dip short of *s*, one-off | at *s*, lasting |
 | S20: a level at the vendor sell price, not listed | one copper lower, listed |
-| S4: 71 counting hours after the deploy, no usual price | the 72nd, a usual price |
+| S4: *L* − 1 counting hours after the deploy, no usual price | the *L*th, a usual price |
 
 ## 7. Coverage, both ways
 
@@ -276,14 +278,14 @@ test each:
 | SC1 | S22 |
 | SC2 | S5, S10, S12, S16, S23 |
 | SC3 | S22, S23 |
-| IH1 | S1, S24 |
+| IH1 | S1, S4, S24 |
 | IH2 | S2, S3, S4, S25, S30, S31 |
 | IH3 | S24, S25, S29 |
 | UP1 | S6, S8 |
-| UP2 | S5, S18 |
+| UP2 | S4, S5, S18, S27 |
 | UP3 | S7 |
 | UP4 | S8, S9, S15 |
-| UP5 | S5 |
+| UP5 | S4, S5 |
 | UP6 | S9, S10 |
 | UP7 | none, because it states an intended difference; S7 shows *U* at each hour's own *N* and #7's `item_day` tests the day's |
 | OP1 | S10, S11, S12, S27 |
@@ -298,7 +300,7 @@ test each:
 | CO3 | S14 |
 | CO4 | S14, S28 |
 | DK1 | S16, S17, S18, S27 |
-| DK2 | S16 |
+| DK2 | S16, S27 |
 | BV0 | S20, S21 |
 | BV1 | S20 |
 | BV2 | S20 |
@@ -311,9 +313,9 @@ test each:
 | Scenario | Rules |
 | --- | --- |
 | S1 | IH1 |
-| S2 | Migration 6 on a lake of four weeks (TD-M) | D13.1–3 | O13 |
-| S3 | Migration 6 run twice | D13.5 | O14 |
-| S4 | *changed*: the first transforms after migration 6, to 72 counting hours (TD-M) | D13.4, D13.6, D13.7, D13.11 | O19, O21, O8 |
+| S2 | IH2 |
+| S3 | IH2 |
+| S4 | IH1, IH2, UP2, UP5, DK1 |
 | S5 | UP2, UP5, SC2 |
 | S6 | UP1 |
 | S7 | UP3, UP1 |
@@ -336,7 +338,7 @@ test each:
 | S24 | IH1, IH3, CL3 (and #7 H7, H10) |
 | S25 | IH2, IH3, CL2 |
 | S26 | CL1, R3, R6 |
-| S27 | *changed*: a partial fill at the latest hour (TD-P) | D3.6, D8.8 | O3, margin on `fill_units`, dip hours 1 of 75 compared, *U* over 74 counting hours |
+| S27 | OP1, OP5, UP2, DK1, DK2 |
 | S28 | CO4 |
 | S29 | IH3, CL2 |
 | S30 | IH2 (#7 L4) |
@@ -369,8 +371,8 @@ testing or E6 Deployment rehearsal; **[PD]** on production.
   the test waits for that command). S2 and
   S3 compare every table and column before and after, by row, to show nothing
   but the three null columns changed. S4 then replays hours with the new
-  transform until 72 counting hours have accrued, asserting the usual price
-  absent at 71 and present at 72, each new hour's columns against
+  transform until *L* counting hours have accrued, asserting the usual price
+  absent at *L* − 1 and present at *L*, each new hour's columns against
   `default_n(item, hour)` and `fill_price(item, hour, n)`, and the old hours
   still null. S29 exports before and after. S30 rebuilds the same lake from
   bronze and compares it with the live one: every column and hour equal,
@@ -397,7 +399,41 @@ Expected values are computed by hand and written in the test.
 **The datasets.** Prices in copper; *h0* is the latest hour; every hour is
 held with span 1 unless stated; one item, `A`, unless stated. Interpolation is
 at position (*n* − 1) × *p* counted from 0 between the sorted values, as
-5.2.4 states.
+5.2.4 states. Every price level is a whole number of copper; a fill price with
+hundredths is made by mixing two adjacent whole prices (for *N* 1000, 990
+units at 945 and 10 at 946 give 945.01).
+
+**The settings the datasets are generated from** (G21). Each boundary dataset
+is generated by the test from the values the settings macros return, never
+from a literal, so it still sits on its boundary when the owner settles a
+proposed value:
+
+| Symbol | Macro | Proposed value |
+| --- | --- | --- |
+| *W* | `usual_price_window_hours()` | 336 |
+| *L* | `least_usual_price_hours()` | 72 |
+| *c* | `auction_cut()` | 0.05 |
+| *m* | `least_margin()` | 0.05 |
+| *T* | `least_gold_per_hour()` | 1,000,000 copper |
+| *s* | `lasting_dip_share()` | 0.10 |
+| *t* | `turnover_window_hours()` | 24 |
+
+- **Buy line**: *B*(*U*) = *U* × (1 − *c* − *m*), held to two decimals. The
+  at-the-line case puts *f* = *B*(*U*), built from whole-copper levels as
+  above; the over case *f* = *B*(*U*) + 0.01.
+- **Least hours**: *L* − 1, *L* and *L* + 1 counting hours, with as many
+  non-counting hours beside them.
+- **Window edge**: hours *W* − 1 and *W* before h0.
+- **High-volume**: sold *q* = 100 in each of the last *t* hours; *U*at =
+  *T* ÷ 100 and *U*under = (*T* − 1) ÷ 100, both whole hundredths; h0's *f* =
+  ⌊*B*(*U*under)⌋ − 1 whole copper, under both lines, so only high-volume
+  separates the two.
+- **Dip share**: *H* hours compared, the smallest multiple of 100 for which
+  *s* × *H* is whole; dip hours *s* × *H* (lasting), *s* × *H* − 1 (one-off)
+  and *s* × *H* + 1 (lasting).
+
+The worked datasets below are at the proposed values, for illustration; the
+generated ones reduce to them when the macros return those values.
 
 - **TD-U, the usual price and one opportunity.** 75 counting hours ending at
   h0, `default_n` and `fill_units` 1000 in each: 36 at 1000.00, one at
@@ -411,8 +447,9 @@ at position (*n* − 1) × *p* counted from 0 between the sorted values, as
     `below_range` 0.55; `volatility` 100 ÷ 1050; `hourly_sales_units` 1000,
     `hourly_sales_copper` 1,050,000; `resell_hours` 3000 ÷ 1000 = 3.0, the 700
     at 1050 not counted; dip hours 1, hours compared 75, `one-off`.
-  - Variants of h0 for S10: 944×1000 (*f* 944.00, listed); 945.01×1000 (not
-    listed). *U* and the range are unchanged by either.
+  - Variants of h0 for S10: 944×1000 (*f* 944.00, listed); 990 at 945 and 10
+    at 946 (*f* 945.01, not listed). *U* and the range are unchanged by
+    either.
   - D3.7: a variant with 75 counting hours whose median is 1049.95: unrounded
     buy line 944.955, held 944.96 (half away from zero). *f* 944.96 is listed,
     the comparison being with the held line (UP6); *f* 944.97 is not.
@@ -427,49 +464,70 @@ at position (*n* − 1) × *p* counted from 0 between the sorted values, as
 - **TD-U3, the ladder's cut-off.** As TD-U, with 200,000 units at 1049 (200
   hours of depth, past the 48-hour cut-off): `resell_hours` counts them all.
 - **TD-N, least hours.** 300 held hours: partial-fill hours, sell-out rows and
-  held hours with no row for `A`, beside 71, 72 or 73 counting hours.
+  held hours with no row for `A`, beside *L* − 1, *L* or *L* + 1 counting
+  hours (71, 72, 73 at the proposed value).
 - **TD-N2, each hour's own *N*.** Hours whose stored `default_n` is 10 and
   `fill_price` that of 10 units, beside a latest `default_n` of 1000; one
   stored value deliberately differs from `fill_price(item, hour, 10)`.
-- **TD-W, the window's edge.** 337 held hours: the hour 336 before h0 at
-  100,000.00 (out), the hour 335 before at 100,000.00 (in, moving the median
-  one place); a gap 200 hours back and the span-2 hour after it, counted.
-- **TD-H, high-volume.** Every counting hour at 10,000.00 save h0 at 9,000.00
-  (*U* 10,000.00, at the line), `default_n` 100; sold 100 in each of the last
-  24 hours: 1,000,000, high-volume. Variant: one hour 76, mean 99: 990,000.
-  Narrowest under: sold 100 with *U* 9,999.99: 999,999.
+- **TD-W, the window's edge.** *W* + 1 consecutive held hours (337), each a
+  counting hour, the hours *W* − 1 and *W* before h0 at 100,000.00 and the
+  rest at 1000.00: `usual_price`'s `hours` is *W* (336), not *W* + 1 (the
+  hour *W* before wrongly in) nor *W* − 1 (the hour *W* − 1 before wrongly
+  out); *U* 1000.00. A second world with one missed hour 200 hours back: the
+  window holds *W* − 1 hours, the span-2 hour after the gap among them, so
+  `hours` is *W* − 1 (335).
+- **TD-H, high-volume.** *L* + 10 counting hours, `default_n` 100, sold 100 in
+  each of the last *t* hours. At the proposed values: every counting hour
+  but h0 at *U*at = 10,000.00, h0 at *f* = 8,998 (whole copper), *B* =
+  9,000.00: 100 × 10,000.00 = 1,000,000, high-volume, listed. The same with
+  every hour but h0 at *U*under = 9,999.99: *B* = 8,999.99, *f* 8,998 still
+  under it, 100 × 9,999.99 = 999,999, not high-volume, not listed: only the
+  high-volume rule excludes it. Variant: one hour of the *t* sold 76, mean
+  99: 990,000, not listed.
 - **TD-H2, the turnover window.** No sales; a span-2 hour of sold 4800 (left
   out); a span-1 hour with no row (0); the first hour collected.
 - **TD-R, the range.** *f* exactly *p25* (0); *f* inside (negative); 72 hours
   at one price and h0 under the line (null, volatility 0).
-- **TD-K, dip share.** 100 counting hours (so 100 hours compared, h0 being a counting hour), `default_n` 100: 10 at 900.00 (h0
+- **TD-K, dip share**, at the proposed *s* (*H* = 100; generated as part 8
+  says). 100 counting hours (so 100 hours compared, h0 being a counting hour),
+  `default_n` 100: 10 at 900.00 (h0
   among them), 39 at 1000.00, 2 at 1050.00, 49 at 1100.00: *U* = 1050.00
   (positions 49 and 50 both 1050), line 945.00. 10 of 100: `lasting`. Variant:
   one 900.00 other than h0 becomes 945.01: 9, `one-off`; one becomes 945.00:
   still 10. Variant: 11. For S18, 20 more held hours, at 900.00 or under but
   each a sell-out, a missing row or a partial fill: counts unchanged.
-- **TD-K2, today's line.** Hours early in the window at 950.00 when that hour's
-  own *U* was 1200 (not a dip); at 940.00 when its own *U* was 1000 (a dip).
+- **TD-K2, today's line.** TD-K's 100 hours, preceded by 265 held hours
+  outside today's window, so that an hour early in the window has its own *U*
+  from them. (a) Those hours at 1300.00: an early hour at 1000.00 (one of
+  TD-K's 39) has its own line 1170.00, so it is under its own line and over
+  today's 945.00: not a dip; dip hours 10 of 100. (b) Those hours at 800.00:
+  one of TD-K's 1000.00 hours, early in the window, becomes 940.00, over its
+  own line 720.00 and under today's: a dip. *U* stays 1050.00 (49 values
+  under it); dip hours 11 of 100, `lasting`.
 - **TD-RK, ranking.** Three opportunities with margins 52,500.00, 10,000.00
   and 1,000.00, in that order; two more with equal margins, items 20 and 7,
   ordered 7 then 20; and a lake with none.
 - **TD-P, a partial fill.** TD-U with h0 at 600 units at 900.00 against
   `default_n` 1000. h0 is not a counting hour: *U* is over the other 74,
-  position 36.5 between 1000.00 and 1050.00, *U* = 1025.00, buy line 922.50.
-  Listed, `fill_units` 600, margin per unit 973.75 − 900.00 = 73.75, margin
-  44,250.00. h0 is added to the dip hours and the hours compared: 1 of 75,
+  sorted 36 at 1000.00 (indices 0 to 35), 1050.00 (36), 37 at 1100.00 (37
+  to 73); position 36.5 between 1050.00 and 1100.00, *U* = 1075.00, *p25*
+  1000.00 (position 18.25), *p75* 1100.00 (54.75), buy line 967.50. Listed,
+  `fill_units` 600, margin per unit 1021.25 − 900.00 = 121.25, margin
+  72,750.00. h0 is added to the dip hours and the hours compared: 1 of 75,
   `one-off`. A variant with h0 a full fill at 900.00: a counting hour, 75 in
-  *U*, *U* = 1050.00, 1 of 75.
-- **TD-V, below vendor now.** Item `V`, vendor sell price 500: levels 400×3 (2
-  listings), 499×2 (1), 500×5, 600×1: rows 400 (units 3, listings 2, profit
-  300) then 499 (2, 1, 2). Item `W`, vendor sell price 500, level 200×1:
-  profit 300, equal to `V`'s, ordered after by item ID where `W` > `V`, and
-  `V`'s 400 row before its 499 row. `V` is not high-volume and has no *U*.
+  *U*, position 37, *U* = 1050.00, 1 of 75.
+- **TD-V, below vendor now.** Item `V` (ID 1001), vendor sell price 500:
+  levels 400×3 (2 listings), 450×6 (3), 499×2 (1), 500×5, 600×1: rows 400
+  (units 3, listings 2, profit 300), 450 (6, 3, 300) and 499 (2, 1, 2). Item
+  `W` (ID 1002), vendor sell price 500, level 200×1: profit 300. Order: `V`
+  400, `V` 450, `W` 200, `V` 499. Profit ties three ways at 300: item ID puts
+  `V` before `W`, and between `V`'s two rows, tied on profit and item, the
+  unit price decides, 400 before 450 (ascending, 5.2.4 at 4bae789). `V` is not high-volume and has no *U*.
   Item `Z`, vendor sell price 0, level 1×5: no row. Item `Q`, no reference
   row, level 1×5: no row.
 - **TD-V2, how often.** Item `V` over 337 held hours: 3 hours with lowest 400
   (units under 500: 5, 5, 3), one at 500, one sell-out, one with no row, and
-  the hour 336 before at 400×9 (out): hours 3, units 13. Item `X`, never below:
+  the hour *W* before at 400×9 (out): hours 3, units 13. Item `X`, never below:
   no row. Item `Y` with 3 hours, ordered with `V` by item ID; item `M` with 5
   hours, first. Item `Q`, no reference row, below in every hour: no row.
 - **TD-T, the transform's columns.** An hour with 1500 units against *N* 1000;
@@ -477,8 +535,8 @@ at position (*n* − 1) × *p* counted from 0 between the sorted values, as
   gap; levels 1×1, 2×1, 2×1 at *N* 3 → 1.67.
 - **TD-M, the migration.** Four weeks of replayed bronze at migration 5, with
   sell-outs and a gap, item `A` listed in every hour with a full fill; an
-  export taken; then migration 6. Then 80 hours replayed: after 71 `A` has no
-  usual price, after 72 it has one over those 72 alone; the old hours, null,
+  export taken; then migration 6. Then *L* + 8 hours replayed: after *L* − 1
+  `A` has no usual price, after *L* it has one over those *L* alone; the old hours, null,
   are neither counting hours nor hours compared. The export after the
   migration has every old hour's `item_hour` file rewritten with the three
   columns null. The hour exactly the hourly keep old leaves at the next
@@ -548,7 +606,7 @@ All of these are **[AUTO]**.
 - `migration_6_is_recorded_once_and_not_reapplied`
 - `first_transform_after_migration_6_fills_its_hour`
 - `hours_held_before_migration_6_keep_their_columns_null`
-- `usual_price_is_absent_until_72_counting_hours_after_the_migration`
+- `usual_price_is_absent_until_the_least_counting_hours_after_the_migration`
 - `hours_null_from_before_the_migration_are_neither_counting_nor_compared`
 - `export_rewrites_old_hour_files_with_the_new_columns_null`
 - `export_rewrites_an_hour_file_whose_columns_differ_oldest_first`
@@ -559,13 +617,13 @@ All of these are **[AUTO]**.
 
 ### The usual price
 
-- `usual_price_is_null_with_71_counting_hours`
-- `usual_price_is_present_with_72_counting_hours`
+- `usual_price_is_null_one_counting_hour_short_of_the_least`
+- `usual_price_is_present_at_the_least_counting_hours`
 - `usual_price_counts_only_hours_whose_fill_covers_their_full_n`
 - `usual_price_ignores_sell_outs_and_hours_without_a_row`
 - `usual_price_counts_the_hour_after_a_gap`
-- `usual_price_window_holds_the_hour_and_the_335_before`
-- `usual_price_window_excludes_the_hour_336_before`
+- `usual_price_window_holds_the_hour_and_the_window_less_one_before`
+- `usual_price_window_excludes_the_hour_a_window_before`
 - `usual_price_reads_each_hours_stored_fill_price_at_its_own_n`
 - `usual_price_gives_the_counting_hours`
 - `usual_price_leaves_out_a_partial_fill_latest_hour`
@@ -582,7 +640,7 @@ All of these are **[AUTO]**.
 - `item_without_a_usual_price_is_not_screened`
 - `item_with_nothing_listed_at_the_latest_hour_is_not_screened`
 - `high_volume_at_exactly_the_least_gold_per_hour`
-- `not_high_volume_one_copper_under_the_least_gold_per_hour`
+- `not_high_volume_one_copper_under_the_least_gold_per_hour_with_fill_under_the_line`
 - `item_with_no_sales_is_never_high_volume`
 - `hourly_sales_mean_leaves_out_hours_after_a_gap_and_counts_missing_rows_as_zero`
 - `margin_per_unit_is_usual_price_less_cut_less_fill`
@@ -625,9 +683,10 @@ All of these are **[AUTO]**.
 - `below_vendor_names_no_auction_id`
 - `below_vendor_includes_items_that_are_not_high_volume`
 - `below_vendor_is_ranked_by_profit_then_item_then_unit_price`
+- `below_vendor_tied_on_profit_and_item_is_ordered_by_unit_price`
 - `below_vendor_often_counts_hours_whose_lowest_is_under_the_vendor_sell_price`
 - `below_vendor_often_sums_the_units_under_it_over_those_hours`
-- `below_vendor_often_ignores_sell_outs_and_the_hour_336_before`
+- `below_vendor_often_ignores_sell_outs_and_the_hour_a_window_before`
 - `below_vendor_often_has_no_row_for_an_item_never_below`
 - `below_vendor_often_leaves_out_an_item_without_a_reference_row`
 - `below_vendor_often_is_ranked_by_hours_then_item`
@@ -637,6 +696,7 @@ All of these are **[AUTO]**.
 - `export_profiles_sql_gives_the_screen_the_same_numbers_as_dp`
 - `export_profiles_sql_carries_the_six_screen_settings_macros`
 - `screen_reads_each_setting_from_its_macro`
+- `boundary_datasets_follow_the_settings_macros`
 
 ## 10. Gaps
 
@@ -711,4 +771,5 @@ The gaps open now:
 | Gap | What would make the missing test fail | What it would take to close it | Why it is acceptable for now |
 | --- | --- | --- | --- |
 | G20 E3 to E6 are not built (delphside/dark-portal#11). | [AUTO], [UT] and [TT] have nowhere to run. | delphside/dark-portal#11's packages land first. | delphside/dark-portal#8 already waits on delphside/dark-portal#11. Not a question for the owner. |
-| G21 The proposed values (72 hours, 5% least margin, 100 gold, 10%) are reviewed from the first weeks' data. | A test asserting a literal fails when the owner settles them. | None: tests take each from its macro (D15.1). | Not a question for the owner. |
+| G21 The proposed values (72 hours, 5% least margin, 100 gold, 10%) are reviewed from the first weeks' data. | A dataset fixed to a literal leaves its boundary when the owner settles a value. | None: the boundary datasets are generated from the settings macros (part 8, *The settings the datasets are generated from*); `boundary_datasets_follow_the_settings_macros` runs S5, S10, S12 and S16 with other macro values. | Not a question for the owner. |
+| G31 *new*, the direction of the tie-breaks. Closed at 4bae789: 5.2.4 now ranks the lowest item ID and unit price first. | TD-V and TD-RK assume ascending, as stated. | None. | Closed. |
