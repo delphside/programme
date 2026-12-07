@@ -3,10 +3,10 @@
 Copy to the application's capacity plans,
 `3.n.3-capacity-plan/<OWNER>_CP_<yyyy>_<mm>.md` (`<OWNER>` is the application's
 code in records/2.1, and `<yyyy>_<mm>` the plan's year and month), and fill it
-in. Where the plan goes, its name and when it
-may change are docs/1.2, *Which document goes where*. The application's own
-answers (who measures it, where the numbers come from, its resources and the
-commands that read them) are in a README beside its plans.
+in. Where the plan goes, its name and when it may change are docs/1.2, *Which
+document goes where*. The application's own answers (who measures it, where the
+numbers come from, its resources and the commands that read them) are in a
+README beside its plans.
 
 The rules the plan follows are in docs/1.4, *The register*, under
 `capacity-plan`. Guidance is in comments like this one, and is deleted as you
