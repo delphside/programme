@@ -241,6 +241,7 @@ class RawPullRequest:
     reviewers: int          # reviews requested and not yet given
     reviews: int            # reviews given
     body: str = ""          # for whether its review is owed
+    stale_approval: bool = False    # approved, but not at the head commit
 
 
 @dataclass(frozen=True)

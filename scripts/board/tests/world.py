@@ -224,7 +224,7 @@ class World:
                     for r, n, s in issue["_blocked"]]
         elif len(rest) == 3 and rest[0] == "pulls" and rest[2] == "reviews":
             pull = self.pulls[(repo, int(rest[1]))]
-            data = [{"state": pull["_review"], "user": {"login": "rev"}}] if pull.get("_review") else []
+            data = [{"state": pull["_review"], "user": {"login": "rev"}, "commit_id": pull["head"]["sha"]}] if pull.get("_review") else []
         else:
             data = []
         if "per_page" in params:
