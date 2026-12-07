@@ -11,8 +11,7 @@ The rule is docs/1.2 *What triage asks*.
 The fields triage sets in the sidebar depend on the issue's level: 1.6 *Which
 level carries which field* lists them.
 *Context* and *What triage found that the raiser did not know* are never
-blank: where triage found nothing new, say so. Add the impact where it is not
-obvious.
+blank: where triage found nothing new, say so.
 Delete this comment.
 -->
 

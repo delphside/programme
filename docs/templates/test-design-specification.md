@@ -58,8 +58,8 @@ request is refused with 400 and the body names the seat", not "it works". -->
 ## 4. Matrix
 
 <!-- Where two dimensions cross (D1 and a second, D2, defined in section 2),
-add a table. Mark a combination that cannot occur `n/a`, so that impossible is
-distinguishable from untested. -->
+add a table. Mark a combination that cannot occur as `n/a`, so that impossible
+is distinguishable from untested. -->
 
 | | *D2.1* | *D2.2* |
 | --- | --- | --- |

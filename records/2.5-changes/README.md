@@ -18,17 +18,17 @@ sets out; a work package's design goes in its parent's folder.
 
 The project folders:
 
-| Folder | Workstream | Issue |
+| Folder | Workstream | Numbered in |
 | --- | --- | --- |
-| [100-1.5-gaps](process-definition/100-1.5-gaps/) | Process Definition | delphside/programme#100 |
-| [176-project-board-flow](process-definition/176-project-board-flow/) | Process Definition | delphside/programme#176 |
-| [206-how-we-use-github](process-definition/206-how-we-use-github/) | Process Definition | delphside/tile-lite-elite#206 |
-| [303-owner-turn](process-definition/303-owner-turn/) | Process Definition | delphside/programme#303 |
-| [427-documentation-by-type](process-definition/427-documentation-by-type/) | Process Definition | delphside/tile-lite-elite#427 |
-| [515-support-desk](process-definition/515-support-desk/) | Process Definition | delphside/tile-lite-elite#515 |
-| [117-generic-deliver-tool](programme-tooling/117-generic-deliver-tool/) | Delivery Tooling | delphside/programme#117 |
-| [383-one-board-model](programme-tooling/383-one-board-model/) | Programme Tooling | delphside/tile-lite-elite#383 |
-| [485-programme-repository](programme-tooling/485-programme-repository/) | Programme Tooling | delphside/tile-lite-elite#485 |
+| [100-1.5-gaps](process-definition/100-1.5-gaps/) | Process Definition | delphside/programme |
+| [176-project-board-flow](process-definition/176-project-board-flow/) | Process Definition | delphside/programme |
+| [206-how-we-use-github](process-definition/206-how-we-use-github/) | Process Definition | delphside/tile-lite-elite |
+| [303-owner-turn](process-definition/303-owner-turn/) | Process Definition | delphside/programme |
+| [427-documentation-by-type](process-definition/427-documentation-by-type/) | Process Definition | delphside/tile-lite-elite |
+| [515-support-desk](process-definition/515-support-desk/) | Process Definition | delphside/tile-lite-elite |
+| [117-generic-deliver-tool](programme-tooling/117-generic-deliver-tool/) | Delivery Tooling | delphside/programme |
+| [383-one-board-model](programme-tooling/383-one-board-model/) | Programme Tooling | delphside/tile-lite-elite |
+| [485-programme-repository](programme-tooling/485-programme-repository/) | Programme Tooling | delphside/tile-lite-elite |
 
 ## What a parent project's folder holds
 
