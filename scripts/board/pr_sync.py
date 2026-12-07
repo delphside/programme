@@ -1,8 +1,8 @@
 """Which pull requests the board is missing, and whose `PR State` is wrong.
 
 **The field is derived, never typed.** `sources.pr_state` reads it from
-`isDraft`, `reviewDecision` and whether a review is requested; the `approved`
-and `awaiting-review` labels were deleted in #219 for being a second store of
+`isDraft`, `reviewDecision`, whether a review is requested and whether an
+approval is of the head commit; the `approved` and `awaiting-review` labels were deleted in #219 for being a second store of
 what GitHub already knew, and a column set by hand went wrong within a day
 (#338 and #341 sat in Approved after merging). So the board is generated from
 the source, like `docs/4.1.5`: where the field disagrees, the field is wrong.

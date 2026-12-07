@@ -23,8 +23,9 @@ from .cases import Cases
 from .cli import run
 
 
-def pr(number=1, state="OPEN", draft=False, review=None, reviewers=1, reviews=0):
-    return RawPullRequest(number, f"PR_{number}", state, draft, review, reviewers, reviews)
+def pr(number=1, state="OPEN", draft=False, review=None, reviewers=1, reviews=0, stale=False):
+    return RawPullRequest(number, f"PR_{number}", state, draft, review, reviewers, reviews,
+                          stale_approval=stale)
 
 
 def on_board(number=1, value=None):
@@ -74,6 +75,18 @@ class TheLadder(Cases):
                     want(pr(reviewers=1)))
         self.expect("nothing requested and no decision", "Drafting",
                     want(pr(reviewers=0)))
+
+
+    def test_an_approval_not_of_the_head_is_awaiting_review(self):
+        self.expect("stale, with no review requested", "Awaiting review",
+                    want(pr(review="APPROVED", reviewers=0, stale=True)))
+        self.expect("a current approval is approved", "Approved",
+                    want(pr(review="APPROVED", reviewers=0, stale=False)))
+
+    def test_a_run_corrects_a_stale_approval_to_awaiting_review(self):
+        fake, tally = run_plain([pr(review="APPROVED", reviewers=0, stale=True)],
+                                [on_board(1, "Approved")])
+        self.expect("set", [("PVTI_1", "Awaiting review")], fake.set)
 
 
 class WhatARunDoes(Cases):
