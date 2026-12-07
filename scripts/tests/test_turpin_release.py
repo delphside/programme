@@ -654,7 +654,7 @@ class Gates(World):
         self.board_asks_about_13()
         code, _, err = self.release(stdin="y\n0.10.2\n")
         self.assertEqual(0, code, err)
-        self.assertIn("Project acme#13 has this milestone but is not explicitly mentioned in a commit. "
+        self.assertIn("Issue acme#13 has this milestone but is not explicitly mentioned in a commit. "
                       "Confirm that #13 is in this build [y/N]", err)
         self.assertEqual([(), (13,)], [call[1][0].confirmed for call in self.called("gate")])
         self.assertEqual([13], json.loads(self.tag_message("v0.10.2"))["carries"]["confirmed"])
