@@ -2,12 +2,11 @@
 # weekly digest can read (docs/1.1 *Claude's tooling* gives the form, and
 # docs/1.11 what the digest counts). A finding fails the job, and the
 # programme's `default branch checks` ruleset requires the check, so a finding
-# blocks the merge. Each finding is also
-# an error annotation and a line of the step summary, for whoever writes the
-# record to fix before the merge rather than after the week's digest has
-# miscounted it. A pull request whose changed files all owe no review rounds
-# may leave the section out (docs/1.1 *what owes none*), which the check
-# judges from the files it is given.
+# blocks the merge. Each finding is also an error annotation and a line of the
+# step summary, for whoever writes the record to fix before the merge rather
+# than after the week's digest has miscounted it. A pull request may leave the
+# section out where docs/1.1 *what owes none* says, which the check judges from
+# the files it is given.
 #
 # The check is `board-review-record.py`, run from the pull request's own
 # checkout: each application's copy of this workflow runs it from the head of
