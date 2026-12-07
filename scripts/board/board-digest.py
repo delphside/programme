@@ -77,7 +77,7 @@ def main(argv=None) -> int:
     removed, removed_unread = removed_files(elsewhere(merged or ()))
     # The files of the pull requests with no record of their own, which may owe
     # none (docs/1.1): a read each, for those only. One unread stays unrecorded.
-    changed, _ = changed_files(without_section([p for p in merged or () if not p.private]))
+    changed, changed_unread = changed_files(without_section([p for p in merged or () if not p.private]))
 
     # Pull requests waiting on the owner in the programme's and every other
     # repository the programme file names. This application's are in the snapshot.
@@ -94,6 +94,7 @@ def main(argv=None) -> int:
     digest = build(open_snapshot, closed, since=args.since, registers=registers,
                    merged_prs=merged, other_prs=other_prs, unread=unread,
                    removed=removed, removed_unread=removed_unread, changed=changed,
+                   changed_unread=changed_unread,
                    private_repositories=private,
                    unread_repositories=merged.unread if merged is not None else ())
     text = render(digest, args.decided)

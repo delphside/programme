@@ -135,6 +135,8 @@ class Digest:
     private_unread: int = 0
     removed: dict = field(default_factory=dict)
     removed_unread: list = field(default_factory=list)
+    # Merged pull requests with no record whose changed files could not be read.
+    changed_unread: list = field(default_factory=list)
     problems: list[dict] = field(default_factory=list)
     initiatives: list[dict] = field(default_factory=list)
 
@@ -499,10 +501,22 @@ def _credited(first: str, rest: str) -> set[str]:
     return {first.lower()} | {w for w in re.split(r"[\s,]+", rest.lower()) if w in REVIEWERS - {"owner"}}
 
 
+def markers(line: str) -> str:
+    """A finding line's markers: those before its dash and the run of
+    parenthesised groups that ends its text. A parenthesis inside the text, such
+    as `(stated in 1.2; also 1.4)`, is prose and no marker."""
+    m = _FINDING.match(line)
+    if not m:
+        return line
+    tail = _NOTES.search(m["text"].rstrip())
+    return m["marks"] + " " + (tail.group(0) if tail else "")
+
+
 def also_reviewers(line: str) -> set[str]:
-    """The reviewers a line's `(also …)` markers credit, and those of an `also`
-    inside another marker."""
+    """The reviewers a finding line's `(also …)` markers credit, and those of an
+    `also` inside another marker."""
     out: set[str] = set()
+    line = markers(line)
     for m in _ALSO.finditer(line):
         out |= _credited(m.group(1), m.group(2))
     for m in _ALSO_INSIDE.finditer(line):
@@ -1020,7 +1034,7 @@ def record_problems(body: str, files: Sequence[str] | None = None) -> list[str]:
             problems.append("a finding line says minor, but every finding line counts as material, "
                             f"so minor findings stay out of the record: {line.strip()}")
     for line in unfenced:
-        if (m := _FINDING.match(line)) and not _NO_FINDING.fullmatch(m["text"].strip()) and _ALSO_INSIDE.search(line):
+        if (m := _FINDING.match(line)) and not _NO_FINDING.fullmatch(m["text"].strip()) and _ALSO_INSIDE.search(markers(line)):
             problems.append("an `also` inside another marker is not 1.1's form; "
                             f"write it as its own `(also …)` marker: {line.strip()}")
     if (named_pr := recorded_on(text)) and any(_COST.match(line) for line in unfenced):
@@ -1049,7 +1063,8 @@ def build(open_snapshot: Snapshot, closed_snapshot: Snapshot | None,
           removed_unread: Sequence[tuple[str, int]] = (),
           private_repositories: Sequence[str] = (),
           unread_repositories: Sequence[str] = (),
-          changed: dict | None = None) -> Digest:
+          changed: dict | None = None,
+          changed_unread: Sequence[tuple[str, int]] = ()) -> Digest:
     d = Digest(since=since, until=until)
     start = window_start(since)
 
@@ -1106,6 +1121,7 @@ def build(open_snapshot: Snapshot, closed_snapshot: Snapshot | None,
     d.elsewhere = elsewhere(merged_prs) if merged_prs is not None else None
     d.unread_repositories = list(unread_repositories)
     d.removed, d.removed_unread = dict(removed or {}), list(removed_unread)
+    d.changed_unread = list(changed_unread)
     # A private repository's pull requests are counted, not read into the digest.
     public = [p for p in merged_prs if not p.private] if merged_prs is not None else None
     d.reviews = review_rounds(public) if public is not None else None
@@ -1412,8 +1428,12 @@ def render(d: Digest, judgements: list[str] | None = None, notes: str = "") -> s
                    "their titles and records stay out of a report committed to a public repository.")
         out.append("")
     if d.unrecorded:
-        out.append("Merged with neither *Review rounds* nor `None owed`: "
-                   + ", ".join(f"{r}#{n}" for r, n, _ in d.unrecorded) + ".")
+        out.append("Merged with neither *Review rounds* nor `None owed`, and with files that owe a record "
+                   "or are unread: " + ", ".join(f"{r}#{n}" for r, n, _ in d.unrecorded) + ".")
+        out.append("")
+    if d.changed_unread:
+        out.append("*Not read:* the changed files of " + ", ".join(f"{r}#{n}" for r, n in d.changed_unread)
+                   + ", which stay on the line above even where they owe no record.")
         out.append("")
     if d.unparsed:
         out.append("Unparsed, with *Review rounds* text but no line the digest reads, so counted as nothing: "

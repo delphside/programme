@@ -52,6 +52,21 @@ class TheCommand(unittest.TestCase):
             self.assertIn("scripts/a.py, scripts/b.py", done.stdout)
             self.assertNotIn("records/a.md", done.stdout)
 
+    def test_it_runs_as_the_workflow_runs_it(self):
+        """From the repository's top, with PROGRAMME_CONFIG as review-record.yml sets it."""
+        import os
+        import subprocess
+        import sys
+        top = Path(__file__).resolve().parents[3]
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PROGRAMME_")}
+        env["PROGRAMME_CONFIG"] = "config/programme.toml"
+        with tempfile.TemporaryDirectory() as tmp:
+            files = Path(tmp) / "files.txt"
+            files.write_text("records/2.4-weekly-digest/a.md\n")
+            done = subprocess.run([sys.executable, "scripts/board/board-review-record.py", "--files-from", str(files),
+                                   "--exit-code"], input="no section", capture_output=True, text=True, cwd=top, env=env)
+        self.assertEqual((0, ""), (done.returncode, done.stderr), done.stdout)
+
     def test_without_files_a_missing_section_is_still_a_finding(self):
         done = run(COMMAND, "--exit-code", stdin="no section")
         self.assertEqual((1, "WARN review record: there is no Review rounds section, or it is empty\n"),

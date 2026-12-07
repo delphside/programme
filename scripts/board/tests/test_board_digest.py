@@ -28,7 +28,10 @@ class TheDigestScript(Cases):
     def test_it_hands_the_digest_what_it_read(self):
         bd = load()
         merged = MergedPullRequests([MergedPullRequest("o/own", 1, "own", ""),
-                                     MergedPullRequest("o/other", 2, "other", "")])
+                                     MergedPullRequest("o/other", 2, "other", ""),
+                                     MergedPullRequest("o/own", 3, "recorded", "## Review rounds\n\nNone owed: x"),
+                                     MergedPullRequest("o/other", 4, "private", "", private=True),
+                                     MergedPullRequest("o/other", 5, "a bot's", "", bot=True)])
         merged.unread = ("o/hidden",)
         seen = {"o/own": False, "o/other": True, "o/hidden": None, "o/open": False}
         calls = {}
@@ -41,7 +44,7 @@ class TheDigestScript(Cases):
              mock.patch.object(bd, "visibility", return_value=seen), \
              mock.patch.object(bd, "merged_pull_requests", return_value=merged) as search, \
              mock.patch.object(bd, "removed_files", return_value=({("o/other", 2): ("x",)}, (("o/other", 9),))) as files, \
-             mock.patch.object(bd, "changed_files", return_value=(({("o/own", 1): ("records/a.md",)}), ())) as changed, \
+             mock.patch.object(bd, "changed_files", return_value=(({("o/own", 1): ("records/a.md",)}), (("o/other", 2),))) as changed, \
              mock.patch.object(bd, "open_pull_requests", return_value=()), \
              mock.patch.object(bd, "build", side_effect=lambda *a, **kw: calls.update(kw)), \
              mock.patch.object(bd, "render", return_value=""):
@@ -49,9 +52,11 @@ class TheDigestScript(Cases):
         self.expect("exit", 0, code)
         self.expect("the visibility read once is the search's", seen, search.call_args.args[1])
         self.expect("only other repositories' pull requests have their files read",
-                    ["o/other"], [p.repository for p in files.call_args.args[0]])
-        self.expect("the files of the pull requests with no record of their own are read, for those only",
-                    ["o/own", "o/other"], [p.repository for p in changed.call_args.args[0]])
+                    ["o/other"] * 3, [p.repository for p in files.call_args.args[0]])
+        self.expect("the files are read only of the public pull requests with no record, not one with a record, "
+                    "a private one or a bot's", [("o/own", 1), ("o/other", 2)],
+                    [(p.repository, p.number) for p in changed.call_args.args[0]])
+        self.expect("the unread ones are passed on", [("o/other", 2)], list(calls["changed_unread"]))
         self.expect("and reach the digest", {("o/own", 1): ("records/a.md",)}, calls["changed"])
         self.expect("the files reach the digest", ({("o/other", 2): ("x",)}, [("o/other", 9)]),
                     (calls["removed"], list(calls["removed_unread"])))
