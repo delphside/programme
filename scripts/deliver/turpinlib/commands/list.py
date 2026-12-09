@@ -7,7 +7,7 @@ host is retried.
 
 With ENV, the mark is `<- ENV runs this`. With no ENV, each environment of the profile is read
 once and the mark names every one that runs the release: `<- runs on: preview, rehearsal`. After
-the release lines, an environment that runs no release says so, one with nothing deployed says
+the release lines, an environment that runs no listed release says so, one with nothing deployed says
 so, and one whose host cannot be read is listed with the error and ends the command done with
 errors (exit 3): the others are still listed.
 """
@@ -80,11 +80,12 @@ def list_all(repo, prof, ctx: Context) -> Result:
             print(f"{name}: its host could not be read: {unread[name].result.message}")
         elif name not in matched:
             commit = commits[name]
-            print(f"{name}: runs no release (commit {commit[:12]})" if commit else f"{name}: nothing deployed")
+            print(f"{name}: runs no listed release (commit {commit[:12]})" if commit else f"{name}: nothing deployed")
     if unread:
         return remote.done_with_errors(
             Reason.LIST_HOST_UNREADABLE,
-            f"{len(unread)} of {len(prof.environments)} environments could not be read", list(unread.values()))
+            f"{len(unread)} of {len(prof.environments)} environments could not be read: "
+            "rerun turpin list, or turpin status ENV for one", list(unread.values()))
     return Result.ok()
 
 

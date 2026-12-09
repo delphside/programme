@@ -34,7 +34,8 @@ usage: turpin build [REF] [--local]
        turpin settle VERSION       turpin rollback ENV      turpin status ENV
        turpin list [ENV]           turpin prune [--dry-run]
        turpin login COMPONENT      (controller, builder, copier, or an ENV)
-       turpin env create|destroy NAME | list      turpin host-install ENV|COPIER|BUILDER
+       turpin env create|destroy NAME   turpin env list
+       turpin host-install ENV|COPIER|BUILDER
        turpin promote APP      turpin remove APP
                        (called by release and prune: a request on standard input)
 
