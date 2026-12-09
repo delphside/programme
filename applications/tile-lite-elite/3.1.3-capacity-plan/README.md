@@ -27,7 +27,7 @@ from the providers.
 | a deploy's registry login and image pull | Turpin's deploy on rehearsal | Claude | no command yet: read by hand during a deploy, as delphside/tile-lite-elite#555 did on 2026-11-18 |
 | Resend email quota, sent and received | Resend's dashboard | the owner | [*How the email quota row is measured*](#how-the-email-quota-row-is-measured) |
 | GitHub Actions minutes | the service desk's workflow runs, by GitHub's REST API | Claude | [*How the GitHub Actions row is measured*](#how-the-github-actions-row-is-measured) |
-| Oracle registry, Object Storage and Always Free use | the Oracle Cloud console | the owner | Container Registry's repository sizes, Cost Analysis by service, and *Limits, quotas and usage* filtered by service (Compute, Block Volume, Object Storage) |
+| Oracle registry, Object Storage and Always Free use | the Oracle Cloud console | the owner | **Container Registry**'s repository sizes, the backup bucket's size under **Buckets**, **Cost Analysis** by service, and **Limits, quotas and usage** filtered by service (Compute, Block Volume, Object Storage) |
 
 ## The rows of *What is consumed, against what ceiling*
 
@@ -52,6 +52,7 @@ from the providers.
 | **Resend email quota**: sent and received alike, the game's email and the service desk's | | 100 a day, 3,000 a month (free plan) | |
 | **GitHub Actions minutes**: private repositories | | 2,000 min a month (GitHub Free) | |
 | **Oracle registry and Object Storage** | | 20 GB Object Storage (Always Free) | |
+| **Oracle cost** | | none set until the owner sets a budget | |
 
 ## How the disk and journal rows are measured
 
@@ -85,8 +86,9 @@ Mail past the day's 100, inbound included, stops the game's verification and
 invitation emails for the rest of the day.
 
 The owner reads the last 30 days' counts, and the busiest day's, on the
-Sending and Receiving tabs of Resend's Emails page, which count sent and
-received mail apart; the row gives both. Resend's API cannot count a month of
+**Sending** and **Receiving** tabs of Resend's **Emails** page, which list
+sent and received mail apart; the quota counts the two together, so the row's
+headroom is on their sum. Resend's API cannot count a month of
 received mail.
 
 ## How the GitHub Actions row is measured
