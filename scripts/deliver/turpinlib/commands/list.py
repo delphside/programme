@@ -1,19 +1,22 @@
 """`turpin list [ENV]` (design §6, R40).
 
-With no ENV, one line per environment in the profile, by name: its role, the machine it
-runs on and its URL where it has one. That reads the profile alone: no host, tag or registry.
+The release records beside what the environments run. One line per release tag, oldest first:
+version, commit, when it was made, and a mark on the one whose images an environment runs now.
+A tag with no record is history, and says so. The read is safe to repeat, so a blip reading a
+host is retried.
 
-With ENV, the release records beside what ENV runs. One line per release tag, oldest first:
-version, commit, when it was made, and a mark on the one whose images are the ones ENV runs
-now. A tag with no record is history, and says so. The read is safe to repeat, so a blip
-reading the host is retried.
+With ENV, the mark is `<- ENV runs this`. With no ENV, each environment of the profile is read
+once and the mark names every one that runs the release: `<- runs on: preview, rehearsal`. After
+the release lines, an environment that runs no release says so, one with nothing deployed says
+so, and one whose host cannot be read is listed with the error and ends the command done with
+errors (exit 3): the others are still listed.
 """
 
 from __future__ import annotations
 
-from .. import gitrepo, hosts, profile
+from .. import gitrepo, hosts, profile, remote
 from ..cli import Args, Context
-from ..model import BusinessError, Reason, Result, TechnicalError
+from ..model import BusinessError, ProgrammeError, Reason, Result, TechnicalError
 from .status import environment_of
 
 USAGE = "usage: turpin list [ENV]\n"
@@ -22,34 +25,15 @@ ENV_ARG = 0      # the environment's name is checked as the front end reads the 
 FLAGS: dict[str, str] = {}
 
 
-def list_environments(prof) -> Result:
-    """One aligned line for each environment of the profile, sorted by name."""
-    envs = [prof.environments[name] for name in sorted(prof.environments)]
-    if not envs:
-        print("the profile has no environments")
-        return Result.ok()
-    name_w = max(len(e.name) for e in envs)
-    role_w = max(len(e.role.value) for e in envs)
-    host_w = max(len(e.machine) for e in envs)
-    for e in envs:
-        print(f"{e.name:<{name_w}}  role {e.role.value:<{role_w}}  host {e.machine:<{host_w}}  {e.url or ''}".rstrip())
-    return Result.ok()
+def images_of(deployed) -> dict[str, str]:
+    """The digests an environment's `current` build runs, by image; empty where nothing is deployed."""
+    return {k: str(v) for k, v in deployed.current.build.images.items()} if deployed.current else {}
 
 
-def run(args: Args, ctx: Context) -> Result:
-    repo = profile.repo_dir()
-    prof = profile.read_working_tree(repo)
-    ctx.start_log(prof.application)
-    if not args.positional:
-        return list_environments(prof)
-    name = args.positional[0]
-    env = environment_of(prof, name)
-    try:
-        gitrepo.fetch_tags(repo)
-    except TechnicalError as exc:
-        ctx.log.event("fetch-tags-failed", reason=exc.result.reason)   # a stale view still lists
-    deployed = hosts.host_status(env.machine, prof.application, name, log=ctx.log).deployed
-    running = {k: str(v) for k, v in deployed.current.build.images.items()} if deployed.current else {}
+def print_releases(repo, prof, running: dict[str, dict[str, str]], mark) -> set[str]:
+    """One line per release tag, oldest first. `running` is each environment's digests; `mark(names)`
+    gives the text after a release run by those environments. Returns the environments that run one."""
+    matched: set[str] = set()
     prefixes = (prof.tag_prefix, *prof.history_prefixes)
     for tag, version in sorted(gitrepo.release_tags(repo, prefixes).items(), key=lambda item: item[1]):
         try:
@@ -62,6 +46,57 @@ def run(args: Args, ctx: Context) -> Result:
         if record is None:
             print(f"{version}  (history: no record)")
             continue
-        mark = f"  <- {name} runs this" if {k: str(v) for k, v in record.images.items()} == running else ""
-        print(f"{record.version}  {record.commit[:12]}  {record.made}{mark}")
+        images = {k: str(v) for k, v in record.images.items()}
+        names = sorted(name for name, digests in running.items() if digests == images)
+        matched.update(names)
+        print(f"{record.version}  {record.commit[:12]}  {record.made}{mark(names)}")
+    return matched
+
+
+def fetch_tags(repo, ctx: Context) -> None:
+    try:
+        gitrepo.fetch_tags(repo)
+    except TechnicalError as exc:
+        ctx.log.event("fetch-tags-failed", reason=exc.result.reason)   # a stale view still lists
+
+
+def list_all(repo, prof, ctx: Context) -> Result:
+    """Every release with the environments that run it, each environment's host read once."""
+    fetch_tags(repo, ctx)
+    running: dict[str, dict[str, str]] = {}
+    commits: dict[str, str | None] = {}
+    unread: dict[str, ProgrammeError] = {}
+    for name in sorted(prof.environments):
+        try:
+            deployed = hosts.host_status(prof.environments[name].machine, prof.application, name, log=ctx.log).deployed
+        except ProgrammeError as exc:      # any failure reading one host, an unexpected one included
+            unread[name] = exc
+            continue
+        running[name] = images_of(deployed)
+        commits[name] = deployed.current.build.commit if deployed.current else None
+    matched = print_releases(repo, prof, running, lambda names: f"  <- runs on: {', '.join(names)}" if names else "")
+    for name in sorted(prof.environments):
+        if name in unread:
+            print(f"{name}: its host could not be read: {unread[name].result.message}")
+        elif name not in matched:
+            commit = commits[name]
+            print(f"{name}: runs no release (commit {commit[:12]})" if commit else f"{name}: nothing deployed")
+    if unread:
+        return remote.done_with_errors(
+            Reason.LIST_HOST_UNREADABLE,
+            f"{len(unread)} of {len(prof.environments)} environments could not be read", list(unread.values()))
+    return Result.ok()
+
+
+def run(args: Args, ctx: Context) -> Result:
+    repo = profile.repo_dir()
+    prof = profile.read_working_tree(repo)
+    ctx.start_log(prof.application)
+    if not args.positional:
+        return list_all(repo, prof, ctx)
+    name = args.positional[0]
+    env = environment_of(prof, name)
+    fetch_tags(repo, ctx)
+    deployed = hosts.host_status(env.machine, prof.application, name, log=ctx.log).deployed
+    print_releases(repo, prof, {name: images_of(deployed)}, lambda names: f"  <- {name} runs this" if names else "")
     return Result.ok()

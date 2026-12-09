@@ -132,7 +132,7 @@ two_builds() {   # P (production's) and Q (another)
   : "$before"
 }
 
-@test "list shows each release record beside what the environment runs, and marks the one it runs (S46, R40)" {
+@test "list shows each release record beside what the environment runs, and marks the one it runs (S46, S165, R40)" {
   ref_commit "a feature" 12
   build_ok "$SHA"; local a="$SHA"
   gh_checks "$a" e2e=success
@@ -146,6 +146,12 @@ two_builds() {   # P (production's) and Q (another)
   assert_success
   assert_output --regexp "^0\\.10\\.1  \\(history: no record\\)"
   assert_output --regexp "0\\.10\\.2  ${a:0:12}  20[0-9-]+T[0-9:]+Z  <- rehearsal runs this$"
+  # with no environment, the mark names every environment running the release (S165)
+  run d list
+  assert_success
+  assert_line --index 1 --regexp "^0\\.10\\.2  ${a:0:12}  20[0-9-]+T[0-9:]+Z  <- runs on: rehearsal$"
+  assert_line --index 2 "preview: nothing deployed"
+  assert_line --index 3 "production: nothing deployed"
   git -C "$W/work" pull -q --ff-only origin main
   commit_change later; build_ok "$SHA"
   run d deploy rehearsal "$SHA" --off-level "shown against the record"

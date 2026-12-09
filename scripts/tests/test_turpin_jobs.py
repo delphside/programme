@@ -77,6 +77,18 @@ class EnvironmentNames(unittest.TestCase):
         with self.assertRaises(UsageError):
             parse_args(["e3", "e4"], list_command)
 
+    def test_env_takes_a_name_for_create_and_destroy_and_none_for_list(self):
+        """S166: `env list` takes no name; `env create` and `env destroy` need one; another word is no subcommand."""
+        from turpinlib.commands import env
+        self.assertEqual(["list"], parse_args(["list"], env).positional)
+        self.assertEqual(["create", "e3"], parse_args(["create", "e3"], env).positional)
+        self.assertEqual(["destroy", "e3"], parse_args(["destroy", "e3"], env).positional)
+        for argv in (["list", "e3"], ["create"], ["destroy"], ["nonsense", "e3"], ["nonsense"], [], ["create", "E3"],
+                     ["create", "e3", "e4"]):
+            with self.subTest(argv):
+                with self.assertRaises(UsageError):
+                    parse_args(argv, env)
+
 
 class NoMutualRemoval(unittest.TestCase):
     """S145: two environments of one application on one machine that install host files refuse unless every
