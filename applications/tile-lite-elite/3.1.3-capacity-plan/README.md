@@ -13,10 +13,11 @@ activity in [1.4](../../../docs/1.4-programme-activities.md) and its last run in
 
 ## Where the numbers come from
 
-Every figure is read each month, except the two deploy rows. The host rows are production reads, which
-Claude makes where it can reach production (the programme's
-[`CLAUDE.md`](../../../CLAUDE.md)); the two deploy rows are read on rehearsal,
-until a production deploy is read; the rest are read from the providers.
+Every figure is read each month, except the two deploy rows. The host rows are
+production reads, which Claude makes where it can reach production (the
+programme's [`CLAUDE.md`](../../../CLAUDE.md)); the two deploy rows are read on
+rehearsal at a deploy, until a production deploy is read; the rest are read
+from the providers.
 
 | Rows | Source | Who | Command |
 | --- | --- | --- | --- |
