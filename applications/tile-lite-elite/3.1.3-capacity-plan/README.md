@@ -87,8 +87,7 @@ invitation emails for the rest of the day.
 The owner reads the month's sent and received counts, and the busiest day's,
 in Resend's dashboard, whose count does not show whether received mail is
 included ([`TLE_CP_2026_10.md`](TLE_CP_2026_10.md)), and records them as shown.
-Resend's API lists received mail only for a short while, so it cannot count a
-month.
+Resend's API cannot count a month of received mail.
 
 ## How the GitHub Actions row is measured
 
