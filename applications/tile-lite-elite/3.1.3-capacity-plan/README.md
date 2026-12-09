@@ -13,7 +13,7 @@ activity in [1.4](../../../docs/1.4-programme-activities.md) and its last run in
 
 ## Where the numbers come from
 
-Every figure is read once a month. The host rows are production reads, which
+Every figure is read each month, except the two deploy rows. The host rows are production reads, which
 Claude makes where it can reach production (the programme's
 [`CLAUDE.md`](../../../CLAUDE.md)); the two deploy rows are read on rehearsal,
 until a production deploy is read; the rest are read from the providers.
@@ -23,9 +23,8 @@ until a production deploy is read; the rest are read from the providers.
 | memory, swap and CPU | the production host | Claude | `uptime`, `free -m`, `docker stats --no-stream` |
 | disk and journal | the production host | Claude | [*How the disk and journal rows are measured*](#how-the-disk-and-journal-rows-are-measured) |
 | games in the database and accounts | the admin CLI over loopback | Claude | `sa --json games list --status <status>` for each status, `sa --json users list`; `sa size` and `sa scheduler-health` give the database's size and the scheduler's health |
-| a deploy's registry login and image pull | Turpin's deploy on rehearsal | Claude | the login's peak resident memory and the pull's time, read during a deploy |
-| Resend email quota, received | Resend's API, with the support poller's key | Claude | [*How the email quota row is measured*](#how-the-email-quota-row-is-measured) |
-| Resend email quota, sent | Resend's dashboard | the owner | the same section |
+| a deploy's registry login and image pull | Turpin's deploy on rehearsal | Claude | no command yet: read by hand during a deploy, as delphside/tile-lite-elite#555 did on 2026-11-18 |
+| Resend email quota, sent and received | Resend's dashboard | the owner | [*How the email quota row is measured*](#how-the-email-quota-row-is-measured) |
 | GitHub Actions minutes | the service desk's workflow runs, by GitHub's REST API | Claude | [*How the GitHub Actions row is measured*](#how-the-github-actions-row-is-measured) |
 | Oracle registry, Object Storage and Always Free use | the Oracle Cloud console | the owner | Container Registry's repository sizes, Cost analysis by service, and the Always Free usage view |
 
@@ -60,10 +59,23 @@ On the production host:
 ```bash
 df -h /
 sudo du -xsh /var /usr /home
+sudo du -xh --max-depth=2 /var | sort -rh | head -10
+cat /var/run/reboot-required 2>/dev/null || echo no
 docker system df
+docker images
 sudo du -sh /var/lib/docker/volumes/tile-lite-elite-data ~/tile-lite-elite/snapshots
 du -ch /var/log/syslog* | tail -1
 journalctl --disk-usage
+journalctl -q --no-pager -o short-iso | head -1          # the oldest entry
+journalctl -q --since '7 days ago' -o json --output-fields=_SYSTEMD_UNIT,SYSLOG_IDENTIFIER \
+  | jq -r '._SYSTEMD_UNIT // .SYSLOG_IDENTIFIER // "none"' | sort | uniq -c | sort -rn | head -12
+du -sh /var/lib/turpin/tile-lite-elite/production         # Turpin's state folder
+```
+
+Swap by process, for the memory row:
+
+```bash
+for f in /proc/[0-9]*/status; do awk '/^Name/{n=$2} /^VmSwap/{if ($2>0) print $2" kB "n}' "$f" 2>/dev/null; done | sort -rn | head -8
 ```
 
 ## How the email quota row is measured
@@ -71,19 +83,11 @@ journalctl --disk-usage
 Mail past the day's 100, inbound included, stops the game's verification and
 invitation emails for the rest of the day.
 
-Claude counts received mail by day on the production host, with the support
-poller's key, whose list call the game's send-only key is refused:
-
-```bash
-ENVF=/var/lib/turpin/tile-lite-elite/production/.env
-K=$(grep -oP '^SUPPORT_POLL_RESEND_API_KEY=\K.*' "$ENVF" | tr -d "\"'")
-curl -sS -H "Authorization: Bearer $K" "https://api.resend.com/emails/receiving?limit=100" \
-  | jq -r '.data[]?.created_at' | cut -c1-10 | sort | uniq -c
-```
-
-The owner reads the month's sent count, and the busiest day's, in Resend's
-dashboard, whose count does not show whether received mail is included
-([`TLE_CP_2026_10.md`](TLE_CP_2026_10.md)), and records it as shown.
+The owner reads the month's sent and received counts, and the busiest day's,
+in Resend's dashboard, whose count does not show whether received mail is
+included ([`TLE_CP_2026_10.md`](TLE_CP_2026_10.md)), and records them as shown.
+Resend's API lists received mail only for a short while, so it cannot count a
+month.
 
 ## How the GitHub Actions row is measured
 
@@ -92,11 +96,11 @@ the only private one. GitHub bills each job's time rounded up to the minute.
 From any session that reaches the repository, for a month:
 
 ```bash
-M=2026-11-01..2026-11-30
-for p in 1 2 3; do
-  gh api "repos/delphside/service-desk/actions/runs?created=$M&per_page=100&page=$p" --jq '.workflow_runs[].id'
-done | while read -r id; do
-  gh api "repos/delphside/service-desk/actions/runs/$id/jobs" \
+M=<yyyy-mm-01>..<yyyy-mm-last>          # the month, such as 2026-11-01..2026-11-30
+p=1; while ids=$(gh api "repos/delphside/service-desk/actions/runs?created=$M&per_page=100&page=$p" \
+    --jq '.workflow_runs[].id') && [ -n "$ids" ]; do echo "$ids"; p=$((p+1)); done \
+| while read -r id; do
+  gh api "repos/delphside/service-desk/actions/runs/$id/jobs?filter=all&per_page=100" \
     --jq '[.jobs[] | select(.completed_at) | ((.completed_at|fromdate)-(.started_at|fromdate)) / 60 | ceil] | add // 0'
 done | paste -sd+ | bc
 ```
