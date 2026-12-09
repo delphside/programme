@@ -533,27 +533,29 @@ EOF
   assert_success
   # the release lines come first, then the environments that run none, by name:
   # no release record matches rehearsal, and the others have nothing deployed
-  assert_equal "$(printf '%s\n' "${lines[@]}" | sed -n 1p)" "0.10.1  (history: no record)"
+  assert_equal "${lines[0]}" "0.10.1  (history: no record)"
   assert_equal "${lines[1]}" "preview: nothing deployed"
   assert_equal "${lines[2]}" "production: nothing deployed"
-  assert_equal "${lines[3]}" "rehearsal: runs no release (commit ${SHA2:0:12})"
-  assert_output --regexp "(^|"$'\n'")rehearsal: runs no release \\(commit ${SHA2:0:12}\\)"
-  assert_output --partial "preview: nothing deployed"
-  assert_output --partial "production: nothing deployed"
-  refute_output --partial "runs on:"
-  refute_output --partial "could not be read"
+  assert_equal "${lines[3]}" "rehearsal: runs no listed release (commit ${SHA2:0:12})"
+  assert_equal "${#lines[@]}" 4
+  run d list rehearsal nope
+  assert_failure 64
 }
 
 @test "list_with_no_environment_lists_an_environment_whose_host_cannot_be_read_and_exits_3 (S165, R40)" {
   first_deploy
+  text_tag v0.10.1 HEAD
   STUB_SSH_FAIL=prod STUB_SSH_FAIL_TEXT="prod: Permission denied (publickey)." run d list
   assert_failure 3
-  assert_output --partial "production: its host could not be read:"
-  assert_output --partial "rehearsal: runs no release (commit ${SHA1:0:12})"
-  assert_output --partial "preview: nothing deployed"
+  # the unread host is listed with the others, after the release lines
+  assert_equal "${lines[0]}" "0.10.1  (history: no record)"
+  assert_equal "${lines[1]}" "preview: nothing deployed"
+  assert_regex "${lines[2]}" "^production: its host could not be read: "
+  assert_equal "${lines[3]}" "rehearsal: runs no listed release (commit ${SHA1:0:12})"
+  assert_output --partial "rerun turpin list"
 }
 
-@test "env_list_lists_each_environment_of_the_profile_with_its_role_host_and_url_and_asks_no_host (S166, R37, R40)" {
+@test "env_list_lists_each_environment_of_the_profile_with_its_role_host_and_url_and_asks_no_host (S166, R37)" {
   local before; before="$(cat "$W/logs/ssh.log" 2>/dev/null | wc -l)"
   run d env list
   assert_success
@@ -566,8 +568,6 @@ EOF
   run d env create
   assert_failure 64
   run d env nonsense x
-  assert_failure 64
-  run d list rehearsal nope
   assert_failure 64
 }
 

@@ -16,7 +16,7 @@ from .. import hosts, profile
 from ..cli import Args, Context, UsageError
 from ..model import Result
 
-USAGE = "usage: turpin env create|destroy NAME | turpin env list\n"
+USAGE = "usage: turpin env create|destroy NAME\n       turpin env list\n"
 MIN_ARGS, MAX_ARGS = 1, 2
 ENV_ARG = 1      # the environment's name is checked as the front end reads the arguments, where it is given
 FLAGS: dict[str, str] = {}
