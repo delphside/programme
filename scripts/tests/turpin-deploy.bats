@@ -525,14 +525,48 @@ EOF
   assert_success
 }
 
-@test "list_with_no_environment_lists_each_environment_of_the_profile_with_its_role_host_and_url_and_asks_no_host (S165, R40)" {
-  local before; before="$(cat "$W/logs/ssh.log" 2>/dev/null | wc -l)"
+@test "list_with_no_environment_shows_each_release_with_the_environments_running_it_and_those_running_none (S165, R40)" {
+  first_deploy
+  second_deploy
+  text_tag v0.10.1 HEAD     # a release made before the tool: a release line
   run d list
+  assert_success
+  # the release lines come first, then the environments that run none, by name:
+  # no release record matches rehearsal, and the others have nothing deployed
+  assert_equal "$(printf '%s\n' "${lines[@]}" | sed -n 1p)" "0.10.1  (history: no record)"
+  assert_equal "${lines[1]}" "preview: nothing deployed"
+  assert_equal "${lines[2]}" "production: nothing deployed"
+  assert_equal "${lines[3]}" "rehearsal: runs no release (commit ${SHA2:0:12})"
+  assert_output --regexp "(^|"$'\n'")rehearsal: runs no release \\(commit ${SHA2:0:12}\\)"
+  assert_output --partial "preview: nothing deployed"
+  assert_output --partial "production: nothing deployed"
+  refute_output --partial "runs on:"
+  refute_output --partial "could not be read"
+}
+
+@test "list_with_no_environment_lists_an_environment_whose_host_cannot_be_read_and_exits_3 (S165, R40)" {
+  first_deploy
+  STUB_SSH_FAIL=prod STUB_SSH_FAIL_TEXT="prod: Permission denied (publickey)." run d list
+  assert_failure 3
+  assert_output --partial "production: its host could not be read:"
+  assert_output --partial "rehearsal: runs no release (commit ${SHA1:0:12})"
+  assert_output --partial "preview: nothing deployed"
+}
+
+@test "env_list_lists_each_environment_of_the_profile_with_its_role_host_and_url_and_asks_no_host (S166, R37, R40)" {
+  local before; before="$(cat "$W/logs/ssh.log" 2>/dev/null | wc -l)"
+  run d env list
   assert_success
   assert_output --regexp 'preview +role preview +host controller'
   assert_output --regexp 'production +role production +host prod +http://prod.test'
   assert_output --regexp 'rehearsal +role rehearsal +host rehearsal'
   assert_equal "$(cat "$W/logs/ssh.log" 2>/dev/null | wc -l)" "$before"   # no host was asked
+  run d env list x
+  assert_failure 64
+  run d env create
+  assert_failure 64
+  run d env nonsense x
+  assert_failure 64
   run d list rehearsal nope
   assert_failure 64
 }
