@@ -3,6 +3,8 @@
 # `turpin deploy`, `rollback` and `status` on a non-production host
 # (test-design.md S6 to S16, S31, S36, S54 to S59; rules R5 to R14, R28, R29, R35).
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   bats_load_library bats-support
   bats_load_library bats-assert
@@ -545,14 +547,15 @@ EOF
 @test "list_with_no_environment_lists_an_environment_whose_host_cannot_be_read_and_exits_3 (S165, R40)" {
   first_deploy
   text_tag v0.10.1 HEAD
-  STUB_SSH_FAIL=prod STUB_SSH_FAIL_TEXT="prod: Permission denied (publickey)." run d list
+  STUB_SSH_FAIL=prod STUB_SSH_FAIL_TEXT="prod: Permission denied (publickey)." run --separate-stderr d list
   assert_failure 3
-  # the unread host is listed with the others, after the release lines
+  # the unread host is listed with the others, after the release lines (standard output alone,
+  # as the end message on standard error may land anywhere among them)
   assert_equal "${lines[0]}" "0.10.1  (history: no record)"
   assert_equal "${lines[1]}" "preview: nothing deployed"
   assert_regex "${lines[2]}" "^production: its host could not be read: "
   assert_equal "${lines[3]}" "rehearsal: runs no listed release (commit ${SHA1:0:12})"
-  assert_output --partial "rerun turpin list"
+  assert_regex "$stderr" "rerun turpin list"
 }
 
 @test "env_list_lists_each_environment_of_the_profile_with_its_role_host_and_url_and_asks_no_host (S166, R37)" {
