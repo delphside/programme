@@ -6,28 +6,38 @@
 <line x1="62" y1="169.0" x2="542" y2="169.0" stroke="#d0d7de" stroke-width="1"/>
 <text x="56" y="172.5" text-anchor="end" font-size="9.5" fill="#5a6472">274</text>
 <line x1="62" y1="124.0" x2="542" y2="124.0" stroke="#d0d7de" stroke-width="1"/>
-<text x="56" y="127.5" text-anchor="end" font-size="9.5" fill="#5a6472">549</text>
+<text x="56" y="127.5" text-anchor="end" font-size="9.5" fill="#5a6472">547</text>
 <line x1="62" y1="79.0" x2="542" y2="79.0" stroke="#d0d7de" stroke-width="1"/>
-<text x="56" y="82.5" text-anchor="end" font-size="9.5" fill="#5a6472">823</text>
+<text x="56" y="82.5" text-anchor="end" font-size="9.5" fill="#5a6472">821</text>
 <line x1="62" y1="34.0" x2="542" y2="34.0" stroke="#d0d7de" stroke-width="1"/>
-<text x="56" y="37.5" text-anchor="end" font-size="9.5" fill="#5a6472">1097</text>
-<rect x="107.6" y="137.1" width="148.8" height="76.9" fill="#3d6fb4"/>
-<text x="182.0" y="133.1" text-anchor="middle" font-size="9.5" font-weight="600" fill="#111418">469</text>
-<rect x="347.6" y="137.1" width="148.8" height="76.9" fill="#3d6fb4"/>
-<text x="422.0" y="133.1" text-anchor="middle" font-size="9.5" font-weight="600" fill="#111418">469</text>
-<text x="182.0" y="230" text-anchor="middle" font-size="9" fill="#5a6472">09</text>
-<text x="422.0" y="230" text-anchor="middle" font-size="9" fill="#5a6472">10</text>
+<text x="56" y="37.5" text-anchor="end" font-size="9.5" fill="#5a6472">1095</text>
+<rect x="71.1" y="136.9" width="29.8" height="77.1" fill="#3d6fb4"/>
+<text x="86.0" y="132.9" text-anchor="middle" font-size="9.5" font-weight="600" fill="#111418">469</text>
+<rect x="119.1" y="136.9" width="29.8" height="77.1" fill="#3d6fb4"/>
+<text x="134.0" y="132.9" text-anchor="middle" font-size="9.5" font-weight="600" fill="#111418">469</text>
+<rect x="167.1" y="139.8" width="29.8" height="74.2" fill="#3d6fb4"/>
+<text x="182.0" y="135.8" text-anchor="middle" font-size="9.5" font-weight="600" fill="#111418">451</text>
+<rect x="215.1" y="164.0" width="29.8" height="50.0" fill="#3d6fb4"/>
+<text x="230.0" y="160.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="#111418">304</text>
+<text x="86.0" y="230" text-anchor="middle" font-size="9" fill="#5a6472">09</text>
+<text x="134.0" y="230" text-anchor="middle" font-size="9" fill="#5a6472">10</text>
+<text x="182.0" y="230" text-anchor="middle" font-size="9" fill="#5a6472">11</text>
+<text x="230.0" y="230" text-anchor="middle" font-size="9" fill="#5a6472">12</text>
 <line x1="62" y1="57.5" x2="542" y2="57.5" stroke="#cf222e" stroke-width="1.5" stroke-dasharray="6 3"/>
-<text x="542" y="52.5" text-anchor="end" font-size="9.5" font-weight="600" fill="#cf222e">ceiling 954</text>
-<line x1="182.0" y1="137.1" x2="422.0" y2="137.1" stroke="#1f883d" stroke-width="2"/>
-<line x1="422.0" y1="137.1" x2="422.0" y2="137.1" stroke="#1f883d" stroke-width="2" stroke-dasharray="5 4"/>
-<text x="422.0" y="131.1" text-anchor="end" font-size="9.5" fill="#1f883d">falling 0/period</text>
+<text x="542" y="52.5" text-anchor="end" font-size="9.5" font-weight="600" fill="#cf222e">ceiling 952</text>
+<line x1="86.0" y1="131.8" x2="230.0" y2="157.1" stroke="#1f883d" stroke-width="2"/>
+<line x1="230.0" y1="157.1" x2="518.0" y2="207.7" stroke="#1f883d" stroke-width="2" stroke-dasharray="5 4"/>
+<polyline points="86.0,108.7 110.0,114.7 134.0,120.0 158.0,124.6 182.0,128.5 206.0,131.6 230.0,134.0 254.0,136.0 278.0,137.5 302.0,138.8 326.0,139.9 350.0,140.9 374.0,141.7 398.0,142.4 422.0,143.0 446.0,143.6 470.0,144.2 494.0,144.7 518.0,145.2" fill="none" stroke="#8fd19e" stroke-width="1.2" stroke-dasharray="3 3"/>
+<polyline points="86.0,154.8 110.0,157.3 134.0,160.3 158.0,164.2 182.0,168.8 206.0,174.1 230.0,180.1 254.0,186.6 278.0,193.4 302.0,200.6 326.0,207.9 350.0,214.0 374.0,214.0 398.0,214.0 422.0,214.0 446.0,214.0 470.0,214.0 494.0,214.0 518.0,214.0" fill="none" stroke="#8fd19e" stroke-width="1.2" stroke-dasharray="3 3"/>
+<text x="518.0" y="201.7" text-anchor="end" font-size="9.5" fill="#1f883d">falling 51/period</text>
 <line x1="62" y1="214" x2="542" y2="214" stroke="#111418" stroke-width="1"/>
 <rect x="62" y="242" width="10" height="8" fill="#3d6fb4"/>
 <text x="79" y="249" font-size="9" fill="#5a6472">measured</text>
 <line x1="312" y1="246" x2="324" y2="246" stroke="#1f883d" stroke-width="2"/>
 <text x="329" y="249" font-size="9" fill="#5a6472">trend, projected dashed</text>
-<line x1="62" y1="261" x2="74" y2="261" stroke="#cf222e" stroke-width="2" stroke-dasharray="3 3"/>
-<text x="79" y="264" font-size="9" fill="#5a6472">ceiling 954 MB</text>
-<text x="542" y="20" text-anchor="end" font-size="9.5" font-style="italic" fill="#5a6472">not enough data</text>
+<line x1="62" y1="261" x2="74" y2="261" stroke="#8fd19e" stroke-width="2" stroke-dasharray="3 3"/>
+<text x="79" y="264" font-size="9" fill="#5a6472">95% prediction interval</text>
+<line x1="312" y1="261" x2="324" y2="261" stroke="#cf222e" stroke-width="2" stroke-dasharray="3 3"/>
+<text x="329" y="264" font-size="9" fill="#5a6472">ceiling 952 MB</text>
+<text x="542" y="20" text-anchor="end" font-size="9.5" font-style="italic" fill="#5a6472">possibly inaccurate · RRMSE 9.2%</text>
 </svg>
