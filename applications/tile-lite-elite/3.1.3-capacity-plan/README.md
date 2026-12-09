@@ -27,7 +27,7 @@ from the providers.
 | a deploy's registry login and image pull | Turpin's deploy on rehearsal | Claude | no command yet: read by hand during a deploy, as delphside/tile-lite-elite#555 did on 2026-11-18 |
 | Resend email quota, sent and received | Resend's dashboard | the owner | [*How the email quota row is measured*](#how-the-email-quota-row-is-measured) |
 | GitHub Actions minutes | the service desk's workflow runs, by GitHub's REST API | Claude | [*How the GitHub Actions row is measured*](#how-the-github-actions-row-is-measured) |
-| Oracle registry, Object Storage and Always Free use | the Oracle Cloud console | the owner | Container Registry's repository sizes, Cost analysis by service, and the Always Free usage view |
+| Oracle registry, Object Storage and Always Free use | the Oracle Cloud console | the owner | Container Registry's repository sizes, Cost Analysis by service, and *Limits, quotas and usage* filtered by service (Compute, Block Volume, Object Storage) |
 
 ## The rows of *What is consumed, against what ceiling*
 
@@ -84,10 +84,10 @@ for f in /proc/[0-9]*/status; do awk '/^Name/{n=$2} /^VmSwap/{if ($2>0) print $2
 Mail past the day's 100, inbound included, stops the game's verification and
 invitation emails for the rest of the day.
 
-The owner reads the month's sent and received counts, and the busiest day's,
-in Resend's dashboard, whose count does not show whether received mail is
-included ([`TLE_CP_2026_10.md`](TLE_CP_2026_10.md)), and records them as shown.
-Resend's API cannot count a month of received mail.
+The owner reads the last 30 days' counts, and the busiest day's, on the
+Sending and Receiving tabs of Resend's Emails page, which count sent and
+received mail apart; the row gives both. Resend's API cannot count a month of
+received mail.
 
 ## How the GitHub Actions row is measured
 
