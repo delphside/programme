@@ -7,7 +7,7 @@ activity in [1.4](../../../docs/1.4-programme-activities.md) and its last run in
 [the activity log](../../../records/2.3-activity-log.csv).
 
 - the plans: `TLE_CP_<yyyy>_<mm>.md`, the latest
-  [`TLE_CP_2026_10.md`](TLE_CP_2026_10.md)
+  [`TLE_CP_2026_12.md`](TLE_CP_2026_12.md)
 - their data: [`measurements.csv`](measurements.csv)
 - their charts: [`charts/`](charts)
 
@@ -15,9 +15,10 @@ activity in [1.4](../../../docs/1.4-programme-activities.md) and its last run in
 
 Every figure is read by hand. All but the Resend and GitHub Actions rows are
 production reads, which Claude makes where it can reach production (the
-programme's [`CLAUDE.md`](../../../CLAUDE.md)). The owner reads the Resend row
-in Resend's dashboard, and the GitHub Actions row in the organisation's billing
-overview.
+programme's [`CLAUDE.md`](../../../CLAUDE.md)). The owner reads Resend's sent
+count in its dashboard, as the game's key can only send; Claude reads the
+received count by Resend's API with the support poller's key, and the GitHub
+Actions row from the service desk's job times by GitHub's API.
 
 | Rows | Source | Command |
 | --- | --- | --- |
@@ -25,7 +26,7 @@ overview.
 | disk and journal | the production host | [*How the disk and journal rows are measured*](#how-the-disk-and-journal-rows-are-measured) |
 | games in the database and accounts | the admin CLI over loopback | `sa --json games list --status <status>` for each status, `sa --json users list`; `sa size` and `sa scheduler-health` give the database's size and the scheduler's health |
 | Resend email quota | Resend's dashboard | [*How the email quota row is measured*](#how-the-email-quota-row-is-measured) |
-| GitHub Actions minutes | the GitHub organisation's billing overview | the month-to-date minutes, read there |
+| GitHub Actions minutes | the service desk's workflow runs, by GitHub's REST API | each job's time, rounded up to the minute as GitHub bills it, summed over the month |
 
 ## The rows of *What is consumed, against what ceiling*
 
