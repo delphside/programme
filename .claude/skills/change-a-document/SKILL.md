@@ -88,9 +88,15 @@ for a situation, and the fix keeps both intents only once both are known.
    including the rules' time in Tile Lite Elite under older names.
 3. Read each commit's message (`git show -s <sha>`) and diff: what situation
    the change was written for, who decided it and which side changed last.
-4. Write the fix from both intents, and say in the commit message where each
-   side came from. A fix that changes a rule, or an application, goes to the
-   owner as `CLAUDE.md` *The work* says.
+4. Decide from the history which side is wrong (owner, 2026-12-09):
+   - where the document is clearly wrong, fix it, writing the fix from both
+     intents;
+   - where the code is wrong, or the history leaves it unclear which side is,
+     raise a `Requirement` (the triage skill) that cites both sides and the
+     commits, and change neither.
+
+   Say in the commit message or the requirement where each side came from. A
+   fix that changes a rule goes to the owner as `CLAUDE.md` *The work* says.
 
 ## Before you edit: name the files
 
