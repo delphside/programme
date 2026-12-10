@@ -672,23 +672,23 @@ The container's bounds (the ones that hold):
   against the copy over the live files: a read answers and a write is refused ·
   D62.2 *changed*: with external access off, the session reading the lake's
   Parquet files in more than one transaction and spilling, and refusing a file
-  outside its folders, a `LOAD` of an extension not loaded, such as `httpfs`, and
-  an `ATTACH` of a file outside the folders, while an `ATTACH ':memory:'` works
-  (a `LOAD` of one already loaded, `ducklake` or `sqlite`, is a no-op and shows
-  nothing) · D62.3 a runaway query stopped by the container while an hourly run
-  started meanwhile carries on · D62.4 the session the process the kernel kills
-  under host memory pressure · D62.5 a session idle past 167 min across a daily
-  run: its folder swept, its next spill fails, and reopening gives it a new one
-  (AH3) · D62.6 a session opened before an hourly run commits and replaces the
-  copy: queried again, it still answers as of its start (the latest hour in
-  `processed`, the same before and after), and a new session sees the new hour
-  (5.4.2 *The ad hoc copy*; AH1) · D62.7 `dp daily`'s peak memory with its two
-  DuckDB instances during the item retry · D62.8 the session's spill on a year's
-  profile · D62.9 the copy's time and size on the real catalog · D62.10 after
-  `.open :memory:`, external access back on and the limits back at DuckDB's
-  defaults, with the container's bounds still holding: no network, a read-only
-  root, the three read-only folders readable only, and the spill folder, `/tmp`
-  and `/dev/shm` the only places written (AH5).
+  outside its folders, a `LOAD` of an extension not loaded, such as `httpfs`,
+  and an `ATTACH` of a file outside the folders, while an `ATTACH ':memory:'`
+  works (a `LOAD` of one already loaded, `ducklake` or `sqlite`, is a no-op and
+  shows nothing) · D62.3 a runaway query stopped by the container while an
+  hourly run started meanwhile carries on · D62.4 the session the process the
+  kernel kills under host memory pressure · D62.5 a session idle past 167 min
+  across a daily run: its folder swept, its next spill fails, and reopening
+  gives it a new one (AH3) · D62.6 a session opened before an hourly run commits
+  and replaces the copy: queried again, it still answers as of its start (the
+  latest hour in `processed`, the same before and after), and a new session sees
+  the new hour (5.4.2 *The ad hoc copy*; AH1) · D62.7 `dp daily`'s peak memory
+  with its two DuckDB instances during the item retry · D62.8 the session's
+  spill on a year's profile · D62.9 the copy's time and size on the real catalog
+  · D62.10 after `.open :memory:`, external access back on and the limits back
+  at DuckDB's defaults, with the container's bounds still holding: no network, a
+  read-only root, the three read-only folders readable only, and the spill
+  folder, `/tmp` and `/dev/shm` the only places written (AH5).
 
 ## 3. Outcomes
 
