@@ -1259,8 +1259,9 @@ on needs `flock`. Common tools are named only; the others are described under
 - **Controller.**
   - Runs where the owner works, with a route to every other component.
   - Local dependencies: `turpin` in a checkout of the application, whose
-    `programme/` submodule carries it; Python 3.11 or later; git, `gh`, `ssh`;
-    the board model; `skopeo`; Docker, for a preview `--local` deploy;
+    `programme/` submodule carries it, and which the owner runs it from, with
+    no `TURPIN_REPO` ([which checkout](#which-checkout), G11); Python 3.11 or
+    later; git, `gh`, `ssh`; the board model; `skopeo`; Docker, for a preview `--local` deploy;
     `turpin-host`, with Bash, awk and `jq`, where an environment is on its
     machine; the application's `release-check`, `post-deploy` and `bump`
     hooks.
@@ -1275,7 +1276,9 @@ on needs `flock`. Common tools are named only; the others are described under
   - Runs where there is enough memory and processor to build the application.
   - Local dependencies: `turpin` on the `PATH`, with `TURPIN_REPO` naming a
     checkout of the application, both set where a non-interactive `ssh`
-    session reads them, since a passed-on build starts in the home folder;
+    session and the timer read them, since a passed-on build starts in the
+    home folder and `TURPIN_REPO` is read only on a run the controller passed
+    on or a timer started ([which checkout](#which-checkout), G11);
     Python 3.11 or later; git; `skopeo`; the OCI CLI, for `turpin remove`;
     the application's `build` hook, with the tools its hook needs, such as
     Docker or Buildx. A hook that writes OCI output needs a Buildx builder
@@ -1296,8 +1299,8 @@ on needs `flock`. Common tools are named only; the others are described under
     controller's machine; Dark Portal also gives it a Linux user, `dp-release`,
     on the non-production VM.
   - Local dependencies: `turpin` on the `PATH`, from a checkout of the
-    application, set where a non-interactive `ssh` session reads it; Python
-    3.11 or later; `skopeo`.
+    application, with `TURPIN_REPO` set where a non-interactive `ssh` session
+    reads it; Python 3.11 or later; `skopeo`.
   - Reached by the controller, by `ssh` where it is on another machine.
   - Reaches OCI Registry (read candidates, write releases).
   - Credentials: its own `skopeo` registry login.
@@ -1744,6 +1747,25 @@ Started by a timer on Dark Portal's builder host:
 ```sh
 TURPIN_ON_BUILD_HOST=1 turpin build
 ```
+
+### Which checkout
+
+A run acts on one checkout of one application, chosen by who started it
+(#117's G11, delphside/programme#336):
+
+| Run | Checkout | `TURPIN_REPO` |
+| --- | --- | --- |
+| typed at a shell | the working tree of the current folder; outside one the run refuses, exit 2, naming the folder and telling the owner to run from the application's checkout | ignored; where it names another checkout, one line on standard error says so |
+| passed on by a `turpin` (`TURPIN_CALLED=1`), or started on the builder (`TURPIN_ON_BUILD_HOST`) | `TURPIN_REPO`, else the current folder's working tree; outside one the run refuses, exit 2, telling the operator to set `TURPIN_REPO` | read |
+
+The shell ignores `TURPIN_REPO` because a setting left in a profile file would
+otherwise send a run in one application's folder to another's. Every command
+that reads the profile writes one line to standard error once it has, before it
+changes anything: `turpin: dark-portal at /home/steve/dark-portal (the current
+folder)`, or `(TURPIN_REPO, on the builder)`. A run another `turpin` called
+writes none, since its standard error is the caller's protocol (`@gate` and
+`@result`, [§6](#6-commands)). Standard output is unchanged. `TURPIN_PROFILE`,
+which names the profile where it is not in the checkout, is read as before.
 
 ### Privileges
 

@@ -234,7 +234,7 @@ class CommandCase(Isolated):
         self.port = FakePort()
         self.plan = {"log": str(self.dir / "hook.log")}
         patchers = [
-            mock.patch.dict(os.environ, {"TURPIN_REPO": str(self.repo.work), "PLAN": "{}"}),
+            mock.patch.dict(os.environ, {"PLAN": "{}"}),
             mock.patch.object(connect, "connect", side_effect=self.connect),
         ]
         for patcher in patchers:
@@ -242,6 +242,7 @@ class CommandCase(Isolated):
             self.addCleanup(patcher.stop)
         for name in (settings.ENV_CALLED, settings.ENV_ON_BUILD_HOST):
             os.environ.pop(name, None)
+        self.enter(self.repo.work)    # a run typed at a shell acts on the folder's checkout (design §8)
         self.connections = []
 
     def connect(self, app, component, log, bind=True):

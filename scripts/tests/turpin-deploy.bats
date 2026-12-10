@@ -531,7 +531,7 @@ EOF
   first_deploy
   second_deploy
   text_tag v0.10.1 HEAD     # a release made before the tool: a release line
-  run d list
+  run --separate-stderr d list
   assert_success
   # the release lines come first, then the environments that run none, by name:
   # no release record matches rehearsal, and the others have nothing deployed
