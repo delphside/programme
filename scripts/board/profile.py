@@ -58,7 +58,8 @@ PROFILE_PREFIX = "profile"
 
 # **The exit status of a profile error: 70.** The commands that gate on this
 # module answer in their exit status (`board-shipping.py`: 0 reaches the image,
-# 1 does not, 2 usage; `board-documents.py` likewise), and a caller that reads
+# 1 does not, 2 usage, 65 an unknown commit; `board-documents.py` likewise,
+# without the 65), and a caller that reads
 # any non-zero status as "no" would let an unreadable profile pass a gate. 70
 # (sysexits' EX_SOFTWARE) is used by no answer, so a caller can tell "the
 # profile is broken" from "the answer is no", and must refuse or stop on it.
