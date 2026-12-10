@@ -19,8 +19,11 @@ keys alone ships nothing. Without the key the profile is a path like any other.
 
 The rule is `programme/scripts/board/shipping.py`'s. This is the command the bash tooling
 calls instead of keeping a copy of it: `shipping-paths.sh`'s functions, the
-pre-commit hook, `deploy.sh`, `verify.sh` and CI (#421). An unknown commit
-changed nothing, so it answers 1.
+pre-commit hook, `deploy.sh`, `verify.sh` and CI (#421).
+
+**Exit 65 is not an answer**: a commit, or either end of a range, that git does not know (a misspelt
+SHA, or one a shallow clone did not fetch). The message on stderr names it. A caller that branches on
+0 against anything else must stop on it, never read it as "no".
 
 **Exit 70 is not an answer**: the technical profile, which holds what ships, is
 missing or lacks a key (`profile.EXIT_PROFILE_ERROR`). A caller that branches on
@@ -36,8 +39,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from board import profile, shipping  # noqa: E402
+from board.cli import EX_DATAERR  # noqa: E402
 from board.repo import (changed_paths, changed_paths_between,  # noqa: E402
-                        staged, version_lines)
+                        is_commit, staged, version_lines)
+
+
+def _unknown(*revs: str) -> str | None:
+    """The first of `revs` that git does not know as a commit, or None where all are known."""
+    return next((rev for rev in revs if not is_commit(rev)), None)
 
 
 def main(argv: list[str]) -> int:
@@ -48,6 +57,13 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 0
     cmd, args = argv[0], argv[1:]
+    asked = args if (cmd == "range" and len(args) == 2) or (cmd in ("commit", "ships") and len(args) == 1) else []
+    if (unknown := _unknown(*asked)) is not None:
+        what = f"the range {args[0]}..{args[1]}, which includes " if cmd == "range" else ""
+        print(f"board-shipping.py: {what}unknown commit {unknown}: git does not have it here "
+              "(misspelt, or missing from a shallow clone), so it cannot say whether it reaches the image",
+              file=sys.stderr)
+        return EX_DATAERR
     if cmd == "commit" and len(args) == 1:
         return 0 if shipping.touches_image(changed_paths(args[0]), shipping.pin_move_ships(args[0] + "^", args[0]),
                                                   shipping.profile_ships(args[0] + "^", args[0])) else 1
