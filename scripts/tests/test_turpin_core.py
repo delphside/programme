@@ -84,6 +84,12 @@ class Isolated(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+    def enter(self, folder):
+        """Work from `folder`, as a shell does, and go back after."""
+        before = os.getcwd()
+        os.chdir(folder)
+        self.addCleanup(os.chdir, before)
+
     def run_main(self, argv):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -425,6 +431,77 @@ class Profiles(Isolated):
         self.assertEqual("reg", profile.require({"TURPIN_REGISTRY": "reg"}, "TURPIN_REGISTRY", "acme.env"))
         result = failing(self, ProfileError, profile.require, {}, "TURPIN_REGISTRY", "acme.env")
         self.assertEqual("TURPIN_REGISTRY", result.metadata["key"])
+
+
+class WhichCheckout(Isolated):
+    """R98: which checkout a run acts on, and the line that names it (design §6 *Which checkout*)."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.dict(os.environ)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for name in ("TURPIN_REPO", "TURPIN_CALLED", "TURPIN_ON_BUILD_HOST"):
+            os.environ.pop(name, None)
+        self.a, self.b = self.checkout("a", "acme"), self.checkout("b", "other")
+
+    def checkout(self, folder, app):
+        path = self.dir / folder
+        path.mkdir()
+        (path / "app-profile.toml").write_text(PROFILE.replace('application = "acme"', f'application = "{app}"'))
+        subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True)
+        return path.resolve()
+
+    def env_list(self, folder):
+        self.enter(folder)
+        return self.run_main(["env", "list"])
+
+    def test_a_shell_run_acts_on_the_folder_and_ignores_turpin_repo(self):                      # S167 a
+        os.environ["TURPIN_REPO"] = str(self.b)
+        self.enter(self.a)
+        self.assertEqual(self.a, profile.repo_dir().resolve())
+        code, out, err = self.env_list(self.a)
+        self.assertEqual(0, code)
+        self.assertIn(f"turpin: acme at {self.a} (the current folder)", err)
+        self.assertNotIn("turpin: other at", err)
+        self.assertIn("TURPIN_REPO is ignored outside a builder", err)
+
+    def test_a_run_on_the_builder_acts_on_turpin_repo(self):                                      # S167 b
+        for name in ("TURPIN_ON_BUILD_HOST", "TURPIN_CALLED"):
+            with self.subTest(name=name), mock.patch.dict(os.environ, {name: "1", "TURPIN_REPO": str(self.b)}):
+                code, _, err = self.env_list(self.a)
+                self.assertEqual(0, code)
+                if name == "TURPIN_ON_BUILD_HOST":
+                    self.assertIn(f"turpin: other at {self.b} (TURPIN_REPO, on the builder)", err)
+                else:
+                    self.assertNotIn("turpin: other at", err)       # a called run keeps its standard error
+
+    def test_a_shell_run_outside_a_checkout_refuses_even_with_turpin_repo_set(self):          # S167 c
+        os.environ["TURPIN_REPO"] = str(self.b)
+        outside = self.dir / "outside"
+        outside.mkdir()
+        code, out, err = self.env_list(outside)
+        self.assertEqual(2, code)
+        self.assertEqual("", out)
+        self.assertIn("run from the application's checkout", err)
+        self.assertNotIn("set TURPIN_REPO", err)
+
+    def test_a_builder_run_outside_a_checkout_says_to_set_turpin_repo(self):                  # S167 c
+        os.environ["TURPIN_ON_BUILD_HOST"] = "1"
+        outside = self.dir / "outside"
+        outside.mkdir()
+        code, _, err = self.env_list(outside)
+        self.assertEqual(2, code)
+        self.assertIn("set TURPIN_REPO", err)
+
+    def test_the_run_names_the_application_and_changes_no_standard_output(self):              # S167 d
+        _, out_shell, err = self.env_list(self.a)
+        self.assertIn(f"turpin: acme at {self.a} (the current folder)", err)
+        self.assertNotIn("turpin: ", out_shell)
+        with mock.patch.dict(os.environ, {"TURPIN_CALLED": "1"}):
+            _, out_called, err_called = self.env_list(self.a)
+        self.assertEqual(out_shell, out_called)
+        self.assertNotIn("acme at", err_called)
 
 
 class Hooks(Isolated):

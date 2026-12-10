@@ -121,10 +121,11 @@ class World(Isolated):
         self.port = Port()
         self.hook_log, self.hook_exit = self.dir / "hook.log", self.dir / "hook.exit"
         patch_env = mock.patch.dict(os.environ, {
-            "TURPIN_REPO": str(self.work), "HOOK_LOG": str(self.hook_log), "HOOK_EXIT": str(self.hook_exit),
+            "HOOK_LOG": str(self.hook_log), "HOOK_EXIT": str(self.hook_exit),
             **GIT_ENV})
         patch_env.start()
         self.addCleanup(patch_env.stop)
+        self.enter(self.work)         # a run typed at a shell acts on the folder's checkout (design §8)
         # what the fakes were asked, in order, and what is true when they were
         self.events: list[tuple] = []
         self.rehearsal = self.rehearsal_ran(self.sha)

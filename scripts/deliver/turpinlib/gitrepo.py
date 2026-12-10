@@ -69,14 +69,16 @@ def _git(repo, args, timeout, detached):
                                metadata={"tool_text": text, "args": list(args)})
 
 
-def toplevel(start: Path | str) -> Path:
-    """The working tree `start` is in."""
+def toplevel(start: Path | str, on_builder: bool = False) -> Path:
+    """The working tree `start` is in. The message says how to name the checkout: by running
+    from it, and on a builder by `TURPIN_REPO`."""
     try:
         return Path(git(start, "rev-parse", "--show-toplevel").strip())
     except TechnicalError as exc:
+        fix = (f"set {settings.ENV_REPO} to the application's checkout" if on_builder
+               else "run from the application's checkout")
         raise TechnicalError.wrap(exc, Reason.NOT_IN_REPOSITORY,
-                                  f"{start} is not in a git repository: run from the "
-                                  f"application's checkout or set {settings.ENV_REPO}") from exc
+                                  f"{start} is not in a git repository: {fix}") from exc
 
 
 def show(repo: Path | str, sha: str, path: str) -> str:

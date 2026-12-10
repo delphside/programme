@@ -4,6 +4,8 @@
 # rules R15 to R25). The gates are shown to fail before they pass: each test
 # gives the refusal first and the success after.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   bats_load_library bats-support
   bats_load_library bats-assert
@@ -142,14 +144,14 @@ two_builds() {   # P (production's) and Q (another)
   assert_success
   text_tag v0.10.1 HEAD     # a release made before the tool
   # rehearsal runs the released build; a build made since is not the record's
-  run d list rehearsal
+  run --separate-stderr d list rehearsal
   assert_success
   assert_output --regexp "^0\\.10\\.1  \\(history: no record\\)"
   assert_output --regexp "0\\.10\\.2  ${a:0:12}  20[0-9-]+T[0-9:]+Z  <- rehearsal runs this$"
   # with no environment, the mark names every environment running the release (S165)
   run d deploy preview 0.10.2
   assert_success
-  run d list
+  run --separate-stderr d list
   assert_success
   assert_line --index 1 --regexp "^0\\.10\\.2  ${a:0:12}  20[0-9-]+T[0-9:]+Z  <- runs on: preview, rehearsal$"
   assert_line --index 2 "production: nothing deployed"
@@ -169,7 +171,7 @@ two_builds() {   # P (production's) and Q (another)
   git -C "$W/work" tag -a -m '{"record":2,"version":"0.10.5","commit":"x","images":{}}' v0.10.5 HEAD
   git -C "$W/work" tag -a -m 'notes' vnext HEAD
   git -C "$W/work" push -q origin refs/tags/v0.10.5 refs/tags/vnext
-  run d list rehearsal
+  run --separate-stderr d list rehearsal
   assert_success
   assert_output "0.10.5  (a record this tool does not read)"
 }
