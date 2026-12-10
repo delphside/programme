@@ -27,34 +27,50 @@ __all__ = ["ProfileError", "parse", "read_working_tree", "read_at_commit",
 _ASSIGNMENT = re.compile(r"(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)")
 
 
-# How the checkout was chosen, for the line `read_working_tree` prints.
+# How the checkout was chosen, for the line `read_working_tree` prints and the run log's
+# `checkout` event; and the checkout and way of the profile read last.
 _chosen = ""
+_acted: tuple[Path, str] | None = None
 
 
-def _on_builder() -> bool:
-    """Whether this run is a builder's: passed on by the controller, or timed there."""
+def passed_on_or_timed() -> bool:
+    """Whether this run was passed on by another `turpin` (`TURPIN_CALLED=1`) or is a build a
+    timer started on the builder's own host (`TURPIN_ON_BUILD_HOST`): a run on a machine
+    reached by `ssh`, whose folder cannot be relied on (design §6 *Which checkout*)."""
     return (os.environ.get(settings.ENV_CALLED) == "1"
             or bool(os.environ.get(settings.ENV_ON_BUILD_HOST)))
+
+
+def forget_checkout() -> None:
+    """A new command starts: no checkout is acted on yet."""
+    global _acted
+    _acted = None
+
+
+def acted_on() -> tuple[Path, str] | None:
+    """The checkout of the profile read, and how it was chosen, once one is."""
+    return _acted
 
 
 def repo_dir() -> Path:
     """The application's checkout (design §6 *Which checkout*). Where a shell typed the run, it is
     the working tree the folder is in, and `TURPIN_REPO` is ignored, so an old setting cannot
-    send the run to another application. Where the run is the builder's, passed on or timed,
-    no folder can be relied on and the checkout is `TURPIN_REPO`, else the folder's."""
+    send the run to another application. Where the run is passed on or timed, no folder can be
+    relied on and the checkout is `TURPIN_REPO`, else the folder's."""
     global _chosen
     named = os.environ.get(settings.ENV_REPO)
-    if _on_builder():
+    if passed_on_or_timed():
         if named:
-            _chosen = f"{settings.ENV_REPO}, on the builder"
-            return gitrepo.toplevel(named, on_builder=True)
-        _chosen = "the current folder, on the builder"
-        return gitrepo.toplevel(Path.cwd(), on_builder=True)
+            _chosen = f"{settings.ENV_REPO}, passed on or timed"
+            return gitrepo.toplevel(named, passed_on=True)
+        _chosen = "the current folder, passed on or timed"
+        return gitrepo.toplevel(Path.cwd(), passed_on=True)
     _chosen = "the current folder"
     top = gitrepo.toplevel(Path.cwd())
     if named and Path(named).resolve() != top.resolve():
-        print(f"turpin: {settings.ENV_REPO} is ignored outside a builder: acting on the current "
-              f"folder's checkout", file=sys.stderr)
+        print(f"turpin: {settings.ENV_REPO} is ignored outside a passed-on or timed run: acting on "
+              f"the current folder's checkout; unset it in the shell's start-up file to silence "
+              f"this", file=sys.stderr)
     return top
 
 
@@ -62,6 +78,8 @@ def name_checkout(repo: Path, prof: Profile) -> None:
     """One line on standard error naming the application and the checkout the run acts on,
     which a person reads before anything is changed. A run another `turpin` called says
     nothing: its standard error is that caller's protocol (`remote.py`)."""
+    global _acted
+    _acted = (repo, _chosen)
     if os.environ.get(settings.ENV_CALLED) == "1":
         return
     how = f" ({_chosen})" if _chosen else ""

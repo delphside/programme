@@ -242,7 +242,7 @@ class CommandCase(Isolated):
             self.addCleanup(patcher.stop)
         for name in (settings.ENV_CALLED, settings.ENV_ON_BUILD_HOST):
             os.environ.pop(name, None)
-        self.enter(self.repo.work)    # a run typed at a shell acts on the folder's checkout (design §8)
+        self.enter(self.repo.work)    # a run typed at a shell acts on the folder's checkout (design §6 *Which checkout*)
         self.connections = []
 
     def connect(self, app, component, log, bind=True):

@@ -125,7 +125,7 @@ class World(Isolated):
             **GIT_ENV})
         patch_env.start()
         self.addCleanup(patch_env.stop)
-        self.enter(self.work)         # a run typed at a shell acts on the folder's checkout (design §8)
+        self.enter(self.work)         # a run typed at a shell acts on the folder's checkout (design §6 *Which checkout*)
         # what the fakes were asked, in order, and what is true when they were
         self.events: list[tuple] = []
         self.rehearsal = self.rehearsal_ran(self.sha)

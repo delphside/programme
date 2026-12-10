@@ -1259,9 +1259,10 @@ on needs `flock`. Common tools are named only; the others are described under
 - **Controller.**
   - Runs where the owner works, with a route to every other component.
   - Local dependencies: `turpin` in a checkout of the application, whose
-    `programme/` submodule carries it, and which the owner runs it from, with
-    no `TURPIN_REPO` ([which checkout](#which-checkout), G11); Python 3.11 or
-    later; git, `gh`, `ssh`; the board model; `skopeo`; Docker, for a preview `--local` deploy;
+    `programme/` submodule carries it, and which the owner runs it from; a run
+    typed at a shell acts on that checkout
+    ([which checkout](#which-checkout)); Python 3.11 or later; git, `gh`,
+    `ssh`; the board model; `skopeo`; Docker, for a preview `--local` deploy;
     `turpin-host`, with Bash, awk and `jq`, where an environment is on its
     machine; the application's `release-check`, `post-deploy` and `bump`
     hooks.
@@ -1276,9 +1277,8 @@ on needs `flock`. Common tools are named only; the others are described under
   - Runs where there is enough memory and processor to build the application.
   - Local dependencies: `turpin` on the `PATH`, with `TURPIN_REPO` naming a
     checkout of the application, both set where a non-interactive `ssh`
-    session and the timer read them, since a passed-on build starts in the
-    home folder and `TURPIN_REPO` is read only on a run the controller passed
-    on or a timer started ([which checkout](#which-checkout), G11);
+    session, and any timer that starts a build (Dark Portal's), read them
+    ([which checkout](#which-checkout));
     Python 3.11 or later; git; `skopeo`; the OCI CLI, for `turpin remove`;
     the application's `build` hook, with the tools its hook needs, such as
     Docker or Buildx. A hook that writes OCI output needs a Buildx builder
@@ -1311,8 +1311,10 @@ on needs `flock`. Common tools are named only; the others are described under
     which run the application's `pre-deploy`, `save-state`, `migrate`,
     `smoke` and `restore-state` hooks, while `turpin-host env` runs its
     `env-*` hooks; the `sudo` rule *root-ops* ([privileges](#privileges));
-    for `turpin env`, `turpin` in a checkout of the application, with
-    `TURPIN_PROFILE` naming its profile, and Python 3.11 or later.
+    for `turpin env`, `turpin` in a checkout of the application, which the
+    owner runs it from, as a run typed at a shell
+    ([which checkout](#which-checkout)), with `TURPIN_PROFILE` naming its
+    profile, and Python 3.11 or later.
   - Reached by the controller, by `ssh` where it is on another machine, and by
     the owner on the host, for `turpin env`.
   - Reaches OCI Registry (pull candidates, or releases for production).
@@ -1750,22 +1752,42 @@ TURPIN_ON_BUILD_HOST=1 turpin build
 
 ### Which checkout
 
-A run acts on one checkout of one application, chosen by who started it
-(#117's G11, delphside/programme#336):
+A run acts on one checkout of one application, chosen by how it was started
+(#117's G11, #336 *Turpin acts on the wrong application*):
 
-| Run | Checkout | `TURPIN_REPO` |
-| --- | --- | --- |
-| typed at a shell | the working tree of the current folder; outside one the run refuses, exit 2, naming the folder and telling the owner to run from the application's checkout | ignored; where it names another checkout, one line on standard error says so |
-| passed on by a `turpin` (`TURPIN_CALLED=1`), or started on the builder (`TURPIN_ON_BUILD_HOST`) | `TURPIN_REPO`, else the current folder's working tree; outside one the run refuses, exit 2, telling the operator to set `TURPIN_REPO` | read |
+| Run | Checkout | Outside a checkout | `TURPIN_REPO` |
+| --- | --- | --- | --- |
+| typed at a shell | the working tree of the current folder | refuses, exit 2, advising to run from the application's checkout | ignored; where it names another checkout, a note says so |
+| passed on by another `turpin` (`TURPIN_CALLED=1`), or a build a timer starts on the builder (`TURPIN_ON_BUILD_HOST=1`) | `TURPIN_REPO`, else the current folder's working tree | refuses, exit 2, advising to set `TURPIN_REPO` | read |
 
-The shell ignores `TURPIN_REPO` because a setting left in a profile file would
-otherwise send a run in one application's folder to another's. Every command
-that reads the profile writes one line to standard error once it has, before it
-changes anything: `turpin: dark-portal at /home/steve/dark-portal (the current
-folder)`, or `(TURPIN_REPO, on the builder)`. A run another `turpin` called
-writes none, since its standard error is the caller's protocol (`@gate` and
-`@result`, [§6](#6-commands)). Standard output is unchanged. `TURPIN_PROFILE`,
-which names the profile where it is not in the checkout, is read as before.
+A run typed at a shell ignores `TURPIN_REPO` because one left set in a shell
+start-up file (`~/.profile`, `~/.bashrc`) would otherwise send a run in one
+application's folder to another's. A run passed on or timed reads it, since an
+`ssh` session and a timer start in the home folder.
+
+**Every command that reads the profile names the application and checkout on
+standard error, once, when it has read it:**
+
+- it is before the command changes anything;
+- a run another `turpin` called writes none, since its standard error is that
+  caller's protocol (`@gate`, [§6](#6-commands), and `@result`,
+  [§11](#11-on-the-host));
+- the run log's `checkout` event records the application, the path and the
+  way chosen.
+
+The lines a shell run or a timed run can write:
+
+```text
+turpin: dark-portal at /home/steve/dark-portal (the current folder)
+turpin: dark-portal at /home/steve/dark-portal (TURPIN_REPO, passed on or timed)
+turpin: dark-portal at /home/steve/dark-portal (the current folder, passed on or timed)
+turpin: TURPIN_REPO is ignored outside a passed-on or timed run: acting on the current folder's checkout; unset it in the shell's start-up file to silence this
+turpin: /home/steve is not in a git repository: run from the application's checkout
+turpin: /home/dark-portal is not in a git repository: set TURPIN_REPO to the application's checkout
+```
+
+Standard output carries none of these lines. `TURPIN_PROFILE` names the
+profile where it is not in the checkout, on every run.
 
 ### Privileges
 
