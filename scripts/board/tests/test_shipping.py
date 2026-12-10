@@ -331,6 +331,16 @@ class TheCommand(unittest.TestCase):
     def test_a_known_commit_still_answers(self):
         self.assertIn(run("board/board-shipping.py", "commit", "HEAD").returncode, (0, 1))
 
+    def test_a_commit_whose_parent_is_missing_still_answers(self):
+        # the root commit, or a shallow clone's boundary: only the commit named is checked, never its parent
+        root = subprocess.run(["git", "rev-list", "--max-parents=0", "HEAD"], capture_output=True, text=True,
+                              check=True).stdout.split()[0]
+        for cmd in ("commit", "ships"):
+            self.assertIn(run("board/board-shipping.py", cmd, root).returncode, (0, 1), cmd)
+
+    def test_an_object_that_is_not_a_commit_is_a_business_error(self):
+        self.assertEqual(65, run("board/board-shipping.py", "commit", "HEAD^{tree}").returncode)
+
     def test_an_unknown_command_is_refused(self):
         self.assertEqual(2, run("board/board-shipping.py", "frobnicate").returncode)
 
