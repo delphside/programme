@@ -672,7 +672,7 @@ The container's bounds (the ones that hold):
   against the copy over the live files: a read answers and a write is refused ·
   D62.2 *changed*: with external access off, the session reading the lake's
   Parquet files in more than one transaction and spilling, and refusing a file
-  outside its folders a `LOAD` of an extension not loaded, such as `httpfs`, and
+  outside its folders, a `LOAD` of an extension not loaded, such as `httpfs`, and
   an `ATTACH` of a file outside the folders, while an `ATTACH ':memory:'` works
   (a `LOAD` of one already loaded, `ducklake` or `sqlite`, is a no-op and shows
   nothing) · D62.3 a runaway query stopped by the container while an hourly run
