@@ -314,8 +314,22 @@ class TheCommand(unittest.TestCase):
     def test_paths_prints_only_the_shipping_ones(self):
         self.assertEqual("Dockerfile", run("board/board-shipping.py", "paths", stdin="docs/a.md\nDockerfile\n").stdout.strip())
 
-    def test_an_unknown_commit_changed_nothing(self):
-        self.assertEqual(1, run("board/board-shipping.py", "commit", "no-such-commit").returncode)
+    def test_an_unknown_commit_is_a_business_error_not_a_no(self):
+        for cmd in ("commit", "ships"):
+            out = run("board/board-shipping.py", cmd, "no-such-commit")
+            self.assertEqual(65, out.returncode, cmd)
+            self.assertIn("no-such-commit", out.stderr)
+            self.assertEqual("", out.stdout)
+
+    def test_an_unknown_end_of_a_range_is_a_business_error_not_a_no(self):
+        for base, head in (("no-such-base", "HEAD"), ("HEAD", "no-such-head")):
+            out = run("board/board-shipping.py", "range", base, head)
+            self.assertEqual(65, out.returncode, (base, head))
+            self.assertIn(f"{base}..{head}", out.stderr)
+            self.assertIn("no-such-" + ("base" if base.startswith("no") else "head"), out.stderr)
+
+    def test_a_known_commit_still_answers(self):
+        self.assertIn(run("board/board-shipping.py", "commit", "HEAD").returncode, (0, 1))
 
     def test_an_unknown_command_is_refused(self):
         self.assertEqual(2, run("board/board-shipping.py", "frobnicate").returncode)

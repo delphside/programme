@@ -288,10 +288,15 @@ def _scope(rev: list[str], no_merges: bool = True,
     return scope
 
 
+def is_commit(rev: str) -> bool:
+    """Whether git knows `rev` as a commit here. A shallow clone lacks the commits it did not fetch."""
+    return bool(_git("rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}").strip())
+
+
 def changed_paths(sha: str) -> list[str]:
     """The paths one commit changed, against its first parent for a merge.
 
-    An unknown commit gives an empty list.
+    An unknown commit gives an empty list; a command that answers a question asks `is_commit` first.
     """
     return [p for p in _git("show", "--name-only", "--format=", sha).splitlines() if p.strip()]
 
