@@ -459,20 +459,23 @@ class WhichCheckout(Isolated):
     def test_a_shell_run_acts_on_the_folder_and_ignores_turpin_repo(self):                      # S167 a
         os.environ["TURPIN_REPO"] = str(self.b)
         self.enter(self.a)
-        self.assertEqual(self.a, profile.repo_dir().resolve())
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.a, profile.repo_dir().resolve())
         code, out, err = self.env_list(self.a)
         self.assertEqual(0, code)
         self.assertIn(f"turpin: acme at {self.a} (the current folder)", err)
         self.assertNotIn("turpin: other at", err)
-        self.assertIn("TURPIN_REPO is ignored outside a builder", err)
+        self.assertIn("TURPIN_REPO is ignored outside a passed-on or timed run", err)
 
-    def test_a_run_on_the_builder_acts_on_turpin_repo(self):                                      # S167 b
+    def test_a_passed_on_or_timed_run_acts_on_turpin_repo(self):                                      # S167 b
         for name in ("TURPIN_ON_BUILD_HOST", "TURPIN_CALLED"):
             with self.subTest(name=name), mock.patch.dict(os.environ, {name: "1", "TURPIN_REPO": str(self.b)}):
+                self.enter(self.a)
+                self.assertEqual(self.b, profile.repo_dir().resolve())
                 code, _, err = self.env_list(self.a)
                 self.assertEqual(0, code)
                 if name == "TURPIN_ON_BUILD_HOST":
-                    self.assertIn(f"turpin: other at {self.b} (TURPIN_REPO, on the builder)", err)
+                    self.assertIn(f"turpin: other at {self.b} (TURPIN_REPO, passed on or timed)", err)
                 else:
                     self.assertNotIn("turpin: other at", err)       # a called run keeps its standard error
 
@@ -486,13 +489,21 @@ class WhichCheckout(Isolated):
         self.assertIn("run from the application's checkout", err)
         self.assertNotIn("set TURPIN_REPO", err)
 
-    def test_a_builder_run_outside_a_checkout_says_to_set_turpin_repo(self):                  # S167 c
+    def test_a_passed_on_or_timed_run_outside_a_checkout_says_to_set_turpin_repo(self):                  # S167 c
         os.environ["TURPIN_ON_BUILD_HOST"] = "1"
         outside = self.dir / "outside"
         outside.mkdir()
         code, _, err = self.env_list(outside)
         self.assertEqual(2, code)
         self.assertIn("set TURPIN_REPO", err)
+
+    def test_the_run_log_records_the_checkout_and_how_it_was_chosen(self):                    # S167 e
+        self.env_list(self.a)
+        log = next((self.dir / "logs" / "acme").glob("*.log")).read_text().splitlines()
+        events = [json.loads(line) for line in log]
+        found = [e for e in events if e["event"] == "checkout"]
+        self.assertEqual([{"app": "acme", "path": str(self.a), "source": "the current folder"}],
+                         [{k: e[k] for k in ("app", "path", "source")} for e in found])
 
     def test_the_run_names_the_application_and_changes_no_standard_output(self):              # S167 d
         _, out_shell, err = self.env_list(self.a)

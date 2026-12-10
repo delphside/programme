@@ -19,7 +19,7 @@ import traceback
 from dataclasses import dataclass, field
 from typing import Sequence
 
-from . import commands, settings
+from . import commands, profile, settings
 from .model import (EXIT_INTERRUPTED, FormError, EXIT_OK, EXIT_USAGE, Outcome, ProgrammeError, Reason,
                     Result, UnexpectedError, exit_status)
 from .runlog import RunLog
@@ -124,9 +124,13 @@ class Context:
     def __init__(self, command: str, argv: Sequence[str], args: Args):
         self.command, self.argv, self.args = command, list(argv), args
         self.log = RunLog()
+        profile.forget_checkout()
 
     def start_log(self, app: str, expected: Sequence[str] = ()) -> RunLog:
         self.log = RunLog.start(app, self.command, self.argv, expected)
+        acted = profile.acted_on()
+        if acted is not None:      # the checkout the run acts on, and how it was chosen
+            self.log.event("checkout", app=app, path=str(acted[0]), source=acted[1])
         for flag, reason in self.args.reasons.items():
             self.log.event("override", flag=flag.removeprefix("--"), reason=reason)
         for gate, reason in self.args.set_aside:

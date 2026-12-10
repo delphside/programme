@@ -38,7 +38,7 @@ WAIT_POLL_SECONDS = 60
 RUN_LOGS_KEPT = 20
 
 # Environment variables that say where things are.
-ENV_REPO = "TURPIN_REPO"              # the application's checkout, read only on a builder's run
+ENV_REPO = "TURPIN_REPO"              # the application's checkout, read only on a passed-on or timed run
 ENV_PROFILE = "TURPIN_PROFILE"        # the profile, where not APP/app-profile.toml
 ENV_CONFIG_DIR = "TURPIN_CONFIG_DIR"  # where APP.env is, else ~/.config/turpin
 ENV_LOG_DIR = "TURPIN_LOG_DIR"        # where run logs go, else the XDG state folder

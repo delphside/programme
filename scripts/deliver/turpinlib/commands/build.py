@@ -24,7 +24,6 @@ pushed, and each image is named by its image id.
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import subprocess
@@ -314,8 +313,7 @@ def run(args: Args, ctx: Context) -> Result:
     repo = profile.repo_dir()
     prof = profile.read_working_tree(repo)
     local = "--local" in args.switches
-    on_builder = (remote.called() or bool(os.environ.get(settings.ENV_ON_BUILD_HOST))
-                  or prof.build_on == CONTROLLER)
+    on_builder = profile.passed_on_or_timed() or prof.build_on == CONTROLLER
     ctx.start_log(prof.application, expected_gates("build") if on_builder else ())
     if not local:
         fetch_remote(repo, ctx.log)
