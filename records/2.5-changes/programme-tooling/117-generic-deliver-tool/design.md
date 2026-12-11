@@ -895,7 +895,7 @@ needs the status to retry; the translators classify its result.
 429 or 5xx, in a call that is safe to repeat, since only it sees the status:
 
 - reads, a login's token command among them;
-- a login, since a login again replaces the last;
+- a login, since a login made again replaces the last;
 - copy and push, since the same digest again is a no-op;
 - delete, under the rule below.
 
@@ -1077,8 +1077,6 @@ the hour still pushes. The login:
 - where its renewal fails, gives the error a failed first login gives, with
   the operation and, where it has them, the image and step it stopped at.
 
-A deployer's `oci-*` login is made at each deploy, just before its pull.
-
 **The controller, builder and copier run the token command without a shell**:
 Turpin splits `TURPIN_OCI_TOKEN_CMD` into words and adds `--no-retry` where its
 first word is `oci`, while a host's `turpin-host` runs it through `bash -c` and
@@ -1092,8 +1090,9 @@ push*):
 TURPIN_OCI_TOKEN_CMD="bash -c 'oci raw-request --auth instance_principal --http-method GET --target-uri https://REGISTRY/20180419/docker/token --no-retry | jq -er .data.token'"
 ```
 
-A deployer is not served by the port, since it pulls with `docker`. The shared
-`docker` login is made by `turpin login`, not by the port.
+A deployer pulls with `docker`, outside the port: its `oci-*` login is made at
+each deploy, before its pull, and `turpin login` makes the shared `docker`
+login.
 
 #### The registry address
 
