@@ -1250,8 +1250,8 @@ def remote_branches(remote: str = "origin") -> tuple[str, ...]:
 
 
 def token_days_left() -> int | None:
-    """Days until the token `gh` runs on expires; None if it does not or the
-    header is missing.
+    """Days until the token `gh` runs on expires; None if it does not, if the
+    header is missing, or in a cloud session.
 
     A countdown rather than a warning under a threshold -- owner, 2026-09-04:
     there is no right number of days to start caring, and a figure that is
@@ -1266,10 +1266,11 @@ def token_days_left() -> int | None:
     countdown is out by one -- which is exactly when the test caught it.
 
     **None in a cloud session.** There `gh` runs on the session's own token,
-    which GitHub rotates within the hour, not on the machine token #309 is
-    about; counting down to it told the owner his token expired today when
-    it had been renewed to 2027-02-16 (2026-12-11). Claude Code sets
-    `CLAUDE_CODE_REMOTE` to `true` in a cloud session.
+    whose expiry header reads within the hour, not on the machine token
+    delphside/tile-lite-elite#309 is about; counting down to it told the
+    owner his token expired today when it had been renewed to 2027-02-16
+    (2026-12-11). Claude Code sets `CLAUDE_CODE_REMOTE` to `true` in a cloud
+    session.
     """
     if os.environ.get("CLAUDE_CODE_REMOTE") == "true":
         return None
