@@ -356,6 +356,21 @@ class Run(Isolated):
 
 
 class Env(Isolated):
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.dict(os.environ)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ.pop("TURPIN_PROFILE", None)
+        for name in ("TURPIN_REPO", "TURPIN_CALLED", "TURPIN_ON_BUILD_HOST"):
+            os.environ.pop(name, None)
+        self.work = self.dir / "work"
+        self.work.mkdir()
+        (self.work / "app-profile.toml").write_text(PROFILE)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(self.work)], check=True)
+        self.work = self.work.resolve()
+        self.enter(self.work)
+
     def test_it_is_turpin_hosts_env_on_this_machine_with_the_callers_terminal(self):
         host = self.dir / "turpin-host"
         host.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$OUT"\nexit "${CODE:-0}"\n')
@@ -364,6 +379,38 @@ class Env(Isolated):
         with mock.patch.dict(os.environ, {"TURPIN_HOST_BIN": str(host), "OUT": str(out)}):
             code, _, _ = self.run_main(["env", "create", "e3"])
         self.assertEqual((0, "env\ncreate\ne3\n"), (code, out.read_text()))
+
+    def test_it_gives_the_host_the_checkouts_profile_whatever_the_shell_names(self):          # S170 d
+        host = self.dir / "turpin-host"
+        host.write_text('#!/bin/sh\nprintf "%s" "$TURPIN_PROFILE" > "$OUT"\n')
+        host.chmod(0o755)
+        out = self.dir / "profile"
+        elsewhere = self.dir / "elsewhere.toml"
+        elsewhere.write_text(PROFILE)
+        note = "TURPIN_PROFILE is ignored"
+        for named, notes in ((None, 0), (str(elsewhere), 1)):
+            with self.subTest(named=named), mock.patch.dict(
+                    os.environ, {"TURPIN_HOST_BIN": str(host), "OUT": str(out)}):
+                if named:
+                    os.environ["TURPIN_PROFILE"] = named
+                before = os.environ.get("TURPIN_PROFILE")
+                code, _, err = self.run_main(["env", "create", "e3"])
+                self.assertEqual(0, code)
+                self.assertEqual(before, os.environ.get("TURPIN_PROFILE"))     # the call's environment alone
+                self.assertEqual(str(self.work / "app-profile.toml"), out.read_text())
+                self.assertEqual(notes, err.count(note))
+
+    def test_it_refuses_a_checkout_with_no_profile_before_calling_the_host(self):             # S170 e
+        host = self.dir / "turpin-host"
+        host.write_text('#!/bin/sh\ntouch "$OUT"\n')
+        host.chmod(0o755)
+        out = self.dir / "called"
+        (self.work / "app-profile.toml").unlink()
+        with mock.patch.dict(os.environ, {"TURPIN_HOST_BIN": str(host), "OUT": str(out)}):
+            code, _, err = self.run_main(["env", "create", "e3"])
+        self.assertEqual(2, code)
+        self.assertIn("there is no readable profile at", err)
+        self.assertFalse(out.exists())
 
     def test_the_hosts_exit_status_is_mapped(self):
         host = self.dir / "turpin-host"

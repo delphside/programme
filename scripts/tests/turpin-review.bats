@@ -298,7 +298,7 @@ setup() {
 
 @test "an ephemeral environment's user is created and removed only under the installed prefix" {
   mkdir -p "$W/payload"; cp -a "$W/work/turpin/hooks" "$W/payload/hooks"
-  export TURPIN_PROFILE="$W/work/app-profile.toml" TURPIN_PAYLOAD="$W/payload"
+  export TURPIN_PAYLOAD="$W/payload"
   run bash -c "printf 's\n' | '$TURPIN' env create e9"
   assert_success
   run "$TURPIN" env destroy e9

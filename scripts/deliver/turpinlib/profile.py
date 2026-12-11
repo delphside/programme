@@ -86,8 +86,19 @@ def name_checkout(repo: Path, prof: Profile) -> None:
     print(f"turpin: {prof.application} at {repo}{how}", file=sys.stderr)
 
 
-def profile_path(repo: Path) -> Path:
-    return Path(os.environ.get(settings.ENV_PROFILE) or repo / settings.PROFILE_FILE)
+def profile_path(repo: Path, note: bool = True) -> Path:
+    """The profile a run reads: the checkout's own (design §6 *Which checkout*). No `turpin` run
+    takes its profile from `TURPIN_PROFILE`, passed on or not: its only reader is `turpin-host env`,
+    which has no checkout and is given it by `turpin env`. A run a shell typed says so where it
+    names another file, so an old setting is noticed; `note` False leaves that out, for a second
+    reading in one run."""
+    own = repo / settings.PROFILE_FILE
+    named = os.environ.get(settings.ENV_PROFILE)
+    if (note and named and not passed_on_or_timed()
+            and Path(named).resolve() != own.resolve()):
+        print(f"turpin: {settings.ENV_PROFILE} is ignored: reading the checkout's profile; "
+              f"unset it in the shell's start-up file to silence this", file=sys.stderr)
+    return own
 
 
 def read_working_tree(repo: Path) -> Profile:

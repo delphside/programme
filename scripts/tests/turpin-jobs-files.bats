@@ -243,7 +243,7 @@ mode = "0755"'
   local ok bad before
   for ok in e8 e3-a 3e; do
     sed "s/^\[environments.e5\]/[environments.$ok]/" "$W/work/app-profile.toml" > "$W/p.toml"
-    run bash -c "cd '$W/work' && TURPIN_PROFILE='$W/p.toml' python3 -c 'import sys; sys.path.insert(0, \"$TURPIN_SRC\"); from turpinlib import profile; profile.parse(open(\"$W/p.toml\").read(), \"p\")'"
+    run bash -c "cd '$W/work' && python3 -c 'import sys; sys.path.insert(0, \"$TURPIN_SRC\"); from turpinlib import profile; profile.parse(open(\"$W/p.toml\").read(), \"p\")'"
     assert_success
   done
   commit_change one; build_ok "$SHA"

@@ -637,7 +637,7 @@ EOF
   host_install e3
   assert_equal "$(find "$root" -type f -printf '%p %i %T@\n' | sort)" "$before"
   # env create makes its own folder, with state none and no root-ops call
-  export TURPIN_PROFILE="$W/work/app-profile.toml" TURPIN_PAYLOAD="$W/payload"
+  export TURPIN_PAYLOAD="$W/payload"
   run bash -c "printf 's\n' | '$TURPIN' env create e8"; assert_success
   assert_equal "$(cat "$W/hosts/local/var/lib/turpin-run/acme/e8/state")" none
   # a deploy, a failing deploy and a rollback in the first: the run folder follows each

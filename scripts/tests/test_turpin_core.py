@@ -441,7 +441,7 @@ class WhichCheckout(Isolated):
         patcher = mock.patch.dict(os.environ)
         patcher.start()
         self.addCleanup(patcher.stop)
-        for name in ("TURPIN_REPO", "TURPIN_CALLED", "TURPIN_ON_BUILD_HOST"):
+        for name in ("TURPIN_REPO", "TURPIN_PROFILE", "TURPIN_CALLED", "TURPIN_ON_BUILD_HOST"):
             os.environ.pop(name, None)
         self.a, self.b = self.checkout("a", "acme"), self.checkout("b", "other")
 
@@ -513,6 +513,42 @@ class WhichCheckout(Isolated):
             _, out_called, err_called = self.env_list(self.a)
         self.assertEqual(out_shell, out_called)
         self.assertNotIn("acme at", err_called)
+
+
+    def test_a_shell_run_reads_the_checkouts_profile_and_ignores_turpin_profile(self):         # S170 a
+        elsewhere = self.dir / "elsewhere.toml"
+        elsewhere.write_text(PROFILE.replace('application = "acme"', 'application = "other"'))
+        os.environ["TURPIN_PROFILE"] = str(elsewhere)
+        self.enter(self.a)
+        code, _, err = self.env_list(self.a)
+        self.assertEqual(0, code)
+        self.assertIn(f"turpin: acme at {self.a} (the current folder)", err)
+        self.assertNotIn("turpin: other at", err)
+        self.assertEqual(1, err.count("TURPIN_PROFILE is ignored: reading the checkout's profile; "
+                                      "unset it in the shell's start-up file to silence this"))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.a / "app-profile.toml", profile.profile_path(self.a))
+
+    def test_a_shell_run_with_turpin_profile_naming_its_own_profile_says_nothing(self):        # S170 b
+        os.environ["TURPIN_PROFILE"] = str(self.a / "app-profile.toml")
+        code, _, err = self.env_list(self.a)
+        self.assertEqual(0, code)
+        self.assertNotIn("TURPIN_PROFILE", err)
+
+    def test_a_passed_on_or_timed_run_reads_the_checkouts_profile_too(self):                   # S170 c
+        elsewhere = self.dir / "elsewhere.toml"
+        elsewhere.write_text(PROFILE.replace('application = "acme"', 'application = "other"'))
+        for name in ("TURPIN_CALLED", "TURPIN_ON_BUILD_HOST"):
+            with self.subTest(name=name), mock.patch.dict(
+                    os.environ, {name: "1", "TURPIN_PROFILE": str(elsewhere)}):
+                self.enter(self.a)
+                self.assertEqual(self.a / "app-profile.toml", profile.profile_path(self.a))
+                code, _, err = self.env_list(self.a)
+                self.assertEqual(0, code)
+                self.assertNotIn("TURPIN_PROFILE", err)
+                self.assertNotIn("turpin: other at", err)
+                if name == "TURPIN_ON_BUILD_HOST":
+                    self.assertIn(f"turpin: acme at {self.a}", err)
 
 
 class Hooks(Isolated):
