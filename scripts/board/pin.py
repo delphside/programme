@@ -13,10 +13,10 @@ failure of git, the network or the layout says nothing, because a start of
 session must never wait on this or fail on it.
 
 Quiet where the pin is kept on purpose: on a `release/*` branch under test, on
-an `emergency-*` branch, and on a detached HEAD at a tag (an emergency cut from
-a release tag). A fetch that fails, by exit status or by timeout, says nothing,
-whatever ref an earlier fetch left. Quiet in the
-programme's own repository, which has no pin.
+an `emergency-*` branch, and on a detached HEAD at a release tag (an
+emergency cut from one; a tag under `deployed/` is not one). A fetch that
+fails, by exit status or by timeout, says nothing, whatever ref an earlier
+fetch left. Quiet in the programme's own repository, which has no pin.
 """
 
 from __future__ import annotations
@@ -39,13 +39,18 @@ def _git(path: Path, *args: str, timeout: float = 5) -> subprocess.CompletedProc
                           timeout=timeout, env=env)
 
 
+# Turpin's moving production tag (`turpin`'s `settings.DEPLOYED_TAG`, design §9 *The production tag*) is no
+# release or hold: a checkout at it is not kept on purpose.
+DEPLOYED_TAGS = "deployed/*"
+
+
 def kept_on_purpose(root: Path) -> bool:
-    """A release branch under test, an emergency branch, or a detached HEAD at a tag."""
+    """A release branch under test, an emergency branch, or a detached HEAD at a release tag."""
     head = _git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     if head.startswith(("release/", "emergency-")):
         return True
     if head == "HEAD":
-        return _git(root, "describe", "--exact-match", "--tags", "HEAD").returncode == 0
+        return _git(root, "describe", "--exact-match", "--tags", "--exclude", DEPLOYED_TAGS, "HEAD").returncode == 0
     return False
 
 

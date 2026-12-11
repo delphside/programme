@@ -178,6 +178,7 @@ class Reason(enum.Enum):
     COPY_TO_RELEASES_FAILED = "COPY_TO_RELEASES_FAILED"
     DEPLOY_LIVE_WITH_ERRORS = "DEPLOY_LIVE_WITH_ERRORS"
     POST_DEPLOY_REPORTED = "POST_DEPLOY_REPORTED"
+    DEPLOYED_TAG_NOT_MOVED = "DEPLOYED_TAG_NOT_MOVED"
     SETTLE_NO_RECORD = "SETTLE_NO_RECORD"
     SETTLE_NO_ANNOUNCEMENT = "SETTLE_NO_ANNOUNCEMENT"
     SETTLE_INCOMPLETE = "SETTLE_INCOMPLETE"
@@ -262,6 +263,8 @@ class ProgrammeError(Exception):
     `from` it, and its result's `cause` is the other's result."""
 
     kind: ErrorType
+    after_interruption = False      # a host call ended in this error after the operator pressed Ctrl+C, once the host held its lock
+    outcome_unseen = False          # a host call ended in this error and what the host did is not known: no @result was read, or a repeat ended in something else after a blip
 
     def __init__(self, result: Result):
         super().__init__(result.message)

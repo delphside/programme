@@ -11,7 +11,8 @@ The pivot is the host's step 10 (`finished`). Before it, an error stops the run 
 type and the host has undone what it changed. After it, a failure is an error, the steps
 that do not need it still run, and the exit is 3, the message naming what reruns it:
 the host's prune (the next deploy), `settle` on production (`turpin settle VERSION`), and
-`post-deploy`, a check whose failure is only a warning.
+`post-deploy`, a check whose failure is only a warning, and on production the move of the
+`deployed/production` tag, a warning too (design §9, *The production tag*).
 
 A Ctrl+C closes the host's input: before the pivot the host undoes the deploy, after it
 the change stays live. The message says which, and only says "nothing changed" where the
@@ -22,10 +23,11 @@ from __future__ import annotations
 
 import tempfile
 import uuid
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .. import gates, gitrepo, hooks, hosts, profile, remote, settings
+from .. import deployed, gates, gitrepo, hooks, hosts, profile, remote, settings
 from ..cli import Args, Context
 from ..model import (ComponentKind, Environment, ErrorType, FormError, Outcome, Profile, ProgrammeError, Reason,
                      Result, Role)
@@ -95,9 +97,21 @@ def copy_unrecorded(prof: Profile, log: RunLog, resolved: gates.Resolved) -> Non
 def post_deploy(repo: Path, env: Environment, resolved: gates.Resolved, prof: Profile, log: RunLog) -> Result | None:
     """The application's `post-deploy` check, from the commit's hooks, run on the controller.
     A failure is a warning: the deploy stands."""
+    def could_not(why: str) -> str:
+        return f"check post-deploy could not run: {why} (the deploy stands; turpin rollback {env.name} undoes it)"
+
+    try:
+        present = gitrepo.hooks_present(repo, resolved.commit)
+    except ProgrammeError as exc:      # git failed: the check is not skipped, so the tag is held back
+        log.event("check-failed", name="post-deploy", reason=exc.result.reason)
+        return Result(Outcome.WARNING, reason=Reason.POST_DEPLOY_REPORTED.value, message=could_not(exc.result.message))
+    if not present:
+        return None
     with tempfile.TemporaryDirectory() as tmp:
         if not gitrepo.export_paths(repo, resolved.commit, ["turpin/hooks"], Path(tmp)):
-            return None
+            log.event("check-failed", name="post-deploy", reason=Reason.GIT_FAILED.value)
+            return Result(Outcome.WARNING, reason=Reason.POST_DEPLOY_REPORTED.value,
+                          message=could_not("git could not export the commit's hooks"))
         try:
             path = hooks.find_hook(Path(tmp) / "turpin" / "hooks", "post-deploy")
             if path is None:
@@ -107,8 +121,7 @@ def post_deploy(repo: Path, env: Environment, resolved: gates.Resolved, prof: Pr
                 version=resolved.version, state=str(state_folder(prof.application)),
                 images={name: str(digest) for name, digest in resolved.images.items()}, url=env.url or ""), cwd=repo)
         except ProgrammeError as exc:
-            text = (f"check post-deploy could not run: {exc.result.message} (the deploy stands; "
-                    f"turpin rollback {env.name} undoes it)")
+            text = could_not(exc.result.message)
             log.event("check-failed", name="post-deploy", reason=exc.result.reason)
             return Result(Outcome.WARNING, reason=Reason.POST_DEPLOY_REPORTED.value, message=text)
     if result.passed:
@@ -174,25 +187,53 @@ def run(args: Args, ctx: Context) -> Result:
             + f"run {rerun} again") from None
 
     request_id = str(uuid.uuid4())      # once per command, kept across its retries
+    errors: list[Result] = []
+
+    settles = env.role is Role.PRODUCTION and resolved.record is not None
+
+    def only_where_live() -> str:
+        """Where the call may not have been seen to end: the commands are for a commit that runs, and a deploy
+        with a record is settled before the tag moves, so a deploy live and not settled is settled first."""
+        return (f"run these only where turpin status {name} shows it runs {resolved.commit}"
+                + (f", and run turpin settle {resolved.version} first where it shows the deploy live"
+                   if settles else ""))
+
+    def tag_note(told: str, why: str) -> str:
+        """An interruption keeps what an earlier step left to do; on production it also says that the
+        production tag was not moved, with the commands."""
+        told = "; ".join([told, *(r.message for r in errors)])
+        if env.role is not Role.PRODUCTION or check:
+            return told
+        return deployed.interrupted(told, deployed.DEPLOY, why, resolved.commit, resolved.version or "",
+                                    resolved.images)
+
     try:
         call = hosts.call_host(
-            env.machine, ["deploy", prof.application, name], log=log, retry=True,
+            env.machine, ["deploy", prof.application, name], log=log, retry=True, note_earlier_attempt=True,
             request=lambda repeat: request_for(prof, env, resolved, request_id, repeat, wait=wait, check=check,
                                                set_aside=args.set_aside),
             where=f"run turpin status {name} to see where it stopped")
-    except hosts.HostInterrupted:
-        # the host read the interruption and undid what it had changed (§6, item 4)
-        raise KeyboardInterrupt(f"interrupted: the host stopped and the change is not live; "
-                                f"run {rerun} again") from None
-    except KeyboardInterrupt:
-        # any other interruption: the call may have reached the host and gone past its pivot
-        raise KeyboardInterrupt(f"interrupted: the call may have reached the host; "
-                                f"run turpin status {name} to see what it holds") from None
+    except KeyboardInterrupt as stopped:
+        if isinstance(stopped, hosts.HostInterrupted) and not stopped.outcome_unseen:
+            # the host read the interruption and undid what it had changed (§6, item 4)
+            raise KeyboardInterrupt(f"interrupted: the host stopped and the change is not live; "
+                                    f"run {rerun} again") from None
+        # any other interruption, or the host's after a repeat: the call may have reached the host and gone past its pivot
+        raise KeyboardInterrupt(tag_note(
+            f"interrupted: the call may have reached the host; run turpin status {name} to see what it holds",
+            f"the deploy was interrupted and may not be live: {only_where_live()}")) from None
+    except ProgrammeError as exc:
+        if not exc.outcome_unseen or check or env.role is not Role.PRODUCTION:
+            raise
+        # an ssh-level failure: what the host did was not seen, so the deploy may be live; the error and its exit
+        # stand, with the tag's note
+        raise type(exc)(replace(exc.result, message=tag_note(
+            exc.result.message.rstrip("."),
+            f"the host's outcome was not seen and the deploy may be live: {only_where_live()}"))) from exc
     if check:
         print("check: every gate passed; nothing changed")
         return Result.ok()
 
-    errors: list[Result] = []
     if call.code == 3:      # the host's prune failed after its pivot: the deploy stands (§11)
         told = call.result
         errors.append(Result(Outcome.ERROR, ErrorType.TECHNICAL, False,
@@ -201,27 +242,36 @@ def run(args: Args, ctx: Context) -> Result:
                                      f"the next deploy repeats it, and turpin status {name} --resync "
                                      "makes the run folder match the record",
                              cause=told))
-    settles = env.role is Role.PRODUCTION and resolved.record is not None
     if call.interrupted:
         # the host ran past its pivot before it read the interruption: no further step is started (§6, item 4)
-        raise KeyboardInterrupt(
+        raise KeyboardInterrupt(tag_note(
             f"interrupted after the deploy went live: {name} runs the new build; "
             + (f"run turpin settle {resolved.version} to settle the board; " if settles else "")
-            + "the post-deploy check was not run")
+            + "the post-deploy check was not run", "the deploy was interrupted"))
     if settles:
         try:
             outcome = settle.settle_version(repo, prof, resolved.version, log)
         except ProgrammeError as exc:
             outcome = after_the_pivot(exc.result, f"turpin settle {resolved.version}")
         except KeyboardInterrupt:
-            raise KeyboardInterrupt(f"interrupted while settling: the deploy is live; "
-                                    f"run turpin settle {resolved.version} to finish") from None
+            raise KeyboardInterrupt(tag_note(
+                f"interrupted while settling: the deploy is live; run turpin settle {resolved.version} to finish",
+                "the deploy was interrupted")) from None
         if outcome.outcome is not Outcome.OK:
             errors.append(outcome)
     try:
         warning = post_deploy(repo, env, resolved, prof, log)
     except KeyboardInterrupt:
-        raise KeyboardInterrupt("interrupted during the post-deploy check: the deploy is live") from None
+        raise KeyboardInterrupt(tag_note("interrupted during the post-deploy check: the deploy is live",
+                                         "the deploy was interrupted")) from None
     if warning is not None:
         errors.append(warning)
+    if env.role is Role.PRODUCTION:
+        try:
+            moved = deployed.move(repo, log, deployed.DEPLOY, resolved.commit, resolved.version or "",
+                                  resolved.images, held_back="the post-deploy check did not pass" if warning is not None else "")
+        except KeyboardInterrupt as exc:
+            raise KeyboardInterrupt("; ".join([str(exc), *(r.message for r in errors)])) from None
+        if moved is not None:
+            errors.append(moved)
     return combine(errors)

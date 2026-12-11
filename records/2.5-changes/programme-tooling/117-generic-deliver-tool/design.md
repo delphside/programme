@@ -370,7 +370,9 @@ sequenceDiagram
 7. **Settle.** The controller settles the board from the record
    ([§12](#12-settling)); a failure leaves the deploy standing, since it is
    past the deploy's [pivot](#errors-results-and-the-pivot), exit 3.
-   `post-deploy` follows ([§9](#9-gates-and-checks)).
+   `post-deploy` follows ([§9](#9-gates-and-checks)), then the production
+   tag moves where the `post-deploy` check passed or the commit has none
+   ([§9](#the-production-tag)).
 
 ## 3. OCI Registry integration
 
@@ -1269,7 +1271,15 @@ read that neither answers refuses, never reads as empty. The repository is
 - **git**: the tag `vVERSION` and the bump to `main` go by git, with the
   controller's git credential, the owner's, which bypasses `main`'s ruleset
   (admin bypass) for the bump. The builder's fetch uses the machine's git
-  login.
+  login. The forced push of `deployed/production`
+  ([§9](#the-production-tag)) needs no change on GitHub: the only rulesets are
+  branch rulesets, listed in
+  [docs/1.6](../../../../docs/1.6-github-project-board.md) and Tile Lite
+  Elite's [3.1.2](https://github.com/delphside/programme/blob/main/applications/tile-lite-elite/3.1.2-artefacts.md)
+  (checked 2026-12-11 on tile-lite-elite, programme, dark-portal,
+  infrastructure and advent-of-code, organisation rulesets included). Where
+  the owner adds a tag ruleset, it allows `refs/tags/deployed/*` to be
+  updated.
 
 ## 5. Components
 
@@ -1385,7 +1395,8 @@ reading the profile with `tomllib` (hence Python 3.11 or later; 3.11.4 for the t
 | `runlog.py` | the run log, and the gates each command expects to run |
 | `gates.py` | the [§9](#9-gates-and-checks) gates that are not the board model's |
 | `hooks.py` | running the application's hooks, with their environment and exit 75 |
-| `gitrepo.py` | fetching, the release tags and the ancestry gates read, the tag a release pushes, the bump of `main`; `record_of_tag`, which calls the board model's `repo.tag_record`, the one parser of a record ([§10](#10-the-release-and-its-record)) |
+| `deployed.py` | the production tag's message, its run-log events, its warning and the message of an interruption ([§9](#the-production-tag)) |
+| `gitrepo.py` | fetching, the release tags and the ancestry gates read, the tag a release pushes, the move of the production tag ([§9](#the-production-tag)), the bump of `main`; `record_of_tag`, which calls the board model's `repo.tag_record`, the one parser of a record ([§10](#10-the-release-and-its-record)) |
 | `hosts.py` | `turpin-host`, on this machine or by `ssh`: the requests, and `Deployed` from `status`; it logs each call's duration, maps `ssh`'s 255 for itself and for `remote.py`, and retries `ssh`'s blips where a retry is safe ([interruption](#interruption)) |
 | `remote.py` | a `turpin` command on another component's machine, by `ssh`: `build`, `promote`, `remove` and `login` passed on (the calling side); and, on the called side, reading its request, the end of its input as the caller's interruption, and the data a login reads |
 | `layout.py` | the labels of each platform image in an OCI layout the `build` hook wrote, read before any push |
@@ -1537,8 +1548,8 @@ message naming the command that reruns what failed.
 
 | Command | Pivot | Before it | After it |
 | --- | --- | --- | --- |
-| `deploy` | step 10 ([§11](#11-on-the-host)), once `smoke` has passed: one write of `state.json` moves `current` and `previous` and marks the state `finished`, after writing `current.env`. `compose up` from `pending` (a `jobs` workload's check of its images instead) comes before it, so a `smoke` failure still restores | a failure from `save-state` on restores `current`, the last finished deploy; one earlier has changed nothing that runs | the host's prune of images and folders, which the next deploy repeats; on production, `settle` ([§12](#12-settling)), rerun by `turpin settle VERSION`; `post-deploy`, a check, whose failure is a warning; the run folder's `state` write ([The run folder](#the-run-folder)) |
-| `rollback` | the write that ends it ([§11](#11-on-the-host)): at step 5, after writing `current.env`, one write of `state.json` makes `previous` current, clears `pending` and `target` and marks the state `restored`; at the end of a restore it runs, one write clears `pending` and `target`, keeps `current` and marks the state `restored`, or marks a first deploy's `failed, no previous deploy` | its earlier steps are not undone, an exception to [docs/1.10](../../../../docs/1.10-development-standards.md#when-an-error-stops-the-run)'s rule: a failure leaves `changing: rollback STEP`, which `turpin rollback` resumes at STEP, except: `restore-state`'s exit 1 undoes step 1's write by writing the state back and ends `refused`; a failed restore ends `failed: the restore did not complete`; a failure of step 1's write of `state` leaves the state as found | the run folder's `state` write at the pivot, from a state that holds jobs off to one that lets jobs run ([The run folder](#the-run-folder)) |
+| `deploy` | step 10 ([§11](#11-on-the-host)), once `smoke` has passed: one write of `state.json` moves `current` and `previous` and marks the state `finished`, after writing `current.env`. `compose up` from `pending` (a `jobs` workload's check of its images instead) comes before it, so a `smoke` failure still restores | a failure from `save-state` on restores `current`, the last finished deploy; one earlier has changed nothing that runs | the host's prune of images and folders, which the next deploy repeats; on production, `settle` ([§12](#12-settling)), rerun by `turpin settle VERSION`; `post-deploy`, a check, whose failure is a warning; on production, the move of the production tag, a warning on failure ([§9](#the-production-tag)); the run folder's `state` write ([The run folder](#the-run-folder)) |
+| `rollback` | the write that ends it ([§11](#11-on-the-host)): at step 5, after writing `current.env`, one write of `state.json` makes `previous` current, clears `pending` and `target` and marks the state `restored`; at the end of a restore it runs, one write clears `pending` and `target`, keeps `current` and marks the state `restored`, or marks a first deploy's `failed, no previous deploy` | its earlier steps are not undone, an exception to [docs/1.10](../../../../docs/1.10-development-standards.md#when-an-error-stops-the-run)'s rule: a failure leaves `changing: rollback STEP`, which `turpin rollback` resumes at STEP, except: `restore-state`'s exit 1 undoes step 1's write by writing the state back and ends `refused`; a failed restore ends `failed: the restore did not complete`; a failure of step 1's write of `state` leaves the state as found | the run folder's `state` write at the pivot, from a state that holds jobs off to one that lets jobs run ([The run folder](#the-run-folder)); on production, the move of the production tag, a warning on failure ([§9](#the-production-tag)) |
 | `release` | the push of the tag `vVERSION` ([§10](#10-the-release-and-its-record), step 4), where the version is spent | the images and `VERSION-record` already copied stay in releases, which nothing deletes from, for the rerun to reuse | the GitHub Release, the bump of `main` and the next milestone, rerun by `turpin release`, which resumes |
 | `settle` | none: each action skips what is done, so a rerun retries only what failed | a failure before any action, such as the record unread, stops, exit by type | each failed action an error, the others carried on, rerun by `turpin settle VERSION` |
 | `prune` | none: each delete is independent of the others | a failure while choosing (a host's state or the registry unread) stops, exit by type, nothing removed | each failed delete an error, the others carried on, rerun by `turpin prune` |
@@ -1591,16 +1602,20 @@ Then, on a Ctrl+C:
    `subprocess.run` kills its child on a Ctrl+C, so `turpin` holds one for the
    length of every `git` call it makes and each board-model call (one mechanism,
    `board.held_interrupt`), and raises the interruption once the call has
-   returned. The tag push is such a call: it is spent if and only if `origin`
-   holds the tag, which `turpin` asks of `origin` after an interruption, and
-   its message says which.
+   returned. The release tag's push is such a call: it is spent if and only if
+   `origin` holds the tag, which `turpin` asks of `origin` after an
+   interruption, and its message says which. A Ctrl+C while the production tag
+   moves names `git ls-remote …` to show where the tag is
+   ([§9](#the-production-tag)).
 2. `turpin` closes the input of each call that has one held open.
 3. The called side reads the end of its input as the interruption at its next
    step or while it waits (the lock, a hook's *not yet*). `turpin-host rollback`
    reads the interruption only until it holds the lock. Once it holds the lock,
    it runs to its end, since one stopped part-way is left to be run again: it
    exits as it would have, and `turpin` exits by its result, its message saying
-   the interruption came after the rollback began.
+   the interruption came after the rollback began, except, on production,
+   where the error is also one whose outcome is unseen
+   ([§9](#when-the-tag-stays), *The host call's outcome unseen*).
 4. `turpin`, and each called side that read the interruption, starts no further
    step of the command's work. Each one:
    - before the command's pivot, undoes what changed, as for an error;
@@ -1615,7 +1630,28 @@ Then, on a Ctrl+C:
      rest are left for the rerun (S90); every action is safe to run again.
 5. A called side that read the interruption exits 130, which comes back over
    the `ssh` connection, still open. Once every call has returned, `turpin`
-   exits 130, except for a rollback that held the lock (step 3).
+   exits 130, except where a call's own outcome decides the exit. Then the
+   exit is:
+   - the error's, where a call ends in an error: the host's own, an `ssh` error
+     that is not retried, or a blip whose retries run out;
+   - the host's result, for a rollback that held the lock (step 3);
+   - the retry's result, for any call made with retry (the retried calls are
+     listed in *A blip over `ssh`*) whose connection then drops. Only `deploy`
+     and `rollback` carry a request ID, which a retry keeps; the others are
+     safe to repeat as they are;
+   - 130, for a repeat that ends in the host's interruption, the first
+     attempt's outcome being unseen;
+   - the refusal's own exit, for a repeat that ends in a refusal, the first
+     attempt's outcome being unseen.
+
+   Where a repeat ends so, `deploy` and `rollback` say so in the message: a
+   repeat's interruption says the call may have reached the host, and a
+   repeat's error, unless it is an `ssh` failure whose outcome is already
+   unseen, adds the *earlier-attempt note*, that an earlier attempt may have
+   reached the host. Every other repeated call keeps its error's message.
+
+   [§9](#when-the-tag-stays) gives the production tag's case for each, and
+   what the message of an unseen outcome never says.
 
 `turpin`'s message names the rerun and, for a command with a pivot, says
 whether its change is live; for a rollback that held the lock, the message is
@@ -1680,10 +1716,10 @@ JSON request on standard input.
 | Command | Component | Called by | What | Privileges |
 | --- | --- | --- | --- | --- |
 | `turpin build [REF] [--local]` | builder | owner; timer; controller by `ssh` | builds REF (default `HEAD`) once, pushes to candidates; non-interactive. The `build` hook writes each image as an OCI image layout ([§8](#8-profile-and-hooks); the default runs `docker buildx bake` with OCI output per target), and the [registry adapter](#the-registry-adapter) pushes it, once its labels `org.opencontainers.image.revision` (SHA), `.version` (from the version file) and `.created`, which the hook sets, are checked; prints digests (an index digest for a multi-arch build). `--local` (preview only): the hook, given `TURPIN_LOCAL=1`, loads the images into local Docker (the default with `--load`), no push; identified by image id and revision label, not `RepoDigests` | builder: its `skopeo` login (read and push candidates), the machine's git login (fetch) |
-| `turpin deploy ENV REF [--wait[=MIN]] [--check] [--set-aside GATE REASON] [--unrecorded REASON] [--off-level REASON]` | controller | owner | preview, test, rehearsal: REF is a SHA (full or short; ambiguous refuses) or version, resolved to candidates' digests. Production: a version with a record | controller: its `skopeo` login (read), the owner's `ssh` key. Deployer: the machine user's `docker` login (pull candidates, or releases for production); the deploy user and *root-ops* |
+| `turpin deploy ENV REF [--wait[=MIN]] [--check] [--set-aside GATE REASON] [--unrecorded REASON] [--off-level REASON]` | controller | owner | preview, test, rehearsal: REF is a SHA (full or short; ambiguous refuses) or version, resolved to candidates' digests. Production: a version with a record | controller: its `skopeo` login (read), the owner's `ssh` key and on production the owner's git login (the production tag). Deployer: the machine user's `docker` login (pull candidates, or releases for production); the deploy user and *root-ops* |
 | `turpin release [--expect VERSION] [--commit REF] [--emergency REASON] [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N]... [--check]` | controller; `turpin promote` on the copier | owner | releases the commit rehearsal runs; `--commit REF` names another commit instead, as `--skip-rehearsal` needs. Shows version (from the version file at that commit), commit, digests, last passing rehearsal deploy; the owner types the version to confirm (`--expect` if non-interactive), and, without `--expect`, answers for each open issue in the milestone that no commit names (`--confirm N`, repeatable, answers it without a terminal). Gates [§9](#9-gates-and-checks), steps [§10](#10-the-release-and-its-record) | controller: its `skopeo` login (read), the owner's `gh` login (through the board model), the owner's git login (push `main`, by admin bypass, and the tag), the owner's `ssh` key to the copier's machine. Copier: its `skopeo` login (write releases) |
 | `turpin settle VERSION` | controller | owner | the board to what the record says shipped ([§12](#12-settling)); safe to rerun | controller: the owner's `gh` login, through the board model |
-| `turpin rollback ENV` | controller | owner | `turpin-host rollback`: ENV's previous deploy ([§11](#11-on-the-host)) | controller: the owner's `ssh` key. Deployer: as for `deploy` |
+| `turpin rollback ENV` | controller | owner | `turpin-host rollback`: ENV's previous deploy ([§11](#11-on-the-host)) | controller: the owner's `ssh` key, and on production the owner's git login (the production tag). Deployer: as for `deploy` |
 | `turpin status ENV`, `list [ENV]` | controller | owner | digests ENV runs (`RepoDigests`; for a `jobs` workload, the digests of `current`'s images that are on the host), their record, the `workload`, deploy state, the run folder's `state`, whether it lags and whether a request is running or died part-way, host files against the payload's (a check); `list ENV`: the records beside what ENV runs; `list` with no ENV: every release with the environments that run it, each environment's host read once, then, by name, a line for each environment that runs no listed release or has nothing deployed, or whose host cannot be read; an unread host is an error (exit 3), and the others are still listed; `--resync` re-syncs ENV's run folder ([The run folder](#the-run-folder)) | controller: its `skopeo` login (read), the owner's `ssh` key; for `list` with no ENV, the owner's `ssh` key to each environment's host |
 | `turpin prune [--dry-run]` | controller; `turpin remove` on the builder | owner | the controller picks the unneeded candidates, reading every environment's state and the registry with its own login, and sends the list to the builder (`[turpin.build].on`), with the digests releases holds as its keep list; the builder's removal credential removes them; never releases. `--dry-run` lists and sends nothing. A candidate the builder fails to remove is an error, and the rest are removed, exit 3 ([the pivot](#errors-results-and-the-pivot)) | controller: its `skopeo` login (read), `ssh` to every host and the builder. Builder: its `skopeo` login (read candidates) and its [removal credential](#logins) (remove candidates, through the Artifacts API) |
 | `turpin login COMPONENT` | controller; on the component's machine, `turpin login` (builder, copier) or `turpin-host login` (an environment) | owner | the owner's one `docker-config` login for `controller`, `builder`, `copier` or an environment (its deployer): asks for the registry user, reads the token at a hidden prompt, and sends both on standard input to the component's machine ([§3](#3-oci-registry-integration) says which login each makes). Prints nothing of the token | the owner's `ssh` key to the component's machine; writes only that component's login |
@@ -2073,7 +2109,7 @@ application = "acme"
 
 [release]
 tag_prefix = "v"
-history_prefixes = ["prod-"]               # earlier tags: history, release notes, version order, production's tag
+history_prefixes = ["prod-"]               # earlier tags: history, release notes, version order and the `prod-*` tag of what production runs
 announcement = "Released in v"             # starts settle's comment (§12); matched also with each history prefix
 required_checks = ["ci"]                   # check-run names, as GitHub shows them
 required_hooks = ["pre-deploy", "save-state", "migrate", "smoke", "restore-state"]
@@ -2422,6 +2458,7 @@ production deploy, an error after the deploy's
 | production deploy | made releases only | a record exists for VERSION; digests pulled from releases | gate | `--unrecorded` |
 | after production deploy | board is current | `settle` ([§12](#12-settling)); failure reported, exit 3, deploy stands | check | — |
 | after deploy | application's view | `post-deploy` hook, from the commit's hooks, run on the controller after a deploy finishes (on production, after settle), never under `--check` | check | — |
+| after production deploy, after production rollback | the tag follows production | moved or left as [The production tag](#the-production-tag) says | check | — |
 | any time | release's host files | `turpin status`: host files, `{env}` expanded, against the payload | check | — |
 
 ### The milestone gate
@@ -2483,6 +2520,280 @@ release refuses, naming each tag and its commit, even where the version has
 only one tag. With no commit to go by, the first by prefix order is taken: the
 release prefix, then each history prefix.
 
+### The production tag
+
+`deployed/production` is an annotated tag that names the commit of production's
+last deploy or rollback that moved it. It is in the repository of every
+application Turpin deploys to production, semver or not. Only an environment
+whose role is production moves it, and the tag relies on an application having
+one production environment, which nothing enforces. A run that cannot move it
+warns ([when the tag stays](#when-the-tag-stays)).
+
+- **`turpin deploy`** moves the tag to the deployed commit once the deploy is
+  live and:
+  - `settle` has run, where the deploy has a record, whatever its result, as
+    settle is the board's bookkeeping;
+  - the application's `post-deploy` check has exited 0, or the commit has no
+    `post-deploy` hook.
+
+  `--check` leaves the tag as it is.
+- **`turpin rollback`** moves the tag to the commit production now runs, once
+  the rollback is done. It reads the commit from the host's state, with
+  `hosts.host_status`'s `current` and that alone, since the host's result
+  does not carry it: the read of
+  [*Which release production runs*](#which-release-production-runs), except
+  that a `current` with no record still names its commit.
+  - It moves the tag where the rollback is *done* or *done with errors*
+    (exit 3).
+  - It leaves the tag where:
+    - the rollback was refused, because production is unchanged and the tag
+      still names it;
+    - its restore failed, because what production runs is unknown until
+      `turpin rollback ENV` ends the restore;
+    - it was interrupted after it began
+      ([a Ctrl+C in a rollback](#when-the-tag-stays) says what is shown).
+
+#### The message
+
+The tag's message is one `key: value` per line: `action` (`deploy` or
+`rollback`), `deployed` (the time, UTC, ISO 8601), `version` (only where the
+deploy has one), `commit` and `image NAME` with each image's digest:
+
+```text
+action: deploy
+deployed: 2026-12-11T10:00:00Z
+version: 0.10.2
+commit: 0123abcd0123abcd0123abcd0123abcd0123abcd
+image server: sha256:1111111111111111111111111111111111111111111111111111111111111111
+image web: sha256:2222222222222222222222222222222222222222222222222222222222222222
+```
+
+#### The move
+
+The move is `git tag -f -a` and a forced push of that one ref,
+`git push --force --no-follow-tags origin refs/tags/deployed/production`, by
+the controller's git credential; like the move's other git calls, it holds a
+Ctrl+C until it returns ([interruption](#interruption)). It moves only
+`deployed/production`, and is spent once `origin` holds the new tag. A push
+that fails, or is interrupted, may have landed, so the move is, in order:
+
+1. make the local tag;
+2. push it;
+3. where the push failed or was interrupted, ask `origin`;
+4. put the local tag back, where `origin` is not known to hold the new tag;
+5. say the result:
+   - where `origin` holds the new tag, the move is done;
+   - where it is not known to, the warning says what `origin` holds, or that it
+     could not be read;
+     - where the local tag cannot be put back, the warning says so and gives
+       the `git fetch` that makes it agree with `origin`.
+
+The tag is the controller's, so it is moved from the checkout `turpin` runs in
+([which checkout](#which-checkout)); the failure, limits and credential
+answers are in [§13](#13-non-functional-design).
+
+#### The name and the run log
+
+The name is a setting (`settings.DEPLOYED_TAG`); `scripts/board/repo.py` holds
+a copy of the name and `scripts/board/pin.py` the pattern `deployed/*`, which
+tests tie to the setting. The run log records:
+
+| Event | When |
+| --- | --- |
+| `deployed-tag` | the tag moved |
+| `tag-held-back` | the check did not pass or could not run, so the tag was not moved |
+| `check-failed` with `name: deployed-tag` | the push or another git step failed, or the operating system failed the move |
+| none | the commit not in this checkout, the host's state unread, no `current`, a rollback interrupted, a host call's outcome unseen, a Ctrl+C (the move may have landed) |
+
+#### When the tag stays
+
+- **A failure is a warning** and the deploy or rollback stands, with the exit
+  its other steps give. It is one of:
+  - the check did not pass, exit 75 *not yet* included, or could not run:
+    git failing where it looks for the commit's hooks or exports them is a
+    warning that the check could not run, and holds the tag back;
+  - the push failed, or git or the operating system failed the move;
+  - the commit is not in this checkout (the warning says to run
+    `git fetch origin`);
+  - the host's state could not be read, or reports no `current`;
+  - a rollback was interrupted after it began and then done or done with
+    errors (*A Ctrl+C in a rollback*).
+
+  The warning says the tag was left where it was or, where `origin` could not
+  be read after a failed push, that the tag may have been left where it was,
+  and gives the *hand commands*. Whoever ran `turpin` moves the tag with them,
+  from the application's checkout, by:
+
+  1. where the commit is known and the host call's outcome was not seen,
+     running `turpin status ENV` and stopping unless it shows that commit
+     running; where it shows the deploy live and the deploy has a record,
+     running `turpin settle VERSION` first, since the tag moves after settle.
+     Where the commit is unknown, taking `COMMIT` from what `turpin status ENV`
+     shows;
+  2. running the application's verification; where it fails, stopping, since
+     the tag stays where it was until it passes;
+  3. making the tag, the message going in by `printf` so that no editor opens
+     (the form; the warning prints the full command):
+
+     ```bash
+     printf '%s\n' 'action: ACTION' 'deployed: TIME' 'commit: COMMIT' | git tag -f -a -F - deployed/production COMMIT
+     ```
+
+  4. pushing it, as in *The move*:
+
+     ```bash
+     git push --force --no-follow-tags origin refs/tags/deployed/production
+     ```
+
+  The placeholders are:
+  - `ACTION`: `deploy` or `rollback`;
+  - `TIME`: the time, UTC, ISO 8601;
+  - `COMMIT`: the commit the tag was to name (production's after a rollback).
+
+  The commit is unknown where:
+  - the host's state could not be read;
+  - the host reports no `current`;
+  - a rollback was interrupted, or its host call's outcome was not seen.
+
+  In those cases the warning names `turpin status ENV`, which shows the
+  commit, and says to replace `COMMIT`, in the message and as the tag's target,
+  with the commit it shows, and to add the version and image lines. Otherwise
+  the warning's command carries the commit and every line of *The message*.
+  `deployed.py` owns that wording.
+- **A Ctrl+C** during the move, which includes its look for the commit in this
+  checkout, exits 130. The message carries:
+  - that the deploy is live (or the rollback done);
+  - `git ls-remote origin refs/tags/deployed/production`, to see where the
+    tag is;
+  - the hand commands, for where `origin` lacks the new tag;
+  - that the local tag is put back, unless it could not be;
+  - where the local tag could not be put back, the `git fetch` that makes it
+    agree with `origin`;
+  - what settle or the host left to do.
+
+  Two cases differ:
+  - a first move interrupted before the tag is made leaves no tag;
+  - a second Ctrl+C that arrives while the local tag is put back loses the
+    put-back's outcome, so the message says the local tag could not be put
+    back, whichever path led there (an interrupted push or a failed one).
+- **A Ctrl+C in a rollback** depends on whether the host's rollback holds its
+  lock ([interruption](#interruption), item 3):
+  - a Ctrl+C the host reads while it waits for the lock, in the first attempt,
+    leaves nothing changed: `turpin` exits 130 with "nothing changed; run
+    `turpin rollback ENV` again", and says nothing of the tag;
+  - a Ctrl+C that ends the call as an interruption with its outcome unseen (a
+    repeat after a blip that ends in the host's interruption) exits 130 with a
+    message that the call may have reached the host, the tag not moved, and the
+    hand commands with the placeholder `COMMIT`. An `ssh` error after a Ctrl+C
+    goes by *The host call's outcome unseen*;
+  - once the host holds the lock, it runs the rollback to its end and
+    `turpin` exits by the host's result. Its message says the interruption
+    came after the rollback began, kept alongside what the host's result
+    gives:
+    - done: a warning that the tag was left where it was, with the hand
+      commands, exit 0;
+    - done with errors (exit 3): the host's error is kept, with the same
+      warning, exit 3;
+    - a failure (the host refused after it held the lock, or the restore
+      failed): that failure, its exit and the text that the interruption came
+      after the rollback began, with nothing of the tag, as a failure without
+      a Ctrl+C says nothing of it; where the failure is also one whose outcome
+      is unseen, *The host call's outcome unseen* gives the end;
+  - a refusal of the first attempt before the host held the lock (the lock
+    held by another run, the layout check, the request's validation) is only
+    that refusal.
+- **A Ctrl+C then an `ssh` blip**: a host call whose Ctrl+C ends in a lost
+  connection is retried under the same request ID
+  ([§6](#interruption), item 5), and the run ends by the retry's result, which
+  is the result of a run that was not interrupted: a deploy or rollback that
+  the retry completes ends exit 0 with the tag moved. Where the retries run
+  out, *The host call's outcome unseen* gives the end. A Ctrl+C in the wait
+  between two attempts ends the run at once with no retry, and as the call may
+  have reached the host, *A Ctrl+C elsewhere* gives its end.
+- **The host call's outcome unseen**: on production, a deploy or rollback
+  whose host call ends with what the host did unseen keeps its error and exit
+  and adds the warning that the tag was left where it was, with the hand
+  commands, with or without a Ctrl+C before it. The outcome is unseen where:
+  - the retries run out, the connection lost or timed out (exit 75);
+  - the unexpected `ssh` failure (exit 255 with no known cause, exit 70), which
+    is not retried;
+  - an attempt after the first, a repeat after a blip, ends in the host's
+    interruption (exit 130), a refusal (its own exit, for example the lock wait
+    limit, exit 75, or a request already running) or any other failure, since
+    it does not tell what the first attempt did.
+
+  The message says that the host's outcome was not seen, or that the call may
+  have reached the host, and step 1 of the hand commands names `turpin status
+  ENV` to see what it holds. It never says that nothing changed or that the
+  change is not live.
+
+  **Where a rollback's error is both unseen and after the interruption**, the
+  environment decides the message:
+  - on production, the error's message with the earlier-attempt note
+    ([§6](#interruption), item 5) where it has one, then the tag's warning;
+  - elsewhere, the error's message with that note where it has one, then the
+    text that the interruption came after the rollback began.
+
+  These cases say nothing of the tag:
+  - a failure of the first attempt that ends by the host's own exit, with or
+    without a result;
+  - an `ssh` error of the first attempt that shows the call never connected:
+    the key refused, the host key refused, the name not found (a refused
+    connection or a connect timeout is a blip, and counts as unseen once the
+    retries run out);
+  - a non-production run, `--check`, `build` and `promote`.
+
+  The hand commands are those of *A failure is a warning*, whose step 1 says
+  when to run them; a rollback's carry the placeholder `COMMIT`.
+- **A Ctrl+C elsewhere** in a production run, once the call may have reached
+  the host and is not retried after a blip (*A Ctrl+C then an `ssh` blip*),
+  leaves the tag where it is and says so, with the hand commands. A Ctrl+C
+  before the host call says nothing of the tag, and nor do three other cases:
+  - a Ctrl+C the host read and undid;
+  - an interrupted `--check`;
+  - a deploy's Ctrl+C whose host call then ends in the host's own error (the
+    change not live, or restored), which gives that error alone.
+
+  For each command, the Ctrl+C that says the tag was left is:
+  - for `turpin deploy`, one at any of these moments:
+    - where the call may have reached the host;
+    - after the deploy went live;
+    - during settle;
+    - during the check.
+
+    The commands are the deployed commit's, and step 1 of the hand commands
+    says when to run them;
+  - for `turpin rollback`, one during the read of the host's state, which the
+    rollback holds until the read returns and then honours: the tag is not
+    moved, and the message says the rollback is done and carries the
+    placeholder `COMMIT` in its commands. A read retried after a blip ends by
+    the retry's result, and a read that then fails ends as the warning that the
+    host's state could not be read, so the Ctrl+C is not honoured in those two
+    cases. *A Ctrl+C in a rollback* gives the rest.
+
+  Every message of a Ctrl+C elsewhere keeps what an earlier step left to do.
+
+#### Reading the tag elsewhere
+
+- **In another clone**, run:
+
+  ```bash
+  git fetch origin +refs/tags/deployed/production:refs/tags/deployed/production
+  ```
+
+  A plain `git fetch --tags` refuses the moved tag (`would clobber existing
+  tag`, exit 1); `gitrepo.py`'s `fetch_tags` fetches the whole `deployed/`
+  folder this way itself, before its `git fetch --tags`.
+- **It is no release tag.** Every reader of release tags lists by
+  `tag_prefix` and `history_prefixes`, and a prefix that `deployed/production`
+  begins with, or an empty one, which lists every tag, would list it. Turpin's
+  profile reader refuses both; Tile Lite Elite's `v` and `prod-` are accepted.
+  The board model's reader refuses them too
+  ([docs/1.1](../../../../docs/1.1-programme-tooling.md), the board profile
+  row). `scripts/board/pin.py` excludes
+  `deployed/*` from the tags that keep a pin on purpose
+  ([docs/1.1](../../../../docs/1.1-programme-tooling.md#two-kinds-of-tooling)).
+
 ## 10. The release and its record
 
 The release step ([stages](#stages), stage 5) puts what cannot be undone last:
@@ -2493,10 +2804,11 @@ The release step ([stages](#stages), stage 5) puts what cannot be undone last:
    ([the registry adapter](#the-registry-adapter)); a same-digest copy is a
    no-op, another digest refuses;
 3. push the record as a scratch image `VERSION-record`;
-4. push the annotated tag `vVERSION`, whose message is the record. **The version
-   is spent here**, the release's [pivot](#errors-results-and-the-pivot), once
-   `origin` holds the tag: a push that fails or is interrupted deletes the local
-   tag again, and a rerun that finds the tag only here pushes it before it resumes at 5;
+4. push the annotated tag `vVERSION`, whose message is the record, with
+   `--no-follow-tags`, as every tag push is. **The version is spent here**,
+   the release's [pivot](#errors-results-and-the-pivot), once `origin` holds
+   the tag: a push that fails or is interrupted deletes the local tag again,
+   and a rerun that finds the tag only here pushes it before it resumes at 5;
 5. the GitHub Release, notes from the previous release tag of any prefix lower
    than this release's own ([§4](#4-github-integration)), on a resume too;
 6. bump `main` to the next patch after the released version, skipped if `main`
@@ -3159,11 +3471,13 @@ under way finish, starts none, and names the rerun.
   layers changed since the last release, through the copier's machine
   ([operations](#operations)): Tile Lite Elite's laptop, Dark Portal's
   non-production VM. The builder's removals need the OCI CLI on its machine.
-- **Failure.** Gates refuse before a host changes ([§9](#9-gates-and-checks)); a
-  failed deploy restores ([§11](#11-on-the-host)); after a command's
+- **Failure.** Gates refuse before a host changes ([§9](#9-gates-and-checks));
+  a failed deploy restores ([§11](#11-on-the-host)); after a command's
   [pivot](#errors-results-and-the-pivot) a failed step leaves the rest standing,
   exit 3; a release resumes
-  ([§10](#10-the-release-and-its-record)); a registry call is validated,
+  ([§10](#10-the-release-and-its-record)); a failure to move the production
+  tag is a warning that gives the commands to move it by hand
+  ([§9](#the-production-tag)); a registry call is validated,
   translated and retried as [validation and errors](#validation-and-errors)
   says.
 - **Limits and timeouts.** `pull_timeout` per environment, set from a pull
@@ -3179,8 +3493,10 @@ under way finish, starts none, and names the rerun.
   `pull_timeout`, the hooks' limits and `--wait`'s, `turpin build` by the
   `build` hook's limit and its registry calls' timeout, and `promote` and
   `remove` by their registry calls' timeout. An `oci-*` login is renewed by
-  age, as [logins](#logins) says. The attempts, the waits and the three
-  timeouts are starting values, product settings in `settings.py`
+  age, as [logins](#logins) says. The production tag's push is a git call,
+  which, like the move's other git calls, times out after 120 seconds
+  (`settings.py`'s `GIT_CALL_TIMEOUT`), a guess. The attempts, the waits and
+  the four timeouts are starting values, product settings in `settings.py`
   ([§5](#scripts-and-their-dependencies)), set from the first runs' call
   times ([§14](#14-moving-tile-lite-elite-to-it)) and then revisited from the
   run log.
@@ -3191,9 +3507,12 @@ under way finish, starts none, and names the rerun.
   ([§4](#4-github-integration)); the [privileges](#privileges) are
   least access, and a token reaches `turpin login` at a hidden prompt, then
   standard input only. Nothing secret
-  reaches a profile, record, tag or log. Reading production's host state or
-  `/health` (the emergency gate, where production has no `turpin` state; rehearsal's level reads host state only) is a scripted, bounded,
-  read-only check each application's CLAUDE.md names.
+  reaches a profile, record, tag or log. The production tag's push adds no
+  credential: it uses the git credential of
+  [§4's *Credentials used*](#credentials-used).
+  Reading production's host state or `/health` (the emergency gate, where
+  production has no `turpin` state; rehearsal's level reads host state only)
+  is a scripted, bounded, read-only check each application's CLAUDE.md names.
 
 ## 14. Moving Tile Lite Elite to it
 
@@ -3252,7 +3571,7 @@ which this document does not restate.
   `--off-level "first turpin deploy"`.
 - **The board** reads the release prefix as releases and keeps earlier prefixes
   as history (`history_prefixes`); "running in production" comes from settle
-  and `/health`, not from the tag.
+  and `/health` alone.
 - **An adopted host** (one that runs the application under another tool before
   Turpin's first deploy) needs of Turpin this much: a first deploy's restore
   leaves what was there, puts back what the deploy overwrote and starts again

@@ -47,6 +47,11 @@ ENV_HOST_BIN = "TURPIN_HOST_BIN"      # `turpin-host` on this machine, else the 
 
 PROFILE_FILE = "app-profile.toml"
 
+# The annotated tag that names the commit production runs (design §9, *The production tag*): moved by a
+# production deploy whose check passed and by a production rollback, never read as a release tag. It sits in
+# its own folder, `deployed/`, which `gitrepo.fetch_tags` and `board/pin.py` rely on.
+DEPLOYED_TAG = "deployed/production"
+
 # An environment's name, in the profile and for an ephemeral one: a path component of its state folder, its run
 # folder and a host file's destination, so it holds no `/` or `..`. `lib/common.sh`'s `ENV_NAME_PATTERN` is the
 # same pattern, for the host.

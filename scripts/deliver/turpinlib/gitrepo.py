@@ -87,7 +87,11 @@ def show(repo: Path | str, sha: str, path: str) -> str:
 
 
 def fetch_tags(repo: Path | str) -> None:
-    """`git fetch --tags`, before a tag is read (design §10)."""
+    """`git fetch --tags`, before a tag is read (design §10). The production tag is moved, which a plain
+    `fetch --tags` refuses (`would clobber existing tag`) and then fails on every run, so its namespace is
+    fetched first with force (design §9, *The production tag*)."""
+    folder = settings.DEPLOYED_TAG.rpartition("/")[0]
+    git(repo, "fetch", "--quiet", "origin", f"+refs/tags/{folder}/*:refs/tags/{folder}/*")
     git(repo, "fetch", "--tags", "--quiet", "origin")
 
 
@@ -167,7 +171,7 @@ def push_tag(repo: Path | str, tag: str, sha: str, message: str) -> None:
         file.write_text(message + "\n")
         git(repo, "tag", "-a", "-F", str(file), tag, sha)
     try:
-        git(repo, "push", "-q", "origin", f"refs/tags/{tag}", detached=True)
+        git(repo, "push", "-q", "--no-follow-tags", "origin", f"refs/tags/{tag}", detached=True)
     except KeyboardInterrupt:
         try:
             spent = origin_has_tag(repo, tag)
@@ -181,10 +185,122 @@ def push_tag(repo: Path | str, tag: str, sha: str, message: str) -> None:
         raise
 
 
+def _tag_object(repo: Path | str, tag: str) -> str:
+    """The object the local tag `tag` names (the annotated tag's own), or "" where there is none."""
+    if not git(repo, "tag", "--list", tag).strip():
+        return ""
+    return git(repo, "rev-parse", "--verify", f"refs/tags/{tag}").strip()
+
+
+def origin_tag_object(repo: Path | str, tag: str) -> str:
+    """The object `origin` holds for `tag`, or "" where it holds none (`git ls-remote`)."""
+    found = git(repo, "ls-remote", "--tags", "origin", f"refs/tags/{tag}").split()
+    return found[0] if found else ""
+
+
+ORIGIN_UNREAD = "origin_unread"     # the metadata key of a move whose push failed and whose `origin` could not be read
+
+
+def put_back_mend(tag: str) -> str:
+    """What to run where the local tag could not be put back after a move that did not land."""
+    return (f"the local tag could not be put back: run git fetch origin +refs/tags/{tag}:refs/tags/{tag} to make "
+            f"it agree with origin (git tag -d {tag} where origin has none)")
+
+
+def move_tag(repo: Path | str, tag: str, sha: str, message: str) -> None:
+    """The annotated tag `tag` moved to `sha` with `message` (`git tag -f -a`), then that one ref pushed
+    with force: no other tag is deleted or moved. It is spent if and only if `origin` holds the new tag.
+    A push that failed or was interrupted may still have landed, so `origin` is asked: where it holds the
+    new tag the move is done; where it does not, the local tag is put back as it was and the error says
+    what `origin` holds. A Ctrl+C, in the push or in that question, is raised again as `KeyboardInterrupt`
+    (`TagNotPutBack` where the local tag could not be put back); a failure to put the tag back is named in
+    the error."""
+    before = _tag_object(repo, tag)
+
+    def put_back() -> None:
+        if before:
+            git(repo, "update-ref", f"refs/tags/{tag}", before)
+        else:                               # none before: delete what is there now; `-d` of a missing ref is a no-op
+            git(repo, "update-ref", "-d", f"refs/tags/{tag}")
+
+    def put_back_noted() -> str:
+        """Put the tag back, on every path: the note to add to the error where that failed, else ''. A Ctrl+C
+        during the put-back loses its outcome, so it is `TagNotPutBack`."""
+        try:
+            put_back()
+        except TechnicalError:
+            return "; " + put_back_mend(tag)
+        except KeyboardInterrupt:
+            raise TagNotPutBack from None
+        return ""
+
+    def held() -> str | None:
+        """What `origin` holds: the new tag, a different one, none, or (None) it could not be read. A
+        Ctrl+C is raised."""
+        try:
+            found = origin_tag_object(repo, tag)
+        except TechnicalError:
+            return None
+        return "new" if made and found == made else ("none" if not found else "old")
+
+    def interrupted(ask: bool = True) -> None:
+        """A Ctrl+C: keep the local tag only where `origin` holds the new one (asked, unless `ask` is False,
+        when the caller has just asked); raise the Ctrl+C again. A put-back that fails, or is itself
+        interrupted so that its outcome is lost, is `TagNotPutBack`."""
+        spent = False
+        if ask:
+            try:
+                spent = held() == "new"
+            except KeyboardInterrupt:
+                spent = False
+        if not spent and put_back_noted():
+            raise TagNotPutBack
+        raise KeyboardInterrupt
+
+    made = ""
+    try:
+        with tempfile.TemporaryDirectory(prefix="turpin-tag-") as scratch:
+            file = Path(scratch) / "message"
+            file.write_text(message + "\n")
+            git(repo, "tag", "-f", "-a", "-F", str(file), tag, sha)
+        made = _tag_object(repo, tag)
+        git(repo, "push", "-q", "--force", "--no-follow-tags", "origin", f"refs/tags/{tag}", detached=True)
+    except KeyboardInterrupt:
+        interrupted()
+    except TechnicalError as exc:
+        if not made:                # git could not make the tag: nothing was pushed
+            note = put_back_noted()
+            if note:
+                raise TechnicalError.wrap(exc, exc.result.reason, exc.result.message.rstrip(".") + note,
+                                          blip=bool(exc.result.blip)) from exc
+            raise
+        try:
+            found = held()
+        except KeyboardInterrupt:
+            interrupted(ask=False)
+        if found == "new":
+            return
+        note = put_back_noted()
+        says = {"old": "origin still holds the old tag", "none": "origin holds no such tag",
+                None: "origin could not be read, so whether it holds the new tag is not known"}[found]
+        raise TechnicalError.wrap(exc, exc.result.reason, f"{exc.result.message.rstrip('.')}; {says}{note}",
+                                  blip=bool(exc.result.blip),
+                                  metadata={ORIGIN_UNREAD: True} if found is None else None) from exc
+    except OSError as exc:          # git could not run: the note of a failed put-back goes into the warning
+        note = put_back_noted()
+        if note:
+            raise TechnicalError.make(Reason.GIT_FAILED,
+                                      f"git could not run: {exc.strerror or exc}{note}") from exc
+        raise
+    except BaseException:
+        put_back_noted()
+        raise
+
+
 def push_existing_tag(repo: Path | str, tag: str) -> None:
     """Make sure `origin` holds the local tag `tag` (a run that was killed after making it, before
     its push, leaves it only here): pushing what is already there changes nothing."""
-    git(repo, "push", "-q", "origin", f"refs/tags/{tag}", detached=True)
+    git(repo, "push", "-q", "--no-follow-tags", "origin", f"refs/tags/{tag}", detached=True)
 
 
 def record_of_tag(repo: Path | str, tag: str) -> ReleaseRecord | None:
@@ -217,6 +333,41 @@ def record_of_tag(repo: Path | str, tag: str) -> ReleaseRecord | None:
         raise UnexpectedError.make(Reason.RECORD_MALFORMED,
                                    f"the record on tag {tag} is malformed: raise it as an issue",
                                    metadata={"tag": tag}) from exc
+
+
+class TagNotPutBack(KeyboardInterrupt):
+    """A Ctrl+C during the move of the production tag, after which the local tag could not be put back."""
+
+
+def commit_present(repo: Path | str, sha: str) -> bool:
+    """Whether commit `sha` is in the repository; a git failure is a technical error. Like `git`, it holds a
+    Ctrl+C until the call has returned and then raises `KeyboardInterrupt`."""
+    failed: BaseException | None = None
+    with board.held_interrupt() as pressed:
+        try:
+            done = subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "-q", f"{sha}^{{commit}}"],
+                                  capture_output=True, text=True, timeout=settings.GIT_CALL_TIMEOUT,
+                                  stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            failed = exc
+    if pressed:
+        raise KeyboardInterrupt
+    if failed is not None:
+        raise TechnicalError.make(Reason.GIT_FAILED, "git rev-parse could not run: fix the repository") from failed
+    if done.returncode == 1 and not done.stderr.strip():
+        return False
+    if done.returncode != 0:
+        raise TechnicalError.make(Reason.GIT_FAILED, "git rev-parse failed: fix the repository",
+                                  metadata={"tool_text": done.stderr.strip()})
+    return True
+
+
+def hooks_present(repo: Path | str, sha: str, path: str = "turpin/hooks") -> bool:
+    """Whether commit `sha` is in the repository and holds `path`. Telling "it holds none" from "git failed"
+    is the point: a git failure is a technical error, so a check that depends on the answer is not skipped."""
+    if not commit_present(repo, sha):
+        return False
+    return bool(git(repo, "ls-tree", "--name-only", sha, "--", path).strip())
 
 
 def export_paths(repo: Path | str, sha: str, paths: Iterable[str], into: Path) -> bool:

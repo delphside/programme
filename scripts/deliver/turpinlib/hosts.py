@@ -207,10 +207,12 @@ def _run_once(machine: str, args: Sequence[str], *, line: str | None, data: str 
                 thread.join(1)
             for pipe in (child.stdin, child.stdout, child.stderr):
                 _close(pipe)
-            raise TechnicalError.make(
+            timed_out = TechnicalError.make(
                 Reason.HOST_CALL_TIMED_OUT,
                 f"the call to {machine or 'this machine'} ran past {timeout:g} seconds: try again later",
-                blip=True, metadata={"seconds": timeout}) from None
+                blip=True, metadata={"seconds": timeout})
+            timed_out.outcome_unseen = True
+            raise timed_out from None
         except KeyboardInterrupt:
             # The host reads the end of its input as the interruption (§6, item 2); a
             # further Ctrl+C changes nothing, and the call is waited for to its end.
@@ -237,12 +239,16 @@ def _ssh_error(machine: str, call: HostCall) -> ProgrammeError:
         if phrase in text:
             return TechnicalError.make(reason, message.format(machine=machine), metadata={"tool_text": text})
     if any(phrase in text for phrase in _SSH_BLIP):
-        return TechnicalError.make(Reason.SSH_CONNECTION_LOST,
+        lost = TechnicalError.make(Reason.SSH_CONNECTION_LOST,
                                    f"the connection to {machine} was lost: try again later",
                                    blip=True, metadata={"tool_text": text})
-    return UnexpectedError.make(Reason.SSH_UNEXPECTED,
-                                f"ssh to {machine} failed in a way not expected: raise it as an issue, with the run log",
-                                metadata={"tool_text": text})
+        lost.outcome_unseen = True      # the request may have been sent, and no @result was read
+        return lost
+    odd = UnexpectedError.make(Reason.SSH_UNEXPECTED,
+                               f"ssh to {machine} failed in a way not expected: raise it as an issue, with the run log",
+                               metadata={"tool_text": text})
+    odd.outcome_unseen = True
+    return odd
 
 
 _BY_CODE = {1: (BusinessError, Reason.HOST_REFUSED), 2: (TechnicalError, Reason.HOST_FUNDAMENTAL),
@@ -250,7 +256,10 @@ _BY_CODE = {1: (BusinessError, Reason.HOST_REFUSED), 2: (TechnicalError, Reason.
 
 
 class HostInterrupted(KeyboardInterrupt):
-    """The host read the end of its input while it waited for the lock, and stopped having changed nothing."""
+    """The host read the end of its input while it waited for the lock, and stopped having changed nothing.
+    `outcome_unseen` is true where it ended a repeat: the first attempt may have reached the host."""
+
+    outcome_unseen = False
 
 
 def _show(call: HostCall, restated: str | None = None, program: str = HOST_COMMAND) -> None:
@@ -305,41 +314,81 @@ def raise_for(machine: str, call: HostCall, program: str = HOST_COMMAND) -> Host
                                metadata={"exit": code, "tool_text": call.raw_stderr.strip()})
 
 
+def _unseen_after_a_repeat(ended: ProgrammeError | HostInterrupted, where: str, note: bool):
+    """The error a repeat ended in, marked `outcome_unseen`: the first attempt ended in a blip, so what the host did
+    is not known, whatever the repeat then met. With `note`, the repeat's error (a refusal or any other failure)
+    says so in its message, unless it is already unseen; without it the error keeps its message."""
+    if isinstance(ended, HostInterrupted) or ended.outcome_unseen or not note:
+        ended.outcome_unseen = True
+        return ended
+    told = type(ended)(replace(ended.result, message=f"{ended.result.message.rstrip('.')}; an earlier attempt may "
+                                                      f"have reached the host" + (f": {where}" if where else "")))
+    told.outcome_unseen = True
+    told.after_interruption = ended.after_interruption
+    return told
+
+
 def call_host(machine: str, args: Sequence[str], *, log: RunLog,
               request: Mapping[str, Any] | Callable[[bool], Mapping[str, Any]] | None = None,
               data: str | None = None, retry: bool = False, timeout: float | None = None,
               echo_stdout: bool = True, where: str = "", program: str = HOST_COMMAND,
-              extra: Mapping[str, str] | None = None) -> HostCall:
+              extra: Mapping[str, str] | None = None, note_earlier_attempt: bool = False) -> HostCall:
     """Run `PROGRAM ARGS` (`turpin-host`, or `turpin` for `remote.py`) on `machine` and return
     it if it ended well, else raise. `extra` is environment for the called program.
 
     `request` is the call's request, or a function of `repeat` that makes it: a retry
     sends `repeat` true under the same `request_id`, which the function keeps. `retry`
     says the call is safe to repeat, so a blip is retried (design §13: three attempts,
-    waiting 2 seconds, then 4). `timeout` bounds one attempt.
+    waiting 2 seconds, then 4). `timeout` bounds one attempt. A raised error carries
+    `after_interruption` true where the operator pressed Ctrl+C during the call and the
+    host's own result, which says it held its lock, ended it; an ssh-level error never sets
+    it, and a blip after a Ctrl+C is retried like any other. A raised error carries
+    `outcome_unseen` true where the request may have reached the host and no result of its
+    own was read: a connection lost or timed out, or an ssh error not expected; and where an
+    attempt after the first ended in the host's interruption or any error (the first ended in a blip,
+    so what the host did is not known), which `HostInterrupted` then carries too. `note_earlier_attempt`, which
+    `deploy` and `rollback` pass, has such an error, unless already unseen, say in its message that an earlier
+    attempt may have reached the host; every other call keeps the error's message.
     """
     attempts = settings.RETRY_ATTEMPTS if retry else 1
     for attempt in range(attempts):
         body = request(attempt > 0) if callable(request) else request
         line = None if body is None and data is None else (json.dumps(body, separators=(",", ":")) if body is not None else "")
         try:
-            call = _run_once(machine, args, line=line if data is None else None, data=data,
-                             timeout=timeout, echo_stdout=echo_stdout, program=program, extra=extra)
-            for name, verdict in call.gates:
-                log.gate(name, verdict, "on the host" if program == HOST_COMMAND else f"on {machine or 'this machine'}")
-            return raise_for(machine, call, program)
-        except TechnicalError as exc:
-            if not (exc.result.blip and exc.result.reason in _RETRIED):
+            try:
+                call = _run_once(machine, args, line=line if data is None else None, data=data,
+                                 timeout=timeout, echo_stdout=echo_stdout, program=program, extra=extra)
+                for name, verdict in call.gates:
+                    log.gate(name, verdict, "on the host" if program == HOST_COMMAND else f"on {machine or 'this machine'}")
+                try:
+                    return raise_for(machine, call, program)
+                except ProgrammeError as failed:
+                    # set only where the host answered, and only once it held the lock (a refusal before it
+                    # changed nothing): an ssh-level error says nothing of the run, whatever lines were read before it
+                    ssh_level = call.code == 255 and machine not in (CONTROLLER, "")
+                    held_the_lock = ("lock", "passed") in call.gates
+                    failed.after_interruption = (call.interrupted and call.result is not None and held_the_lock
+                                                 and not ssh_level)
+                    raise
+            except TechnicalError as exc:
+                if not (exc.result.blip and exc.result.reason in _RETRIED):
+                    raise
+                if attempt + 1 >= attempts:
+                    # retries ran out, or none was safe: say where the call stopped (exit 75)
+                    if where:
+                        told = TechnicalError(replace(exc.result, message=f"{exc.result.message.rstrip('.')}; {where}"))
+                        told.outcome_unseen = exc.outcome_unseen
+                        raise told from exc
+                    raise
+                wait = settings.RETRY_BACKOFF_SECONDS[min(attempt, len(settings.RETRY_BACKOFF_SECONDS) - 1)]
+                log.event("retry", machine=machine, call=" ".join(args[:1]), attempt=attempt + 1,
+                          reason=exc.result.reason, wait=wait)
+                _sleep(wait)
+        except (ProgrammeError, HostInterrupted) as ended:
+            if attempt == 0:
                 raise
-            if attempt + 1 >= attempts:
-                # retries ran out, or none was safe: say where the call stopped (exit 75)
-                if where:
-                    raise TechnicalError(replace(exc.result, message=f"{exc.result.message.rstrip('.')}; {where}")) from exc
-                raise
-            wait = settings.RETRY_BACKOFF_SECONDS[min(attempt, len(settings.RETRY_BACKOFF_SECONDS) - 1)]
-            log.event("retry", machine=machine, call=" ".join(args[:1]), attempt=attempt + 1,
-                      reason=exc.result.reason, wait=wait)
-            _sleep(wait)
+            # a repeat's end (the host's interruption, a refusal, any error) does not tell what the first attempt did
+            raise _unseen_after_a_repeat(ended, where, note_earlier_attempt) from ended.__cause__
     raise AssertionError("unreachable")   # the loop returns or raises
 
 
@@ -381,6 +430,7 @@ class HostStatus:
     run_state: str | None = None                # the run folder's `state`, None where it has none
     run_lags: tuple[str, ...] = ()              # what the run folder holds out of step with `state.json` and `current`
     request_live: bool = False                  # a request holds the lock and runs (design §11, *The last request*)
+    interrupted: bool = False                   # the operator pressed Ctrl+C while the read ran (held until it returned)
 
 
 def _build_of(meta: Mapping[str, Any] | None) -> DeployedBuild | None:
@@ -427,4 +477,4 @@ def host_status(machine: str, app: str, env: str, *, log: RunLog, resync: bool =
     call = call_host(machine, ["status", app, env, "--json", *(["--resync"] if resync else [])], log=log, retry=True,
                      timeout=settings.HOST_CALL_TIMEOUT, echo_stdout=False,
                      where=f"run turpin status {env} to try again")
-    return parse_status(call.stdout)
+    return replace(parse_status(call.stdout), interrupted=call.interrupted)

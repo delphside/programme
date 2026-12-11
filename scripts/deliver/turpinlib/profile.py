@@ -217,6 +217,13 @@ class _Reader:
     def machine(name: str) -> str:
         return CONTROLLER if name in (CONTROLLER, "control-node") else name
 
+    def prefix_clear_of_deployed_tag(self, path: str, prefix: str) -> str:
+        """A release tag prefix the production tag begins with, and an empty one, which lists every tag, would
+        make a reader take the production tag for a release tag (design §9, *The production tag*)."""
+        if not prefix or settings.DEPLOYED_TAG.startswith(prefix):
+            raise self.bad(path, f"a prefix that {settings.DEPLOYED_TAG} does not start with, and not empty")
+        return prefix
+
     def profile(self) -> Profile:
         d = self.data
         release, turpin = self.table(d, "release"), self.table(d, "turpin")
@@ -225,8 +232,10 @@ class _Reader:
         deployed = self.table(self.table(d, "versions"), "versions.deployed")
         return Profile(
             application=self.get(d, "application", str, "a string", required=True),
-            tag_prefix=self.get(release, "release.tag_prefix", str, "a string", required=True),
-            history_prefixes=self.strings(release, "release.history_prefixes"),
+            tag_prefix=self.prefix_clear_of_deployed_tag(
+                "release.tag_prefix", self.get(release, "release.tag_prefix", str, "a string", required=True)),
+            history_prefixes=tuple(self.prefix_clear_of_deployed_tag("release.history_prefixes", prefix)
+                                   for prefix in self.strings(release, "release.history_prefixes")),
             announcement=self.get(release, "release.announcement", str, "a string", default=""),
             deploy_marker=self.get(release, "release.deploy_marker", str, "a string", default=""),
             required_checks=self.strings(release, "release.required_checks"),

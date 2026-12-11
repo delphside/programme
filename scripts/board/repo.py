@@ -60,9 +60,21 @@ def has_release(root=None) -> bool:
     return profile.technical(root).has_table("release")
 
 
+# Turpin's moving production tag (`turpin`'s `settings.DEPLOYED_TAG`; a test holds the two equal): no release
+# tag, so a prefix it begins with, which would list it as one, is refused where prefixes are read.
+DEPLOYED_TAG = "deployed/production"
+
+
+def _clear_of_deployed_tag(key: str, prefix: str) -> str:
+    if not prefix or DEPLOYED_TAG.startswith(prefix):
+        raise profile.ProfileError(f"{key} must be a prefix that {DEPLOYED_TAG} does not start with, "
+                                   "and not empty")
+    return prefix
+
+
 def _tag_prefix() -> str:
     """Releases are tagged `<prefix><version>`; the prefix is the technical profile's."""
-    return profile.technical().string("release.tag_prefix")
+    return _clear_of_deployed_tag("release.tag_prefix", profile.technical().string("release.tag_prefix"))
 
 
 def _history_prefixes() -> list[str]:
@@ -76,7 +88,8 @@ def _history_prefixes() -> list[str]:
     tech = profile.technical()
     if not has_release() or "history_prefixes" not in tech.data["release"]:
         return []
-    return tech.strings("release.history_prefixes")
+    return [_clear_of_deployed_tag("release.history_prefixes", prefix)
+            for prefix in tech.strings("release.history_prefixes")]
 
 
 def release_tags() -> list[str]:
