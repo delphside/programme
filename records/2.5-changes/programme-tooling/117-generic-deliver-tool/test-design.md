@@ -6,13 +6,14 @@ Project: delphside/programme#117 · type of change: `tooling` · route: `Docs an
 
 This specification derives the tests for `turpin` from its stated rules, without reading the implementation. Its sources are:
 
-- the design, `records/2.5-changes/programme-tooling/117-generic-deliver-tool/design.md` (2026-11-14 revision, with G10 of 2026-12-04, G11 of 2026-12-09 and G12 of 2026-12-10);
+- the design, `records/2.5-changes/programme-tooling/117-generic-deliver-tool/design.md` (2026-11-14 revision, with G10 of 2026-12-04, G11 of 2026-12-09, G12 of 2026-12-10 and G14 of 2026-12-11);
 - #117's body;
 - delphside/tile-lite-elite#545, #555 and #556;
 - docs/1.2 *Making a release, then deploying it* and §2.5;
 - G10 in #117's body, the job-only application (R77 to R97);
 - G11 in #117's body, which checkout a run acts on (R98), and #336 *Turpin acts on the wrong application*;
 - G12 in #117's body, renewing an `oci-*` login (R99), and #339 *Turpin: renew an oci login before the push*;
+- G14 in #117's body, whether a run reads `TURPIN_PROFILE` (R100), and #338 *Turpin profile override at a shell*;
 - docs/1.9.
 
 **(H)** marks a rule taken from the agreed handover rather than from a document.
@@ -130,6 +131,7 @@ The gates for the `production` role are tested in CI only. On real hosts they ar
 | R97 | Every `deploy` and `rollback`, a waiting one and `--check` included, writes `process.PID` in the state folder first, by rename as `state.json` is, so cleanup never reads a partial file, and then sets the trap that removes it on exit. It holds the boot ID and the process's start time. Before it writes it, the request removes every file under its own process ID. `request.PID` is the request line, written when it is read, `--check` and a waiting request included, and the payload steps read it through `TURPIN_REQUEST`. `note.PID` holds the request's notes for its result. `interrupted.PID` records nothing. A request that holds the lock and runs writes `holder.PID` with its `running` write, at step 4 of R96's order, and the same trap removes it; it records nothing. A repeat refused as recorded `running` or answered from the record, a request waiting for the lock, a rollback on a host with no `state.json`, `--check`, `turpin-host compose` and `--resync` write no `holder.PID`. A process ID is live where its `process.PID` exists, the process exists, and the boot ID and start time match; cleanup, run by the next `deploy` or `rollback` at step 1 as the lock is taken (`compose` does not), removes the per-process-ID files (`process`, `note`, `request`, `interrupted`, `payload`, `holder`) of each that is not, a file with no `process.PID` beside it counting as dead, so a waiting request's `interrupted.PID` stays. A request is live where its `holder.PID` exists and its process ID is live, which is what `turpin status` tests. | §11 *The last request*; §6 |
 | R98 | The checkout a run acts on depends on how it was started. A run typed at a shell acts on the working tree of the current folder and ignores `TURPIN_REPO`, with a note on standard error where it names another checkout, which advises unsetting it in the shell's start-up file; outside a checkout it refuses, exit 2, advising to run from the application's checkout. A run passed on by another `turpin` (`TURPIN_CALLED=1`) or a build a timer starts on the builder (`TURPIN_ON_BUILD_HOST=1`) acts on `TURPIN_REPO`, else the current folder's working tree; outside a checkout it refuses, exit 2, advising to set `TURPIN_REPO`. Every command that reads the profile writes one line to standard error, once and before it changes anything, naming the application, the checkout and how it was chosen (`the current folder`, `TURPIN_REPO, passed on or timed`, or `the current folder, passed on or timed`), except a run another `turpin` called, whose standard error is that caller's protocol; the run log's `checkout` event records the application, the path and the way chosen; standard output carries none of these lines. | §6 *Which checkout* |
 | R99 | An `oci-*` registry login (`oci-instance-principal`, `oci-api-key`) that the port makes (the controller's, builder's or copier's) is made when the component's credentials are ensured and made again at an age check once it is `OCI_LOGIN_RENEW_AFTER` old: the token command runs again, the login is made with its new token and the age counts from when the renewal started. The age is checked at the start of each registry operation, before each image's calls in an operation over several images (a build's pushes, a release's copies) and before a build's inspect. A `docker-config` login is made once, by `turpin login`, whatever its age. A renewal's token command and login are retried after a blip, as R51 says; a renewal that fails gives the error a failed first login gives, with the operation and, where it has them, the image and step it stopped at; a refusal names `turpin login COMPONENT`. | §3 *Logins*, *Validation and errors* |
+| R100 | No `turpin` run takes its profile from `TURPIN_PROFILE`: a run reads the profile in the checkout's own `app-profile.toml`, whether a shell typed it or another `turpin` passed it on or a timer started it. A run typed at a shell writes one note on standard error where `TURPIN_PROFILE` names a file other than the checkout's own profile, advising unsetting it in the shell's start-up file, and none where it names that profile. A run passed on by another `turpin` (`TURPIN_CALLED=1`) or a build a timer starts on the builder (`TURPIN_ON_BUILD_HOST=1`) writes none. `turpin env create\|destroy` gives `turpin-host env` the profile of the checkout the run acts on in `TURPIN_PROFILE`, in the call's environment alone, and refuses a checkout with no profile, exit 2, before calling `turpin-host`. | §6 *Which checkout* |
 
 ### Checked for contradiction
 
@@ -484,6 +486,7 @@ scenarios of their own: S108 and S109.
 | S167 | Two checkouts, `a` (application `acme`) and `b` (`other`), and a folder in none: (a) at a shell in `a` with `TURPIN_REPO` naming `b`, `env list`; (b) run from `a` with `TURPIN_REPO` naming `b` and `TURPIN_ON_BUILD_HOST=1`, then the same with `TURPIN_CALLED=1`; (c) at a shell in the folder in no checkout with `TURPIN_REPO` naming `b`, then with `TURPIN_ON_BUILD_HOST=1` and `TURPIN_REPO` unset; (d) (a)'s run, then the same run with `TURPIN_CALLED=1`, comparing standard output; (e) (a)'s run, reading its run log. | R98 | (a) acts on `a`: the profile read is `a`'s, standard error names `acme` at `a`, `the current folder`, and says `TURPIN_REPO` is ignored; (b) both act on `b`: the profile read is `b`'s, and the `TURPIN_ON_BUILD_HOST=1` run names `other` at `b`, `TURPIN_REPO, passed on or timed`, while the `TURPIN_CALLED=1` run writes no naming line; (c) both exit 2, the shell run advising to run from the application's checkout with no advice to set `TURPIN_REPO`, the other advising to set it; (d) standard output is identical in both runs and holds no `turpin:` line; (e) one `checkout` event holds `acme`, `a`'s path and `the current folder` | CI (unittest) |
 | S168 | An adapter whose login was made at a time the test's clock names: (a) an `oci-instance-principal` adapter, two operations before the renewal age has passed, then one at the age, then another straight after, then one a further age on; (b) the same with `oci-api-key`; (c) a `docker-config` adapter, three operations with the clock hours past the age, its auth file emptied after the login, which only the ensuring of credentials checks; (d) a build of two images, the clock reaching the age while the first image is pushed; (e) a release copy of two images, the clock reaching the age while the first is copied. | R99 | (a) the token command runs again at the first operation at or past the age, ahead of its registry call, the login is made with the new token and the call follows it, the age counts from when the renewal started, and the token command runs once more a further age on; (b) as (a); (c) no login is made again and no error is raised; (d) the token command and the login run once during the build, between the first image's push and its inspect; (e) the token command and the login run once during the release, before the second image's copy | CI (unittest) |
 | S169 | A builder's `oci-instance-principal` login due to be made again: (a) its token command refused, then an operation, its error compared with that of a first login refused the same way; (b) its token command refused, then a build of two images, the age passing once the first is inspected; (c) the token command and the login a renewal runs, each failing once with a network error, then succeeding. | R51, R99 | (a) the operation fails with the reason and message of the first login's refusal, which names `turpin login builder`, with `operation` in its context, and makes no registry call; (b) the build fails with the operation `store build` (the build's pushes), the second image and its `push` step in its context, after one push; (c) each is retried once and succeeds, with no error | CI (unittest) |
+| S170 | Two checkouts as S167, and the elsewhere profile, a copy of `a`'s with application `other`: (a) at a shell in `a` with `TURPIN_PROFILE` naming the elsewhere profile, `env list`; (b) the same with `TURPIN_PROFILE` naming `a`'s own profile; (c) run from `a` with `TURPIN_PROFILE` naming the elsewhere profile and `TURPIN_ON_BUILD_HOST=1`, then the same with `TURPIN_CALLED=1`; (d) in one checkout, `acme`, at a shell, `turpin env create e3` with a stub `turpin-host` that writes its `TURPIN_PROFILE`, once with the variable unset and once naming the elsewhere profile, reading the caller's environment after each call; (e) the same call with the checkout's profile removed. | R100 | (a) the profile read is `a`'s, standard error names `acme` at `a` and says once that `TURPIN_PROFILE` is ignored; (b) no note; (c) both read `a`'s profile and write no note, the `TURPIN_ON_BUILD_HOST=1` run naming `acme` and the `TURPIN_CALLED=1` run naming nothing; (d) the stub's `TURPIN_PROFILE` names the checkout's profile both times, the note is written once, the second time only, and the caller's environment holds no `TURPIN_PROFILE` after either call; (e) the `turpin env create` run exits 2, saying there is no readable profile, and the stub is not called | CI (unittest) |
 
 ## 6. Refusals and successes
 
@@ -636,6 +639,7 @@ scenarios of their own: S108 and S109.
 | R97 | S161, S164 |
 | R98 | S167 |
 | R99 | S168, S169 |
+| R100 | S170 |
 
 | scenario | rules |
 | --- | --- |
@@ -810,6 +814,7 @@ scenarios of their own: S108 and S109.
 | S167 | R98 |
 | S168 | R99 |
 | S169 | R51, R99 |
+| S170 | R100 |
 
 ## 8. Approach
 
@@ -1182,7 +1187,7 @@ Bats tests unless marked.
 - unittest `AProfileEdit.test_an_edit_of_the_workload_alone_ships`, in `scripts/board/tests/test_shipping.py` (S151)
 - unittest `OneDefinitionForTheHostAndTheController`: its two tests (S160)
 
-### Which checkout (G11)
+### Which checkout (G11, G14)
 
 unittest `WhichCheckout`, in `scripts/tests/test_turpin_core.py`:
 
@@ -1192,6 +1197,14 @@ unittest `WhichCheckout`, in `scripts/tests/test_turpin_core.py`:
 - `test_a_passed_on_or_timed_run_outside_a_checkout_says_to_set_turpin_repo` (S167 c)
 - `test_the_run_log_records_the_checkout_and_how_it_was_chosen` (S167 e)
 - `test_the_run_names_the_application_and_changes_no_standard_output` (S167 d)
+- `test_a_shell_run_reads_the_checkouts_profile_and_ignores_turpin_profile` (S170 a)
+- `test_a_shell_run_with_turpin_profile_naming_its_own_profile_says_nothing` (S170 b)
+- `test_a_passed_on_or_timed_run_reads_the_checkouts_profile_too` (S170 c)
+
+unittest `Env`, in `scripts/tests/test_turpin_install.py`:
+
+- `test_it_gives_the_host_the_checkouts_profile_whatever_the_shell_names` (S170 d)
+- `test_it_refuses_a_checkout_with_no_profile_before_calling_the_host` (S170 e)
 
 ### Errors, results and the pivot
 

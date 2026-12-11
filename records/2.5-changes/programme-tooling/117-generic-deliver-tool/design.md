@@ -1344,8 +1344,7 @@ on needs `flock`. Common tools are named only; the others are described under
     `env-*` hooks; the `sudo` rule *root-ops* ([privileges](#privileges));
     for `turpin env`, `turpin` in a checkout of the application, which the
     owner runs it from, as a run typed at a shell
-    ([which checkout](#which-checkout)), with `TURPIN_PROFILE` naming its
-    profile, and Python 3.11 or later.
+    ([which checkout](#which-checkout)), and Python 3.11 or later.
   - Reached by the controller, by `ssh` where it is on another machine, and by
     the owner on the host, for `turpin env`.
   - Reaches OCI Registry (pull candidates, or releases for production).
@@ -1784,17 +1783,26 @@ TURPIN_ON_BUILD_HOST=1 turpin build
 ### Which checkout
 
 A run acts on one checkout of one application, chosen by how it was started
-(#117's G11, #336 *Turpin acts on the wrong application*):
+(#117's G11, #336 *Turpin acts on the wrong application*; G14, #338
+*Turpin profile override at a shell*):
 
-| Run | Checkout | Outside a checkout | `TURPIN_REPO` |
-| --- | --- | --- | --- |
-| typed at a shell | the working tree of the current folder | refuses, exit 2, advising to run from the application's checkout | ignored; where it names another checkout, a note says so |
-| passed on by another `turpin` (`TURPIN_CALLED=1`), or a build a timer starts on the builder (`TURPIN_ON_BUILD_HOST=1`) | `TURPIN_REPO`, else the current folder's working tree | refuses, exit 2, advising to set `TURPIN_REPO` | read |
+| Run | Checkout | Outside a checkout | `TURPIN_REPO` | `TURPIN_PROFILE` |
+| --- | --- | --- | --- | --- |
+| typed at a shell | the working tree of the current folder | refuses, exit 2, advising to run from the application's checkout | ignored; where it names another checkout, a note says so | ignored; where it names a file other than the checkout's own profile, a note says so |
+| passed on by another `turpin` (`TURPIN_CALLED=1`), or a build a timer starts on the builder (`TURPIN_ON_BUILD_HOST=1`) | `TURPIN_REPO`, else the current folder's working tree | refuses, exit 2, advising to set `TURPIN_REPO` | read | ignored, with no note |
 
 A run typed at a shell ignores `TURPIN_REPO` because one left set in a shell
 start-up file (`~/.profile`, `~/.bashrc`) would otherwise send a run in one
-application's folder to another's. A run passed on or timed reads it, since an
-`ssh` session and a timer start in the home folder.
+application's folder to another's checkout. A run passed on or timed reads it,
+since an `ssh` session and a timer start in the home folder.
+
+No `turpin` run takes its profile from `TURPIN_PROFILE`: the profile always
+follows the checkout. Only `turpin-host env`, which has no checkout, needs it
+named, and it reads it. `turpin env create|destroy`:
+
+- sets `TURPIN_PROFILE` for `turpin-host env`, to the profile of the current
+  folder's checkout and in that call's environment alone;
+- refuses a checkout with no profile, exit 2, before calling `turpin-host`.
 
 **Every command that reads the profile names the application and checkout on
 standard error, once, when it has read it:**
@@ -1813,12 +1821,12 @@ turpin: dark-portal at /home/steve/dark-portal (the current folder)
 turpin: dark-portal at /home/steve/dark-portal (TURPIN_REPO, passed on or timed)
 turpin: dark-portal at /home/steve/dark-portal (the current folder, passed on or timed)
 turpin: TURPIN_REPO is ignored outside a passed-on or timed run: acting on the current folder's checkout; unset it in the shell's start-up file to silence this
+turpin: TURPIN_PROFILE is ignored: reading the checkout's profile; unset it in the shell's start-up file to silence this
 turpin: /home/steve is not in a git repository: run from the application's checkout
 turpin: /home/dark-portal is not in a git repository: set TURPIN_REPO to the application's checkout
 ```
 
-Standard output carries none of these lines. `TURPIN_PROFILE` names the
-profile where it is not in the checkout, on every run.
+Standard output carries none of these lines.
 
 ### Privileges
 

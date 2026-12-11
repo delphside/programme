@@ -3,8 +3,10 @@
 `create` and `destroy`: an ephemeral environment on this machine. The work is `turpin-host env`'s,
 which reads the profile `TURPIN_PROFILE` names, makes or removes the user, the state folder, the
 `.env` (its secrets asked for at a hidden prompt) and the Compose project, and runs the `env-*`
-hooks. This runs it on this machine with the person's own terminal, since the prompt is the
-person's, and maps its exit status.
+hooks. This reads the profile of the current folder's checkout, refusing where it has none, and
+sets `TURPIN_PROFILE` to it in the child's environment alone, so a person never sets it at a
+shell. It runs `turpin-host env` on this machine with the person's own terminal, since the prompt
+is the person's, and maps its exit status.
 
 `list`: one aligned line for each environment of the profile, by name: its role, the machine it
 runs on and its URL where it has one. That reads the profile alone: no host, tag or registry.
@@ -12,7 +14,7 @@ runs on and its URL where it has one. That reads the profile alone: no host, tag
 
 from __future__ import annotations
 
-from .. import hosts, profile
+from .. import hosts, profile, settings
 from ..cli import Args, Context, UsageError
 from ..model import Result
 
@@ -52,5 +54,9 @@ def run(args: Args, ctx: Context) -> Result:
         prof = profile.read_working_tree(profile.repo_dir())
         ctx.start_log(prof.application)
         return list_environments(prof)
-    hosts.call_attached(["env", *args.positional], f"turpin env {' '.join(args.positional)}")
+    repo = profile.repo_dir()
+    ctx.start_log(profile.read_working_tree(repo).application)      # refuses a checkout with no profile
+    own = profile.profile_path(repo, note=False)
+    hosts.call_attached(["env", *args.positional], f"turpin env {' '.join(args.positional)}",
+                        extra={settings.ENV_PROFILE: str(own)})
     return Result.ok()

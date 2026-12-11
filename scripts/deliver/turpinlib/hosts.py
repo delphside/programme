@@ -343,13 +343,15 @@ def call_host(machine: str, args: Sequence[str], *, log: RunLog,
     raise AssertionError("unreachable")   # the loop returns or raises
 
 
-def call_attached(args: Sequence[str], stopped: str, program: str = HOST_COMMAND) -> HostCall:
+def call_attached(args: Sequence[str], stopped: str, program: str = HOST_COMMAND,
+                  extra: Mapping[str, str] | None = None) -> HostCall:
     """Run `PROGRAM ARGS` on this machine with the person's own terminal and no session of its
     own, for a command that asks for something there: a hidden prompt (`turpin env`) or a `sudo`
     password (`turpin host-install` on this machine). Nothing is read or held back here; a
     Ctrl+C reaches the program as it does this process, and its end is waited for. `stopped`
-    names the command in the message of an interruption."""
-    argv, env = _argv(CONTROLLER, args, program)
+    names the command in the message of an interruption; `extra` is set in the program's
+    environment."""
+    argv, env = _argv(CONTROLLER, args, program, extra)
     child = subprocess.Popen(argv, env=env)
     pressed = False
     while True:

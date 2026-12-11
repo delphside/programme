@@ -92,7 +92,7 @@ setup() {
 
 @test "env_create_and_destroy_leave_nothing_behind; the secret is read at a hidden prompt (S41, R37, R34)" {
   mkdir -p "$W/payload"; cp -a "$W/work/turpin/hooks" "$W/payload/hooks"
-  export TURPIN_PROFILE="$W/work/app-profile.toml" TURPIN_PAYLOAD="$W/payload"
+  export TURPIN_PAYLOAD="$W/payload"
   run bash -c "printf 's3cret-canary\n' | '$TURPIN' env create e3"
   assert_success
   refute_regex "$output" "s3cret-canary"

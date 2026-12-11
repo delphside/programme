@@ -365,7 +365,7 @@ as_jobs() { retarget 'workload = "jobs"' 'join = ["docker-compose.yml"]'; }
 
 @test "env_create_for_jobs_makes_no_compose_project (S152, R91)" {
   mkdir -p "$W/payload"; cp -a "$W/work/turpin/hooks" "$W/payload/hooks"
-  export TURPIN_PROFILE="$W/work/app-profile.toml" TURPIN_PAYLOAD="$W/payload"
+  export TURPIN_PAYLOAD="$W/payload"
   run bash -c "printf 's3cret\n' | '$TURPIN' env create e7"
   assert_success
   local envdir="$W/hosts/local/var/lib/turpin/acme/e7"
