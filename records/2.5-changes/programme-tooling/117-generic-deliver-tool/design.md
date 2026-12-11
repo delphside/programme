@@ -3172,10 +3172,11 @@ under way finish, starts none, and names the rerun.
   `pull_timeout`, the hooks' limits and `--wait`'s, `turpin build` by the
   `build` hook's limit and its registry calls' timeout, and `promote` and
   `remove` by their registry calls' timeout. An `oci-*` login is renewed by
-  age, as [logins](#logins) says. The attempts, the waits and the
-  three timeouts are starting values, product settings in `settings.py`
-  ([§5](#scripts-and-their-dependencies)), set from the first runs' call times
-  ([§14](#14-moving-tile-lite-elite-to-it)) and then revisited from the run log.
+  age, as [logins](#logins) says. The attempts, the waits and the three
+  timeouts are starting values, product settings in `settings.py`
+  ([§5](#scripts-and-their-dependencies)), set from the first runs' call
+  times ([§14](#14-moving-tile-lite-elite-to-it)) and then revisited from the
+  run log.
 - **Secrets and access.** The tool holds no credential of its own: each
   component's registry login is in its own auth file or the machine user's
   `docker` login, written by those tools, or an API key in `~/.oci/`
