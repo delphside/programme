@@ -5,11 +5,12 @@ and a tool's output format.
 
 It meets the technical errors (R50, R51): authorisation, the network, a timeout, a
 missing tool. A blip is retried where the call is safe to repeat (reads, a login's token
-command among them; a login; copy and push; delete), each retry logged, and `oci` is always run with `--no-retry` so this rule is
-the only one. It logs each call's name and duration, never its arguments, which can
-hold an OCID. Every failure is an `ApiError` of domain `oracle`, whose `metadata`
-holds the tool, the call, the exit status, the HTTP status where it can tell it, the
-attempts and the tool's text, with the registry address, namespace and OCIDs removed.
+command among them; a login; copy and push; delete), each retry logged, and `oci` is
+always run with `--no-retry` so this rule is the only one. It logs each call's name and
+duration, never its arguments, which can hold an OCID. Every failure is an `ApiError` of
+domain `oracle`, whose `metadata` holds the tool, the call, the exit status, the HTTP
+status where it can tell it, the attempts and the tool's text, with the registry
+address, namespace and OCIDs removed.
 """
 
 from __future__ import annotations
