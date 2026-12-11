@@ -993,7 +993,7 @@ Docker's credential store holds the login.
 | Credential kind | How the login is made |
 | --- | --- |
 | `docker-config` | a login made once by `turpin login COMPONENT`, the auth token typed at a hidden prompt; a `skopeo` user's file is checked when the component's credentials are ensured and `turpin login` named if it holds no login for the registry; a `docker` user's is the machine user's own |
-| `oci-instance-principal` | runs the machine's `TURPIN_OCI_TOKEN_CMD`, a command printing a short-lived token, then logs in as `TURPIN_REGISTRY_USER` with it: `skopeo login --authfile` for a `skopeo` user, `docker login --password-stdin` for a `docker` user |
+| `oci-instance-principal` | runs the machine's `TURPIN_OCI_TOKEN_CMD`, a command printing a short-lived token, then logs in as `TURPIN_REGISTRY_USER` with it |
 | `oci-api-key` | the same with the API key: `OCI_CLI_KEY_FILE` or `OCI_CLI_CONFIG_FILE`, or `~/.oci/config` |
 
 The `oci-*` kinds write a short-lived token into the login the component uses:
@@ -1059,23 +1059,26 @@ none, a local preview deploy, needs none. Both applications use
 
 **An `oci-*` login is renewed by age, since its token expires.** The token
 lasts an hour, and `OCI_LOGIN_RENEW_AFTER` in `settings.py` is half of that, so
-a build that outlasts the hour still pushes:
+a build that outlasts the hour still pushes. The login:
 
-- the login is made when the component's credentials are ensured;
-- it is made again before a registry call once it is `OCI_LOGIN_RENEW_AFTER`
+- is made when the component's credentials are ensured;
+- is made again before a registry call once it is `OCI_LOGIN_RENEW_AFTER`
   old, and its age counts from that making;
-- an operation over several images, such as a build's pushes or a release's
-  copies, checks the age before each call, so a slow image cannot carry the
-  next past the token's life;
-- a renewal that fails gives the error a failed first login gives, with the
-  operation, image and step it stopped at; a refusal names
-  `turpin login COMPONENT`.
+- is checked for age before each image's calls in an operation over several
+  images, such as a build's pushes or a release's copies, and again before a
+  build's inspect, which follows a push, so a slow image cannot carry the next
+  past the token's life;
+- where its renewal fails, gives the error a failed first login gives, with
+  the operation and, where it has them, the image and step it stopped at; a
+  refusal names `turpin login COMPONENT`.
 
 A `docker-config` login is made once, by `turpin login`.
 
-**The token command runs without a shell**: Turpin splits
-`TURPIN_OCI_TOKEN_CMD` into words and adds `--no-retry` where its first word is
-`oci`. A command that needs a pipe is given through `bash -c`. On `oci` 3.95.1
+**The builder and the copier run the token command without a shell**: Turpin
+splits `TURPIN_OCI_TOKEN_CMD` into words and adds `--no-retry` where its first
+word is `oci`, while a host's `turpin-host` runs it through `bash -c` and adds
+nothing. A command that needs a pipe is given through `bash -c`, with its own
+`--no-retry`, so it runs alike in both. On `oci` 3.95.1
 `--query` does not reach into `raw-request`'s data, so an instance principal's
 token is taken with `jq`, as Dark Portal's machines do (#339 *Turpin: renew an
 oci login before the push*):
@@ -3164,9 +3167,8 @@ under way finish, starts none, and names the rerun.
   after 300, both guesses; `turpin-host deploy` and `rollback` are bounded by
   `pull_timeout`, the hooks' limits and `--wait`'s, `turpin build` by the
   `build` hook's limit and its registry calls' timeout, and `promote` and
-  `remove` by their registry calls' timeout. An `oci-*` login is renewed at
-  half its token's hour ([logins](#logins)), from the `expires_in` the
-  registry's token endpoint gave. The attempts, the waits and the
+  `remove` by their registry calls' timeout. An `oci-*` login is renewed by
+  age, as [logins](#logins) says. The attempts, the waits and the
   three timeouts are starting values, product settings in `settings.py`
   ([§5](#scripts-and-their-dependencies)), set from the first runs' call times
   ([§14](#14-moving-tile-lite-elite-to-it)) and then revisited from the run log.

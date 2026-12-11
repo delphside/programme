@@ -21,6 +21,7 @@ from __future__ import annotations
 import contextlib
 import os
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Collection, Iterator, Mapping
@@ -95,6 +96,14 @@ class OcirConfig:
         return value
 
 
+def _clock() -> float:
+    """Seconds on a clock that keeps counting while the machine is suspended (Linux's boot
+    time), so a login's age includes a sleep; elsewhere the monotonic clock."""
+    if hasattr(time, "CLOCK_BOOTTIME"):
+        return time.clock_gettime(time.CLOCK_BOOTTIME)
+    return time.monotonic()
+
+
 @dataclass
 class _Login:
     """An `oci-*` login as it was made, so that it can be made again (design §3 *Logins*)."""
@@ -118,7 +127,7 @@ class OcirAdapter:
     to a component, whose credentials every other operation then uses."""
 
     def __init__(self, config: OcirConfig, log: RunLog | None = None,
-                 clock: Callable[[], float] = settings.clock, **gateway_options: Any):
+                 clock: Callable[[], float] = _clock, **gateway_options: Any):
         self.config = config
         self._clock = clock
         self._login: _Login | None = None
@@ -141,7 +150,7 @@ class OcirAdapter:
         """The gateway to make registry calls with, its `oci-*` login first made again where
         it is `OCI_LOGIN_RENEW_AFTER` old, since the token it holds may have expired. A
         `docker-config` login does not expire and is left alone. An operation that loops over
-        images takes it afresh before each call."""
+        images takes it afresh before each image's calls, and a build again before its inspect."""
         if self._gw is None:
             raise UnexpectedError.make(Reason.REGISTRY_NOT_BOUND,
                                        "a registry operation ran before ensure_credentials: raise it as an issue")
@@ -269,7 +278,7 @@ class OcirAdapter:
             stored: dict[str, Digest] = {}
             for name, layout in layouts.items():
                 ctx["image"], ctx["step"] = name, "push"
-                gw = self._bound()          # afresh for each call: a push can be slow
+                gw = self._bound()          # afresh for each image: a push can be slow
                 tag = candidate_tag(commit, name)
                 calls.push_layout(gw, Path(layout), repository.name, tag)
                 ctx["step"] = "inspect"
