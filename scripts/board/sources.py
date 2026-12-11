@@ -12,6 +12,7 @@ each — `status.sh` spends 46s building a picture this builds in under five.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import threading
@@ -1263,7 +1264,15 @@ def token_days_left() -> int | None:
     UTC on both sides. The header is UTC and a local `today()` is not, so
     between midnight BST and midnight UTC they are different days and the
     countdown is out by one -- which is exactly when the test caught it.
+
+    **None in a cloud session.** There `gh` runs on the session's own token,
+    which GitHub rotates within the hour, not on the machine token #309 is
+    about; counting down to it told the owner his token expired today when
+    it had been renewed to 2027-02-16 (2026-12-11). Claude Code sets
+    `CLAUDE_CODE_REMOTE` to `true` in a cloud session.
     """
+    if os.environ.get("CLAUDE_CODE_REMOTE") == "true":
+        return None
     try:
         out = run_detached(["gh", "api", "-i", "user", "--silent"],
                            capture_output=True, text=True, timeout=30)
