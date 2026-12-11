@@ -1065,11 +1065,12 @@ outlasts the hour still pushes. The login:
 - is made when the component's credentials are ensured;
 - is made again at an age check once it is `OCI_LOGIN_RENEW_AFTER` old, and
   its age counts from that making;
-- has its age checked at the start of each registry operation; before each
-  image's calls in an operation over several images, such as a build's pushes
-  or a release's copies, so a slow image cannot carry the next past the
-  token's life; and before a build's inspect, since the push before it can be
-  long;
+- has its age checked:
+  - at the start of each registry operation;
+  - before each image's calls in an operation over several images, such as a
+    build's pushes or a release's copies, so a slow image cannot carry the
+    next past the token's life;
+  - before a build's inspect, since the push before it can be long;
 - where its renewal fails, gives the error a failed first login gives, with
   the operation and, where it has them, the image and step it stopped at; a
   refusal names `turpin login COMPONENT`.
