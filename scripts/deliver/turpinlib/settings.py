@@ -7,6 +7,7 @@ and read where they are used.
 """
 
 import re
+import time
 from pathlib import Path
 
 # A registry call and an `ssh` call that may be retried get three attempts,
@@ -76,6 +77,14 @@ ENV_OCI_CONFIG_FILE = "OCI_CLI_CONFIG_FILE"     # an API key's configuration, el
 # delphside/programme#339), so a call starting just before this age still has half an hour of
 # token.
 OCI_LOGIN_RENEW_AFTER = 30 * 60
+
+
+def clock() -> float:
+    """Seconds on a clock that keeps counting while the machine is suspended (Linux's boot
+    time), so a login's age includes a sleep; elsewhere the monotonic clock."""
+    if hasattr(time, "CLOCK_BOOTTIME"):
+        return time.clock_gettime(time.CLOCK_BOOTTIME)
+    return time.monotonic()
 
 # A short SHA given as an argument must have at least this many characters: git's
 # default abbreviation, so a prefix of fewer is a typo.
