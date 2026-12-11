@@ -57,7 +57,8 @@ released() {
   assert_equal "$(rel "$SHA-web")" "$(cand "$SHA-web")"
   assert_equal "$(host_state prod production)" finished
   assert_equal "$(running_digests_of prod acme-production)" "$(digests_of "$SHA")"
-  [ -z "$(git -C "$W/remote.git" tag -l)" ]            # no version spent
+  [ -z "$(git -C "$W/remote.git" tag -l | grep -v '^deployed/')" ]   # no version spent
+  assert_equal "$(git -C "$W/remote.git" rev-parse 'deployed/production^{commit}')" "$SHA"   # the production tag moved (S171)
   assert_equal "$(gh_log | wc -c)" 0                   # settle has nothing to move
   run grep -h "the record tooling is down" "$(run_log_latest deploy)"
   assert_success
