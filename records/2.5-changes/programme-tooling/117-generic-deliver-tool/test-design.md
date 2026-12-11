@@ -80,7 +80,7 @@ The gates for the `production` role are tested in CI only. On real hosts they ar
 | R48 | A domain type checks its own form where the value is made: a `Digest` is `sha256:` and 64 hexadecimal characters, a `Version` is semver, a `Build`'s `commit` is a full 40-character SHA, a `Repository`'s kind is candidates or releases. A value that fails its form, from an argument or the version file, is refused before any registry call, as a business error, exit 1, naming where it came from, with each bad value in its result's `violations` (field, value, limit and reason); a field that fails its form in a request sent to `turpin-host`, or to `turpin` on any machine, is an unexpected error, exit 70. A setting missing or malformed, in a profile, the reading machine's `APP.env` or a host's `.env`, is a fundamental technical error, exit 2, naming the key or the line where the file does not parse, found where it is read. A short SHA is resolved to a full one by *list versions* before it reaches a `Build`; one resolving to no build or to several is a business error then, exit 1, naming the argument. The request's rules (no overwrite, the keep list) are checked before any write. | §3 *Validation and errors*; §8 |
 | R49 | The middle layer, through the translators, reads Oracle's answers: a manifest unknown is *absent* on a read and a business error (exit 1) where the operation needed it; a reply that arrives whole but is invalid (an unknown media type, a missing field, a digest other than the one asked for, an OCID of the wrong kind) is an unexpected error, never *absent*. Output not in the tool's format at all (not JSON, no envelope) is an unexpected error the bottom layer finds. An unexpected error exits 70, its message saying it was not expected and is to be raised as an issue, its cause in the log. | §3 *Validation and errors* |
 | R50 | An error reaches the user as one of three types. It is raised where it is found (a business error by the top or the middle, a technical error and an unexpected error of output not in its format by the bottom, an unexpected error of an invalid reply by the middle), with the registry address, namespace and OCIDs removed, translated once and keeping its type when wrapped. Where it stops the run it exits by type: business 1, naming which input to fix; technical 75 for a blip, saying to try again later, and 2 for a fundamental one, naming its next step (`turpin login COMPONENT`, the policy, installing the tool or the setting to fix); unexpected 70. A usage error (64) and an interruption (130) are outside the three types. | §3 *Operations*, *Validation and errors*; §6 |
-| R51 | The bottom layer retries a blip (a network error, a timeout, HTTP 429 or 5xx), and only in reads, copy, push and delete: three attempts, waiting 2 seconds then 4, each retry logged; retries run out as a technical error, a blip that kept failing, exit 75. A fundamental technical error (authorisation, a missing tool) is never retried. Every `oci` call carries `--no-retry`. `skopeo`'s status is read from its error text; its exit status 2 is never taken as absence. | §3 *Validation and errors*; §13 |
+| R51 | The bottom layer retries a blip (a network error, a timeout, HTTP 429 or 5xx), and only in reads (a login's token command among them), a login, copy, push and delete: three attempts, waiting 2 seconds then 4, each retry logged; retries run out as a technical error, a blip that kept failing, exit 75. A fundamental technical error (authorisation, a missing tool) is never retried. Every `oci` call carries `--no-retry`. `skopeo`'s status is read from its error text; its exit status 2 is never taken as absence. | §3 *Validation and errors*; §13 |
 | R52 | Promote writes every image, then the record: a failure before the record leaves no record, and a resumed release copies only what is missing. A remove that fails between its check and its delete leaves the image, and the next `prune` removes it. | §3 *Validation and errors*; §10 |
 | R53 | A delete answered `NotAuthorizedOrNotFound` is a fundamental technical error naming the builder's policy, an error in `prune` (R46), unless an earlier attempt of the same delete in this run timed out or got a 5xx; then a fresh find of the image by digest that finds nothing counts as removed. | §3 *Validation and errors* |
 | R54 | Pruning a host's deploy folders other than current and previous leaves only each folder's `meta.json`, holding the whole record. | §11 |
@@ -587,7 +587,7 @@ scenarios of their own: S108 and S109.
 | R48 | S45, S71, S89, S109 |
 | R49 | S72, S73 |
 | R50 | S75, S76, S79, S88, S90, S91, S92, S93, S94 |
-| R51 | S74, S75, S76, S83 |
+| R51 | S74, S75, S76, S83, S169 |
 | R52 | S80, S81 |
 | R53 | S77, S78 |
 | R54 | S82 |
@@ -809,7 +809,7 @@ scenarios of their own: S108 and S109.
 | S166 | R37 |
 | S167 | R98 |
 | S168 | R99 |
-| S169 | R99 |
+| S169 | R51, R99 |
 
 ## 8. Approach
 
