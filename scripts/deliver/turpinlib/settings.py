@@ -73,8 +73,8 @@ ENV_OCI_CONFIG_FILE = "OCI_CLI_CONFIG_FILE"     # an API key's configuration, el
 
 # An `oci-*` login is made again before a registry call once it is this many seconds old.
 # Half the hour OCIR's token endpoint gives a token (`expires_in: 3600`, observed in
-# delphside/programme#339), so a call starting just before this age still has half an hour of
-# token.
+# delphside/programme#339), so a call starting just before this age still has about half an
+# hour of token.
 OCI_LOGIN_RENEW_AFTER = 30 * 60
 
 # A short SHA given as an argument must have at least this many characters: git's

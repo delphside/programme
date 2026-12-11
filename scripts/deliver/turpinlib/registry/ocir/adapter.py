@@ -157,9 +157,10 @@ class OcirAdapter:
         login = self._login
         if login is not None and self._clock() - login.at >= settings.OCI_LOGIN_RENEW_AFTER:
             assert self._gw.authfile is not None
+            started = self._clock()         # the token is no newer than this
             calls.log_in(self._gw, login.kind, login.user, login.token_cmd)
             calls.secure_authfile(self._gw.authfile)
-            login.at = self._clock()
+            login.at = started
         return self._gw
 
     @staticmethod
@@ -212,13 +213,14 @@ class OcirAdapter:
             if component.login is not CredentialKind.DOCKER_CONFIG:
                 user = self.config.need(self.config.user, settings.ENV_REGISTRY_USER)
                 token_cmd = self.config.need(self.config.token_cmd, settings.ENV_TOKEN_CMD)
+            started = self._clock()         # the token is no newer than this
             calls.log_in(gw, component.login, user, token_cmd)
             calls.secure_authfile(authfile)
             if artifacts is not None:
                 calls.check_removal_credential(gw)
             self._gw = gw
             self._login = (None if component.login is CredentialKind.DOCKER_CONFIG
-                           else _Login(component.login, user, token_cmd, self._clock()))
+                           else _Login(component.login, user, token_cmd, started))
 
     def make_login(self, component: Component, user: str, token: str) -> None:
         with self._operation("make login", component=component.kind.value):
