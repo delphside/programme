@@ -444,6 +444,16 @@ class BottomLayer(FakeTools):
                 self.assertIn(result.reason, ("UNAUTHORIZED", "DENIED"))
                 self.assertEqual(2, exit_status(translate.to_turpin(ApiError(result), "builder", "x").result))
 
+    def test_a_token_command_and_a_login_that_blip_once_are_retried(self):  # S169
+        self.answers("oci", {"when": "raw-request", "times": 1, "code": 1, "err": "connection reset by peer"},
+                     {"when": "raw-request", "times": None, "out": "TOKEN"})
+        self.assertEqual("TOKEN", api.token_command(self.gateway(), "oci raw-request --auth instance_principal"))
+        self.assertEqual(2, len(self.calls_made("oci")))
+        self.answers("skopeo", {"when": "login", "times": 1, "code": 1, "err": "dial tcp: i/o timeout"},
+                     {"when": "login", "times": None})
+        api.skopeo_login(self.gateway(), "ns/user", "TOKEN")
+        self.assertEqual(2, len(self.calls_made("skopeo")))
+
     def test_skopeo_exit_2_with_a_network_errors_text_is_a_blip_never_absence(self):  # S76
         self.answers("skopeo", {"when": "inspect", "times": None, "code": 2, "err": "dial tcp: i/o timeout"})
         result = failing(self, TechnicalError, api.inspect_raw, self.gateway(), "docker://x")
