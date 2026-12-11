@@ -1058,30 +1058,32 @@ none, a local preview deploy, needs none. Both applications use
 `docker-config` for the controller.
 
 **An `oci-*` login is renewed by age, since its token expires.** The token
-lasts an hour, and `OCI_LOGIN_RENEW_AFTER` in `settings.py` is half of that, so
-a build that outlasts the hour still pushes. The login:
+lasts an hour (the registry's token endpoint gives `expires_in: 3600`), and
+`OCI_LOGIN_RENEW_AFTER` in `settings.py` is half of that, so a build that
+outlasts the hour still pushes. The login:
 
 - is made when the component's credentials are ensured;
-- is made again before a registry call once it is `OCI_LOGIN_RENEW_AFTER`
-  old, and its age counts from that making;
-- is checked for age before each image's calls in an operation over several
-  images, such as a build's pushes or a release's copies, and again before a
-  build's inspect, which follows a push, so a slow image cannot carry the next
-  past the token's life;
+- is made again at an age check once it is `OCI_LOGIN_RENEW_AFTER` old, and
+  its age counts from that making;
+- has its age checked at the start of each registry operation; before each
+  image's calls in an operation over several images, such as a build's pushes
+  or a release's copies, so a slow image cannot carry the next past the
+  token's life; and before a build's inspect, since the push before it can be
+  long;
 - where its renewal fails, gives the error a failed first login gives, with
   the operation and, where it has them, the image and step it stopped at; a
   refusal names `turpin login COMPONENT`.
 
 A `docker-config` login is made once, by `turpin login`.
 
-**The builder and the copier run the token command without a shell**: Turpin
-splits `TURPIN_OCI_TOKEN_CMD` into words and adds `--no-retry` where its first
-word is `oci`, while a host's `turpin-host` runs it through `bash -c` and adds
-nothing. A command that needs a pipe is given through `bash -c`, with its own
-`--no-retry`, so it runs alike in both. On `oci` 3.95.1
-`--query` does not reach into `raw-request`'s data, so an instance principal's
-token is taken with `jq`, as Dark Portal's machines do (#339 *Turpin: renew an
-oci login before the push*):
+**The controller, builder and copier run the token command without a shell**:
+Turpin splits `TURPIN_OCI_TOKEN_CMD` into words and adds `--no-retry` where its
+first word is `oci`, while a host's `turpin-host` runs it through `bash -c` and
+adds nothing. A command that needs a pipe is given through `bash -c`, with its
+own `--no-retry`, so it runs alike in both. On `oci` 3.95.1 `--query` does not
+reach into `raw-request`'s data, so an instance principal's token is taken with
+`jq`, as Dark Portal's machines do (#339 *Turpin: renew an oci login before the
+push*):
 
 ```bash
 TURPIN_OCI_TOKEN_CMD="bash -c 'oci raw-request --auth instance_principal --http-method GET --target-uri https://REGISTRY/20180419/docker/token --no-retry | jq -er .data.token'"
