@@ -993,7 +993,7 @@ Docker's credential store holds the login.
 | Credential kind | How the login is made |
 | --- | --- |
 | `docker-config` | a login made once by `turpin login COMPONENT`, the auth token typed at a hidden prompt; a `skopeo` user's file is checked on each use and `turpin login` named if it holds no login for the registry; a `docker` user's is the machine user's own |
-| `oci-instance-principal` | runs the host's `TURPIN_OCI_TOKEN_CMD`, an `oci` call (such as `oci raw-request --auth instance_principal`) printing a short-lived token, then `docker login -u $TURPIN_REGISTRY_USER --password-stdin` |
+| `oci-instance-principal` | runs the host's `TURPIN_OCI_TOKEN_CMD`, an `oci` call (such as `oci raw-request --auth instance_principal ... \| jq -er .data.token`, since `--query` does not reach into `raw-request`'s data on `oci` 3.95.1) printing a short-lived token, then `docker login -u $TURPIN_REGISTRY_USER --password-stdin` |
 | `oci-api-key` | the same with the API key: `OCI_CLI_KEY_FILE` or `OCI_CLI_CONFIG_FILE`, or `~/.oci/config` |
 
 The `oci-*` kinds write a short-lived token into the login the component uses:
@@ -1054,12 +1054,20 @@ deployer's, its environment's `login`; each defaults to `docker-config`. An
 expired or revoked token, or a missing right) names `turpin login` and the
 component (`builder` for an environment on the builder's machine). The
 controller makes its login on its first registry read, so a command that reads
-none, a local preview deploy, needs none. An `oci-*` controller login runs on
-each registry read, with no caching; both applications use `docker-config` for
-the controller.
+none, a local preview deploy, needs none. Both applications use
+`docker-config` for the controller.
 
-An `oci-*` login runs each time a component's credentials are ensured. A
-deployer is not served by the port, since it pulls with `docker`. The shared
+An `oci-*` login is made when the component's credentials are ensured, and
+made again before a registry call once it is `OCI_LOGIN_RENEW_AFTER` old
+(`settings.py` holds the setting). A `docker-config` login does not expire, so
+it is never made again. An operation that loops over images, such as a build's
+pushes or a release's copies, checks the age before each image's calls. So a
+build that outlasts the token's hour still pushes: the token lasts an hour, and
+a renewal at half of it leaves a call that starts just before it half an hour
+of token. A renewal that fails gives the error a failed first login gives,
+naming `turpin login COMPONENT`.
+
+A deployer is not served by the port, since it pulls with `docker`. The shared
 `docker` login is made by `turpin login`, not by the port.
 
 #### The registry address
