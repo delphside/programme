@@ -21,7 +21,6 @@ from __future__ import annotations
 import contextlib
 import os
 import re
-import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Collection, Iterator, Mapping
@@ -119,7 +118,7 @@ class OcirAdapter:
     to a component, whose credentials every other operation then uses."""
 
     def __init__(self, config: OcirConfig, log: RunLog | None = None,
-                 clock: Callable[[], float] = time.monotonic, **gateway_options: Any):
+                 clock: Callable[[], float] = settings.clock, **gateway_options: Any):
         self.config = config
         self._clock = clock
         self._login: _Login | None = None
@@ -142,7 +141,7 @@ class OcirAdapter:
         """The gateway to make registry calls with, its `oci-*` login first made again where
         it is `OCI_LOGIN_RENEW_AFTER` old, since the token it holds may have expired. A
         `docker-config` login does not expire and is left alone. An operation that loops over
-        images takes it afresh for each."""
+        images takes it afresh before each call."""
         if self._gw is None:
             raise UnexpectedError.make(Reason.REGISTRY_NOT_BOUND,
                                        "a registry operation ran before ensure_credentials: raise it as an issue")
@@ -269,11 +268,12 @@ class OcirAdapter:
                                  image=name) from exc
             stored: dict[str, Digest] = {}
             for name, layout in layouts.items():
-                gw = self._bound()          # afresh for each image: a push can be slow
                 ctx["image"], ctx["step"] = name, "push"
+                gw = self._bound()          # afresh for each call: a push can be slow
                 tag = candidate_tag(commit, name)
                 calls.push_layout(gw, Path(layout), repository.name, tag)
                 ctx["step"] = "inspect"
+                gw = self._bound()
                 manifest = calls.inspect_manifest(gw, repository.name, tag=tag)
                 if manifest is None:
                     raise self._unexpected("an image just pushed is not in the registry", image=name)
@@ -323,15 +323,15 @@ class OcirAdapter:
             # Before any write: the sources are there, and no target holds other contents.
             held: set[str] = set()
             for name, digest in build.images.items():
-                gw = self._bound()
                 ctx["image"], ctx["step"] = name, "check source"
+                gw = self._bound()
                 if calls.inspect_manifest(gw, candidates.name, digest=digest) is None:
                     raise BusinessError.make(Reason.IMAGE_NOT_FOUND,
                                              f"image {name} is not in candidates at the digest named: build it first",
                                              metadata={"digest": str(digest)})
             for tag, digest in wanted.items():
-                gw = self._bound()
                 ctx["image"], ctx["step"] = tag, "check target"
+                gw = self._bound()
                 if self._holds_same(gw, releases, tag, digest):
                     held.add(tag)
 
@@ -341,14 +341,14 @@ class OcirAdapter:
             for name, digest in build.images.items():
                 if tags[name] in held:
                     continue
-                gw = self._bound()
                 ctx["image"], ctx["step"] = name, "copy"
+                gw = self._bound()
                 self._holds_same(gw, releases, tags[name], digest)      # the target, as it is written
                 calls.copy_image(gw, candidates.name, digest, releases.name, tags[name])
                 written.append(tags[name])
             if record is not None and version is not None and record_tag(version) not in held:
-                gw = self._bound()
                 ctx["image"], ctx["step"] = RECORD, "push"
+                gw = self._bound()
                 self._holds_same(gw, releases, record_tag(version), wanted[record_tag(version)])
                 calls.push_record(gw, record, releases.name, record_tag(version))
                 written.append(record_tag(version))

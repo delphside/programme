@@ -1113,14 +1113,26 @@ class LoginRenewal(AdapterCase):
             self.adapter.list_versions(CANDIDATES)
         self.assertEqual(["list_tags"] * 3, [n for n, _ in self.registry.log])
 
-    def test_a_build_pushing_many_images_renews_before_the_image_the_age_falls_on(self):  # S168
+    def test_a_build_pushing_many_images_renews_before_the_call_the_age_falls_on(self):  # S168
         self.login(login=CredentialKind.OCI_INSTANCE_PRINCIPAL)
         layouts = {name: Storing.layout(self, name)[0] for name in ("server", "web")}
         self.registry.before_copy = lambda source, destination: (
             self.passes(settings.OCI_LOGIN_RENEW_AFTER) if not self.registry.names("token_command") else None)
         self.adapter.store_build(CANDIDATES, SHA_A, layouts)
-        self.assertEqual(["copy", "inspect_raw", "token_command", "skopeo_login", "copy", "inspect_raw"],
+        self.assertEqual(["copy", "token_command", "skopeo_login", "inspect_raw", "copy", "inspect_raw"],
                          [n for n, _ in self.registry.log])
+
+    def test_a_renewal_refused_in_a_loop_names_the_image_and_step_it_stopped(self):  # S169
+        age = settings.OCI_LOGIN_RENEW_AFTER    # the clock passes the age once the first image is inspected
+        self.adapter = adapter.OcirAdapter(self.config, self.log, sleep=self.sleeps.append,
+                                           clock=lambda: self.now + (age if self.registry.names("inspect_raw") else 0))
+        self.login(login=CredentialKind.OCI_INSTANCE_PRINCIPAL)
+        layouts = {name: Storing.layout(self, name)[0] for name in ("server", "web")}
+        self.registry.fail("token_command", api_error("UNAUTHORIZED", call="token"))
+        result = failing(self, TechnicalError, self.adapter.store_build, CANDIDATES, SHA_A, layouts)
+        self.assertEqual(("store build", "web", "push"),
+                         (result.metadata["operation"], result.metadata["image"], result.metadata["step"]))
+        self.assertEqual(1, len(self.registry.names("copy")))
 
     def test_a_release_copy_renews_before_each_image_too(self):  # S168
         self.login(ComponentKind.COPIER, login=CredentialKind.OCI_API_KEY, removal=False)
