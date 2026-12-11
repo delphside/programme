@@ -275,7 +275,7 @@ def skopeo_login(gw: Gateway, user: str, token: str) -> None:
     assert gw.authfile is not None
     _call(gw, SKOPEO, "login", [SKOPEO, "login", "--authfile", str(gw.authfile), "-u", user,
                                 "--password-stdin", gw.registry.partition("/")[0]],
-          retry=False, stdin=token, secret=token)
+          retry=True, stdin=token, secret=token)      # a login again replaces the last: safe to repeat
     secure_authfile(gw.authfile)
 
 
@@ -289,7 +289,7 @@ def token_command(gw: Gateway, command: str) -> str:
         raise _bad_output(gw, OCI, "token", "an empty token command", command)
     if Path(argv[0]).name == OCI and "--no-retry" not in argv:
         argv = [*argv, "--no-retry"]       # the CLI would otherwise retry on its own
-    out = _call(gw, OCI, "token", argv, retry=False, quiet_output=True).strip()
+    out = _call(gw, OCI, "token", argv, retry=True, quiet_output=True).strip()     # a read
     if not out:
         raise _bad_output(gw, OCI, "token", "no token", "")
     return out

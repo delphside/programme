@@ -894,7 +894,8 @@ needs the status to retry; the translators classify its result.
 **The bottom layer retries a blip**, after a network error or a timeout, HTTP
 429 or 5xx, in a call that is safe to repeat, since only it sees the status:
 
-- reads;
+- reads, a login's token command among them;
+- a login, since a login again replaces the last;
 - copy and push, since the same digest again is a no-op;
 - delete, under the rule below.
 
