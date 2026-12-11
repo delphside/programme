@@ -50,6 +50,10 @@ class RealGit(unittest.TestCase):
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True)
         subprocess.run(["git", "init", "-q", "-b", "main", str(self.work)], check=True)
         git(self.work, "remote", "add", "origin", str(self.origin))
+        # turpin's own git calls make an annotated tag, which needs an identity: give the work repository one, as an
+        # operator's checkout has, so the tests pass on a machine with none (CI)
+        git(self.work, "config", "user.name", "t")
+        git(self.work, "config", "user.email", "t@t")
         self.first = self.commit("one")
         self.second = self.commit("two")
         git(self.work, "push", "-q", "origin", "main")
