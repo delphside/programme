@@ -894,7 +894,7 @@ needs the status to retry; the translators classify its result.
 **The bottom layer retries a blip**, after a network error or a timeout, HTTP
 429 or 5xx, in a call that is safe to repeat, since only it sees the status:
 
-- reads, a login's token command among them;
+- reads, an `oci-*` login's token command ([logins](#logins)) among them;
 - a login, since a login made again replaces the last;
 - copy and push, since the same digest again is a no-op;
 - delete, under the rule below.
@@ -1061,9 +1061,8 @@ none, a local preview deploy, needs none. Both applications use
 **An `oci-*` login the port makes (the controller's, builder's or copier's)
 is renewed by age, since its token expires.** The token lasts an hour (the
 registry's token endpoint gives `expires_in: 3600`), and
-`OCI_LOGIN_RENEW_AFTER` in `settings.py` is half of that, so each call after an
-age check has at least half an hour of token left and a build that outlasts
-the hour still pushes. The login:
+`OCI_LOGIN_RENEW_AFTER` in `settings.py` is half of that, so a build that
+outlasts the hour still pushes. The login:
 
 - is made when the component's credentials are ensured;
 - has its age checked:
@@ -1073,7 +1072,7 @@ the hour still pushes. The login:
     at least half the token's life;
   - before a build's inspect, since the push before it can be long;
 - is made again at an age check once it is `OCI_LOGIN_RENEW_AFTER` old, its
-  age counting from the renewal;
+  age counting from when the renewal started, as its token is no newer;
 - where its renewal fails, gives the error a failed first login gives, with
   the operation and, where it has them, the image and step it stopped at.
 
