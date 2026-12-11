@@ -65,7 +65,8 @@ def secure_authfile(authfile: Path) -> None:
 def log_in(gw: Gateway, kind: CredentialKind, user: str | None, token_cmd: str | None) -> None:
     """Put the component's registry login in its auth file. `docker-config` only checks
     that the file holds one (`turpin login COMPONENT` makes it); an `oci-*` kind runs the
-    token command and logs in with the token, on each call (design §3 *Logins*)."""
+    token command and logs in with the token (design §3 *Logins*); the adapter makes it
+    again once it is old."""
     assert gw.authfile is not None
     with _translated(gw, "log in"):
         if kind is CredentialKind.DOCKER_CONFIG:

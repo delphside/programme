@@ -29,6 +29,7 @@ from turpinlib.model import (Api, BusinessError, Build, Component, ComponentKind
                              CredentialForm, CredentialKind, Digest, ErrorType, FormError, Outcome,
                              ProfileError, ReleaseRecord, Repository, RepositoryKind, Result,
                              TechnicalError, UnexpectedError, Version, exit_status)
+from turpinlib import settings  # noqa: E402
 from turpinlib.registry import port  # noqa: E402
 from turpinlib.registry.ocir import adapter, api, calls, translate  # noqa: E402
 from turpinlib.registry.ocir.api import ApiError, Gateway  # noqa: E402
@@ -845,6 +846,7 @@ class FakeRegistry:
         self.copy_options = []
         self.ocid_count = 0
         self.before_copy = None    # a callable run as a copy starts: another writer getting in first
+        self.token = "TOKEN"       # what the token command prints
         for name in ("inspect_raw", "inspect_config", "list_tags", "copy", "list_images", "get_image", "delete_image",
                      "token_command", "skopeo_login", "artifacts_auth_present"):
             patcher = mock.patch.object(api, name, side_effect=getattr(self, "_" + name))
@@ -978,7 +980,8 @@ class FakeRegistry:
 
     def _token_command(self, gw, command):
         self.log.append(("token_command", command))
-        return "TOKEN"
+        self._maybe_fail("token_command")
+        return self.token
 
     def _skopeo_login(self, gw, user, token):
         self.log.append(("skopeo_login", (user, token)))
@@ -1065,6 +1068,84 @@ class Credentials(AdapterCase):
         failing(self, UnexpectedError, self.adapter.ensure_credentials, component(ComponentKind.DEPLOYER))
         result = failing(self, UnexpectedError, self.adapter.list_versions, CANDIDATES)
         self.assertEqual("REGISTRY_NOT_BOUND", result.reason)
+
+
+class LoginRenewal(AdapterCase):
+    """An `oci-*` login is made again before a registry call once it is `OCI_LOGIN_RENEW_AFTER` old."""
+
+    def setUp(self):
+        super().setUp()
+        self.now = 1000.0
+        self.adapter = adapter.OcirAdapter(self.config, self.log, clock=lambda: self.now, sleep=self.sleeps.append)
+
+    def passes(self, seconds):
+        self.now += seconds
+
+    def check_renewed_by_age(self, kind):
+        self.login(login=kind)
+        self.adapter.list_versions(CANDIDATES)
+        self.passes(settings.OCI_LOGIN_RENEW_AFTER - 1)
+        self.adapter.list_versions(CANDIDATES)
+        self.assertEqual([], self.registry.names("token_command"))
+        self.registry.token = "NEW"
+        self.passes(1)
+        self.adapter.list_versions(CANDIDATES)
+        self.assertEqual(["token_command", "skopeo_login", "list_tags"], [n for n, _ in self.registry.log[2:]])
+        self.assertEqual([("ns/user", "NEW")], self.registry.names("skopeo_login"))
+        self.assertEqual(["oci raw-request"], self.registry.names("token_command"))
+        self.adapter.list_versions(CANDIDATES)       # the new login's age counts from its making
+        self.assertEqual(1, len(self.registry.names("token_command")))
+        self.passes(settings.OCI_LOGIN_RENEW_AFTER)
+        self.adapter.find_image(CANDIDATES, BuildImage(SHA_A, "server"))
+        self.assertEqual(2, len(self.registry.names("token_command")))
+
+    def test_an_instance_principal_login_is_made_again_once_it_is_old_enough(self):  # S168
+        self.check_renewed_by_age(CredentialKind.OCI_INSTANCE_PRINCIPAL)
+
+    def test_an_api_key_login_is_made_again_once_it_is_old_enough(self):  # S168
+        self.check_renewed_by_age(CredentialKind.OCI_API_KEY)
+
+    def test_a_docker_config_login_is_never_run_again(self):  # S168
+        self.login()
+        self.config.authfile(ComponentKind.BUILDER).write_text("{}")      # a check would now find no login
+        for hours in (1, 10, 100):
+            self.passes(hours * 3600)
+            self.adapter.list_versions(CANDIDATES)
+        self.assertEqual(["list_tags"] * 3, [n for n, _ in self.registry.log])
+
+    def test_a_build_pushing_many_images_renews_before_the_image_the_age_falls_on(self):  # S168
+        self.login(login=CredentialKind.OCI_INSTANCE_PRINCIPAL)
+        layouts = {name: Storing.layout(self, name)[0] for name in ("server", "web")}
+        self.registry.before_copy = lambda source, destination: (
+            self.passes(settings.OCI_LOGIN_RENEW_AFTER) if not self.registry.names("token_command") else None)
+        self.adapter.store_build(CANDIDATES, SHA_A, layouts)
+        self.assertEqual(["copy", "inspect_raw", "token_command", "skopeo_login", "copy", "inspect_raw"],
+                         [n for n, _ in self.registry.log])
+
+    def test_a_release_copy_renews_before_each_image_too(self):  # S168
+        self.login(ComponentKind.COPIER, login=CredentialKind.OCI_API_KEY, removal=False)
+        build = self.build_of()
+        record = record_for("0.10.2", SHA_A, {n: str(d) for n, d in build.images.items()})
+        self.registry.before_copy = lambda source, destination: (
+            self.passes(settings.OCI_LOGIN_RENEW_AFTER) if len(self.registry.names("copy")) == 1 else None)
+        self.adapter.promote(CANDIDATES, RELEASES, build, Version.parse("0.10.2"), record)
+        names = [n for n, _ in self.registry.log]
+        self.assertEqual(["token_command", "skopeo_login"], names[names.index("copy") + 1:][:2])
+        self.assertEqual(1, names.count("token_command"))
+
+    def test_a_renewal_that_fails_gives_the_first_logins_error_with_the_operations_context(self):  # S169
+        self.login(login=CredentialKind.OCI_INSTANCE_PRINCIPAL)
+        refused = api_error("UNAUTHORIZED", call="token")
+        self.registry.fail("token_command", refused)
+        first = failing(self, TechnicalError, adapter.OcirAdapter(self.config, self.log).ensure_credentials,
+                        component(login=CredentialKind.OCI_INSTANCE_PRINCIPAL))
+        self.registry.fail("token_command", refused)
+        self.passes(settings.OCI_LOGIN_RENEW_AFTER)
+        result = failing(self, TechnicalError, self.adapter.list_versions, CANDIDATES)
+        self.assertEqual((first.reason, first.message), (result.reason, result.message))
+        self.assertIn("turpin login builder", result.message)
+        self.assertEqual("list versions", result.metadata["operation"])
+        self.assertEqual([], self.registry.names("list_tags"))
 
 
 class Validation(AdapterCase):

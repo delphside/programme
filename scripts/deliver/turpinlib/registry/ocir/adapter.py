@@ -21,9 +21,10 @@ from __future__ import annotations
 import contextlib
 import os
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Collection, Iterator, Mapping
+from typing import Any, Callable, Collection, Iterator, Mapping
 
 from ... import profile, settings
 from ...model import (Api, BusinessError, Build, Component, ComponentKind, CredentialForm, CredentialKind,
@@ -95,6 +96,15 @@ class OcirConfig:
         return value
 
 
+@dataclass
+class _Login:
+    """An `oci-*` login as it was made, so that it can be made again (design §3 *Logins*)."""
+    kind: CredentialKind
+    user: str | None
+    token_cmd: str | None
+    at: float
+
+
 def _violation(field: str, value: str, limit: str, reason: str) -> Violation:
     return Violation(field, value, limit, reason)
 
@@ -108,8 +118,11 @@ class OcirAdapter:
     """The registry port over OCIR. Call `ensure_credentials` first: it binds the adapter
     to a component, whose credentials every other operation then uses."""
 
-    def __init__(self, config: OcirConfig, log: RunLog | None = None, **gateway_options: Any):
+    def __init__(self, config: OcirConfig, log: RunLog | None = None,
+                 clock: Callable[[], float] = time.monotonic, **gateway_options: Any):
         self.config = config
+        self._clock = clock
+        self._login: _Login | None = None
         self.log = log or RunLog()
         self._options = gateway_options
         self._gw: Gateway | None = None
@@ -126,9 +139,19 @@ class OcirAdapter:
             raise exc.with_context(**{k: v for k, v in ctx.items() if k not in exc.result.metadata}) from exc
 
     def _bound(self) -> Gateway:
+        """The gateway to make registry calls with, its `oci-*` login first made again where
+        it is `OCI_LOGIN_RENEW_AFTER` old, since the token it holds may have expired. A
+        `docker-config` login does not expire and is left alone. An operation that loops over
+        images takes it afresh for each."""
         if self._gw is None:
             raise UnexpectedError.make(Reason.REGISTRY_NOT_BOUND,
                                        "a registry operation ran before ensure_credentials: raise it as an issue")
+        login = self._login
+        if login is not None and self._clock() - login.at >= settings.OCI_LOGIN_RENEW_AFTER:
+            assert self._gw.authfile is not None
+            calls.log_in(self._gw, login.kind, login.user, login.token_cmd)
+            calls.secure_authfile(self._gw.authfile)
+            login.at = self._clock()
         return self._gw
 
     @staticmethod
@@ -162,7 +185,8 @@ class OcirAdapter:
     def ensure_credentials(self, component: Component) -> None:
         """Bind to `component` and put its credentials in place: its registry login, and
         for a component holding an Artifacts API credential, that the key or principal is
-        there. An `oci-*` login runs on each call."""
+        there. An `oci-*` login is made again before a registry call once it is
+        `OCI_LOGIN_RENEW_AFTER` old (`_bound`)."""
         with self._operation("ensure credentials", component=component.kind.value):
             if component.kind is ComponentKind.DEPLOYER:
                 raise UnexpectedError.make(Reason.REQUEST_INVALID,
@@ -185,6 +209,8 @@ class OcirAdapter:
             if artifacts is not None:
                 calls.check_removal_credential(gw)
             self._gw = gw
+            self._login = (None if component.login is CredentialKind.DOCKER_CONFIG
+                           else _Login(component.login, user, token_cmd, self._clock()))
 
     def make_login(self, component: Component, user: str, token: str) -> None:
         with self._operation("make login", component=component.kind.value):
@@ -241,9 +267,9 @@ class OcirAdapter:
                     raise refuse(f"the build wrote no layout for image {name}",
                                  _violation("layout", str(layout), "an OCI image layout", "NO_LAYOUT"),
                                  image=name) from exc
-            gw = self._bound()
             stored: dict[str, Digest] = {}
             for name, layout in layouts.items():
+                gw = self._bound()          # afresh for each image: a push can be slow
                 ctx["image"], ctx["step"] = name, "push"
                 tag = candidate_tag(commit, name)
                 calls.push_layout(gw, Path(layout), repository.name, tag)
@@ -288,7 +314,6 @@ class OcirAdapter:
                 raise refuse("the record is not the build's and version's",
                              _violation("record", str(record.version), "the version, commit and digests promoted",
                                         "RECORD_DISAGREES"))
-            gw = self._bound()
             tags = {name: release_tag(version, name) if version is not None else candidate_tag(build.commit, name)
                     for name in build.images}
             wanted = {tags[name]: digest for name, digest in build.images.items()}
@@ -298,12 +323,14 @@ class OcirAdapter:
             # Before any write: the sources are there, and no target holds other contents.
             held: set[str] = set()
             for name, digest in build.images.items():
+                gw = self._bound()
                 ctx["image"], ctx["step"] = name, "check source"
                 if calls.inspect_manifest(gw, candidates.name, digest=digest) is None:
                     raise BusinessError.make(Reason.IMAGE_NOT_FOUND,
                                              f"image {name} is not in candidates at the digest named: build it first",
                                              metadata={"digest": str(digest)})
             for tag, digest in wanted.items():
+                gw = self._bound()
                 ctx["image"], ctx["step"] = tag, "check target"
                 if self._holds_same(gw, releases, tag, digest):
                     held.add(tag)
@@ -314,11 +341,13 @@ class OcirAdapter:
             for name, digest in build.images.items():
                 if tags[name] in held:
                     continue
+                gw = self._bound()
                 ctx["image"], ctx["step"] = name, "copy"
                 self._holds_same(gw, releases, tags[name], digest)      # the target, as it is written
                 calls.copy_image(gw, candidates.name, digest, releases.name, tags[name])
                 written.append(tags[name])
             if record is not None and version is not None and record_tag(version) not in held:
+                gw = self._bound()
                 ctx["image"], ctx["step"] = RECORD, "push"
                 self._holds_same(gw, releases, record_tag(version), wanted[record_tag(version)])
                 calls.push_record(gw, record, releases.name, record_tag(version))

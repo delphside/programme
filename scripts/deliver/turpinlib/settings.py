@@ -71,6 +71,12 @@ ENV_TOKEN_CMD = "TURPIN_OCI_TOKEN_CMD"          # prints a short-lived registry 
 ENV_COMPARTMENT = "TURPIN_OCI_COMPARTMENT"      # the compartment holding candidates, for a removal
 ENV_OCI_CONFIG_FILE = "OCI_CLI_CONFIG_FILE"     # an API key's configuration, else ~/.oci/config
 
+# An `oci-*` login is made again before a registry call once it is this many seconds old.
+# Half the hour OCIR's token endpoint gives a token (`expires_in: 3600`, observed in
+# delphside/programme#339), so a call starting just before this age still has half an hour of
+# token.
+OCI_LOGIN_RENEW_AFTER = 30 * 60
+
 # A short SHA given as an argument must have at least this many characters: git's
 # default abbreviation, so a prefix of fewer is a typo.
 SHORT_SHA_MIN = 7
