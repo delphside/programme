@@ -788,6 +788,12 @@ class PostDeployCheck(Stubbed):
         self.assertIn("check post-deploy reported exit 1", result.message)
         self.assertIn("turpin rollback rehearsal undoes it", result.message)
 
+    def test_a_hook_that_says_not_yet_is_a_warning_naming_exit_75(self):
+        with mock.patch.dict(os.environ, {"EXIT": "75"}):
+            result = self.check()
+        self.assertEqual(Outcome.WARNING, result.outcome)
+        self.assertIn("check post-deploy reported exit 75", result.message)
+
     def test_a_commit_without_the_hook_or_not_in_the_repository_is_quiet(self):
         self.git("rm", "-q", "--cached", "turpin/hooks/post-deploy")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "app 0.1.1 api 1.0: y")

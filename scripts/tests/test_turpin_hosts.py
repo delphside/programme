@@ -23,6 +23,7 @@ from unittest import mock
 from .test_turpin_core import DELIVER, PROFILE, Isolated
 
 from turpinlib import commands, gitrepo, hosts, model, profile, runlog, settings  # noqa: E402
+from turpinlib.commands import rollback  # noqa: E402
 from turpinlib.model import (BusinessError, ErrorType, Outcome, Reason, Result,  # noqa: E402
                              TechnicalError, UnexpectedError, exit_status)
 
@@ -360,6 +361,13 @@ class CommandsBase(Stubbed):
 
 class RollbackCommand(CommandsBase):
     GATES = ["@gate lock passed", "@gate rollback-target passed"]
+
+    def setUp(self):
+        super().setUp()
+        # the production tag has its own tests (`test_turpin_deployed_tag.py`): here the rollback's request is the subject
+        patcher = mock.patch.object(rollback, "move_tag", lambda *a: None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_both_commands_are_registered(self):
         self.assertLessEqual({"status", "rollback"}, set(commands.COMMANDS))
