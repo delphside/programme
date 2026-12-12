@@ -434,13 +434,13 @@ def bump_main(repo: Path | str, released: Version, app: str, state: str) -> bool
     tree = Path(tempfile.mkdtemp(prefix="turpin-bump-"))
     try:
         git(repo, "worktree", "add", "-q", "--detach", str(tree), "origin/main")
+        own = profile.version_in_tree(tree)
+        if own > released or own == new:
+            return False
         if (tree / ".gitmodules").is_file():
             # the application's hooks are a shim in front of its `programme/` submodule's, and
             # refuse the commit where the submodule is not there (#348)
             git(tree, "submodule", "update", "--init", "--quiet", detached=True)
-        own = profile.version_in_tree(tree)
-        if own > released or own == new:
-            return False
         data = profile.profile_data(tree)
         versions = data.get("versions") or {}
         file, pattern = profile.version_source(tree)
@@ -475,12 +475,8 @@ def bump_main(repo: Path | str, released: Version, app: str, state: str) -> bool
         try:
             git(repo, "worktree", "remove", "--force", str(tree))
         except ProgrammeError:
-            pass        # git will not remove a worktree that holds a submodule: the folder goes, then prune
-        shutil.rmtree(tree, ignore_errors=True)
-        try:
-            git(repo, "worktree", "prune")
-        except ProgrammeError:
             pass
+        shutil.rmtree(tree, ignore_errors=True)
 
 
 def _api_version(tree: Path) -> str:

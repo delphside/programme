@@ -848,5 +848,43 @@ class RecordOfTag(Isolated):
         self.assertEqual("short", bad.violations[0].value)
 
 
+class ListOneLinePerVersion(unittest.TestCase):
+    """`turpin list` reads a version's record from its tags in prefix order (#348)"""
+
+    def lines(self, records: dict):
+        from turpinlib.commands import list as listing
+        tags = {"v0.10.1": model.Version(0, 10, 1), "prod-0.10.1": model.Version(0, 10, 1)}
+
+        def record_of_tag(repo, tag):
+            got = records.get(tag)
+            if isinstance(got, Exception):
+                raise got
+            return got
+        prof = types.SimpleNamespace(tag_prefix="v", history_prefixes=("prod-",))
+        out = io.StringIO()
+        with mock.patch.object(gitrepo, "release_tags", return_value=tags), \
+                mock.patch.object(gitrepo, "record_of_tag", side_effect=record_of_tag), \
+                contextlib.redirect_stdout(out):
+            listing.print_releases("repo", prof, {}, lambda names: "")
+        return out.getvalue().splitlines()
+
+    def test_the_release_prefixs_record_is_read_first(self):
+        record = types.SimpleNamespace(version="0.10.1", commit="a" * 40, made="2026-12-12T00:00:00Z", images={})
+        self.assertEqual([f"0.10.1  {'a' * 12}  2026-12-12T00:00:00Z"],
+                         self.lines({"v0.10.1": record, "prod-0.10.1": None}))
+        self.assertEqual([f"0.10.1  {'a' * 12}  2026-12-12T00:00:00Z"],
+                         self.lines({"v0.10.1": None, "prod-0.10.1": record}))
+        history = types.SimpleNamespace(version="0.10.1", commit="c" * 40, made="h", images={})
+        self.assertEqual([f"0.10.1  {'a' * 12}  2026-12-12T00:00:00Z"],
+                         self.lines({"prod-0.10.1": history, "v0.10.1": record}))
+
+    def test_an_unread_record_falls_through_to_the_next_tag_and_is_named_where_none_reads(self):
+        unread = BusinessError.make(Reason.RECORD_VERSION_UNKNOWN, "a newer record")
+        record = types.SimpleNamespace(version="0.10.1", commit="b" * 40, made="m", images={})
+        self.assertEqual([f"0.10.1  {'b' * 12}  m"], self.lines({"v0.10.1": unread, "prod-0.10.1": record}))
+        self.assertEqual(["0.10.1  (a record this tool does not read)"],
+                         self.lines({"v0.10.1": unread, "prod-0.10.1": None}))
+
+
 if __name__ == "__main__":
     unittest.main()
