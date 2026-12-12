@@ -3,7 +3,7 @@
 The release records beside what the environments run. One line per released version, oldest first,
 however many tags carry it:
 version, commit, when it was made, and a mark on the one whose images an environment runs now.
-A tag with no record is history, and says so. The read is safe to repeat, so a blip reading a
+A version none of whose tags has a record is history, and says so. The read is safe to repeat, so a blip reading a
 host is retried.
 
 With ENV, the mark is `<- ENV runs this`. With no ENV, each environment of the profile is read
@@ -31,9 +31,12 @@ def images_of(deployed) -> dict[str, str]:
     return {k: str(v) for k, v in deployed.current.build.images.items()} if deployed.current else {}
 
 
+UNREAD = "unread"     # _record's answer where a tag holds a record of a version this tool does not read
+
+
 def _record(repo, tags: list[str]):
     """The record of a version carried by `tags`, in prefix order: the first tag's record that this
-    tool reads; else `unread` where a tag holds a record of a version it does not read; else None."""
+    tool reads; else `UNREAD` where a tag holds a record it does not read; else None."""
     unread = False
     for tag in tags:
         try:
@@ -45,12 +48,13 @@ def _record(repo, tags: list[str]):
             continue
         if record is not None:
             return record
-    return "unread" if unread else None
+    return UNREAD if unread else None
 
 
 def print_releases(repo, prof, running: dict[str, dict[str, str]], mark) -> set[str]:
     """One line per released version, oldest first, however many tags carry it (#348): its record
-    is read from its tags in prefix order, the release prefix first. `running` is each environment's
+    is read from its tags in prefix order, the release prefix first, and an environment is matched
+    against that record alone. `running` is each environment's
     digests; `mark(names)` gives the text after a release run by those environments. Returns the
     environments that run one."""
     matched: set[str] = set()
@@ -60,7 +64,7 @@ def print_releases(repo, prof, running: dict[str, dict[str, str]], mark) -> set[
         by_version.setdefault(version, []).append(tag)
     for version in sorted(by_version):
         record = _record(repo, by_version[version])
-        if record == "unread":
+        if record == UNREAD:
             print(f"{version}  (a record this tool does not read)")
             continue
         if record is None:
