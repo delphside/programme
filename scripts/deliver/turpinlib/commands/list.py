@@ -1,6 +1,7 @@
 """`turpin list [ENV]` (design §6, R40).
 
-The release records beside what the environments run. One line per release tag, oldest first:
+The release records beside what the environments run. One line per released version, oldest first,
+however many tags carry it:
 version, commit, when it was made, and a mark on the one whose images an environment runs now.
 A tag with no record is history, and says so. The read is safe to repeat, so a blip reading a
 host is retried.
@@ -30,17 +31,36 @@ def images_of(deployed) -> dict[str, str]:
     return {k: str(v) for k, v in deployed.current.build.images.items()} if deployed.current else {}
 
 
-def print_releases(repo, prof, running: dict[str, dict[str, str]], mark) -> set[str]:
-    """One line per release tag, oldest first. `running` is each environment's digests; `mark(names)`
-    gives the text after a release run by those environments. Returns the environments that run one."""
-    matched: set[str] = set()
-    prefixes = (prof.tag_prefix, *prof.history_prefixes)
-    for tag, version in sorted(gitrepo.release_tags(repo, prefixes).items(), key=lambda item: item[1]):
+def _record(repo, tags: list[str]):
+    """The record of a version carried by `tags`, in prefix order: the first tag's record that this
+    tool reads; else `unread` where a tag holds a record of a version it does not read; else None."""
+    unread = False
+    for tag in tags:
         try:
             record = gitrepo.record_of_tag(repo, tag)
         except BusinessError as exc:
             if exc.result.reason != Reason.RECORD_VERSION_UNKNOWN.value:
                 raise
+            unread = True
+            continue
+        if record is not None:
+            return record
+    return "unread" if unread else None
+
+
+def print_releases(repo, prof, running: dict[str, dict[str, str]], mark) -> set[str]:
+    """One line per released version, oldest first, however many tags carry it (#348): its record
+    is read from its tags in prefix order, the release prefix first. `running` is each environment's
+    digests; `mark(names)` gives the text after a release run by those environments. Returns the
+    environments that run one."""
+    matched: set[str] = set()
+    prefixes = (prof.tag_prefix, *prof.history_prefixes)
+    by_version: dict = {}
+    for tag, version in gitrepo.release_tags(repo, prefixes).items():     # in prefix order
+        by_version.setdefault(version, []).append(tag)
+    for version in sorted(by_version):
+        record = _record(repo, by_version[version])
+        if record == "unread":
             print(f"{version}  (a record this tool does not read)")
             continue
         if record is None:
