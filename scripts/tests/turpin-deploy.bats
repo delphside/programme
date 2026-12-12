@@ -544,6 +544,17 @@ EOF
   assert_failure 64
 }
 
+@test "list_shows_a_version_carried_by_two_tags_once (S165, R40, #348)" {
+  first_deploy
+  text_tag v0.10.1 HEAD
+  text_tag prod-0.10.1 HEAD     # a history prefix's tag of the same version
+  run --separate-stderr d list
+  assert_success
+  assert_equal "${lines[0]}" "0.10.1  (history: no record)"
+  assert_equal "${lines[1]}" "preview: nothing deployed"
+  assert_equal "${#lines[@]}" 4
+}
+
 @test "list_with_no_environment_lists_an_environment_whose_host_cannot_be_read_and_exits_3 (S165, R40)" {
   first_deploy
   text_tag v0.10.1 HEAD

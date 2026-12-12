@@ -794,6 +794,31 @@ class Steps(World):
                 self.assertEqual(bumped, done)
                 self.assertEqual(expected, self.remote_version())
 
+    def test_the_bump_initialises_the_submodule_the_applications_hooks_need(self):                 # R24, #348
+        """an application whose pre-commit hook is a shim in front of its `programme/` submodule"""
+        sub = self.dir / "programme.git"
+        self.git("init", "-q", "-b", "main", "--bare", str(sub), cwd=self.dir)
+        seed = self.dir / "seed"
+        self.git("clone", "-q", str(sub), str(seed), cwd=self.dir)
+        self.git("commit", "-q", "--allow-empty", "-m", "programme", cwd=seed)
+        self.git("push", "-q", "origin", "HEAD:main", cwd=seed)
+        files = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "protocol.file.allow",
+                 "GIT_CONFIG_VALUE_0": "always"}    # git refuses a local submodule's url without it
+        with mock.patch.dict(os.environ, files):
+            self.git("submodule", "add", "-q", str(sub), "programme", cwd=self.work)
+            hooks = self.work / ".githooks"
+            hooks.mkdir()
+            (hooks / "pre-commit").write_text(
+                "#!/bin/sh\n[ -e programme/.git ] && exit 0\n"
+                "echo 'pre-commit: the programme submodule is not initialised' >&2; exit 1\n")
+            (hooks / "pre-commit").chmod(0o755)
+            self.git("config", "core.hooksPath", ".githooks", cwd=self.work)
+            self.commit("the programme as a submodule, and the shim")
+            done = gitrepo.bump_main(self.work, Version(0, 10, 2), "acme", str(self.dir))
+        self.assertTrue(done)
+        self.assertEqual("0.10.3", self.remote_version())
+        self.assertNotIn("turpin-bump-", self.git("worktree", "list", "--porcelain", cwd=self.work))   # nor left
+
     def test_a_stamp_that_needs_an_api_version_the_file_does_not_give_fails_step_6_with_exit_3(self):    # R24, 1.10
         (self.work / "api.txt").write_text("no version here\n")
         sha = self.commit("the api file holds no version")

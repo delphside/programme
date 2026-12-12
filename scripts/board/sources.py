@@ -1606,13 +1606,20 @@ def _repo_path(tail: str) -> str:
 
 def check_conclusions(sha: str) -> dict[str, str]:
     """{check name: conclusion} of the check runs on a commit; a run that has not
-    concluded is `pending`. The first run of a name is the one read."""
+    concluded is `pending`. A name with a successful run is `success`, whatever its
+    other runs say: a commit is checked by any run on it, and another run, such as
+    one a tag push starts that skips a job, says nothing new about it (#348).
+    Otherwise the first run of a name, GitHub's newest, is the one read."""
     data = rest_get(_repo_path(f"commits/{sha}/check-runs?per_page=100"))
     if data is None:
         raise Unavailable(f"no commit {sha[:12]} to read checks on")
     out: dict[str, str] = {}
     for run in data.get("check_runs", []):
-        out.setdefault(run["name"], run.get("conclusion") or "pending")
+        conclusion = run.get("conclusion") or "pending"
+        if conclusion == "success":
+            out[run["name"]] = conclusion
+        else:
+            out.setdefault(run["name"], conclusion)
     return out
 
 

@@ -112,7 +112,8 @@ def tag_version(tag: str, prefixes: Sequence[str]) -> Version | None:
 
 
 def release_tags(repo: Path | str, prefixes: Sequence[str]) -> dict[str, Version]:
-    """Every release tag of any prefix that names a semver, with its version."""
+    """Every release tag of any prefix that names a semver, with its version, in the order of
+    `prefixes`."""
     found: dict[str, Version] = {}
     for prefix in prefixes:
         for tag in tags(repo, prefix) if prefix else ():
@@ -433,6 +434,10 @@ def bump_main(repo: Path | str, released: Version, app: str, state: str) -> bool
     tree = Path(tempfile.mkdtemp(prefix="turpin-bump-"))
     try:
         git(repo, "worktree", "add", "-q", "--detach", str(tree), "origin/main")
+        if (tree / ".gitmodules").is_file():
+            # the application's hooks are a shim in front of its `programme/` submodule's, and
+            # refuse the commit where the submodule is not there (#348)
+            git(tree, "submodule", "update", "--init", "--quiet", detached=True)
         own = profile.version_in_tree(tree)
         if own > released or own == new:
             return False
@@ -470,8 +475,12 @@ def bump_main(repo: Path | str, released: Version, app: str, state: str) -> bool
         try:
             git(repo, "worktree", "remove", "--force", str(tree))
         except ProgrammeError:
-            pass
+            pass        # git will not remove a worktree that holds a submodule: the folder goes, then prune
         shutil.rmtree(tree, ignore_errors=True)
+        try:
+            git(repo, "worktree", "prune")
+        except ProgrammeError:
+            pass
 
 
 def _api_version(tree: Path) -> str:
