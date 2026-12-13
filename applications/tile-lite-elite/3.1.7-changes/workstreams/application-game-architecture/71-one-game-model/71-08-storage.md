@@ -144,7 +144,7 @@ sqlx is the Rust library the server uses to talk to the database
   `_sqlx_migrations` table with a checksum, and refuses to start if an applied
   file has changed. `sqlx::migrate!` embeds the files at build time. Each file
   runs in a transaction, and its `_sqlx_migrations` row is written in that
-  transaction, unless its first line is `-- no-transaction`.
+  transaction. A file whose first line is `-- no-transaction` runs without one.
 - `SqliteConnectOptions` sets what each connection is opened with: the journal
   mode, `foreign_keys` and the busy timeout, which is how long a writer waits
   for the lock before failing.
@@ -181,8 +181,8 @@ time. Users, ratings and rating history are kept: they belong to the player and
 not the game, and they are what makes deleting games acceptable at all. The risk
 is entirely in what the migration must *not* delete (`players`,
 `player_ratings`, `rating_history`, `sessions`). The rating tables are rekeyed
-to `(player_id, edition)`, so the migration also checks that every row survives
-the move.
+to `(player_id, edition)`, so the migration copies every row of the four
+unfiltered, and a row whose player is missing fails its foreign key.
 
 Before the migration runs, the owner checks on production that nobody else is
 mid-game:
@@ -199,9 +199,11 @@ way.
 migration that only adds, such as `game_events` or a new column with a
 default, may land ahead of the rebuild as 0008. It declares no foreign key,
 so that the rebuild's renames stay safe, and the code deletes its rows by hand
-until then, as `delete_game` does for every table today. Once deployed to
-Preview it is never edited. The rebuild, 0009, rebuilds the tables 0008 added
+until then, as `delete_game` does for every table today. Once applied anywhere
+it is never edited (`migrations/README.md`, rule 1). The rebuild, 0009, rebuilds the tables 0008 added
 with their foreign keys. Both ship in 1.0.0, so the deletion still runs once.
+Without 0008, the rebuild is 0008, creates `game_events` new, and the steps
+below read 0001 to 0007 where they say 0008.
 
 **The rebuild is one file, run inside the transaction sqlx gives it**
 (design authority, 2026-12-13), so the file and its `_sqlx_migrations` row

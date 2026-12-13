@@ -245,11 +245,11 @@ pub enum SystemMessage {
 }
 ```
 
-**No message names its sender.** The link knows who sends it: a signed-in
-session, or a listed bot's identity in-process. So a sender cannot be forged by
-filling in a field, and the Game service's sender check
+**The `GameLink` supplies a message's sender.** It knows who sends it: a
+signed-in session, or a listed bot's identity in-process. So a sender cannot be
+forged by filling in a field, and the Game service's sender check
 ([*The message*](#the-message)) reads the caller. Accept and decline name the
-seat, as every message does
+seat
 ([*What a viewer sees of an invited seat*](71-04-seats.md#what-a-viewer-sees-of-an-invited-seat)).
 
 **The compiler keeps the server's messages from clients** (owner, 2026-11-15).
@@ -362,10 +362,7 @@ from a different bag as a result.
 
 **Closed by the client waiting, and the server makes waiting worth doing.**
 Every message is answered with the resulting state and its version, so a
-client knows the change landed rather than merely that it was accepted. Over
-HTTP every `GameMessage` goes to one route, `POST /games/{game_id}/messages`,
-whose answer is 200 with that state, a 4xx with its `ErrorDto` when refused or
-503 with `Retry-After` when not saved
+client knows the change landed rather than merely that it was accepted
 ([*The routes*](71-05-wire.md#the-routes)). A
 client that waits for that before sending its next message never has two in
 flight, and that window does not exist for it.
