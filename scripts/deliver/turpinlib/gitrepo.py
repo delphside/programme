@@ -497,7 +497,7 @@ def _api_version(tree: Path) -> str:
     return found
 
 
-_REFS = re.compile(r"Refs[ :]")
+_REFS = re.compile(r"^Refs[ :].*$", re.MULTILINE)      # a `Refs` line, anywhere in the message
 # An issue a `Refs` trailer names: `#N`, or `OWNER/REPO#N`.
 _ISSUE = re.compile(r"(?<![\w/.#-])(?:[\w.-]+/[\w.-]+)?#\d+")
 
@@ -525,15 +525,14 @@ def _branches_of(repo: Path | str, commit: str) -> list[str]:
 
 
 def _work_packages_of(repo: Path | str, commit: str) -> list[str]:
-    """The issues the `Refs` trailers of `origin/main..commit` name, oldest commit first, each once, as written.
-    The trailer is read here, as `Refs #N` has no colon for git's own trailer parser."""
+    """The issues the `Refs` lines of `origin/main..commit`'s messages name, oldest commit first, each once, as
+    written. The lines are read here, as `Refs #N` has no colon for git's own trailer parser, and from the whole
+    message, as an attribution paragraph may follow them."""
     text = git(repo, "log", "--reverse", "--format=%B%x00", f"origin/main..{commit}")
     found: list[str] = []
     for message in text.split("\0"):
-        trailers = message.strip().split("\n\n")[-1]       # the last paragraph
-        for line in trailers.splitlines():
-            if _REFS.match(line):
-                found.extend(_ISSUE.findall(line))
+        for line in _REFS.findall(message):
+            found.extend(_ISSUE.findall(line))
     return list(dict.fromkeys(found))
 
 

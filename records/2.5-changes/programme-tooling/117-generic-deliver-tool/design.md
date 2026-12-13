@@ -1720,7 +1720,7 @@ JSON request on standard input.
 | `turpin release [--expect VERSION] [--commit REF] [--emergency REASON] [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N]... [--check]` | controller; `turpin promote` on the copier | owner | releases the commit rehearsal runs; `--commit REF` names another commit instead, as `--skip-rehearsal` needs. Shows version (from the version file at that commit), commit, digests, last passing rehearsal deploy; the owner types the version to confirm (`--expect` if non-interactive), and, without `--expect`, answers for each open issue in the milestone that no commit names (`--confirm N`, repeatable, answers it without a terminal). Gates [§9](#9-gates-and-checks), steps [§10](#10-the-release-and-its-record) | controller: its `skopeo` login (read), the owner's `gh` login (through the board model), the owner's git login (push `main`, by admin bypass, and the tag), the owner's `ssh` key to the copier's machine. Copier: its `skopeo` login (write releases) |
 | `turpin settle VERSION` | controller | owner | the board to what the record says shipped ([§12](#12-settling)); safe to rerun | controller: the owner's `gh` login, through the board model |
 | `turpin rollback ENV` | controller | owner | `turpin-host rollback`: ENV's previous deploy ([§11](#11-on-the-host)) | controller: the owner's `ssh` key, and on production the owner's git login (the production tag). Deployer: as for `deploy` |
-| `turpin status ENV`, `list [ENV]` | controller | owner | digests ENV runs (`RepoDigests`; for a `jobs` workload, the digests of `current`'s images that are on the host), their record, each deploy's [source](#a-builds-source), the `workload`, deploy state, the run folder's `state`, whether it lags and whether a request is running or died part-way, host files against the payload's (a check); `list` gives each released version one line however many tags carry it, its record read from the release prefix's tag, else each history prefix's in turn; `list ENV`: the records beside what ENV runs; `list` with no ENV: every released version with the environments that run it, each environment's host read once, then, by name, a line for each environment that runs no listed release, naming its commit and its [source](#a-builds-source), or has nothing deployed, or whose host cannot be read; `list ENV` ends with the same line for ENV where it runs no listed release; an unread host is an error (exit 3), and the others are still listed; `--resync` re-syncs ENV's run folder ([The run folder](#the-run-folder)) | controller: its `skopeo` login (read), the owner's `ssh` key; for `list` with no ENV, the owner's `ssh` key to each environment's host |
+| `turpin status ENV`, `list [ENV]` | controller | owner | digests ENV runs (`RepoDigests`; for a `jobs` workload, the digests of `current`'s images that are on the host), their record, each deploy's [source](#a-builds-source), the `workload`, deploy state, the run folder's `state`, whether it lags and whether a request is running or died part-way, host files against the payload's (a check); `list` gives each released version one line however many tags carry it, its record read from the release prefix's tag, else each history prefix's in turn; `list ENV`: the records beside what ENV runs; `list` with no ENV: every released version with the environments that run it, each environment's host read once, then, by name, a line for each environment that runs no listed release (with its commit and [source](#a-builds-source)), has nothing deployed or has a host that cannot be read; `list ENV` ends with the same line for ENV where ENV runs a build that is no listed release; an unread host is an error (exit 3), and the others are still listed; `--resync` re-syncs ENV's run folder ([The run folder](#the-run-folder)) | controller: its `skopeo` login (read), the owner's `ssh` key; for `list` with no ENV, the owner's `ssh` key to each environment's host |
 | `turpin prune [--dry-run]` | controller; `turpin remove` on the builder | owner | the controller picks the unneeded candidates, reading every environment's state and the registry with its own login, and sends the list to the builder (`[turpin.build].on`), with the digests releases holds as its keep list; the builder's removal credential removes them; never releases. `--dry-run` lists and sends nothing. A candidate the builder fails to remove is an error, and the rest are removed, exit 3 ([the pivot](#errors-results-and-the-pivot)) | controller: its `skopeo` login (read), `ssh` to every host and the builder. Builder: its `skopeo` login (read candidates) and its [removal credential](#logins) (remove candidates, through the Artifacts API) |
 | `turpin login COMPONENT` | controller; on the component's machine, `turpin login` (builder, copier) or `turpin-host login` (an environment) | owner | the owner's one `docker-config` login for `controller`, `builder`, `copier` or an environment (its deployer): asks for the registry user, reads the token at a hidden prompt, and sends both on standard input to the component's machine ([§3](#3-oci-registry-integration) says which login each makes). Prints nothing of the token | the owner's `ssh` key to the component's machine; writes only that component's login |
 | `turpin env create\|destroy NAME`, `env list` | deployer, on the environment's host; `env list` the controller | owner, on the environment's host; `env list`: the owner, on the controller | `env list`: the profile's environments, each with its name, role, host and its URL where it has one, from the profile alone, with no host read. `create`: an ephemeral environment from the profile template: user, state folder, run folder (`destroy` removes it), `.env` (secrets at a hidden prompt), Compose project (a `service` workload's); the `env-*` hooks | deployer: the deploy user and *root-ops*; none for `env list` |
@@ -1913,33 +1913,42 @@ exit 75, naming what it waited for, with nothing changed.
 
 ### A build's source
 
-A build that is not a release is named by where it came from: the branch and
-the work packages it delivers (#117's G15). `turpin deploy` works them out
-when it runs, since the branch may later be deleted, rebased or moved on, and
-sends them in the request as `source`; the host keeps them in the deploy's
-`meta.json` ([§11](#11-on-the-host)), and `status` and `list` read them from
-there, so they follow a deploy through a rollback and need no GitHub call.
+Every deploy records where its build came from: the branches and the work
+packages it delivers (#117's G15). It matters most for a build that is not a
+release, which `list` otherwise names only by its commit. `turpin deploy` works
+the source out once, after the gates and before it first calls the host, since
+the branch may later be deleted, rebased or moved on, and sends it in the
+request as `source`. The host keeps it in the deploy's `meta.json`
+([§11](#11-on-the-host)), and `status` and `list` read it from the host alone,
+so it follows a deploy through a rollback.
 
 - **Branches**: after a `git fetch origin` (a failure is logged, and a stale
   view is all it costs), the branches of `origin` and of the checkout (for a
-  commit not yet pushed) whose tip is the commit, each once, in name order.
-  Where none has it as its tip, the branches that hold it; where `main` is
-  among those, `main` alone, since every later branch holds what `main` holds.
-- **Work packages**: the issues named on the `Refs` lines in the last
-  paragraph of each commit message in `origin/main..COMMIT`, oldest first,
-  each once, as written (`#N` or `OWNER/REPO#N`), since a commit on a
+  commit not yet pushed) whose tip is the commit, named without `origin/`, each
+  once, in name order. Where none has it as its tip, the branches that hold it;
+  where `main` is among those, `main` alone, since every branch made from
+  `main` after the commit holds it too.
+- **Work packages**: the issues named on the lines that begin `Refs #N` or
+  `Refs: #N` in the messages of the commits in `origin/main..COMMIT`, oldest
+  first, each once, as written (`#N` or `OWNER/REPO#N`), since a commit on a
   project's branch names the work package it delivers
-  ([docs/1.2](../../../../docs/1.2-change-lifecycle.md) §2.5). Turpin reads
-  the lines itself: git's trailer parser needs a colon, which `Refs #N` lacks.
-  None for a commit on `main`.
+  ([docs/1.2](../../../../docs/1.2-change-lifecycle.md) §2.5). None for a
+  commit on `main`. Turpin reads the lines from the whole message: git's
+  trailer parser needs a colon, which `Refs #N` lacks, and an attribution
+  paragraph follows the `Refs` line.
 
-`source` is `{"branches": [...], "work_packages": [...]}`, either list
-possibly empty. A git failure while working it out leaves that list empty and
-is logged; it never stops a deploy. A deploy whose payload predates G15 writes
-no `source`, and its lines name only the commit, as before.
+`source` is `{"branches": [...], "work_packages": [...]}`. Either list is empty
+where:
 
-`list` and `status` give it as `branch B` (`branches B1, B2`) and
-`work package #N` (`work packages #N1, #N2`), leaving out an empty list:
+- nothing was found;
+- a git failure stopped Turpin working it out, which is logged and never stops
+  the deploy.
+
+A deploy whose payload predates G15 writes no `source` key, and its lines name
+only the commit.
+
+`list` and `status` give the source as `branch B` (`branches B1, B2`) and
+`work package #N` (`work packages #N1, #N2`), each list where it is not empty:
 
 ```text
 rehearsal: runs no listed release (commit eb25bd9dd749, branch claude/x, work package #684)
@@ -2990,7 +2999,7 @@ passed is step 1's confirmation; the tool reads no test report.
   holder.PID            written at step 4 of the order in *The run folder*, by the request that holds the lock and runs, `--check` excepted; records nothing; removed on exit by the same trap
   deploys/<n>/          per deploy:
     turpin.env           images by digest
-    meta.json             the deploy's facts: SHA, version, images, role, the project, the lock, the record, the [source](#a-builds-source), joined files, host files or not, the `workload`; the time `smoke` passed (`deployed`) and its result, added then
+    meta.json             the deploy's facts: SHA, version, images, role, the project, the lock, the record, the source, joined files, host files or not, the `workload`; the time `smoke` passed (`deployed`) and its result, added then
     running               a `service` workload's running containers, one id a line, taken before `save-state` (a first deploy's restore starts them again); not written for `jobs`
     host_files_before.json the deploy's host files that were on the host before it installed any, and `host_files_old/` a copy of each (a first deploy's restore puts them back, at the allowlisted mode, through root-ops)
     compose-up            present once `compose up` was started (a first deploy's restore runs `compose down` only then); not written for `jobs`
@@ -3257,7 +3266,7 @@ a request whose `request_id` is the last one's, the host acts on its outcome:
   RESULT` lines before it are the gates `turpin` logs. Over `ssh` the host's
   standard error is shown after the call ends, except for exit 255.
 - `turpin status` shows `pending` as the folder's `meta.json` (commit, version,
-  record, when `smoke` passed), not the number (or `deploy N (folder not written)`
+  record, when `smoke` passed, [source](#a-builds-source)), not the number (or `deploy N (folder not written)`
   where a kill came before the folder's `meta.json`), and the last request's
   `request_id` and outcome, so that the owner can judge a request left
   `running`.

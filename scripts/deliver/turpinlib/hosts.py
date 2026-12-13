@@ -435,7 +435,9 @@ class HostStatus:
 
 def _names_of(source: Mapping[str, Any], key: str) -> tuple[str, ...]:
     """A list of names in a deploy's `source`; a source or a list that is not one raises `TypeError`."""
-    names = source.get(key) or []
+    names = source.get(key)
+    if names is None:
+        return ()
     if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
         raise TypeError(f"source {key} is not a list of names")
     return tuple(names)
@@ -447,7 +449,11 @@ def _build_of(meta: Mapping[str, Any] | None) -> DeployedBuild | None:
     try:
         build = Build(meta["sha"], {name: Digest(text) for name, text in (meta.get("images") or {}).items()})
         record = meta.get("record")
-        source = meta.get("source") or {}      # absent or null: a deploy from before G15 names no source
+        source = meta.get("source")
+        if source is None:      # absent or null: a deploy from before G15 names no source
+            source = {}
+        if not isinstance(source, dict):
+            raise TypeError("source is not an object")
         branches, packages = (_names_of(source, key) for key in ("branches", "work_packages"))
         return DeployedBuild(build, ReleaseRecord.from_json(record) if record else None, meta.get("deployed"),
                              meta.get("n"), meta.get("version") or "", branches, packages)
