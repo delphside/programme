@@ -312,5 +312,5 @@ refuses:
 - **A deleted game is `GameNotFound`**, 404, and a live socket on it closes
   with 4404.
 
-D65 (#465) had Core design the body; that is superseded, and #268 waits
-on #606.
+D65 (#465) had Core design the body; that is superseded, and the body #268
+takes shipped with #606.
