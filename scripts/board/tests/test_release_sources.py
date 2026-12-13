@@ -126,11 +126,17 @@ class AbsentIsNotUnreadable(Cases):
     def test_a_short_sha_is_resolved_before_runs_are_read(self):
         """runs match head_sha exactly: a short SHA would read as a commit with none"""
         full = "f" * 40
-        with patched(Gh({f"repos/{REPO}/commits/fff": {"sha": full}, f"repos/{REPO}/commits/zzz": 422})):
-            self.expect("resolved", full, sources.full_sha("fff"))
+        with patched(Gh({f"repos/{REPO}/commits/ffff": {"sha": full}, f"repos/{REPO}/commits/FFFF": {"sha": full},
+                         f"repos/{REPO}/commits/dead": 422, f"repos/{REPO}/commits/beef": {"sha": "a" * 40}})):
+            self.expect("resolved", full, sources.full_sha("ffff"))
+            self.expect("uppercase resolved", full, sources.full_sha("FFFF"))
             self.expect("a full SHA is not asked about", full, sources.full_sha(full))
-            with self.assertRaises(Unavailable):
-                sources.full_sha("zzz")
+            self.expect("a full uppercase SHA lowered, not asked about", full, sources.full_sha("F" * 40))
+            for bad, why in (("dead", "unknown commit"), ("abcd1", "absent from GitHub"),
+                             ("beef", "an answer for another commit"), ("main", "a branch name"),
+                             ("v1.2.3", "a tag name"), ("abc", "too short"), ("", "empty")):
+                with self.subTest(why), self.assertRaises(Unavailable):
+                    sources.full_sha(bad)
 
     def test_runs_jobs_and_statuses_are_read_as_given(self):
         """runs newest first; a job not finished is pending; the newest status of a context"""
