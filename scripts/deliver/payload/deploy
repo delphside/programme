@@ -69,7 +69,7 @@ done <<< "$H_IMAGES"
 jq -c 'select(.record != null) | .record' "$REQ" > "$DIR/record.json" || step6_failed "cannot write record.json"
 WORKLOAD="$(workload_from_profile < "$PJSON")"
 jq -nc --argjson n "$N" --slurpfile r "$REQ" --argjson join "$JOIN" --argjson hf "$HOST_FILES" --arg project "$PROJECT" --arg workload "$WORKLOAD" \
-  '$r[0] as $q | {n:$n, project:$project, lock:($q.lock // null), sha:$q.sha, version:$q.version, images:$q.images, role:$q.role, record:$q.record, join:$join, host_files:($hf==1), workload:$workload, deployed:null, smoke:null}' \
+  '$r[0] as $q | {n:$n, project:$project, lock:($q.lock // null), sha:$q.sha, version:$q.version, images:$q.images, role:$q.role, record:$q.record, join:$join, host_files:($hf==1), workload:$workload, source:($q.source // null), deployed:null, smoke:null}' \
   > "$DIR/meta.new" || step6_failed "cannot write meta.json"
 mv "$DIR/meta.new" "$DIR/meta.json" || step6_failed "cannot write meta.json"
 # shellcheck disable=SC2034 # lib/common.sh (hook_env_export) reads it

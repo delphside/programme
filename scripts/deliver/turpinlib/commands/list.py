@@ -6,11 +6,13 @@ version, commit, when it was made, and a mark on the one whose images an environ
 A version none of whose tags has a record is history, and says so. The read is safe to repeat, so a blip reading a
 host is retried.
 
-With ENV, the mark is `<- ENV runs this`. With no ENV, each environment of the profile is read
+With ENV, the mark is `<- ENV runs this`, and the lines end with ENV's `runs no listed release` line where it
+runs none. With no ENV, each environment of the profile is read
 once and the mark names every one that runs the release: `<- runs on: preview, rehearsal`. After
-the release lines, an environment that runs no listed release says so, one with nothing deployed says
-so, and one whose host cannot be read is listed with the error and ends the command done with
-errors (exit 3): the others are still listed.
+the release lines, an environment that runs no listed release says so, with its commit and the build's
+branch and work package where it names them (`rehearsal: runs no listed release (commit XXXXXXXXXXXX, branch B,
+work package #N)`), one with nothing deployed says so, and one whose host cannot be read is listed with the
+error and ends the command done with errors (exit 3): the others are still listed.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from __future__ import annotations
 from .. import gitrepo, hosts, profile, remote
 from ..cli import Args, Context
 from ..model import BusinessError, ProgrammeError, Reason, Result, TechnicalError
-from .status import environment_of
+from .status import environment_of, source_text
 
 USAGE = "usage: turpin list [ENV]\n"
 MIN_ARGS, MAX_ARGS = 0, 1
@@ -77,6 +79,12 @@ def print_releases(repo, prof, running: dict[str, dict[str, str]], mark) -> set[
     return matched
 
 
+def no_release_line(name: str, current) -> str:
+    """An environment that runs no listed release: its commit, and the build's source where it names one."""
+    source = source_text(current)
+    return f"{name}: runs no listed release (commit {current.build.commit[:12]}{f', {source}' if source else ''})"
+
+
 def fetch_tags(repo, ctx: Context) -> None:
     try:
         gitrepo.fetch_tags(repo)
@@ -88,7 +96,7 @@ def list_all(repo, prof, ctx: Context) -> Result:
     """Every release with the environments that run it, each environment's host read once."""
     fetch_tags(repo, ctx)
     running: dict[str, dict[str, str]] = {}
-    commits: dict[str, str | None] = {}
+    currents: dict = {}
     unread: dict[str, ProgrammeError] = {}
     for name in sorted(prof.environments):
         try:
@@ -97,14 +105,14 @@ def list_all(repo, prof, ctx: Context) -> Result:
             unread[name] = exc
             continue
         running[name] = images_of(deployed)
-        commits[name] = deployed.current.build.commit if deployed.current else None
+        currents[name] = deployed.current
     matched = print_releases(repo, prof, running, lambda names: f"  <- runs on: {', '.join(names)}" if names else "")
     for name in sorted(prof.environments):
         if name in unread:
             print(f"{name}: its host could not be read: {unread[name].result.message}")
         elif name not in matched:
-            commit = commits[name]
-            print(f"{name}: runs no listed release (commit {commit[:12]})" if commit else f"{name}: nothing deployed")
+            current = currents[name]
+            print(no_release_line(name, current) if current else f"{name}: nothing deployed")
     if unread:
         return remote.done_with_errors(
             Reason.LIST_HOST_UNREADABLE,
@@ -123,5 +131,8 @@ def run(args: Args, ctx: Context) -> Result:
     env = environment_of(prof, name)
     fetch_tags(repo, ctx)
     deployed = hosts.host_status(env.machine, prof.application, name, log=ctx.log).deployed
-    print_releases(repo, prof, {name: images_of(deployed)}, lambda names: f"  <- {name} runs this" if names else "")
+    matched = print_releases(repo, prof, {name: images_of(deployed)},
+                             lambda names: f"  <- {name} runs this" if names else "")
+    if deployed.current and name not in matched:
+        print(no_release_line(name, deployed.current))
     return Result.ok()
