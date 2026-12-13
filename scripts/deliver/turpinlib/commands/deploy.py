@@ -63,7 +63,8 @@ def open_registry(prof: Profile, log: RunLog) -> RegistryPort:
 
 
 def request_for(prof: Profile, env: Environment, resolved: gates.Resolved, request_id: str, repeat: bool, *,
-                wait: int | None, check: bool, set_aside: list[tuple[str, str]]) -> dict[str, Any]:
+                wait: int | None, check: bool, set_aside: list[tuple[str, str]],
+                source: dict[str, list[str]]) -> dict[str, Any]:
     """The request `turpin-host deploy` reads (design §6's table)."""
     return {
         "request_id": request_id, "repeat": repeat, "app": prof.application, "env": env.name,
@@ -80,7 +81,7 @@ def request_for(prof: Profile, env: Environment, resolved: gates.Resolved, reque
         "check": check, "local": resolved.local,
         "record": resolved.record.to_json() if resolved.record is not None else None,
         "set_aside": [{"gate": gate, "reason": reason} for gate, reason in set_aside],
-        "host_files": env.host_files, "env_join": list(env.join)}
+        "host_files": env.host_files, "env_join": list(env.join), "source": source}
 
 
 def copy_unrecorded(prof: Profile, log: RunLog, resolved: gates.Resolved) -> None:
@@ -187,6 +188,7 @@ def run(args: Args, ctx: Context) -> Result:
             + f"run {rerun} again") from None
 
     request_id = str(uuid.uuid4())      # once per command, kept across its retries
+    source = gitrepo.source_of(repo, resolved.commit, log)      # worked out once, not once per retry
     errors: list[Result] = []
 
     settles = env.role is Role.PRODUCTION and resolved.record is not None
@@ -211,7 +213,7 @@ def run(args: Args, ctx: Context) -> Result:
         call = hosts.call_host(
             env.machine, ["deploy", prof.application, name], log=log, retry=True, note_earlier_attempt=True,
             request=lambda repeat: request_for(prof, env, resolved, request_id, repeat, wait=wait, check=check,
-                                               set_aside=args.set_aside),
+                                               set_aside=args.set_aside, source=source),
             where=f"run turpin status {name} to see where it stopped")
     except KeyboardInterrupt as stopped:
         if isinstance(stopped, hosts.HostInterrupted) and not stopped.outcome_unseen:

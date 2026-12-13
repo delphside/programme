@@ -9,6 +9,7 @@ a fake port and the board a fake model.
 """
 
 import contextlib
+import io
 import json
 import os
 import re
@@ -27,6 +28,7 @@ from turpinlib.model import (BusinessError, Digest, ErrorType, Outcome, Reason, 
                              TechnicalError, Version, exit_status)
 from turpinlib.registry.port import BuildImage  # noqa: E402
 
+ABSENT = object()      # a deploy's meta.json with no `source` key
 REAL_RELEASE_MODULE = board.release_module      # the fixtures below replace it
 SHA = "a" * 40
 OTHER = "b" * 40
@@ -100,6 +102,8 @@ class Deploying(Stubbed):
         self.settle_result = Result.ok()
         self.copies = []
         self.exported = []
+        self.source = {"branches": [], "work_packages": []}
+        self.source_asked = []
         self.version_file = 'version = "0.10.2"\n'
         for patcher in (
                 mock.patch.object(profile, "repo_dir", lambda: self.dir),
@@ -109,6 +113,7 @@ class Deploying(Stubbed):
                 mock.patch.object(gitrepo, "tags", lambda repo, prefix: [t for t in self.tag_list if t.startswith(prefix)]),
                 mock.patch.object(gitrepo, "record_of_tag", self.read_record),
                 mock.patch.object(gitrepo, "export_paths", self.export_paths),
+                mock.patch.object(gitrepo, "source_of", self.source_of),
                 mock.patch.object(gitrepo, "newest_release_made", lambda repo, prof: "2026-11-01T00:00:00Z"),
                 mock.patch.object(deploy, "open_registry", lambda prof, log: self.registry),
                 mock.patch.object(deploy, "copy_unrecorded", lambda prof, log, resolved: self.copies.append(resolved.commit)),
@@ -116,6 +121,10 @@ class Deploying(Stubbed):
                 mock.patch.object(deploy, "post_deploy", lambda *a: None)):
             patcher.start()
             self.addCleanup(patcher.stop)
+
+    def source_of(self, repo, commit, log):
+        self.source_asked.append(commit)
+        return self.source
 
     def export_paths(self, repo, sha, paths, into):
         """The commit's files: the profile, and the version file it names."""
@@ -179,8 +188,17 @@ class DeployRequest(Deploying):
              "images": {"server": SERVER, "web": WEB}, "repo": "acme/candidates", "login": "docker-config",
              "login_component": "rehearsal", "payload_image": "server", "pull_timeout": 300, "lock": None,
              "project": None, "url": "", "wait": None, "lock_wait": None, "check": False, "local": False, "record": None,
-             "set_aside": [], "host_files": True, "env_join": []},
+             "set_aside": [], "host_files": True, "env_join": [],
+             "source": {"branches": [], "work_packages": []}},
             {k: v for k, v in request.items() if k != "request_id"})
+
+    def test_the_source_is_sent_and_worked_out_once_however_often_the_request_is_repeated(self):    # R102
+        self.source = {"branches": ["claude/x"], "work_packages": ["#684"]}
+        self.plan({"exit": 255, "stderr": ["Connection reset by peer"]}, {"exit": 0, "stderr": HOST_GATES + [OK_RESULT]})
+        self.assertEqual(0, self.deploy("rehearsal", SHA)[0])
+        first, second = self.requests()[-2:]
+        self.assertEqual((self.source, self.source), (first["source"], second["source"]))
+        self.assertEqual([SHA], self.source_asked)
 
     def test_the_request_carries_the_environments_url_for_the_hooks(self):                          # T3
         self.text = self.text.replace('ssh = "acme-reh"', 'ssh = "acme-reh"\nurl = "https://reh.acme.test"')
@@ -939,3 +957,131 @@ class ExportedPaths(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BuildSource(unittest.TestCase):
+    """R102, S185: a build's source, worked out from a real repository with an `origin` (design §6)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.work = root / "work"
+        self.git(root, "init", "-q", "--bare", str(root / "origin.git"))
+        self.git(root, "init", "-q", "-b", "main", str(self.work))
+        self.git(self.work, "remote", "add", "origin", str(root / "origin.git"))
+        self.commit("base")
+        self.git(self.work, "push", "-q", "origin", "main")
+        self.events = []
+        self.log = mock.Mock(event=lambda kind, **fields: self.events.append((kind, fields)))
+
+    @staticmethod
+    def git(cwd, *args):
+        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t.test",
+               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t.test"}
+        return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True,
+                              env=env).stdout.strip()
+
+    def commit(self, message):
+        self.git(self.work, "commit", "-q", "--allow-empty", "-m", message)
+        return self.git(self.work, "rev-parse", "HEAD")
+
+    def feature(self):
+        """`feature`, off `main`, pushed: its commits' SHAs, which carry `Refs #12`, `Refs #12` and
+        `Refs delphside/other#3`."""
+        self.git(self.work, "checkout", "-q", "-b", "feature")
+        shas = [self.commit(f"one\n\nRefs #12"), self.commit("two\n\nRefs #12"),
+                self.commit("three\n\nRefs delphside/other#3")]
+        self.git(self.work, "push", "-q", "origin", "feature")
+        return shas
+
+    def source(self, commit):
+        return gitrepo.source_of(self.work, commit, self.log)
+
+    def test_a_branch_tip_names_the_branch_and_its_work_packages(self):
+        tip = self.feature()[-1]
+        self.assertEqual({"branches": ["feature"], "work_packages": ["#12", "delphside/other#3"]}, self.source(tip))
+        self.assertEqual([], self.events)
+
+    def test_a_commit_below_a_tip_names_the_branch_holding_it(self):
+        second = self.feature()[1]
+        self.assertEqual({"branches": ["feature"], "work_packages": ["#12"]}, self.source(second))
+
+    def test_a_commit_on_main_names_main_alone_and_no_work_package(self):
+        base = self.git(self.work, "rev-parse", "main")
+        self.feature()
+        self.assertEqual({"branches": ["main"], "work_packages": []}, self.source(base))
+
+    def test_a_commit_at_two_tips_names_both_branches(self):
+        tip = self.feature()[-1]
+        self.git(self.work, "push", "-q", "origin", "HEAD:refs/heads/feature-b")
+        self.git(self.work, "branch", "feature-b")
+        self.assertEqual(["feature", "feature-b"], self.source(tip)["branches"])
+
+    def test_an_unpushed_commit_names_the_local_branch(self):
+        self.git(self.work, "checkout", "-q", "-b", "local-only")
+        tip = self.commit("local\n\nRefs #7")
+        self.assertEqual({"branches": ["local-only"], "work_packages": ["#7"]}, self.source(tip))
+
+    def test_a_failed_fetch_is_logged_and_the_local_view_is_used(self):
+        tip = self.feature()[-1]
+        self.git(self.work, "remote", "set-url", "origin", str(Path(self.tmp.name) / "gone.git"))
+        self.assertEqual({"branches": ["feature"], "work_packages": ["#12", "delphside/other#3"]}, self.source(tip))
+        self.assertEqual(["fetch"], [f["step"] for kind, f in self.events if kind == "source-failed"])
+
+    def test_a_checkout_with_no_origin_main_names_no_work_package(self):
+        tip = self.feature()[-1]
+        self.git(self.work, "update-ref", "-d", "refs/remotes/origin/main")
+        self.git(self.work, "config", "remote.origin.fetch", "+refs/heads/feature:refs/remotes/origin/feature")
+        self.assertEqual({"branches": ["feature"], "work_packages": []}, self.source(tip))
+        self.assertEqual(["work_packages"], [f["step"] for kind, f in self.events if kind == "source-failed"])
+
+
+class ListSource(Stubbed):
+    """R102, S187: `list` names the branch and work packages of a build that is no listed release."""
+
+    COMMIT = "c" * 40
+
+    def lines(self, source, *args):
+        from turpinlib.commands import list as listing
+        build = {"sha": self.COMMIT, "n": 4, "images": {"server": OTHER_SERVER}, "deployed": "2026-12-13T21:02:11Z",
+                 "version": ""}
+        if source is not ABSENT:
+            build["source"] = source
+        status = hosts.parse_status(json.dumps({"metadata": {"state": "finished", "current": build}}))
+        prof = profile.parse(text_with(), "p")
+        released = {"v0.10.2": Version.parse("0.10.2")}
+        with mock.patch.object(hosts, "host_status", lambda *a, **k: status), \
+                mock.patch.object(profile, "repo_dir", lambda: self.dir), \
+                mock.patch.object(profile, "read_working_tree", lambda repo: prof), \
+                mock.patch.object(gitrepo, "fetch_tags", lambda repo: None), \
+                mock.patch.object(gitrepo, "release_tags", lambda repo, prefixes: released), \
+                mock.patch.object(gitrepo, "record_of_tag", lambda repo, tag: record()):
+            code, out, err = self.run_main(["list", *args])
+        self.assertIn(code, (0, 3), err)
+        return out.splitlines()
+
+    def test_a_non_release_line_names_the_branch_and_work_package(self):
+        got = self.lines({"branches": ["claude/x"], "work_packages": ["#684"]})
+        self.assertIn(f"rehearsal: runs no listed release (commit {'c' * 12}, branch claude/x, work package #684)", got)
+
+    def test_several_branches_and_work_packages_read_as_plurals(self):
+        got = self.lines({"branches": ["a", "b"], "work_packages": ["#1", "#2"]})
+        self.assertIn(f"rehearsal: runs no listed release (commit {'c' * 12}, branches a, b, work packages #1, #2)", got)
+
+    def test_an_empty_or_absent_source_adds_nothing(self):
+        plain = f"rehearsal: runs no listed release (commit {'c' * 12})"
+        self.assertIn(plain, self.lines({"branches": [], "work_packages": []}))
+        self.assertIn(plain, self.lines(ABSENT))
+        self.assertIn(plain, self.lines(None))
+
+    def test_list_env_ends_with_the_environments_line(self):
+        got = self.lines({"branches": ["claude/x"], "work_packages": ["#684"]}, "rehearsal")
+        self.assertTrue(got[0].startswith("0.10.2  "))
+        self.assertEqual(f"rehearsal: runs no listed release (commit {'c' * 12}, branch claude/x, work package #684)",
+                         got[-1])
+        self.assertEqual(2, len(got))
+
+    def test_a_malformed_source_is_an_unexpected_error(self):
+        with self.assertRaises(model.UnexpectedError):
+            hosts.parse_status(json.dumps({"metadata": {"current": {"sha": "a" * 40, "source": {"branches": "main"}}}}))

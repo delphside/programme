@@ -551,6 +551,8 @@ class DeployedBuild:
     deployed: str | None
     number: int | None = None
     version: str = ""
+    branches: tuple[str, ...] = ()
+    work_packages: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -433,14 +433,24 @@ class HostStatus:
     interrupted: bool = False                   # the operator pressed Ctrl+C while the read ran (held until it returned)
 
 
+def _names_of(source: Mapping[str, Any], key: str) -> tuple[str, ...]:
+    """A list of names in a deploy's `source`; a source or a list that is not one raises `TypeError`."""
+    names = source.get(key) or []
+    if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+        raise TypeError(f"source {key} is not a list of names")
+    return tuple(names)
+
+
 def _build_of(meta: Mapping[str, Any] | None) -> DeployedBuild | None:
     if not meta or "sha" not in meta:
         return None
     try:
         build = Build(meta["sha"], {name: Digest(text) for name, text in (meta.get("images") or {}).items()})
         record = meta.get("record")
+        source = meta.get("source") or {}      # absent or null: a deploy from before G15 names no source
+        branches, packages = (_names_of(source, key) for key in ("branches", "work_packages"))
         return DeployedBuild(build, ReleaseRecord.from_json(record) if record else None, meta.get("deployed"),
-                             meta.get("n"), meta.get("version") or "")
+                             meta.get("n"), meta.get("version") or "", branches, packages)
     except FormError as exc:
         raise exc.unexpected("the host's status") from exc
     except (KeyError, TypeError, AttributeError) as exc:

@@ -538,10 +538,34 @@ EOF
   assert_equal "${lines[0]}" "0.10.1  (history: no record)"
   assert_equal "${lines[1]}" "preview: nothing deployed"
   assert_equal "${lines[2]}" "production: nothing deployed"
-  assert_equal "${lines[3]}" "rehearsal: runs no listed release (commit ${SHA2:0:12})"
+  assert_equal "${lines[3]}" "rehearsal: runs no listed release (commit ${SHA2:0:12}, branch main)"
   assert_equal "${#lines[@]}" 4
   run d list rehearsal nope
   assert_failure 64
+}
+
+@test "a deploy keeps its source and status shows it, through a rollback (S186, R102)" {
+  # deploy 1: a commit on branch claude/x whose trailer names work package #684
+  git -C "$W/work" checkout -q -b claude/x
+  printf 'x\n' > "$W/work/src.txt"
+  git -C "$W/work" add -A && git -C "$W/work" commit -q -m "x" -m "Refs #684"
+  git -C "$W/work" push -q origin claude/x
+  SHA1="$(git -C "$W/work" rev-parse HEAD)"
+  build_ok "$SHA1"
+  deploy_rehearsal "$SHA1"
+  assert_success
+  local meta; meta="$(host_state_dir rehearsal rehearsal)/deploys"
+  assert_equal "$(jq -c .source "$meta/1/meta.json")" '{"branches":["claude/x"],"work_packages":["#684"]}'
+  assert_regex "$(d status rehearsal | grep '^current:')" "^current: deploy 1 commit $SHA1 version 0.10.2 smoke passed [^ ]+ \\(branch claude/x, work package #684\\)$"
+  # deploy 2, from a controller before G15: its request carries no source
+  git -C "$W/work" checkout -q main
+  second_deploy
+  jq -c 'del(.source)' "$meta/2/meta.json" > "$meta/2/meta.new" && mv "$meta/2/meta.new" "$meta/2/meta.json"
+  assert_regex "$(d status rehearsal | grep '^current:')" "^current: deploy 2 commit $SHA2 version 0.10.2 smoke passed [^ ]+$"
+  assert_regex "$(d status rehearsal | grep '^previous:')" "^previous: deploy 1 .* \\(branch claude/x, work package #684\\)$"
+  run d rollback rehearsal
+  assert_success
+  assert_regex "$(d status rehearsal | grep '^current:')" "^current: deploy 1 .* \\(branch claude/x, work package #684\\)$"
 }
 
 @test "list_shows_a_version_carried_by_two_tags_once (S165, R40, #348)" {
@@ -565,7 +589,7 @@ EOF
   assert_equal "${lines[0]}" "0.10.1  (history: no record)"
   assert_equal "${lines[1]}" "preview: nothing deployed"
   assert_regex "${lines[2]}" "^production: its host could not be read: "
-  assert_equal "${lines[3]}" "rehearsal: runs no listed release (commit ${SHA1:0:12})"
+  assert_equal "${lines[3]}" "rehearsal: runs no listed release (commit ${SHA1:0:12}, branch main)"
   assert_regex "$stderr" "rerun turpin list"
 }
 

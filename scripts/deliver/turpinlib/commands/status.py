@@ -1,7 +1,8 @@
 """`turpin status ENV [--resync]`: what an environment runs, read from its host (design §6).
 
 The state, the run folder's `state` and whether it lags, whether a request is running or died
-part-way, the workload, the build `current` is, the digests the containers run against it (a `jobs`
+part-way, the workload, the build `current` is, with each deploy's branch and work packages where it names them
+(`branch B, work package #N`), the digests the containers run against it (a `jobs`
 workload's images on the host), the release record those digests match, and the host files against the
 payload's (a check). The read is safe to repeat, so a blip is retried. `--resync` has the host take the
 lock and bring the run folder into step with `state.json` first, writing nothing else.
@@ -52,12 +53,24 @@ def matching_record(repo, prof, images: dict[str, str], log) -> str | None:
     return found
 
 
+def source_text(deploy) -> str:
+    """A deploy's source (design §6, *A build's source*): `branch B` or `branches B1, B2`, and `work package #N`
+    or `work packages #N1, #N2`, joined by `, `; empty where it has neither."""
+    parts = []
+    for one, many, names in (("branch", "branches", deploy.branches),
+                             ("work package", "work packages", deploy.work_packages)):
+        if names:
+            parts.append(f"{one if len(names) == 1 else many} {', '.join(names)}")
+    return ", ".join(parts)
+
+
 def deploy_line(label: str, deploy) -> str:
-    """One deploy the host holds: its number, commit, version, release record and `smoke`."""
+    """One deploy the host holds: its number, commit, version, release record, `smoke` and source."""
     record = f" record {deploy.record.version}" if deploy.record is not None else ""
     smoke = f"smoke passed {deploy.deployed}" if deploy.deployed else "smoke not passed"
+    source = source_text(deploy)
     return (f"{label}: deploy {deploy.number} commit {deploy.build.commit} version {deploy.version or '-'}"
-            f"{record} {smoke}")
+            f"{record} {smoke}{f' ({source})' if source else ''}")
 
 
 def request_lines(name: str, status: hosts.HostStatus) -> list[str]:

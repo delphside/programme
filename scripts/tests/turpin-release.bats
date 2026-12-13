@@ -162,7 +162,7 @@ two_builds() {   # P (production's) and Q (another)
   assert_success
   run d list rehearsal
   assert_success
-  assert_output --regexp "0\\.10\\.2  ${a:0:12}  20[0-9-]+T[0-9:]+Z$"
+  assert_output --regexp "0\\.10\\.2  ${a:0:12}  20[0-9-]+T[0-9:]+Z"$'\n'"rehearsal: runs no listed release \\(commit ${SHA:0:12}, branch main\\)$"
   refute_output --partial "runs this"
 }
 
@@ -173,7 +173,8 @@ two_builds() {   # P (production's) and Q (another)
   git -C "$W/work" push -q origin refs/tags/v0.10.5 refs/tags/vnext
   run --separate-stderr d list rehearsal
   assert_success
-  assert_output "0.10.5  (a record this tool does not read)"
+  assert_output "0.10.5  (a record this tool does not read)
+rehearsal: runs no listed release (commit ${SHA:0:12}, branch main)"
 }
 
 @test "skip_rehearsal_records_reason_and_raises_retrospective (S19, R16, R30)" {

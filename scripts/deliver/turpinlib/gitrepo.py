@@ -8,6 +8,7 @@ release pushes and the bump of `main` are the `release` command's git.
 from __future__ import annotations
 
 import io
+import re
 import shutil
 import subprocess
 import tarfile
@@ -494,3 +495,61 @@ def _api_version(tree: Path) -> str:
                               "the stamp needs the API version, which versions.api's file does not give: "
                               "fix versions.api or the file")
     return found
+
+
+_REFS = re.compile(r"Refs[ :]")
+# An issue a `Refs` trailer names: `#N`, or `OWNER/REPO#N`.
+_ISSUE = re.compile(r"(?<![\w/.#-])(?:[\w.-]+/[\w.-]+)?#\d+")
+
+
+def _names(refs: str) -> set[str]:
+    """Branch names from `for-each-ref` ref names: `origin/` and `refs/heads/` dropped, `origin/HEAD` left out."""
+    found = set()
+    for ref in refs.split():
+        for prefix in ("refs/remotes/origin/", "refs/heads/"):
+            if ref.startswith(prefix) and ref != f"{prefix}HEAD":
+                found.add(ref[len(prefix):])
+                break
+    return found
+
+
+def _branches_of(repo: Path | str, commit: str) -> list[str]:
+    """The branches whose tip is `commit` (origin's and the checkout's own, each once, in name order); where
+    none has it, the branches that hold it, or `main` alone where `main` is one of them."""
+    scope = ("refs/remotes/origin", "refs/heads")
+    tips = _names(git(repo, "for-each-ref", "--points-at", commit, "--format=%(refname)", *scope))
+    if tips:
+        return sorted(tips)
+    holding = _names(git(repo, "for-each-ref", "--contains", commit, "--format=%(refname)", *scope))
+    return ["main"] if "main" in holding else sorted(holding)
+
+
+def _work_packages_of(repo: Path | str, commit: str) -> list[str]:
+    """The issues the `Refs` trailers of `origin/main..commit` name, oldest commit first, each once, as written.
+    The trailer is read here, as `Refs #N` has no colon for git's own trailer parser."""
+    text = git(repo, "log", "--reverse", "--format=%B%x00", f"origin/main..{commit}")
+    found: list[str] = []
+    for message in text.split("\0"):
+        trailers = message.strip().split("\n\n")[-1]       # the last paragraph
+        for line in trailers.splitlines():
+            if _REFS.match(line):
+                found.extend(_ISSUE.findall(line))
+    return list(dict.fromkeys(found))
+
+
+def source_of(repo: Path | str, commit: str, log) -> dict[str, list[str]]:
+    """A build's source (design §6, *A build's source*): `{"branches": [...], "work_packages": [...]}`.
+    A `git fetch origin` comes first, and a failure of it is logged. A git failure working out either list
+    leaves that list empty and is logged; nothing here stops a deploy."""
+    try:
+        git(repo, "fetch", "--quiet", "origin")
+    except ProgrammeError as exc:
+        log.event("source-failed", step="fetch", reason=exc.result.reason)
+    source: dict[str, list[str]] = {}
+    for key, find in (("branches", _branches_of), ("work_packages", _work_packages_of)):
+        try:
+            source[key] = find(repo, commit)
+        except ProgrammeError as exc:
+            log.event("source-failed", step=key, reason=exc.result.reason)
+            source[key] = []
+    return source

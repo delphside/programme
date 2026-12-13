@@ -1921,14 +1921,16 @@ sends them in the request as `source`; the host keeps them in the deploy's
 there, so they follow a deploy through a rollback and need no GitHub call.
 
 - **Branches**: after a `git fetch origin` (a failure is logged, and a stale
-  view is all it costs), the branches whose tip is the commit, `origin`'s
-  first, then the checkout's own for a commit not yet pushed. Where none has
-  it as its tip, the branches that hold it; where `main` is among those, `main`
-  alone, since every later branch holds what `main` holds.
-- **Work packages**: the `Refs` trailers of the commits in
-  `origin/main..COMMIT`, oldest first, each issue once, as written (`#N` or
-  `OWNER/REPO#N`), since a commit on a project's branch names the work package
-  it delivers ([docs/1.2](../../../../docs/1.2-change-lifecycle.md) §2.5).
+  view is all it costs), the branches of `origin` and of the checkout (for a
+  commit not yet pushed) whose tip is the commit, each once, in name order.
+  Where none has it as its tip, the branches that hold it; where `main` is
+  among those, `main` alone, since every later branch holds what `main` holds.
+- **Work packages**: the issues named on the `Refs` lines in the last
+  paragraph of each commit message in `origin/main..COMMIT`, oldest first,
+  each once, as written (`#N` or `OWNER/REPO#N`), since a commit on a
+  project's branch names the work package it delivers
+  ([docs/1.2](../../../../docs/1.2-change-lifecycle.md) §2.5). Turpin reads
+  the lines itself: git's trailer parser needs a colon, which `Refs #N` lacks.
   None for a commit on `main`.
 
 `source` is `{"branches": [...], "work_packages": [...]}`, either list
