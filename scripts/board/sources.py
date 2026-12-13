@@ -1611,6 +1611,10 @@ def workflow_runs(sha: str, event: str) -> list[dict]:
     if data is None:
         raise Unavailable(f"no commit {sha[:12]} to read workflow runs on")
     runs = sorted(data.get("workflow_runs", []), key=lambda r: r.get("created_at") or "", reverse=True)
+    # GitHub answers an unknown commit with no runs, not an error: ask after the
+    # commit itself, so a SHA it does not know is unreadable, never "no runs".
+    if not runs and rest_get(_repo_path(f"commits/{sha}")) is None:
+        raise Unavailable(f"no commit {sha[:12]} to read workflow runs on")
     return [{"id": r["id"], "workflow": str(r.get("workflow_id")), "branch": r.get("head_branch")} for r in runs]
 
 

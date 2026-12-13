@@ -113,6 +113,15 @@ class AbsentIsNotUnreadable(Cases):
                 with self.assertRaises(Unavailable):
                     call()
 
+    def test_a_commit_github_does_not_know_is_unreadable_not_runless(self):
+        """GitHub lists no runs for an unknown SHA: the commit is asked after"""
+        with patched(Gh({f"repos/{REPO}/actions/runs?head_sha=abc&event=push": {"workflow_runs": []},
+                         f"repos/{REPO}/commits/known": {"sha": "known"},
+                         f"repos/{REPO}/actions/runs?head_sha=known&event=push": {"workflow_runs": []}})):
+            with self.assertRaises(Unavailable):
+                sources.workflow_runs("abc", "push")
+            self.expect("a known commit with no runs", [], sources.workflow_runs("known", "push"))
+
     def test_runs_jobs_and_statuses_are_read_as_given(self):
         """runs newest first; a job not finished is pending; the newest status of a context"""
         with patched(Gh({
@@ -133,6 +142,7 @@ class AbsentIsNotUnreadable(Cases):
                         [("e2e", "success"), ("lint", "pending"), ("e2e", "failure")], sources.run_jobs(1))
             self.expect("the poster's newest of a context, another poster's not read", {"ci": "success"},
                         sources.status_conclusions("abc", "ci-runner"))
+
 
 class IssuesInFull(Cases):
 

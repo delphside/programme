@@ -243,6 +243,13 @@ class TheCiGate(Cases):
         self.assertIsNotNone(got)
         self.assertIn("e2e failure", got)
 
+    def test_skipped_and_cancelled_are_red(self):
+        for bad in ("skipped", "cancelled"):
+            with self.subTest(bad=bad):
+                got = self.red({"check": "success", "e2e": bad})
+                self.assertIsNotNone(got)
+                self.assertIn(f"e2e {bad}", got)
+
     def test_running_absent_and_green_are_not_red(self):
         self.expect("running", None, self.red({"check": "success", "e2e": "pending"}))
         self.expect("absent", None, self.red({"check": "success"}))
