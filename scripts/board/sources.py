@@ -1610,7 +1610,8 @@ def full_sha(sha: str) -> str:
     Only a SHA is taken: a branch or tag name moves, so a verdict read through one
     could judge a commit other than the one later shipped."""
     if not re.fullmatch(r"[0-9a-fA-F]{4,40}", sha):
-        raise Unavailable(f"{sha!r} is not a commit SHA: name the commit, not a branch or tag")
+        raise Unavailable(f"{sha!r} is not a commit SHA: give 4 to 40 hex digits of the commit, "
+                          "not a branch or tag name")
     if len(sha) == 40:
         return sha.lower()
     data = rest_get(_repo_path(f"commits/{sha}"))
