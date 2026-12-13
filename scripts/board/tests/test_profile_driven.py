@@ -229,8 +229,8 @@ class TheCiGate(Cases):
             subprocess.run(["git", "-C", str(app), "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
             main = subprocess.run(["git", "-C", str(app), "rev-parse", "HEAD"], check=True,
                                   capture_output=True, text=True).stdout.strip()
-            subprocess.run(["git", "-C", str(app), "commit", "-q", "--allow-empty", "-m", "ahead of main"],
-                           check=True)
+            subprocess.run(["git", "-C", str(app), "-c", "user.name=t", "-c", "user.email=t@t",
+                            "commit", "-q", "--allow-empty", "-m", "ahead of main"], check=True)
             runs = runs if runs is not None else [{"id": 1, "workflow": "9", "branch": "main"}]
             with inside(app), mock.patch.object(sources, "workflow_runs", return_value=runs) as asked, \
                     mock.patch.object(sources, "run_jobs", return_value=list(jobs.items())):

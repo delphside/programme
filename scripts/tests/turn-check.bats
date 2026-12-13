@@ -101,7 +101,7 @@ JSON
 # the filter has no marker test, and so still lets every other comment through
 # rather than dropping all of them with a `startswith("")`.
 @test "a profile with no release table filters no marker" {
-  awk '/^\[/ {skip = ($0 == "[release]")} !skip' "$FAKES/app-profile.toml" > "$BATS_TEST_TMPDIR/bare.toml"
+  awk '/^\[/ {skip = ($0 == "[release]" || $0 ~ /^\[release\./)} !skip' "$FAKES/app-profile.toml" > "$BATS_TEST_TMPDIR/bare.toml"
   ! grep -q '^\[release\]' "$BATS_TEST_TMPDIR/bare.toml"
   bare="$(PROGRAMME_PROFILE="$BATS_TEST_TMPDIR/bare.toml" "$BATS_TEST_DIRNAME/../../.claude/hooks/turn-check.sh" --print-filter)"
   run grep -c startswith <<< "$bare"
