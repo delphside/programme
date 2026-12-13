@@ -65,6 +65,12 @@ class Source(Cases):
                             "release.verdict.branches"),
                            ('[release.verdict]\nsource = "actions"\nevent = "push"\nbranches = [""]\n',
                             "release.verdict.branches"),
+                           ('[release.verdict]\nsource = "actions"\nevent = "push"\nbranches = ["**"]\n',
+                            "release.verdict.branches"),
+                           ('[release.verdict]\nsource = "actions"\nevent = "push"\nbranches = ["?*"]\n',
+                            "release.verdict.branches"),
+                           ('[release.verdict]\nsource = "actions"\nevent = "pull_request"\nbranches = ["main"]\n',
+                            "release.verdict.event"),
                            ('[release.verdict]\nsource = "status"\n', "release.verdict.poster")):
             with self.subTest(key=key, table=table), using(self.profile_with(table)):
                 with self.assertRaises(profile.ProfileError) as caught:
@@ -144,6 +150,18 @@ class Actions(Cases):
         with using(path), mock.patch.object(sources, "workflow_runs", return_value=[]) as asked:
             verdict.conclusions("a" * 40, REQUIRED)
         self.expect("the profile's event", "workflow_dispatch", asked.call_args.args[1])
+
+
+class Worst(Cases):
+    """the answers rule: only success passes, and any other concluded result is a failure"""
+
+    def test_any_concluded_result_but_success_outranks_success_and_pending(self):
+        for bad in ("failure", "skipped", "cancelled", "error", "timed_out", "action_required"):
+            with self.subTest(bad=bad):
+                self.expect("over success", bad, verdict.worst(["success", bad]))
+                self.expect("over pending", bad, verdict.worst([verdict.PENDING, bad]))
+        self.expect("pending over success", verdict.PENDING, verdict.worst(["success", verdict.PENDING]))
+        self.expect("none is missing", verdict.MISSING, verdict.worst([]))
 
 
 class Status(Cases):

@@ -311,6 +311,14 @@ class TheChecks(Cases):
                                  "check absent is missing on " + "a" * 12]), (ok, bad))
             self.expect("none required, none to fail", True, release.checks("a" * 40, [])[0])
 
+    def test_skipped_cancelled_and_error_refuse(self):
+        """0.5.0 and 0.11.0: a run green with e2e skipped or cancelled passed nothing"""
+        for bad in ("skipped", "cancelled", "error"):
+            with self.subTest(bad=bad), GitHub() as gh:
+                gh.checks = {"e2e": bad}
+                self.expect("refused", (False, [f"check e2e is {bad} on " + "a" * 12]),
+                            release.checks("a" * 40, ["e2e"])[::2])
+
 
 if __name__ == "__main__":
     unittest.main()

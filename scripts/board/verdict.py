@@ -16,7 +16,8 @@ or `source = "status"` with `poster = "<login>"`, for checks a CI runner the
 application runs itself posts as commit statuses, each under its check's name; a status
 another poster sets on the commit does not count. A tag push's `head_branch` is the tag's
 name, so a pattern matches tags as well as branches: `release/*` would take a tag named
-`release/x`, and a bare `*` or an empty pattern is refused. Every gate and report that asks the question
+`release/x`; an empty pattern, or one that matches any name (`*`, `**`), is refused,
+and so is a pull request event, whose run tests a merge rather than the commit. Every gate and report that asks the question
 (Turpin's `ci-passed`, `board-release.py checks`, `repo.ci_red_on_main`) asks it here.
 
 The answer for each required check is one of `success`, `failure` (any concluded
@@ -35,6 +36,10 @@ from . import profile, sources
 
 SUCCESS, PENDING, MISSING = "success", "pending", "missing"
 SOURCES = ("actions", "status")
+# Names no profile would list: a pattern matching either matches any branch or tag.
+_PROBES = ("zz-verdict-probe-branch", "v0.0.0-verdict-probe")
+# Events whose runs test a merge result rather than the commit.
+_MERGE_EVENTS = ("pull_request", "pull_request_target")
 
 
 def worst(results) -> str:
@@ -58,10 +63,15 @@ def source() -> dict:
     if kind == "status":
         return {"source": kind, "poster": spec.string("release.verdict.poster")}
     branches = spec.strings("release.verdict.branches")
-    if not branches or any(b.strip() in ("", "*") for b in branches):
+    if not branches or any(not b.strip() or any(fnmatch.fnmatchcase(p, b) for p in _PROBES) for b in branches):
         raise profile.ProfileError(f"{spec.source}: `release.verdict.branches` is {branches!r}: name the "
-                                   "branches whose runs judge, not an empty or bare `*` pattern")
-    return {"source": kind, "event": spec.string("release.verdict.event"), "branches": branches}
+                                   "branches whose runs judge; an empty pattern, or one that matches "
+                                   "any branch or tag (such as `*`), is refused")
+    event = spec.string("release.verdict.event")
+    if event in _MERGE_EVENTS:
+        raise profile.ProfileError(f"{spec.source}: `release.verdict.event` is {event!r}: a pull "
+                                   "request's run tests the commit merged into its base, not the commit")
+    return {"source": kind, "event": event, "branches": branches}
 
 
 def conclusions(sha: str, required: Sequence[str]) -> dict[str, str]:
