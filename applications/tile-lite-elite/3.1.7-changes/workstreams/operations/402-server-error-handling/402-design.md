@@ -109,14 +109,12 @@ impl Reason {
 }
 ```
 
-- **A reason that informs is not a `Reason`.** A keep sent after the game
-  has started does nothing, and the answer is a success carrying the reason
-  that informs the caller, 1.10's `reason` for `ok` (*The result object*;
-  owner, 2026-11-16). Every `Reason` is a 4xx or 5xx, so the informing reason
-  is its own enum, `InfoReason`, with `GameAlreadyStarted` its first variant,
-  carried in the success's `AcceptedDto.reason`; it has no error type, status
-  or blip. The Core package of #71 (delphside/tile-lite-elite#268) defines it
-  ([Coordination with #71](#coordination-with-71)).
+- **A reason that informs is an `InfoReason`.** A keep sent after the game
+  has started does nothing, and the answer is a success carrying 1.10's
+  informing `reason` for `ok` (*The result object*; owner, 2026-11-16). That
+  reason is an `InfoReason`, never a `Reason`, as
+  [#71's 71-05b](../../application-game-architecture/71-one-game-model/71-05b-wire-types.md#the-answer-to-a-message)
+  defines it.
 - **The match is the classification**, and the only one. The status code,
   the body, the log level and WP B's counters all read it.
 - **A call site writes `ApiProblem::new(Reason::NotGameCreator, message)`.**
@@ -422,7 +420,7 @@ met:
 | a stable code per refusal, for `ApplyError`'s variants and the sender check | `Reason`: #268 adds one variant per `ApplyError` variant, replacing `MoveRefused` |
 | a failed save (71-life-histories.md's "not saved (503)") reads as a retryable blip | `ServiceBusy`: 503, *technical*, blip, with `Retry-After` |
 | a message to a deleted game reads as a 404 | `GameNotFound`, whether the game never existed or was deleted |
-| a keep after the start answers, not refuses (owner, 2026-11-16) | `InfoReason::GameAlreadyStarted` in the 200 answer's `AcceptedDto.reason`, not a `Reason` (#71's [71-05b](../../application-game-architecture/71-one-game-model/71-05b-wire-types.md#the-answer-to-a-message)) |
+| a keep after the start answers, not refuses (owner, 2026-11-16) | `InfoReason::GameAlreadyStarted` in the 200 answer's `AcceptedDto.reason` ([71-05b](../../application-game-architecture/71-one-game-model/71-05b-wire-types.md#the-answer-to-a-message)) |
 
 `IllegalMove`'s `MoveError` detail, which the player sees, is the `detail`
 sentence.
