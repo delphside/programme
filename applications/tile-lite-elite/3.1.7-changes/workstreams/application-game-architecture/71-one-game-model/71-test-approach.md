@@ -8,12 +8,22 @@ with the owner on 2026-08-28.
 
 **Server first, tested by a test client; then the real client.** Owner: *"maybe
 we do the server first, and stub the client for testing. Then develop the real
-client."* What stands in for the client is the real **test client** below, not
-a stub, and this project uses that term throughout.
+client."*
+
+**The test levels are ISTQB's** (owner, 2026-12-13), as
+[docs/1.9](../../../../../../docs/1.9-testing-standards.md) adopts them:
+
+| test level | what is tested | what stands in for the missing side |
+| --- | --- | --- |
+| component testing, WP A | the server alone | **drivers**: the scripted test clients below, which call it as a client would |
+| component testing, WP B | the client alone | a **stub** server behind the client's link, answering as WP A's server would |
+| component integration testing | WP A's server and WP B's client together, on `release/1.0.0` | nothing |
+
+The crate that holds the drivers keeps the name *test client*.
 
 **Testing is organised by work package**, the six in #71's body.[^d56]
 
-## A test client, as its own crate
+## A test client, as its own crate: WP A's drivers
 
 Owner, 2026-08-28: *"I would think we could have a test client as a separate
 crate. When it ran it could connect in the same way as the real client. It is
@@ -32,10 +42,20 @@ rendered output. That is the right level for Core Game Lifecycle (#268): what
 the server *sent* is the question, and a browser can only show what a client
 chose to draw.
 
-**A stub is not needed for the contract**, and would be harmful. The DTOs are a
-shared crate both sides compile against, so a disagreement is a build failure
-rather than a runtime surprise. A hand-maintained fake would replace that
-guarantee with a fiction.
+**The contract is never faked.** The DTOs are a shared crate both sides compile
+against, so a disagreement is a build failure rather than a runtime surprise. A
+hand-maintained copy of the DTOs would replace that guarantee with a fiction.
+So WP B's stub server compiles against `game-wire` too: it fakes what the server
+decides, never the shape of what it sends.
+
+## A stub server, for WP B
+
+WP B is built before it can meet WP A's server (owner, 2026-12-13), so its
+component tests run the real client against a stub server behind the client's
+link. The stub answers each message with a scripted `game-wire` update, which
+is enough to show the client does the right thing with what it gets. Whether
+the server would ever send it is WP A's question, and whether the two agree in
+practice is component integration testing on `release/1.0.0`.
 
 **It is #10 minus an engine.** A binary that logs in over the public API,
 subscribes, and records what arrives is the bot harness's skeleton — so building
@@ -68,8 +88,8 @@ clients. The playwright to test client and server together."*
 | layer | answers | cannot answer |
 | --- | --- | --- |
 | **pure function tests** — a state and an incoming update, an expected answer | did the client do the right thing with what it got | whether it would ever get it |
-| **scripted test clients** — client A acts, client B observes | did the server say the right thing, to the right people, in the right order | whether any of it reaches a screen |
-| **Playwright** — a real browser against a real server | do the two work together, and does it render | anything about ordering or timing, cheaply |
+| **scripted test clients**, WP A's drivers — client A acts, client B observes | did the server say the right thing, to the right people, in the right order | whether any of it reaches a screen |
+| **Playwright** — a real browser against WP B's stub server, then against the real server on `release/1.0.0` | does it render; against the real server, do the two work together | anything about ordering or timing, cheaply |
 
 **A server test is a script**: *client A joins, client B joins, A moves, B must
 receive the move; B disconnects, A moves twice, B reconnects and must end up

@@ -221,7 +221,9 @@ of the others, until the creator has a set of claimed seats and starts the game.
 It builds the spent-link page (INV-8) and the list of games with an open seat
 (GAME-10) on WP A's answers (owner, 2026-11-16). Ships with WP A.
 
-**Waits on**: WP A's wire shapes. Its tests:
+**Waits on**: WP A's wire shapes, in WP A's first commit, and WP F finished,
+meaning tested alone and merged into the 1.0.0 line (owner, 2026-12-13;
+[`71-delivery.md`](71-delivery.md#how-the-100-line-is-built)). Its tests:
 [`71-test-wp-b.md`](71-test-wp-b.md).
 
 ### WP C, #270 Additional Game Lifecycle
@@ -288,7 +290,9 @@ are written against.
 
 **Schema needs**: none; it changes the client framework only.
 
-**Waits on**: nothing in #71. Its tests: [`71-test-wp-f.md`](71-test-wp-f.md).
+**Waits on**: nothing in #71. It ships in 1.0.0, tested alone before it merges
+into the 1.0.0 line ([`71-delivery.md`](71-delivery.md#how-the-100-line-is-built)).
+Its tests: [`71-test-wp-f.md`](71-test-wp-f.md).
 
 ### WP G, #582 Test for the engine move timeout
 
