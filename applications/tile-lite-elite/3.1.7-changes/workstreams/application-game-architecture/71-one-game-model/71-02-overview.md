@@ -291,7 +291,8 @@ are written against.
 **Schema needs**: none; it changes the client framework only.
 
 **Waits on**: nothing in #71. It ships in 1.0.0, tested alone before it merges
-into the 1.0.0 line ([`71-delivery.md`](71-delivery.md#how-the-100-line-is-built)).
+into the 1.0.0 line
+([`71-delivery.md`](71-delivery.md#how-the-100-line-is-built)).
 Its tests: [`71-test-wp-f.md`](71-test-wp-f.md).
 
 ### WP G, #582 Test for the engine move timeout
