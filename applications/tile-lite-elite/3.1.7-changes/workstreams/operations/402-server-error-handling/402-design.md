@@ -111,10 +111,9 @@ impl Reason {
 
 - **A reason that informs is an `InfoReason`.** A keep sent after the game
   has started does nothing, and the answer is a success carrying 1.10's
-  informing `reason` for `ok` (*The result object*; owner, 2026-11-16). That
-  reason is an `InfoReason`, never a `Reason`, as
+  informing `reason` for `ok` (*The result object*; owner, 2026-11-16), which
   [#71's 71-05b](../../application-game-architecture/71-one-game-model/71-05b-wire-types.md#the-answer-to-a-message)
-  defines it.
+  defines.
 - **The match is the classification**, and the only one. The status code,
   the body, the log level and WP B's counters all read it.
 - **A call site writes `ApiProblem::new(Reason::NotGameCreator, message)`.**
@@ -412,15 +411,15 @@ The Core package of #71 (delphside/tile-lite-elite#268) designed an `ErrorDto`
 (`71-05b-wire-types.md`, *The error body, shared by every endpoint*, D65). Under
 decision 1, **this design supplies that body**; programme pull request #211
 changes 71-05b's section to link here and records D65 as superseded. Core
-needs four things of it, three of which 71-05b lists on that pull request, all
-met:
+needs four things, three of which 71-05b lists on that pull request, all met:
+the first three by this body, the keep by 71-05b's success answer.
 
 | Core needs | Met by |
 | --- | --- |
 | a stable code per refusal, for `ApplyError`'s variants and the sender check | `Reason`: #268 adds one variant per `ApplyError` variant, replacing `MoveRefused` |
 | a failed save (71-life-histories.md's "not saved (503)") reads as a retryable blip | `ServiceBusy`: 503, *technical*, blip, with `Retry-After` |
 | a message to a deleted game reads as a 404 | `GameNotFound`, whether the game never existed or was deleted |
-| a keep after the start answers, not refuses (owner, 2026-11-16) | `InfoReason::GameAlreadyStarted` in the 200 answer's `AcceptedDto.reason` ([71-05b](../../application-game-architecture/71-one-game-model/71-05b-wire-types.md#the-answer-to-a-message)) |
+| a keep after the start answers, not refuses (owner, 2026-11-16) | an `InfoReason` ([71-05b](../../application-game-architecture/71-one-game-model/71-05b-wire-types.md#the-answer-to-a-message)) |
 
 `IllegalMove`'s `MoveError` detail, which the player sees, is the `detail`
 sentence.
