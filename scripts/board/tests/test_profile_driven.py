@@ -218,25 +218,38 @@ class TheEnvironments(Cases):
 
 
 class TheCiGate(Cases):
-    def test_the_command_is_the_profiles_and_its_complaint_is_returned(self):
+    """`ci_red_on_main` judges `origin/main`'s tip through the verdict source the
+    profile names (#348): a concluded failure is red, running or absent is not."""
+
+    def red(self, jobs, runs=None):
+        from unittest import mock
         with tempfile.TemporaryDirectory() as tmp:
             app = repository(Path(tmp) / "app")
-            (app / "scripts").mkdir()
-            script = app / "scripts" / "ci-status.sh"
-            script.write_text(textwrap.dedent("""\
-                #!/bin/sh
-                echo "args: $*"
-                echo "the run concluded failure"
-                exit 1
-                """))
-            script.chmod(0o755)
-            with inside(app):
-                self.expect("the run named in the profile is asked for",
-                            "the run concluded failure", repo.ci_red_on_main())
+            subprocess.run(["git", "-C", str(app), "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+            runs = runs if runs is not None else [{"id": 1, "workflow": "9", "branch": "main"}]
+            with inside(app), mock.patch.object(sources, "workflow_runs", return_value=runs), \
+                    mock.patch.object(sources, "run_jobs", return_value=jobs):
+                return repo.ci_red_on_main()
 
-    def test_an_absent_command_says_nothing(self):
+    def test_a_concluded_failure_of_a_required_check_is_red(self):
+        got = self.red({"check": "success", "e2e": "failure"})
+        self.assertIsNotNone(got)
+        self.assertIn("e2e failure", got)
+
+    def test_running_absent_and_green_are_not_red(self):
+        self.expect("running", None, self.red({"check": "success", "e2e": "pending"}))
+        self.expect("absent", None, self.red({"check": "success"}))
+        self.expect("green", None, self.red({"check": "success", "e2e": "success"}))
+        self.expect("a tag's run is not main's", None,
+                    self.red({"check": "failure", "e2e": "failure"},
+                             runs=[{"id": 2, "workflow": "9", "branch": "v1.0.0"}]))
+
+    def test_an_unreadable_github_says_nothing(self):
+        from unittest import mock
         with tempfile.TemporaryDirectory() as tmp:
-            with inside(repository(Path(tmp) / "app")):
+            app = repository(Path(tmp) / "app")
+            subprocess.run(["git", "-C", str(app), "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+            with inside(app), mock.patch.object(sources, "workflow_runs", side_effect=sources.Unavailable("down")):
                 self.expect("not red", None, repo.ci_red_on_main())
 
 

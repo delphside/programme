@@ -143,7 +143,7 @@ case "$path" in
     [[ -n "$one" ]] && echo "$one" || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; } ;;
   repos/*/releases/tags/*)
     [[ -f "$G/state/releases/${path##*/}" || -f "$f.json" ]] && echo '{}' || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; } ;;
-  repos/*/commits/*/check-runs)
-    [[ -f "$f.json" ]] && cat "$f.json" || echo '{"check_runs":[]}' ;;
+  repos/*/commits/*/statuses)
+    [[ -f "$f.json" ]] && cat "$f.json" || echo '[]' ;;
   *) [[ -f "$f.json" ]] && cat "$f.json" || { echo "gh: Not Found (HTTP 404): $path" >&2; exit 1; } ;;
 esac

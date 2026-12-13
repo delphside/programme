@@ -1604,15 +1604,33 @@ def _repo_path(tail: str) -> str:
     return f"repos/{owner}/{name}/{tail}"
 
 
-def check_conclusions(sha: str) -> dict[str, str]:
-    """{check name: conclusion} of the check runs on a commit; a run that has not
-    concluded is `pending`. The first run of a name is the one read."""
-    data = rest_get(_repo_path(f"commits/{sha}/check-runs?per_page=100"))
+def workflow_runs(sha: str, event: str) -> list[dict]:
+    """The GitHub Actions runs on a commit started by `event`, newest first, as
+    {id, workflow, branch}: `branch` is the branch or tag the run was started on."""
+    data = rest_get(_repo_path(f"actions/runs?head_sha={sha}&event={event}&per_page=100"))
     if data is None:
-        raise Unavailable(f"no commit {sha[:12]} to read checks on")
+        raise Unavailable(f"no commit {sha[:12]} to read workflow runs on")
+    runs = sorted(data.get("workflow_runs", []), key=lambda r: r.get("created_at") or "", reverse=True)
+    return [{"id": r["id"], "workflow": str(r.get("workflow_id")), "branch": r.get("head_branch")} for r in runs]
+
+
+def run_jobs(run_id: int) -> dict[str, str]:
+    """{job name: conclusion} of a run's latest attempt; a job not finished is `pending`."""
+    data = rest_get(_repo_path(f"actions/runs/{run_id}/jobs?filter=latest&per_page=100"))
+    if data is None:
+        raise Unavailable(f"no workflow run {run_id} to read jobs of")
+    return {job["name"]: (job.get("conclusion") or "pending") for job in data.get("jobs", [])}
+
+
+def status_conclusions(sha: str) -> dict[str, str]:
+    """{context: state} of the commit statuses on a commit, the newest of each
+    context: `success`, `failure`, `error` or `pending`."""
+    data = rest_get(_repo_path(f"commits/{sha}/statuses?per_page=100"))
+    if data is None:
+        raise Unavailable(f"no commit {sha[:12]} to read statuses on")
     out: dict[str, str] = {}
-    for run in data.get("check_runs", []):
-        out.setdefault(run["name"], run.get("conclusion") or "pending")
+    for status in data:     # GitHub lists them newest first
+        out.setdefault(status["context"], status.get("state") or "pending")
     return out
 
 

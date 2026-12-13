@@ -1199,7 +1199,7 @@ flowchart LR
 | `gate(request)` | the tests-passed and milestone gates: `Refs` in the range, reverts, the work-package classification | passed or refused, with each finding and note (an issue a commit names that has no milestone); what the release carries (`work_packages`, `issues`, and `releases` with `dropped`), which goes into the record; with `--emergency`, the items left out |
 | `settle(record, announcement, tag)` | [§12](#12-settling)'s table | does the table, skipping what is done; returns what is left, with a reason where the issues could not be read |
 | `open_next(version, move)` | step 7 of [§10](#10-the-release-and-its-record) | opens the next milestone and moves the left-out items into it |
-| `checks(sha, required)` | the `ci-passed` gate's read | each `required_checks` check's conclusion on the commit |
+| `checks(sha, required)` | the `ci-passed` gate's read | each `required_checks` check's conclusion on the commit, from the one source `[release.verdict]` names (`verdict.py`): the jobs of the newest run of the named event on a named branch, or the commit statuses a runner of the application's own posts; a tag's, a pull request's or another branch's run never counts |
 | `publish(tag, notes_start_tag, retrospective, version, commit)` | step 5 of [§10](#10-the-release-and-its-record), and `--skip-rehearsal`'s issue | the GitHub Release, and the retrospective issue, each skipped where it exists; `notes_start_tag` is none for a first release, and `version` and `commit` go with `retrospective` |
 
 The gate's request is a [`GateRequest`](#domain-model); it holds no records.
@@ -1255,7 +1255,7 @@ read that neither answers refuses, never reads as empty. The repository is
 | Call | Through | Used for |
 | --- | --- | --- |
 | every open issue, with type, parent, sub-issues, `Route` and `Project State`, plus the issues the commits name, open or closed | GraphQL; REST where refused | the milestone and tests-passed gates, carries |
-| check runs on a commit | REST | the `required_checks` gate |
+| the workflow runs on a commit and their jobs, or its commit statuses | REST | the `required_checks` gate |
 | milestones: find, open, close; an issue's milestone set or cleared | REST | step 7, settle |
 | an issue's comments: read, add; close as completed | REST | settle |
 | `Project State` set to Post-deployment | GraphQL only | settle |
@@ -2111,9 +2111,14 @@ application = "acme"
 tag_prefix = "v"
 history_prefixes = ["prod-"]               # earlier tags: history, release notes, version order and the `prod-*` tag of what production runs
 announcement = "Released in v"             # starts settle's comment (§12); matched also with each history prefix
-required_checks = ["ci"]                   # check-run names, as GitHub shows them
+required_checks = ["ci"]                   # job or status names, as GitHub shows them
 required_hooks = ["pre-deploy", "save-state", "migrate", "smoke", "restore-state"]
 overridable = ["milestone"]
+
+[release.verdict]                          # where the CI verdict comes from (`ci-passed`)
+source = "actions"                         # or "status": commit statuses a runner of our own posts
+event = "push"
+branches = ["main", "release/*"]
 
 [turpin]
 candidates = "acme/candidates"             # dp: "dark-portal/candidates"

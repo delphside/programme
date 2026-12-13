@@ -127,9 +127,11 @@ class GitHub:
                      close_milestone=close_milestone, issue_titled=issue_titled,
                      create_issue=create_issue, release_exists=release_exists,
                      create_release=create_release,
-                     check_conclusions=lambda sha: gh.checks)
+                     )
         self.checks = {}
         self.patches = [mock.patch.object(release.sources, k, v) for k, v in names.items()]
+        self.patches.append(mock.patch.object(release.verdict, "conclusions",
+                                              lambda sha, required: {n: gh.checks.get(n, "missing") for n in required}))
         for p in self.patches:
             p.start()
         return self

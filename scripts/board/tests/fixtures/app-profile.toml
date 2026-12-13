@@ -65,7 +65,12 @@ env = ["WIDGET_PROD_URL"]
 tag_prefix = "rel-"
 announcement = "Shipped in rel-"
 deploy_marker = "[ship.sh]"
-ci_status = "scripts/ci-status.sh --run push:main"
+required_checks = ["check", "e2e"]
+
+[release.verdict]
+source = "actions"
+event = "push"
+branches = ["main", "release/*"]
 
 [documents]
 generated = ["docs/9.1.5-work-in-progress.md", "docs/9.1.6-document-map.md"]

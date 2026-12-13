@@ -105,17 +105,29 @@ class AbsentIsNotUnreadable(Cases):
             with self.assertRaises(Unavailable):
                 sources.release_exists("v1")
 
-    def test_a_commit_with_no_checks_endpoint_is_unreadable(self):
-        """checks on a commit GitHub does not know raise"""
+    def test_a_commit_with_no_runs_or_statuses_endpoint_is_unreadable(self):
+        """runs, jobs and statuses on what GitHub does not know raise"""
         with patched(Gh()):
-            with self.assertRaises(Unavailable):
-                sources.check_conclusions("abc")
-        with patched(Gh({f"repos/{REPO}/commits/abc/check-runs?per_page=100": {"check_runs": [
-                {"name": "e2e", "conclusion": "success"}, {"name": "e2e", "conclusion": "failure"},
-                {"name": "lint", "conclusion": None}]}})):
-            self.expect("the first run of a name; one not concluded is pending",
-                        {"e2e": "success", "lint": "pending"}, sources.check_conclusions("abc"))
+            for call in (lambda: sources.workflow_runs("abc", "push"), lambda: sources.run_jobs(7),
+                         lambda: sources.status_conclusions("abc")):
+                with self.assertRaises(Unavailable):
+                    call()
 
+    def test_runs_jobs_and_statuses_are_read_as_given(self):
+        """runs newest first; a job not finished is pending; the newest status of a context"""
+        with patched(Gh({
+                f"repos/{REPO}/actions/runs?head_sha=abc&event=push": {"workflow_runs": [
+                    {"id": 1, "workflow_id": 9, "head_branch": "main", "created_at": "2026-12-12T00:00:00Z"},
+                    {"id": 2, "workflow_id": 9, "head_branch": "v1", "created_at": "2026-12-12T13:00:00Z"}]},
+                f"repos/{REPO}/actions/runs/1/jobs?filter=latest": {"jobs": [
+                    {"name": "e2e", "conclusion": "success"}, {"name": "lint", "conclusion": None}]},
+                f"repos/{REPO}/commits/abc/statuses": [
+                    {"context": "ci", "state": "success"}, {"context": "ci", "state": "failure"}]})):
+            self.expect("newest first", [{"id": 2, "workflow": "9", "branch": "v1"},
+                                         {"id": 1, "workflow": "9", "branch": "main"}],
+                        sources.workflow_runs("abc", "push"))
+            self.expect("pending where not concluded", {"e2e": "success", "lint": "pending"}, sources.run_jobs(1))
+            self.expect("the newest of a context", {"ci": "success"}, sources.status_conclusions("abc"))
 
 class IssuesInFull(Cases):
 

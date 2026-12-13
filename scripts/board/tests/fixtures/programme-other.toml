@@ -30,4 +30,7 @@ non_shipping = ['spec/', 'tools/', '.*\.txt$']
 tag_prefix = "v-"
 announcement = "Out as v-"
 deploy_marker = "[out]"
-ci_status = "tools/ci --main"
+required_checks = ["ci"]
+
+[release.verdict]
+source = "status"

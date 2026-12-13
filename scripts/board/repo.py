@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import re
-import shlex
 import subprocess
 import urllib.error
 import urllib.request
@@ -514,38 +513,29 @@ def running_on(version: str | None, main: str = "origin/main") -> RunningOn | No
 
 
 def ci_red_on_main() -> str | None:
-    """The `push:main` run's conclusion, if it concluded and failed.
+    """Why CI is red on `origin/main`'s tip, or None: the required checks the verdict
+    source (`verdict.py`) has a concluded result for that is not success.
 
-    Delegates to the technical profile's `release.ci_status` command (Tile Lite
-    Elite's `ci-status.sh`) rather than asking GitHub again: that script
-    is already the release gate `deploy.sh` trusts, and a second opinion about
-    whether CI passed is exactly the duplication this model exists to remove.
-
-    A run still in progress, or none at all, is **not** a failure -- "concluded"
-    has to appear before this says anything, because an absent answer must not
-    read as a red one any more than as a green one.
+    A check still running, or with no result at all, is **not** a failure: an absent
+    answer must not read as a red one any more than as a green one. A GitHub that
+    cannot be read answers None, as an absent answer does.
     """
+    from . import verdict     # imported here, as the module the release gate also uses
     root = profile.app_root()
     if not has_release(root):
         return None
-    command = shlex.split(profile.technical(root).string("release.ci_status"))
-    script = root / command[0]
-    if not script.exists():
+    required = profile.technical(root).strings("release.required_checks")
+    if not required:
+        return None
+    sha = _git("-C", str(root), "rev-parse", "origin/main").strip()
+    if not sha:
         return None
     try:
-        out = run_detached([str(script), *command[1:]], cwd=root,
-                           capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
+        got = verdict.conclusions(sha, required)
+    except Unavailable:
         return None
-    if out.returncode == 0:
-        return None
-    text = (out.stdout or "") + (out.stderr or "")
-    if "concluded" not in text:
-        return None
-    for line in text.splitlines():
-        if "concluded" in line:
-            return line.strip()
-    return None
+    red = [f"{name} {c}" for name, c in got.items() if c not in (verdict.SUCCESS, verdict.PENDING, verdict.MISSING)]
+    return f"{', '.join(red)} on {sha[:12]} (concluded)" if red else None
 
 
 def live_version(url: str, timeout: float = 5.0) -> str | None:

@@ -42,6 +42,9 @@ required_checks = ["e2e"]
 required_hooks = ["pre-deploy", "save-state", "migrate", "smoke", "restore-state", "release-check"]
 overridable = ["milestone", "pre-deploy", "release-check"]
 
+[release.verdict]
+source = "status"
+
 [turpin]
 ${1-workload = \"jobs\"}
 candidates = "acme/candidates"
