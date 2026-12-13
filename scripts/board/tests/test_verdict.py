@@ -143,6 +143,12 @@ class Actions(Cases):
                            {1: {"check": "success", "e2e": "pending"}, 2: {"e2e": "failure"}})
         self.expect("failure outranks pending", "failure", got["e2e"])
 
+    def test_a_short_sha_is_read_as_its_full_one(self):
+        with mock.patch.object(sources, "full_sha", return_value="b" * 40), \
+                mock.patch.object(sources, "workflow_runs", return_value=[]) as asked:
+            verdict.conclusions("bbb", REQUIRED)
+        self.expect("the full SHA is read", "b" * 40, asked.call_args.args[0])
+
     def test_the_event_asked_for_comes_from_the_profile(self):
         text = TECHNICAL.read_text().replace('event = "push"', 'event = "workflow_dispatch"')
         path = Path(tempfile.mkdtemp()) / "app-profile.toml"

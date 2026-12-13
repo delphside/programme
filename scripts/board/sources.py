@@ -1604,6 +1604,17 @@ def _repo_path(tail: str) -> str:
     return f"repos/{owner}/{name}/{tail}"
 
 
+def full_sha(sha: str) -> str:
+    """The commit's full 40-character SHA, as GitHub knows it. The runs and statuses
+    reads match `head_sha` exactly, so a short SHA would read as a commit with none."""
+    if re.fullmatch(r"[0-9a-f]{40}", sha):
+        return sha
+    data = rest_get(_repo_path(f"commits/{sha}"))
+    if not data or not data.get("sha"):
+        raise Unavailable(f"no commit {sha} to read CI on")
+    return data["sha"]
+
+
 def workflow_runs(sha: str, event: str) -> list[dict]:
     """The GitHub Actions runs on a commit started by `event`, newest first, as
     {id, workflow, branch}: `branch` is the branch or tag the run was started on."""

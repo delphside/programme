@@ -77,6 +77,7 @@ def source() -> dict:
 def conclusions(sha: str, required: Sequence[str]) -> dict[str, str]:
     """{check: conclusion} for each required check on `sha`, from the profile's source."""
     named = source()
+    sha = sources.full_sha(sha)
     if named["source"] == "status":
         seen = sources.status_conclusions(sha, named["poster"])
     else:
