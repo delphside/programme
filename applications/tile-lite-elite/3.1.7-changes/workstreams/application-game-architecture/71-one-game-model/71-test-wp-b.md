@@ -11,10 +11,15 @@ survives what it should and nothing else.
 
 ## Which layers it uses
 
+Its component testing runs before it meets WP A's server, against a stub server
+behind the client's link (owner, 2026-12-13); component integration testing
+with WP A's server comes on `release/1.0.0`.
+
 - **Pure function tests** for `should_apply`, `current_key` and
   `live_composition`, each a table of inputs and expected answers.
 - **Playwright**, kept small: `e2e/tests/ui-state.spec.ts` and the wiring
-  between the panes.
+  between the panes, against the stub server in component testing and against
+  WP A's server in component integration testing.
 
 ## The journeys and rules it covers
 

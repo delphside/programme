@@ -16,7 +16,9 @@ is an identity over what a viewer may see, and an engine is a client.
   property `game_from_dto(game_to_dto(v)) == v` over generated `GameView`s
   (in `game-wire`), and `view_for` against a viewer holding two seats.
 - **Scripted test clients**, two or more, on `game-wire`: one acts, the others
-  must see it. This is the layer WP A is built against before WP B exists.
+  must see it. They are the drivers of WP A's component testing, the layer WP A
+  is built against before WP B exists; testing with WP B's client is component
+  integration testing, on `release/1.0.0`.
 - **An engine run both ways** — through the
   [in-process glue](71-06-engine.md#the-model) and through the external
   transport — on the same position, producing the same move.

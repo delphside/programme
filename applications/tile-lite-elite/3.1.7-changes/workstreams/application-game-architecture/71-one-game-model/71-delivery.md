@@ -12,18 +12,52 @@ delivery, because the server and client must agree on the API: a server ahead of
 its client moves the version pair and breaks the contract that exists to prevent
 exactly that.[^d56] The other packages decide their own deliveries.
 
-**Core ships from a release branch, `release/1.0.0`** [^d64]. #268 and #269
-each have a work-package branch off `main`, merged into `release/1.0.0` once
-tested, as docs/5.1 §1 describes. The project is too wide to sit on `main`
+**Core ships from a release branch, `release/1.0.0`** [^d64]. The project is too wide to sit on `main`
 unshipped: once there, a smaller unrelated project could only release from a
 branch of its own. So `main` stays releasable for everybody else, and `main` is
 merged into `release/1.0.0` after every release (docs/5.1 §1.2), so the project
 does not drift. 1.0.0 ships as soon as Core and Core Client UI are proven, and
 `main` then fast-forwards to it.
 
+## How the 1.0.0 line is built
+
+Four branches, in this order (owner, 2026-12-13):
+
+```mermaid
+flowchart LR
+  main["main"] -->|branch| A["WP A, #268"]
+  main -->|branch| F["WP F, #290"]
+  F -->|"merge, once tested alone"| A
+  A -->|"branch, once WP F is in"| B["WP B, #269"]
+  A -.->|"later contract commits"| B
+  A -->|"cut, once WP A passes its tests"| R["release/1.0.0"]
+  B -->|"merge, once tested"| R
+```
+
+- **WP A** branches off `main`. Its first commit makes `game-wire` from the
+  sketch in the project files (`notes/71/game-wire-sketch/`) as the compiled
+  contract, with #402's error body. Until `release/1.0.0` is cut, WP A's branch
+  is the 1.0.0 line.
+- **WP F, #290, ships in 1.0.0, not in a release of its own.** It is built on
+  its own branch off `main` and tested alone on Preview and Rehearsal, so a
+  breakage still points at the upgrade, then merges into the 1.0.0 line. It
+  never merges into `main` ahead of 1.0.0. Its milestone is 1.0.0.
+- **WP B, #269, starts when WP F has finished**: tested alone and merged into
+  the 1.0.0 line, not only proven feasible. It branches from the 1.0.0 line,
+  which by then holds WP A's contract commit and WP F, and merges WP A's later
+  contract commits as they land. Until the two meet, it is built and tested
+  against a stub server behind the client's link
+  ([`71-test-approach.md`](71-test-approach.md)).
+- **`release/1.0.0`** is cut from WP A's branch once WP A passes its own tests.
+  WP B merges into it once tested, and the two are then tested together there.
+
+**#576, sqlx 0.9.1, is not on the 1.0.0 line.** It takes #596's
+`libsqlite3-sys` bump in the same pull request and merges straight to `main`;
+WP A takes it by merging `main` (see *Migration* below).
+
 **Every schema change the project needs goes in 1.0.0**, including those the
 later packages need, so the migration that deletes games and rewrites tables
-runs once, and #270, #271, #272 and #290 ship as ordinary releases with no
+runs once, and #270, #271 and #272 ship as ordinary releases with no
 schema change of their own. Each later package's design names its schema needs
 before #268's migration is written.
 
