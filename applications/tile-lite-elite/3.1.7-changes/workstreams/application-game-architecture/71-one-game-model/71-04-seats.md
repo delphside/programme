@@ -64,8 +64,9 @@ withdrawn: both are terminal, and its invitation is never sent again. A seat is
 *pending* while it is `Invited`, because it might still be filled.
 
 A seat's invitation state moves onto the seat. `game_invitations` remains the
-record of who was asked and when, because a followed link claims by
-invitation ID, but the seat carries where it has got to. Altering a seat is then altering the game, which is why the version moves.
+record of who was asked and when, because accept and decline are addressed by
+invitation ID and email links carry it, but the seat carries where it has got
+to. Altering a seat is then altering the game, which is why the version moves.
 
 ```rust
 /// How this seat is to be filled. `None` for the creator's own seat and for a
@@ -170,9 +171,8 @@ outright: *"A human seat needs a claim: named, open, or email."*
 
 **Adding an invited seat sends its invitation** (owner, 2026-10-14). The
 client asks for a seat of a kind (by name, by email or open) and the server
-creates the invitation and sends it, and the seat reaches every viewer as
-`Invited` on the event stream, each seeing what
-[71-05b](71-05b-wire-types.md#the-seat-on-the-wire) allows. No seat waits unsent, so there is no
+creates the invitation, sends it, and returns the game with the seat already
+`Invited`, carrying its invitation ID. No seat waits unsent, so there is no
 state for it and no separate Send. A creator who adds the wrong seat withdraws
 it, as with any invitation.
 
