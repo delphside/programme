@@ -285,11 +285,11 @@ the creator does not, and the player may hide it later as above.
 
 **A keep after the start is not an error** (owner, 2026-11-16). It does nothing:
 no change, no version, no log row, nothing published. The Game service answers
-it with 200, the game's state and the informing reason `GameAlreadyStarted`, an
-`InfoReason` ([*The answer to a
-message*](71-05b-wire-types.md#the-answer-to-a-message)), not a refusal. The
-sender check still runs first, so a keep from anyone but the creator is refused
-before it.
+it with the game's state (200 over HTTP) and the informing reason `GameAlreadyStarted`, an
+`InfoReason`
+([*The answer to a message*](71-05b-wire-types.md#the-answer-to-a-message)),
+not a refusal. The sender check still runs first, so a keep from anyone but
+the creator is refused before it.
 
 **A rejected message changes nothing.** The handler validates against the game
 as it stands and applies only a message that will succeed, so a refused

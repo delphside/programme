@@ -202,8 +202,9 @@ so that the rebuild's renames stay safe, and the code deletes its rows by hand
 until then, as `delete_game` does for every table today. Once applied anywhere
 it is never edited (`migrations/README.md`, rule 1). The rebuild, 0009, rebuilds the tables 0008 added
 with their foreign keys. Both ship in 1.0.0, so the deletion still runs once.
-Without 0008, the rebuild is 0008, creates `game_events` new, and the steps
-below read 0001 to 0007 where they say 0008.
+Without 0008, the rebuild is 0008 and creates `game_events` new: step 1 leaves
+`game_events` out, step 4's mention of it goes, and the following steps read
+0001 to 0007 where they say 0008.
 
 **The rebuild is one file, run inside the transaction sqlx gives it**
 (design authority, 2026-12-13), so the file and its `_sqlx_migrations` row
@@ -220,16 +221,17 @@ so every copy is checked as it happens. In this order:
    `players`, a rename would rewrite that reference too. `engine_profiles`,
    `database_size_history` and `_sqlx_migrations` stay as they are, with their
    rows. No migration from 0001 to 0008 creates a trigger or a view, which a
-   rename would also rewrite; the file checks `sqlite_schema` for none.
-2. Drop the old tables' indexes, which keep their names when their tables are
-   renamed and would clash with the new ones.
-3. Create the new tables, parents first ([Database](#database)).
+   rename would also rewrite; the file fails if `sqlite_schema` holds one.
+2. Drop the old tables' named indexes, which keep their names when their
+   tables are renamed and would clash with the new ones.
+3. Create the new tables and their indexes, parents first
+   ([Database](#database)).
 4. Copy the rows to keep, parents first, so each foreign key is checked as the
    row arrives. `players`, `player_ratings`, `rating_history` and `sessions`
    keep their rows, `players` first. No game is copied, nor any row keyed to
    a game: `game_moves`, `game_messages`, `game_participants` and
    `game_invitations`, the four `delete_game` empties by hand
-   (`persistence.rs`), and 0008's `game_events`. No other table holds a game's
+   (`persistence.rs`), and 0008's `game_events`. No other table but `rating_history` holds a game's
    ID (`sessions.game_id` went in migration 0003).
    `rating_history` is copied into the new nullable table with
    `select …, null as game_id, …`, which is every row, because every game is
@@ -244,7 +246,7 @@ so every copy is checked as it happens. In this order:
    short-lived, so a player with one pending requests another.
 5. Drop the `*_old` tables. Nothing points at them, so no `on delete` action
    fires.
-6. Create the new indexes, then the enforced check, so that a violation fails
+6. The enforced check, so that a violation fails
    the migration before the commit. `PRAGMA foreign_key_check` only reports,
    and the table-valued `pragma_foreign_key_check` lets a constraint refuse a
    non-zero count:
@@ -317,7 +319,7 @@ last old blob has gone.
 | `notification_preferences` | new: `player_id`, `event_kind text not null`, `enabled integer not null`; primary key (`player_id`, `event_kind`). A missing row means the event kind's default, so a new kind needs no migration |
 | `game_moves`, `game_messages` | drop `display_name` from messages; descriptions become structured. `game_moves` is no longer rewritten on every save: it is read from `game_events`, or dropped where nothing needs it as a table |
 
-**Foreign keys arrive with the rebuild, 0009 (#253).** Every table it changes
+**Foreign keys arrive with the rebuild (#253).** Every table it changes
 is rewritten anyway, so the constraints 4.2 says are missing are declared now, matching the
 deletes `persistence.rs` does by hand today, and `PRAGMA foreign_keys = ON` is
 set on every connection:
