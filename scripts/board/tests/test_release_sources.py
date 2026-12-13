@@ -123,6 +123,15 @@ class AbsentIsNotUnreadable(Cases):
                 sources.workflow_runs("abc", "push")
             self.expect("a known commit with no runs", [], sources.workflow_runs("known", "push"))
 
+    def test_a_short_sha_is_resolved_before_runs_are_read(self):
+        """runs match head_sha exactly: a short SHA would read as a commit with none"""
+        full = "f" * 40
+        with patched(Gh({f"repos/{REPO}/commits/fff": {"sha": full}, f"repos/{REPO}/commits/zzz": 422})):
+            self.expect("resolved", full, sources.full_sha("fff"))
+            self.expect("a full SHA is not asked about", full, sources.full_sha(full))
+            with self.assertRaises(Unavailable):
+                sources.full_sha("zzz")
+
     def test_runs_jobs_and_statuses_are_read_as_given(self):
         """runs newest first; a job not finished is pending; the newest status of a context"""
         with patched(Gh({
