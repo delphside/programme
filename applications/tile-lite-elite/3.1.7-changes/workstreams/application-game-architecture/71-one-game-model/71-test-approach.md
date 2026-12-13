@@ -6,17 +6,17 @@
 follows it; this says how it is proved. Agreed
 with the owner on 2026-08-28.
 
-**Server first, tested by a test client; then the real client.** Owner: *"maybe
+**Each side is tested alone, then the two together.** Owner, 2026-08-28: *"maybe
 we do the server first, and stub the client for testing. Then develop the real
-client."*
+client."* In ISTQB's terms, what stands in for the client is a set of drivers.
 
-**The test levels are ISTQB's** (owner, 2026-12-13), as
-[docs/1.9](../../../../../../docs/1.9-testing-standards.md) adopts them:
+**The test levels are ISTQB's** (owner, 2026-12-13), whose terms
+[docs/1.9](../../../../../../docs/1.9-testing-standards.md) adopts:
 
-| test level | what is tested | what stands in for the missing side |
+| Test level | What is tested | What stands in for the missing side |
 | --- | --- | --- |
-| component testing, WP A | the server alone | **drivers**: the scripted test clients below, which call it as a client would |
-| component testing, WP B | the client alone | a **stub** server behind the client's link, answering as WP A's server would |
+| component testing, WP A | the server alone | *drivers*: the [scripted test clients](#a-test-client-as-its-own-crate-wp-as-drivers), which call it as a client would |
+| component testing, WP B | the client alone | a *stub* server behind the client's link, answering as WP A's server would ([*A stub server, for WP B*](#a-stub-server-for-wp-b)) |
 | component integration testing | WP A's server and WP B's client together, on `release/1.0.0` | nothing |
 
 The crate that holds the drivers keeps the name *test client*.
@@ -43,10 +43,13 @@ the server *sent* is the question, and a browser can only show what a client
 chose to draw.
 
 **The contract is never faked.** The DTOs are a shared crate both sides compile
-against, so a disagreement is a build failure rather than a runtime surprise. A
-hand-maintained copy of the DTOs would replace that guarantee with a fiction.
-So WP B's stub server compiles against `game-wire` too: it fakes what the server
-decides, never the shape of what it sends.
+against, so a disagreement is a build failure. A hand-maintained copy of the
+DTOs would replace that guarantee with a fiction.
+
+**It is #10 minus an engine.** A binary that logs in over the public API,
+subscribes, and records what arrives is the bot harness's skeleton — so building
+it here makes #10 *"attach `engine-core` and submit moves"* rather than *"build
+a client"*. #10 stays its own project and builds on it (D63, #463).
 
 ## A stub server, for WP B
 
@@ -57,10 +60,8 @@ is enough to show the client does the right thing with what it gets. Whether
 the server would ever send it is WP A's question, and whether the two agree in
 practice is component integration testing on `release/1.0.0`.
 
-**It is #10 minus an engine.** A binary that logs in over the public API,
-subscribes, and records what arrives is the bot harness's skeleton — so building
-it here makes #10 *"attach `engine-core` and submit moves"* rather than *"build
-a client"*. #10 stays its own project and builds on it (D63, #463).
+**The stub compiles against `game-wire` too**, so it fakes what the server
+decides and keeps the contract.
 
 ## One test file per work package
 

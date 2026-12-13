@@ -22,11 +22,28 @@ pub struct SeatDto {
 }
 
 #[serde(tag = "kind", rename_all = "snake_case")]
+pub enum InvitationKindDto { ByName, Email, Open }
+
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum SeatStateDto {
+    Invited { kind: InvitationKindDto, addressee: Option<String> },
+    // …the other SeatState variants, each with its player…
+}
+
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SeatRackDto {
     Visible { tiles: RackDto },
     Hidden  { count: u8 },
 }
 ```
+
+**An invited seat never carries its invitation's ID** (design authority,
+2026-12-13). The ID is what a link claims with, so it reaches only the
+addressee's own invitation list and the creator's link. `SeatStateDto::Invited`
+carries the invitation's kind and its addressee instead, and `view_for` decides
+who sees the addressee: everybody for an invitation by name, but only the
+creator and the addressee for one by email, because naming the account would
+reveal who holds the address ([71-04](71-04-seats.md), principle 1).
 
 `ParticipantDto` loses `display_name`, `invitation_status`, `invited_email`,
 `resigned`, `rating_before`, `rating_after` and `current_rating`. The first four
