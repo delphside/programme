@@ -67,11 +67,15 @@ decides and keeps the contract.
 authority, 2026-12-13): HTTP and the WebSocket, with the DTOs `game-wire`
 converts, so the browser reaches it as it reaches the server and the client's
 link, conversions and socket loop are the real ones. That is what *the wiring
-is real* means for WP B's Playwright cases. How it is scripted is a test design
-specification (docs/1.9), written by WP B's building thread. A stub scripted to
-say what the client expects passes vacuously, so each new Playwright case
-against it is shown failing once, by a stub answer the client must reject or
-by breaking the client.
+is real* means for WP B's Playwright cases. How it is scripted is a
+[test design specification](../../../../../../docs/1.9-testing-standards.md#how-a-test-design-specification-is-built),
+written by WP B's building thread.
+
+**Each new Playwright case against the stub is shown failing once**, as a stub
+scripted to say what the client expects passes vacuously. It fails by either:
+
+- a stub answer the client must reject;
+- breaking the client.
 
 ## One test file per work package
 
@@ -136,9 +140,9 @@ The three layers do not replace it. They keep it small.
 
 **The two failing cases are #269's acceptance.** They are the `test.fixme` cases
 for a staged tile surviving Remove and Abort. The Remove case turns on when the
-composition key lands in Core Client UI.[^d57] The Abort case also needs #269's
-answer to *Does a staged word survive onto a game that is over?*, in
-[*Open questions about the shapes*](71-09-open-questions.md#open-questions-about-the-shapes).
+composition key lands in Core Client UI.[^d57] The Abort case turns on with
+`live_composition`'s status condition
+([*The composition is keyed by game and seat*](71-07-client.md#the-composition-is-keyed-by-game-and-seat)).
 
 ## Tests the code review found missing
 
