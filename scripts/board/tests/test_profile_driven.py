@@ -222,14 +222,21 @@ class TheCiGate(Cases):
     profile names (#348): a concluded failure is red, running or absent is not."""
 
     def red(self, jobs, runs=None):
+        """origin/main is a commit behind HEAD, so reading HEAD would be caught"""
         from unittest import mock
         with tempfile.TemporaryDirectory() as tmp:
             app = repository(Path(tmp) / "app")
             subprocess.run(["git", "-C", str(app), "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+            main = subprocess.run(["git", "-C", str(app), "rev-parse", "HEAD"], check=True,
+                                  capture_output=True, text=True).stdout.strip()
+            subprocess.run(["git", "-C", str(app), "commit", "-q", "--allow-empty", "-m", "ahead of main"],
+                           check=True)
             runs = runs if runs is not None else [{"id": 1, "workflow": "9", "branch": "main"}]
-            with inside(app), mock.patch.object(sources, "workflow_runs", return_value=runs), \
-                    mock.patch.object(sources, "run_jobs", return_value=jobs):
-                return repo.ci_red_on_main()
+            with inside(app), mock.patch.object(sources, "workflow_runs", return_value=runs) as asked, \
+                    mock.patch.object(sources, "run_jobs", return_value=list(jobs.items())):
+                got = repo.ci_red_on_main()
+            self.expect("origin/main's tip is judged", main, asked.call_args.args[0])
+            return got
 
     def test_a_concluded_failure_of_a_required_check_is_red(self):
         got = self.red({"check": "success", "e2e": "failure"})

@@ -44,6 +44,7 @@ overridable = ["milestone", "pre-deploy", "release-check"]
 
 [release.verdict]
 source = "status"
+poster = "ci-runner"
 
 [turpin]
 ${1-workload = \"jobs\"}

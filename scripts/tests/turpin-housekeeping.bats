@@ -225,7 +225,7 @@ env-destroy"
   run d deploy rehearsal "$SHA" --off-level first
   assert_success
   [ "$(jq -r .current "$W/hosts/rehearsal/var/lib/turpin/widget/rehearsal/state.json")" = 1 ]
-  gh_fixture "repos_widget_widget_commits_${SHA}_statuses" '[{"context":"e2e","state":"success"}]'
+  gh_fixture "repos_widget_widget_commits_${SHA}_statuses" '[{"context":"e2e","state":"success","creator":{"login":"ci-runner"}}]'
   jq -nc '[{number:12,title:"issue 12",state:"open",type:{name:"Requirement"},milestone:{title:"0.10.2"},
     sub_issues_summary:{total:0},issue_dependencies_summary:{},labels:[]}]' > "$W/gh/fix/repos_widget_widget_issues.json"
   run d release --expect 0.10.2

@@ -34,3 +34,4 @@ required_checks = ["ci"]
 
 [release.verdict]
 source = "status"
+poster = "ci-runner"

@@ -109,7 +109,7 @@ class AbsentIsNotUnreadable(Cases):
         """runs, jobs and statuses on what GitHub does not know raise"""
         with patched(Gh()):
             for call in (lambda: sources.workflow_runs("abc", "push"), lambda: sources.run_jobs(7),
-                         lambda: sources.status_conclusions("abc")):
+                         lambda: sources.status_conclusions("abc", "ci-runner")):
                 with self.assertRaises(Unavailable):
                     call()
 
@@ -120,14 +120,19 @@ class AbsentIsNotUnreadable(Cases):
                     {"id": 1, "workflow_id": 9, "head_branch": "main", "created_at": "2026-12-12T00:00:00Z"},
                     {"id": 2, "workflow_id": 9, "head_branch": "v1", "created_at": "2026-12-12T13:00:00Z"}]},
                 f"repos/{REPO}/actions/runs/1/jobs?filter=latest": {"jobs": [
-                    {"name": "e2e", "conclusion": "success"}, {"name": "lint", "conclusion": None}]},
+                    {"name": "e2e", "conclusion": "success"}, {"name": "lint", "conclusion": None},
+                    {"name": "e2e", "conclusion": "failure"}]},
                 f"repos/{REPO}/commits/abc/statuses": [
-                    {"context": "ci", "state": "success"}, {"context": "ci", "state": "failure"}]})):
+                    {"context": "ci", "state": "success", "creator": {"login": "ci-runner"}},
+                    {"context": "ci", "state": "failure", "creator": {"login": "ci-runner"}},
+                    {"context": "e2e", "state": "success", "creator": {"login": "someone-else"}}]})):
             self.expect("newest first", [{"id": 2, "workflow": "9", "branch": "v1"},
                                          {"id": 1, "workflow": "9", "branch": "main"}],
                         sources.workflow_runs("abc", "push"))
-            self.expect("pending where not concluded", {"e2e": "success", "lint": "pending"}, sources.run_jobs(1))
-            self.expect("the newest of a context", {"ci": "success"}, sources.status_conclusions("abc"))
+            self.expect("every job as listed, pending where not concluded",
+                        [("e2e", "success"), ("lint", "pending"), ("e2e", "failure")], sources.run_jobs(1))
+            self.expect("the poster's newest of a context, another poster's not read", {"ci": "success"},
+                        sources.status_conclusions("abc", "ci-runner"))
 
 class IssuesInFull(Cases):
 

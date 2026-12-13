@@ -22,7 +22,7 @@ import urllib.request
 from collections import Counter
 from dataclasses import dataclass, field
 
-from . import profile, refs
+from . import profile, refs, verdict
 from .sources import Unavailable, _blip, run_detached
 
 # **`Refs #N` does not imply anything specific; `Closes #N` does.** Owner,
@@ -520,7 +520,6 @@ def ci_red_on_main() -> str | None:
     answer must not read as a red one any more than as a green one. A GitHub that
     cannot be read answers None, as an absent answer does.
     """
-    from . import verdict     # imported here, as the module the release gate also uses
     root = profile.app_root()
     if not has_release(root):
         return None
