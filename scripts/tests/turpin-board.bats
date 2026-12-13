@@ -90,7 +90,7 @@ set_body() {   # N BODY: the issue's body in the fixture
 @test "checks that cannot be read refuse; they are not read as missing (R18)" {
   ref_commit "a feature" 12
   release_ready "12|Requirement||0|"
-  STUB_GH_FAIL='check-runs' run d release --expect 0.10.2
+  STUB_GH_FAIL='statuses' run d release --expect 0.10.2
   assert_failure 2
   assert_output --partial "the CI checks could not be read"
   gh_checks "$RSHA" e2e=pending

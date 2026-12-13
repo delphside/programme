@@ -27,7 +27,7 @@ def without_release(directory: Path) -> Path:
     out, skipping = [], False
     for line in TECHNICAL.read_text().splitlines():
         if line.startswith("["):
-            skipping = line == "[release]"
+            skipping = line == "[release]" or line.startswith("[release.")
         if not skipping:
             out.append(line)
     path = directory / "app-profile.toml"
@@ -90,7 +90,7 @@ class WithoutTheReleaseTable(Cases):
         path.write_text(self.bare.read_text() + '\n[release]\nannouncement = "x"\n')
         with inside(self.top), using(path):
             raises_naming(self, "release.tag_prefix", repo.release_tags)
-            raises_naming(self, "release.ci_status", repo.ci_red_on_main)
+            raises_naming(self, "release.required_checks", repo.ci_red_on_main)
 
     def test_no_app_version_leaves_out_the_milestone_sections(self):
         import importlib.util

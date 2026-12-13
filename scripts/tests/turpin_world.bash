@@ -111,6 +111,9 @@ required_checks = ["e2e"]
 required_hooks = ["pre-deploy", "save-state", "migrate", "smoke", "restore-state", "release-check"]
 overridable = ["milestone", "pre-deploy", "release-check"]
 
+[release.verdict]
+source = "status"
+
 [turpin]
 candidates = "acme/candidates"
 releases = "acme/releases"
@@ -288,11 +291,11 @@ deploy_rehearsal() {   # REF [more args]: deploy to rehearsal, off level (the fi
 }
 
 gh_fixture() { printf '%s\n' "$2" > "$W/gh/fix/$1.json"; }    # NAME JSON
-gh_checks() {   # SHA name=conclusion...
+gh_checks() {   # SHA name=state...: the commit statuses the world's verdict source reads (#348)
   local sha="$1"; shift
-  local json='{"check_runs":[]}' kv
-  for kv in "$@"; do json="$(jq -c --arg n "${kv%%=*}" --arg c "${kv#*=}" '.check_runs += [{name:$n,conclusion:$c}]' <<< "$json")"; done
-  gh_fixture "repos_acme_acme_commits_${sha}_check-runs" "$json"
+  local json='[]' kv
+  for kv in "$@"; do json="$(jq -c --arg n "${kv%%=*}" --arg c "${kv#*=}" '. += [{context:$n,state:$c}]' <<< "$json")"; done
+  gh_fixture "repos_acme_acme_commits_${sha}_statuses" "$json"
 }
 # The issues are one fixture, an array in REST's shape, which the gh stub serves and
 # overlays; the helpers below put an issue in it.

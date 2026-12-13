@@ -28,7 +28,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Sequence
 
-from . import profile, repo, sources
+from . import profile, repo, sources, verdict
 from .milestone import carried, unbuilt, unconfirmed, unmilestoned
 from .model import (PROJECT_STATE, RELEASE, Issue, ParentProject, PullRequest,
                     StandaloneProject, WorkPackage, classify, route_of)
@@ -354,10 +354,9 @@ def gate(req: GateRequest) -> GateResult:
 
 
 def checks(sha: str, required: Sequence[str]) -> tuple[bool, dict[str, str], list[str]]:
-    """(all green, each required check's conclusion, the ones that are not).
-    A required check with no run is `missing`."""
-    seen = sources.check_conclusions(sha)
-    got = {name: seen.get(name, "missing") for name in required}
+    """(all green, each required check's conclusion, the ones that are not), read from
+    the source the profile names (`verdict.py`). A required check with no result is `missing`."""
+    got = verdict.conclusions(sha, required)
     bad = [f"check {name} is {c} on {sha[:12]}" for name, c in got.items() if c != "success"]
     return not bad, got, bad
 
