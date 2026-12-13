@@ -6,7 +6,7 @@ because #71 dominates the workstream ([1.7](../../../../../../docs/1.7-roles-and
 This file says where the state is and what is open; the state itself is in the
 documents and issues it names. Written 2026-10-14, at the handover after the
 decision backlog was cleared, and brought up to date on 2026-11-16 for the v4
-thread.
+thread and on 2026-12-13 for the v6 thread.
 
 Issue numbers here are Tile Lite Elite's (`delphside/tile-lite-elite`) unless
 written otherwise.
@@ -68,9 +68,9 @@ written otherwise.
 | #538: the move generator finds only moves whose first tile is on an anchor (with AT on the board and B, O in the rack it offers OAT, misses BOAT). It affects bots, suggestions and opening moves, so WP A's engine design takes it into account once triaged | owner, triage of #538 |
 | A compiling sketch of `game-wire`'s types (links, both message enums, `Bot<L>`, engine levels) is in the project files at `notes/71/game-wire-sketch/`; WP A's code branch starts from it. Brought into line with the design on 2026-11-16: seat ids, the `Player`/`System` split, `GameEnd`, G2, G3 and G6 | WP A Development |
 | #542 entity life histories: WP A's matrix and runtime state tables are in [`71-life-histories.md`](71-life-histories.md). G1 to G7 are answered and written into the design and WP A's tests (programme #211, 2026-11-16) | — |
-| #268's test approach is approved by the test manager (2026-11-16), with the owner's answers to the test-designer's gaps written into the design and `71-test-wp-a.md` (programme #221, #228, #231 and this change): self-invite by name, withdraw hides, resigners' order, one invitation per seat, `GameAborted`, `GameOver`, who may chat, keep after the start, bot accounts' `players` row, WP A's test-only engine client, and INV-8 and GAME-10 split server (WP A) and pages (WP B). A box changed later goes back to the test manager. Next: move #268 on from Design and Test Approach once #606 and #576 allow | design authority |
+| #268's test approach is approved by the test manager (2026-11-16), with the owner's answers to the test-designer's gaps written into the design and `71-test-wp-a.md` (programme #221, #228, #231 and this change): self-invite by name, withdraw hides, resigners' order, one invitation per seat, `GameAborted`, `GameOver`, who may chat, keep after the start, bot accounts' `players` row, WP A's test-only engine client, and INV-8 and GAME-10 split server (WP A) and pages (WP B). A box changed later goes back to the test manager. #606 shipped in 0.11.0 (2026-12-12), and 71-05b's error body agrees with the merged #402 design. Next: the owner's card of 2026-12-13 on starting #576, #290 and #268 together or in turn; #268 owes an effort estimate when it moves to Development | owner, then design authority |
 | #585 *Hints, which make a game unrated*: triaged, kept beside #71 (owner, 2026-11-12); WP A removes `suggest_move` until it is built (G7) | owner, when and whether |
-| #268 waits on #606 *#402 WP A: API errors to the scheme*: Core adopts #402's error body (owner, 2026-11-16, superseding D65) | #606 |
+| #268 waits on #576 *sqlx 0.9 upgrade* for the migration's `-- no-transaction` only; sqlx 0.9.1 is published, so #576 can be built now | #576 |
 
 ## Settled on 2026-11-15
 
