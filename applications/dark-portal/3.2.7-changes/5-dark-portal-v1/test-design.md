@@ -1622,12 +1622,12 @@ deadline, the day close bound and the item fetch's end. The seam is
     as given. Served 11:10:00, five held hours raise none, six warn and none
     held raise none. A rerun in a collected hour, and a run that fails before
     the snapshot, carry no `refresh_past_hour`.
-  - The usual time, in `src/collect/refresh.rs`: seven times around :46, :46:02,
-    :45:57, :46:00, :31:40, :46:01, :46:00 and :50:00, giving :46:00; an even
-    count of :45:00 three times and :46:00 three times, giving :45:30, and
+  - The usual time, in `src/collect/refresh.rs`: seven times near :46 (:46:02,
+    :45:57, :46:00, :31:40, :46:01, :46:00 and :50:00), giving :46:00; an even
+    count of :45:00 three times, :46:00 twice and :46:01, giving :45:30, and
     :45:00 three times, :45:01 and :46:00 twice, giving :45:00 (rounded down);
-    seven times about :00, :59:00, :59:30, :00:30, :01:00, :59:40, :00:10 and
-    :00:20, giving :00:10; and an even wrap of :58:00 twice, :59:00, :01:00 and
+    seven times near :00 (:59:00, :59:30, :00:30, :01:00, :59:40, :00:10 and
+    :00:20), giving :00:10; and an even wrap of :58:00 twice, :59:00, :01:00 and
     :02:00 twice, giving :00:00. In `dp collect`, with a usual time of :59:00 a
     refresh at :01:00 does not warn and one at :11:01 does, and a usual time at
     :00:00, :05:00 and :55:00 warns near the boundary and at :05:01, :54:59 and
