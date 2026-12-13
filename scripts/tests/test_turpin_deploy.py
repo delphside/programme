@@ -704,6 +704,14 @@ class Interruption(Deploying):
         self.assertIn(f"turpin deploy rehearsal {SHA}", err)
         self.untouched()
 
+    def test_an_interruption_while_the_source_is_worked_out_changes_nothing_and_names_the_rerun(self):
+        with mock.patch.object(gitrepo, "source_of", side_effect=KeyboardInterrupt):
+            code, _, err = self.deploy("preview", SHA)
+        self.assertEqual(130, code)
+        self.assertIn("nothing that runs changed", err)
+        self.assertIn(f"turpin deploy preview {SHA}", err)
+        self.untouched()
+
     def test_an_interruption_after_the_copy_to_releases_began_names_the_copy(self):
         def interrupted(prof, log, resolved):
             raise KeyboardInterrupt
@@ -955,9 +963,6 @@ class ExportedPaths(unittest.TestCase):
         self.assertFalse(gitrepo.export_paths(tree, "c" * 40, ["turpin/hooks"], Path(tmp.name) / "other"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class BuildSource(unittest.TestCase):
     """R102, S185: a build's source, worked out from a real repository with an `origin` (design §6)."""
@@ -986,12 +991,14 @@ class BuildSource(unittest.TestCase):
         self.git(self.work, "commit", "-q", "--allow-empty", "-m", message)
         return self.git(self.work, "rev-parse", "HEAD")
 
+    ATTRIBUTION = "\n\nCo-Authored-By: t <t@t.test>\nClaude-Session: https://example.test/s"
+
     def feature(self):
-        """`feature`, off `main`, pushed: its commits' SHAs, which carry `Refs #12`, `Refs #12` and
-        `Refs delphside/other#3`."""
+        """`feature`, off `main`, pushed: its commits' SHAs, which carry `Refs #12`, `Refs: #12` and
+        `Refs delphside/other#3`, each followed by an attribution paragraph, as real commits are."""
         self.git(self.work, "checkout", "-q", "-b", "feature")
-        shas = [self.commit(f"one\n\nRefs #12"), self.commit("two\n\nRefs #12"),
-                self.commit("three\n\nRefs delphside/other#3")]
+        shas = [self.commit("one\n\nRefs #12" + self.ATTRIBUTION), self.commit("two\n\nRefs: #12" + self.ATTRIBUTION),
+                self.commit("three\n\nRefs delphside/other#3" + self.ATTRIBUTION)]
         self.git(self.work, "push", "-q", "origin", "feature")
         return shas
 
@@ -1009,8 +1016,15 @@ class BuildSource(unittest.TestCase):
 
     def test_a_commit_on_main_names_main_alone_and_no_work_package(self):
         base = self.git(self.work, "rev-parse", "main")
-        self.feature()
+        self.commit("later on main")        # base is now below main's tip
+        self.git(self.work, "push", "-q", "origin", "main")
+        self.feature()                      # and feature holds it too
         self.assertEqual({"branches": ["main"], "work_packages": []}, self.source(base))
+
+    def test_a_tip_comes_before_the_branches_holding_it(self):
+        second = self.feature()[1]
+        self.git(self.work, "push", "-q", "origin", f"{second}:refs/heads/feature-b")
+        self.assertEqual(["feature-b"], self.source(second)["branches"])
 
     def test_a_commit_at_two_tips_names_both_branches(self):
         tip = self.feature()[-1]
@@ -1085,3 +1099,14 @@ class ListSource(Stubbed):
     def test_a_malformed_source_is_an_unexpected_error(self):
         with self.assertRaises(model.UnexpectedError):
             hosts.parse_status(json.dumps({"metadata": {"current": {"sha": "a" * 40, "source": {"branches": "main"}}}}))
+        for falsy in ([], "", 0, False):        # only absent or null reads as no source
+            with self.subTest(source=falsy), self.assertRaises(model.UnexpectedError):
+                hosts.parse_status(json.dumps({"metadata": {"current": {"sha": "a" * 40, "source": falsy}}}))
+            with self.subTest(branches=falsy), self.assertRaises(model.UnexpectedError) if falsy != [] else \
+                    contextlib.nullcontext():
+                hosts.parse_status(json.dumps({"metadata": {"current": {"sha": "a" * 40,
+                                                                         "source": {"branches": falsy}}}}))
+
+
+if __name__ == "__main__":
+    unittest.main()

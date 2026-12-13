@@ -181,6 +181,7 @@ def run(args: Args, ctx: Context) -> Result:
                 copy=None if check else lambda found: (copied.append(found.commit), copy_unrecorded(prof, log, found)))
         if env.role is Role.REHEARSAL:
             gates.rehearsal_level(log, repo, prof, env, resolved, off_level_reason=args.reasons.get("--off-level"))
+        source = gitrepo.source_of(repo, resolved.commit, log)      # worked out once, not once per retry
     except KeyboardInterrupt:
         raise KeyboardInterrupt(
             "interrupted before the host was called: nothing that runs changed and the change is not live; "
@@ -188,7 +189,6 @@ def run(args: Args, ctx: Context) -> Result:
             + f"run {rerun} again") from None
 
     request_id = str(uuid.uuid4())      # once per command, kept across its retries
-    source = gitrepo.source_of(repo, resolved.commit, log)      # worked out once, not once per retry
     errors: list[Result] = []
 
     settles = env.role is Role.PRODUCTION and resolved.record is not None
