@@ -63,6 +63,16 @@ practice is component integration testing on `release/1.0.0`.
 **The stub compiles against `game-wire` too**, so it fakes what the server
 decides and keeps the contract.
 
+**The stub is a served process speaking the real transport** (design
+authority, 2026-12-13): HTTP and the WebSocket, with the DTOs `game-wire`
+converts, so the browser reaches it as it reaches the server and the client's
+link, conversions and socket loop are the real ones. That is what *the wiring
+is real* means for WP B's Playwright cases. How it is scripted is a test design
+specification (docs/1.9), written by WP B's building thread. A stub scripted to
+say what the client expects passes vacuously, so each new Playwright case
+against it is shown failing once, by a stub answer the client must reject or
+by breaking the client.
+
 ## One test file per work package
 
 This file is the overall approach; each package has a test file written to the

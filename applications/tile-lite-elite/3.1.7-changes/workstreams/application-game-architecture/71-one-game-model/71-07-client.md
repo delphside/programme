@@ -300,6 +300,7 @@ fn live_composition(&self) -> Option<Composition> {
     let c    = self.composition.peek().clone()?;
     (c.key.game == selected
         && c.key.game == game.id
+        && game.status == GameStatus::Active
         && c.staged.iter().all(|s| game.board[s.index].letter.is_none())
         && staged_tiles_still_held(&c, game))
         .then_some(c)
@@ -307,18 +308,15 @@ fn live_composition(&self) -> Option<Composition> {
 ```
 
 **A composition is live only while its game is the selected one**, so removing
-or deselecting the game ends it at once. **The other two conditions compare
-against the state the DTO already carries**: the cells are empty, the tiles are
-still in the rack. The rack check covers what the board
+or deselecting the game ends it at once. **The other three conditions compare
+against the state the DTO already carries**: the game is in play, the cells are
+empty, the tiles are still in the rack. A game `Aborted` or `Finished` ends the
+composition with the update that says so (design authority, 2026-12-13), so a
+staged word never survives onto a game that is over (D57). The rack check covers what the board
 check cannot: a rack changes without the board changing, after an exchange or a
 timeout returning tiles to the bag, and a composition names tiles by rack
 position. Nothing is stored, nothing is bumped and nothing can be forgotten in a
 handler.
-
-`live_composition` still has no condition that fails when the game is `Aborted`
-or `Finished`, so a staged word survives onto a game that is over. That is open
-([*Open questions about the shapes*](71-09-open-questions.md#open-questions-about-the-shapes)),
-with the Abort `test.fixme` case.
 
 **Composing does not need the turn; submitting does.** A composition survives
 an opponent's turn, so a player can arrange a word while waiting (#88, carried
@@ -483,9 +481,8 @@ staged tile left behind after a game is removed is a symptom of how state
 changes are managed today, so the fix is the composition key, delivered in #269
 (Core Client UI) rather than as a separate release.[^d57] The fault stays live
 until #269 ships. #269's key fixes the Remove case, because a composition is live
-only while its game is selected. The Abort case also needs the answer to
-[*Does a staged word survive onto a game that is over?*](71-09-open-questions.md#open-questions-about-the-shapes)
-(a status condition). The two `test.fixme` cases in `e2e/tests/ui-state.spec.ts`,
+only while its game is selected, and the Abort case, because it is live only
+while its game is `Active`. The two `test.fixme` cases in `e2e/tests/ui-state.spec.ts`,
 which [the as-is](#to-move-away-from) names, are the acceptance tests of #269.
 
 [^d57]: Decision #443 (D57): fixed in Core Client UI (#269), by the
