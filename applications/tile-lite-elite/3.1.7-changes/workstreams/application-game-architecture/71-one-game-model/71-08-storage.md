@@ -195,16 +195,18 @@ It shows every game still in play with its seats and their players. Waiting
 games matter less, because nobody is mid-move, but they are visible the same
 way.
 
-**Additive changes may come first** (design authority, 2026-12-13). A
-migration that only adds, such as `game_events` or a new column with a
-default, may land ahead of the rebuild as 0008. It declares no foreign key,
-so that the rebuild's renames stay safe, and the code deletes its rows by hand
-until then, as `delete_game` does for every table today. Once applied anywhere
-it is never edited (`migrations/README.md`, rule 1). The rebuild, 0009, rebuilds the tables 0008 added
-with their foreign keys. Both ship in 1.0.0, so the deletion still runs once.
-Without 0008, the rebuild is 0008 and creates `game_events` new: step 1 leaves
-`game_events` out, step 4's mention of it goes, and the following steps read
-0001 to 0007 where they say 0008.
+**Additive changes may come first** (design authority, 2026-12-13). A migration
+that only adds, such as `game_events` or a new column with a default, may land
+ahead of the rebuild as 0008. It declares no foreign key, so that the rebuild's
+renames stay safe, and the code deletes its rows by hand until then, as
+`delete_game` does for every table today. Once applied anywhere it is never
+edited (`migrations/README.md`, rule 1). The rebuild, 0009, rebuilds the tables
+0008 added with their foreign keys. Both ship in 1.0.0, so the deletion still
+runs once. Without 0008, the rebuild is 0008 and creates `game_events` new:
+
+- step 1 leaves `game_events` out;
+- step 4 copies nothing from it;
+- the text that follows reads 0001 to 0007 where it says 0008.
 
 **The rebuild is one file, run inside the transaction sqlx gives it**
 (design authority, 2026-12-13), so the file and its `_sqlx_migrations` row
@@ -228,28 +230,26 @@ so every copy is checked as it happens. In this order:
    ([Database](#database)).
 4. Copy the rows to keep, parents first, so each foreign key is checked as the
    row arrives. `players`, `player_ratings`, `rating_history` and `sessions`
-   keep their rows, `players` first. No game is copied, nor any row keyed to
-   a game: `game_moves`, `game_messages`, `game_participants` and
+   keep their rows, `players` first. No game is copied, nor any row keyed to a
+   game: `game_moves`, `game_messages`, `game_participants` and
    `game_invitations`, the four `delete_game` empties by hand
-   (`persistence.rs`), and 0008's `game_events`. No other table but `rating_history` holds a game's
-   ID (`sessions.game_id` went in migration 0003).
-   `rating_history` is copied into the new nullable table with
-   `select …, null as game_id, …`, which is every row, because every game is
-   deleted. Before the rating tables are copied, one `players` row is inserted
-   for each engine that has rating rows (each distinct `subject_id` whose
-   `subject_kind` is `engine`), and that engine's rows are copied to the new
-   account's ID; without it, every bot row fails its foreign key as it is
-   copied. What that row holds,
-   and how a listed bot finds it, is open
+   (`persistence.rs`), and 0008's `game_events`. Of the rest, only
+   `rating_history` holds a game's ID (`sessions.game_id` went in migration
+   0003). `rating_history` is copied into the new nullable table with `select …,
+   null as game_id, …`, which is every row, because every game is deleted.
+   Before the rating tables are copied, one `players` row is inserted for each
+   engine that has rating rows (each distinct `subject_id` whose `subject_kind`
+   is `engine`), and that engine's rows are copied to the new account's ID;
+   without it, every bot row fails its foreign key as it is copied. What that
+   row holds, and how a listed bot finds it, is open
    ([71-09](71-09-open-questions.md#open-questions-about-the-shapes)).
-   `password_reset_tokens` is rebuilt without its rows: a token is
-   short-lived, so a player with one pending requests another.
+   `password_reset_tokens` is rebuilt without its rows: a token is short-lived,
+   so a player with one pending requests another.
 5. Drop the `*_old` tables. Nothing points at them, so no `on delete` action
    fires.
-6. The enforced check, so that a violation fails
-   the migration before the commit. `PRAGMA foreign_key_check` only reports,
-   and the table-valued `pragma_foreign_key_check` lets a constraint refuse a
-   non-zero count:
+6. Run the enforced check, so that a violation fails the migration before the
+   commit. `PRAGMA foreign_key_check` only reports, and the table-valued
+   `pragma_foreign_key_check` lets a constraint refuse a non-zero count:
 
    ```sql
    create temp table fk_ok(n integer check (n = 0));
@@ -257,11 +257,11 @@ so every copy is checked as it happens. In this order:
    drop table fk_ok;
    ```
 
-The rebuild breaks the rules of `migrations/README.md`. It is not additive
-(rule 3) and it drops and renames columns in one file (rule 4), so the README
-gains a line for each. An older image cannot roll back across it: it does not boot against
-the new schema
-([rolling back across a migration](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.6-when-a-release-goes-wrong.md#2-roll-back-across-a-migration)),
+The rebuild breaks the rules of `migrations/README.md`. It is not additive (rule
+3) and it drops and renames columns in one file (rule 4), so the README gains a
+line for each. An older image cannot roll back across it: it does not boot
+against the new schema ([rolling back across a
+migration](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.6-when-a-release-goes-wrong.md#2-roll-back-across-a-migration)),
 and the games are gone.
 
 This is a **breaking wire change**, so the api major version moves
@@ -319,10 +319,10 @@ last old blob has gone.
 | `notification_preferences` | new: `player_id`, `event_kind text not null`, `enabled integer not null`; primary key (`player_id`, `event_kind`). A missing row means the event kind's default, so a new kind needs no migration |
 | `game_moves`, `game_messages` | drop `display_name` from messages; descriptions become structured. `game_moves` is no longer rewritten on every save: it is read from `game_events`, or dropped where nothing needs it as a table |
 
-**Foreign keys arrive with the rebuild (#253).** Every table it changes
-is rewritten anyway, so the constraints 4.2 says are missing are declared now, matching the
-deletes `persistence.rs` does by hand today, and `PRAGMA foreign_keys = ON` is
-set on every connection:
+**Foreign keys arrive with the rebuild (#253).** Every table it changes is
+rewritten anyway, so the constraints 4.2 says are missing are declared now,
+matching the deletes `persistence.rs` does by hand today, and `PRAGMA
+foreign_keys = ON` is set on every connection:
 
 | Reference | On delete |
 | --- | --- |
