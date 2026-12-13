@@ -71,8 +71,10 @@ is real* means for WP B's Playwright cases. How it is scripted is a
 [test design specification](../../../../../../docs/1.9-testing-standards.md#how-a-test-design-specification-is-built),
 written by WP B's building thread.
 
-**Each new Playwright case against the stub is shown failing once**, as a stub
-scripted to say what the client expects passes vacuously. It fails by either:
+**Each new Playwright case against the stub is shown failing once**
+([1.9](../../../../../../docs/1.9-testing-standards.md#a-new-check-is-shown-to-fail-before-it-ships)),
+as a stub scripted to say what the client expects passes vacuously. It fails by
+either:
 
 - a stub answer the client must reject;
 - breaking the client.
@@ -164,4 +166,5 @@ there:
     fitted to this one.
 [^d56]: Decision #442 (D56): six work packages, deliveries decided per package.
 [^d57]: Decision #443 (D57): the staged-tile fault is fixed in #269 by the
-    composition key, not by a separate client release.
+    composition key; the Abort case's status condition is the design
+    authority's (2026-12-13).

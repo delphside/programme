@@ -247,7 +247,7 @@ becomes one:
 /// state (a message's `AcceptedDto.game`, a claim's `GameStateDto`) and every
 /// socket frame arrives here.
 fn on_server_state(&mut self, incoming: GameStateDto, because: Option<GameEventDto>) {
-    if !should_apply(self.cache.peek().as_ref(), &incoming) { return; }  // as today
+    if !should_apply_update(self.cache.peek().as_ref(), &incoming) { return; }  // as today
     self.cache.set(Some(incoming));
     // nothing else: no clearing, no cascade.
 }
@@ -267,11 +267,11 @@ render.
 ### What the composition is keyed on
 
 The key is **the game and the seat**, and nothing else. A composition stays live
-while its game is selected and `Active`, its cells are still empty and its tiles
-are still in the seat's rack; it is discarded when a tile is played in one of
-its cells or a tile it uses leaves the rack (owner, 2026-08-29). Each is a
-comparison against the state the client already holds, so nothing is stored or
-bumped to maintain them.
+while its cells are still empty and its tiles are still in the seat's rack; it
+is discarded when a tile is played in one of its cells or a tile it uses leaves
+the rack (owner, 2026-08-29). It also needs its game selected and `Active`
+([*The composition is keyed by game and seat*](#the-composition-is-keyed-by-game-and-seat)).
+Nothing is stored or bumped to maintain these.
 
 `version` cannot serve. It moves for any change, including an opponent's chat
 message, and keying on it would wipe a half-typed word every time somebody
@@ -316,9 +316,9 @@ against the state the DTO already carries**:
 - the cells are empty;
 - the tiles are still in the rack.
 
-So a staged word ends with its game: an `Aborted` game ends it by D57,[^d57] and
-a `Finished` one by the design authority's ruling of 2026-12-13, each with the
-update that says so. The rack check covers what the board check cannot: a rack
+So a staged word ends with its game, with the update that says so: D57 requires
+it for an `Aborted` game,[^d57] and the status condition, the design
+authority's ruling of 2026-12-13, covers `Aborted` and `Finished` alike. The rack check covers what the board check cannot: a rack
 changes without the board changing, after an exchange or a timeout returning
 tiles to the bag, and a composition names tiles by rack position. Nothing is
 stored, nothing is bumped and nothing can be forgotten in a handler.
@@ -491,4 +491,5 @@ cases in `e2e/tests/ui-state.spec.ts`, which [the as-is](#to-move-away-from)
 names, are the acceptance tests of #269.
 
 [^d57]: Decision #443 (D57): fixed in Core Client UI (#269), by the
-    composition key and `live_composition`'s status condition.
+    composition key; the Abort case's status condition is the design
+    authority's (2026-12-13).
