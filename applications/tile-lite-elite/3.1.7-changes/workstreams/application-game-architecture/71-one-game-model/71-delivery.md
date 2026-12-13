@@ -82,8 +82,7 @@ the real client stops compiling. #268's branch will carry mechanical changes to
 it, such as renamed fields and adapted call sites, purely to keep the workspace
 green.
 
-**Those changes are WP A's**, made only to keep the workspace green, though a
-diff shows them as client work.
+**Those changes are WP A's**, though a diff shows them as client work.
 
 ## Migration, and what it costs
 
