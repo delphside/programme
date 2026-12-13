@@ -17,8 +17,8 @@ too wide to sit on `main` unshipped: once there, a smaller unrelated project
 could only release from a branch of its own. So `main` stays releasable for
 everybody else, and `main` is merged into `release/1.0.0` after every release
 ([4.3.3 §1.8](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#18-keep-a-release-branch-current)),
-so the project does not drift. 1.0.0 ships as soon as Core and Core Client UI are proven, and
-`main` then fast-forwards to it.
+so the project does not drift. 1.0.0 ships as soon as Core and Core Client UI
+are proven, and `main` then fast-forwards to it.
 
 ## How the 1.0.0 line is built
 
@@ -30,6 +30,7 @@ are built as follows (owner, 2026-12-13):
 flowchart LR
   main["main"] -->|branch| A["WP A, #268"]
   main -->|branch| F["WP F, #290"]
+  main -->|"merge, once #576 lands"| A
   F -->|"merge, once tested alone"| A
   A -->|"branch, once WP F is in"| B["WP B, #269"]
   A -.->|"later contract commits"| B
@@ -55,8 +56,8 @@ flowchart LR
 **#576 *sqlx 0.9 upgrade* merges straight to `main`**, at sqlx 0.9.1, with
 #596 *libsqlite3-sys 0.39 when sqlx allows it* in the same pull request. WP A
 needs it for its migration
-([*Migration, and what it costs*](#migration-and-what-it-costs)), so merges
-`main` once it lands.
+([*Migration, and what it costs*](#migration-and-what-it-costs)), so WP A
+merges `main` once it lands.
 
 **Every schema change the project needs goes in 1.0.0**, including those the
 later packages need, so the migration that deletes games and rewrites tables
@@ -81,8 +82,8 @@ the real client stops compiling. #268's branch will carry mechanical changes to
 it, such as renamed fields and adapted call sites, purely to keep the workspace
 green.
 
-**That is not WP B's work**, and it is worth saying because it will look
-like it in a diff.
+**Those changes are WP A's**, made only to keep the workspace green, though a
+diff shows them as client work.
 
 ## Migration, and what it costs
 
