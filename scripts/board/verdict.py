@@ -66,7 +66,7 @@ def source() -> dict:
     if not branches or any(not b.strip() or any(fnmatch.fnmatchcase(p, b) for p in _PROBES) for b in branches):
         raise profile.ProfileError(f"{spec.source}: `release.verdict.branches` is {branches!r}: name the "
                                    "branches whose runs judge; an empty pattern, or one that matches "
-                                   "any branch or tag (such as `*`), is refused")
+                                   "a name no profile would list (such as `*`), is refused")
     event = spec.string("release.verdict.event")
     if event in _MERGE_EVENTS:
         raise profile.ProfileError(f"{spec.source}: `release.verdict.event` is {event!r}: a pull "

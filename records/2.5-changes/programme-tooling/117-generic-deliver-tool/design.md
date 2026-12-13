@@ -2117,8 +2117,8 @@ overridable = ["milestone"]
 
 [release.verdict]                          # where the CI verdict comes from (`ci-passed`)
 source = "actions"                         # or "status": commit statuses the application's own runner posts
-event = "push"                             # actions only: the run's event
-branches = ["main", "release/*"]           # actions only: fnmatch patterns; neither empty nor a bare "*"
+event = "push"                             # actions only: the run's event, never a pull request's
+branches = ["main", "release/*"]           # actions only: fnmatch patterns, none matching any name
 # poster = "ci-runner"                    # status only: whose statuses count
 
 [turpin]

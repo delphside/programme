@@ -116,6 +116,7 @@ class AbsentIsNotUnreadable(Cases):
     def test_a_commit_github_does_not_know_is_unreadable_not_runless(self):
         """GitHub lists no runs for an unknown SHA: the commit is asked after"""
         with patched(Gh({f"repos/{REPO}/actions/runs?head_sha=abc&event=push": {"workflow_runs": []},
+                         f"repos/{REPO}/commits/abc": 422,   # GitHub's "No commit found for SHA"
                          f"repos/{REPO}/commits/known": {"sha": "known"},
                          f"repos/{REPO}/actions/runs?head_sha=known&event=push": {"workflow_runs": []}})):
             with self.assertRaises(Unavailable):
