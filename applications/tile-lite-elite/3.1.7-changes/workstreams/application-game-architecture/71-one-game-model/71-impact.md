@@ -195,7 +195,7 @@ The `retry_after` doc comment names only external callers and stays.
 **The design**: existing games are deleted; `snapshot_json` gains a schema
 version so this is the last deletion.
 
-**Where the work is**: one migration, and a field in `persistence.rs`. Cheap in
+**Where the work is**: the rebuild migration, and a field in `persistence.rs`. Cheap in
 code and irreversible in effect.
 
 **Verified against production, 2026-08-15**: production has six accounts, five

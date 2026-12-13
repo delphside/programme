@@ -115,9 +115,9 @@ sqlx's SQLite driver bundles it through `libsqlite3-sys` 0.40.0 in
   explicitly rather than relying on a default.
 - The migration that adds them rebuilds tables, and a table that foreign keys
   point at must not be dropped while the pragma is on, or its `on delete`
-  actions would delete or null the children. No table declares a foreign key
-  before it, so [*Migration*](#migration) renames every old table aside before
-  any new one exists, and nothing ever points at a table it drops.
+  actions would delete or null the children. No migration before it declares
+  a foreign key, so [*Migration*](#migration) renames the old tables aside
+  before any new one exists, and nothing ever points at a table it drops.
 - `game_events` has the primary key (`game_id`, `seq`), a per-game sequence the
   log owns. `version` is a column beside it, because `Hide` and `ReminderSent`
   log a row without moving the version. A partial unique index on
@@ -129,8 +129,7 @@ sqlx's SQLite driver bundles it through `libsqlite3-sys` 0.40.0 in
 ### The sqlx technology
 
 sqlx is the Rust library the server uses to talk to the database
-([docs.rs](https://docs.rs/sqlx/0.9.1/sqlx/)). `Cargo.lock` pins 0.9.1,
-since delphside/tile-lite-elite#576 (2026-12-13).
+([docs.rs](https://docs.rs/sqlx/0.9.1/sqlx/)). `Cargo.lock` pins 0.9.1.
 
 - A *pool* (`Pool<Sqlite>`) holds a set of open connections and lends one to
   each query or transaction. `max_connections` caps it, and a request that
@@ -197,38 +196,46 @@ games matter less, because nobody is mid-move, but they are visible the same
 way.
 
 **Additive changes may come first** (design authority, 2026-12-13). A
-migration that only adds, such as `game_events` with its foreign key to
-`games`, or a new column with a default, may land ahead of the rebuild, as
-0008. Once deployed to Preview it is never edited, and the rebuild, 0009,
-rebuilds whatever it touches. Every one of them ships in 1.0.0, so the
-deletion still runs once.
+migration that only adds, such as `game_events` or a new column with a
+default, may land ahead of the rebuild as 0008. It declares no foreign key,
+so that the rebuild's renames stay safe, and the code deletes its rows by hand
+until then, as `delete_game` does for every table today. Once deployed to
+Preview it is never edited. The rebuild, 0009, rebuilds the tables 0008 added
+with their foreign keys. Both ship in 1.0.0, so the deletion still runs once.
 
 **The rebuild is one file, run inside the transaction sqlx gives it**
 (design authority, 2026-12-13), so the file and its `_sqlx_migrations` row
-commit together. No table declares a foreign key before it, so renaming an old
-table rewrites no reference, and no new table ever points at one that is
-dropped. `PRAGMA foreign_keys` stays on, as the connection sets it, so every
-copy is checked as it happens. In this order:
+commit together. No migration from 0001 to 0008 declares a foreign key, so
+renaming an old table rewrites no reference, and no new table ever points at
+one that is dropped. `PRAGMA foreign_keys` stays on, as the connection sets it,
+so every copy is checked as it happens. In this order:
 
-1. Rename every old table to `*_old`, before any new table exists. Once a new
-   table points at `players`, a rename would rewrite that reference too. A
-   rename also rewrites triggers and views, so the file is written against
-   what `sqlite_schema` holds.
+1. Rename to `*_old`, before any new table exists, every table that
+   [Database](#database) changes or that gains a foreign key: `games`,
+   `players`, `game_participants`, `game_invitations`, `game_moves`,
+   `game_messages`, `game_events`, `sessions`, `password_reset_tokens`,
+   `player_ratings` and `rating_history`. Once a new table points at
+   `players`, a rename would rewrite that reference too. `engine_profiles`,
+   `database_size_history` and `_sqlx_migrations` stay as they are, with their
+   rows. No migration from 0001 to 0008 creates a trigger or a view, which a
+   rename would also rewrite; the file checks `sqlite_schema` for none.
 2. Drop the old tables' indexes, which keep their names when their tables are
    renamed and would clash with the new ones.
 3. Create the new tables, parents first ([Database](#database)).
 4. Copy the rows to keep, parents first, so each foreign key is checked as the
    row arrives. `players`, `player_ratings`, `rating_history` and `sessions`
-   keep their rows. No game is copied, nor any row keyed to a game:
-   `game_moves`, `game_messages`, `game_participants` and `game_invitations`,
-   the four `delete_game` empties by hand (`persistence.rs`). No other table
-   holds a game's ID (`sessions.game_id` went in migration 0003).
+   keep their rows, `players` first. No game is copied, nor any row keyed to
+   a game: `game_moves`, `game_messages`, `game_participants` and
+   `game_invitations`, the four `delete_game` empties by hand
+   (`persistence.rs`), and 0008's `game_events`. No other table holds a game's
+   ID (`sessions.game_id` went in migration 0003).
    `rating_history` is copied into the new nullable table with
    `select …, null as game_id, …`, which is every row, because every game is
    deleted. Before the rating tables are copied, one `players` row is inserted
    for each engine that has rating rows (each distinct `subject_id` whose
    `subject_kind` is `engine`), and that engine's rows are copied to the new
-   account's ID; without it, step 6 counts every bot row. What that row holds,
+   account's ID; without it, every bot row fails its foreign key as it is
+   copied. What that row holds,
    and how a listed bot finds it, is open
    ([71-09](71-09-open-questions.md#open-questions-about-the-shapes)).
    `password_reset_tokens` is rebuilt without its rows: a token is
@@ -308,8 +315,8 @@ last old blob has gone.
 | `notification_preferences` | new: `player_id`, `event_kind text not null`, `enabled integer not null`; primary key (`player_id`, `event_kind`). A missing row means the event kind's default, so a new kind needs no migration |
 | `game_moves`, `game_messages` | drop `display_name` from messages; descriptions become structured. `game_moves` is no longer rewritten on every save: it is read from `game_events`, or dropped where nothing needs it as a table |
 
-**Foreign keys arrive with this migration (#253).** Every table is rewritten
-anyway, so the constraints 4.2 says are missing are declared now, matching the
+**Foreign keys arrive with the rebuild, 0009 (#253).** Every table it changes
+is rewritten anyway, so the constraints 4.2 says are missing are declared now, matching the
 deletes `persistence.rs` does by hand today, and `PRAGMA foreign_keys = ON` is
 set on every connection:
 
@@ -349,7 +356,7 @@ deserialising every snapshot, and because a column can be indexed.
 | `app/admin.rs` (430) | force-end becomes a `SystemMessage`; `admin_delete_game` goes through the Event stream ([How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch)) |
 | `stats.rs`, `app/ratings.rs` | unchanged in substance; read `Applied.finished` instead of inspecting status transitions, and settle ratings only for `Finish::Played`, which replaces looking for an `admin_force_end` move record |
 | `crates/ui/src/app.rs` (5,522) | [the client](71-07-client.md) |
-| `crates/engine-core` | gains `Level`, `LevelError` and `EnginePlayer`, the engine's strength and the player a bot holds for one game ([71-06b](71-06b-engine-bots.md)); otherwise unchanged. What changes most is who calls it |
+| `crates/engine-core` | gains `Level`, `LevelError`, `check_level` and `EnginePlayer`, the engine's strength and the player a bot holds for one game; `GameEngine` gains `max_level`, `default_level` and `start`, and `EngineRequest` a `stop` flag that bounds an overrun search ([71-06b](71-06b-engine-bots.md)). What changes most is who calls it |
 
 [^d72]: Decision #479 (D72): how an emailed invitation behaves once an address
     identifies one account. It supersedes D59 (#445).

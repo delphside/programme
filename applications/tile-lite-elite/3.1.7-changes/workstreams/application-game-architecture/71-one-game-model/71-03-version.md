@@ -231,7 +231,7 @@ pub enum GameMessage {
     KeepRequested,
     Start,
     SeatsSwapped { a: SeatId, b: SeatId },
-    ChatPosted { body: String },          // no sender: the caller's account is
+    ChatPosted { body: String },          // no sender: the caller's account sends it
     Hide { seat: Option<SeatId> },        // when allowed: The message's table; None: a creator who holds no seat
 }
 
@@ -248,8 +248,8 @@ pub enum SystemMessage {
 **No message names its sender.** The link knows who sends it: a signed-in
 session, or a listed bot's identity in-process. So a sender cannot be forged by
 filling in a field, and the Game service's sender check
-([*The message*](#the-message)) reads the caller, not the message. Accept and
-decline name the seat, never the invitation ID
+([*The message*](#the-message)) reads the caller. Accept and decline name the
+seat, as every message does
 ([*What a viewer sees of an invited seat*](71-04-seats.md#what-a-viewer-sees-of-an-invited-seat)).
 
 **The compiler keeps the server's messages from clients** (owner, 2026-11-15).
@@ -283,14 +283,13 @@ as activity for RET-3. Each still logs its event (`SeatHidden`,
 hide in the same change, so the game leaves their list at once; one sent by
 the creator does not, and the player may hide it later as above.
 
-**A keep after the start is not an error** (owner, 2026-11-16). It does
-nothing: no change, no version, no log row, nothing published. The Game
-service answers it with `outcome` `ok`, the game's state and the informing
-reason `GameAlreadyStarted`, not a refusal. An informing reason is not an
-error, so it is its own enum, `InfoReason`, with no error type, status or blip,
-and never a `Reason` of the error body
-([*The answer to a message*](71-05b-wire-types.md#the-answer-to-a-message)). The sender check still runs first, so a keep from anyone but
-the creator is refused before it.
+**A keep after the start is not an error** (owner, 2026-11-16). It does nothing:
+no change, no version, no log row, nothing published. The Game service answers
+it with 200, the game's state and the informing reason `GameAlreadyStarted`, an
+`InfoReason` ([*The answer to a
+message*](71-05b-wire-types.md#the-answer-to-a-message)), not a refusal. The
+sender check still runs first, so a keep from anyone but the creator is refused
+before it.
 
 **A rejected message changes nothing.** The handler validates against the game
 as it stands and applies only a message that will succeed, so a refused
@@ -365,7 +364,7 @@ from a different bag as a result.
 Every message is answered with the resulting state and its version, so a
 client knows the change landed rather than merely that it was accepted. Over
 HTTP every `GameMessage` goes to one route, `POST /games/{game_id}/messages`,
-whose answer is 200 with that state, a 4xx with its `ErrorDto` when refused, or
+whose answer is 200 with that state, a 4xx with its `ErrorDto` when refused or
 503 with `Retry-After` when not saved
 ([*The routes*](71-05-wire.md#the-routes)). A
 client that waits for that before sending its next message never has two in
@@ -521,9 +520,7 @@ refuses otherwise with `SubmitError::Refused` and its `ErrorDto` code:
 A link with no addressee is claimed through `InvitationPassed`, the server's
 own message, and accepts nothing; only then may its new addressee accept or
 decline ([*Who may accept*](71-04-seats.md#who-may-accept); INV-2, INV-5). The
-link's page sends the claim as a `POST`, never on the `GET` that previews it, so
-a mail scanner or a browser's prefetch cannot pass an invitation
-([*The routes*](71-05-wire.md#the-routes)).
+claim is a `POST` ([*The routes*](71-05-wire.md#the-routes)).
 
 It then
 calls `apply`, and passes the caller to `events::publish` with the `Applied`,
