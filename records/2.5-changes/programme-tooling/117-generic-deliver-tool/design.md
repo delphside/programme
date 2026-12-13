@@ -1124,12 +1124,12 @@ GitHub is reached two ways, and one has two forms:
 
 - `git` speaks git's own protocol, over SSH or HTTPS, to the repository
   itself: commits, branches and tags. It knows nothing of issues or Releases.
-- Everything else (issues, milestones, Releases, workflow runs, the board) is
-  GitHub's web API, which comes in two forms. The REST API has one URL per
-  kind of thing (`repos/R/issues/N`) and suits single reads and writes. The
-  GraphQL API is one endpoint taking a query that names exactly the fields
-  wanted across linked objects. Both read an organisation's custom issue
-  fields; only GraphQL sets them.
+- Everything else (issues, milestones, Releases, workflow runs, commit statuses,
+  the board) is GitHub's web API, which comes in two forms. The REST API has one
+  URL per kind of thing (`repos/R/issues/N`) and suits single reads and writes.
+  The GraphQL API is one endpoint taking a query that names exactly the fields
+  wanted across linked objects. Both read an organisation's custom issue fields;
+  only GraphQL sets them.
 - `gh`, the GitHub CLI, is a client for both: `gh api` sends a REST or
   GraphQL request with `gh`'s stored login, and `gh release create` wraps
   REST calls.
@@ -1199,7 +1199,7 @@ flowchart LR
 | `gate(request)` | the tests-passed and milestone gates: `Refs` in the range, reverts, the work-package classification | passed or refused, with each finding and note (an issue a commit names that has no milestone); what the release carries (`work_packages`, `issues`, and `releases` with `dropped`), which goes into the record; with `--emergency`, the items left out |
 | `settle(record, announcement, tag)` | [§12](#12-settling)'s table | does the table, skipping what is done; returns what is left, with a reason where the issues could not be read |
 | `open_next(version, move)` | step 7 of [§10](#10-the-release-and-its-record) | opens the next milestone and moves the left-out items into it |
-| `checks(sha, required)` | the `ci-passed` gate's read | each `required_checks` check's conclusion on the commit, from the one source `[release.verdict]` names (`verdict.py`): for `actions`, the jobs of each workflow's newest run of the named event on a branch the profile names, at its latest attempt; for `status`, the commit statuses the login `poster` names sets, a CI runner the application runs itself. Where one name has several results the worst stands: a failure, then pending, then success. Only those count: a pull request's run tests the commit merged into its base, not the commit |
+| `checks(sha, required)` | the `ci-passed` gate's read | each `required_checks` check's conclusion on the commit, from the one source `[release.verdict]` names (`verdict.py`): for `actions`, the jobs of each workflow's newest run of the named event on a branch the profile names, at its latest attempt, and where one job name has several results (a matrix, two workflows) the worst stands: a failure, then pending, then success; for `status`, the newest status of each context that the login `poster` names sets, a CI runner the application runs itself. Only those count: a pull request's run tests the commit merged into its base, not the commit |
 | `publish(tag, notes_start_tag, retrospective, version, commit)` | step 5 of [§10](#10-the-release-and-its-record), and `--skip-rehearsal`'s issue | the GitHub Release, and the retrospective issue, each skipped where it exists; `notes_start_tag` is none for a first release, and `version` and `commit` go with `retrospective` |
 
 The gate's request is a [`GateRequest`](#domain-model); it holds no records.
@@ -2456,7 +2456,7 @@ production deploy, an error after the deploy's
 | release | ships `main` | commit on `origin/main` | gate | `--emergency` |
 | release | emergency ships nothing unreleased | with `--emergency`, commit descends from the tag of the release production runs ([Which release production runs](#which-release-production-runs)), none of its later commits on `main` | gate | — |
 | release | tests passed | every work package in milestone VERSION has a *Functional user tests* or a *Technical tests* heading, and every box under the headings it has is ticked (`release.outstanding`); a package with neither heading refuses | gate; a check with `--emergency` | `--emergency` |
-| release | CI passed | every `required_checks` check green on the commit | gate | — |
+| release | CI passed | every `required_checks` check concludes `success` on the commit in the source `[release.verdict]` names (the `checks` row) | gate | — |
 | release | version spent once | no tag for it; a `VERSION-record` in releases is reused if it has this commit and digests; above the newest release tag of any prefix | gate | — |
 | release | shipping list | open issues in milestone VERSION evidenced by commits in the release or confirmed by a person; Production Release work packages the commits name in it or an undeployed release's ([The milestone gate](#the-milestone-gate)) | gate | `--set-aside milestone REASON` |
 | release | no unmilestoned mention | an open issue with no milestone that a commit in the range names, parents aside, is reported as a note ([The milestone gate](#the-milestone-gate)) | check | — |
