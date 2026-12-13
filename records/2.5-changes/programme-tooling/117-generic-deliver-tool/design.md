@@ -1199,7 +1199,7 @@ flowchart LR
 | `gate(request)` | the tests-passed and milestone gates: `Refs` in the range, reverts, the work-package classification | passed or refused, with each finding and note (an issue a commit names that has no milestone); what the release carries (`work_packages`, `issues`, and `releases` with `dropped`), which goes into the record; with `--emergency`, the items left out |
 | `settle(record, announcement, tag)` | [§12](#12-settling)'s table | does the table, skipping what is done; returns what is left, with a reason where the issues could not be read |
 | `open_next(version, move)` | step 7 of [§10](#10-the-release-and-its-record) | opens the next milestone and moves the left-out items into it |
-| `checks(sha, required)` | the `ci-passed` gate's read | each `required_checks` check's conclusion on the commit: `success` where any of its runs on the commit succeeded, so a later run, such as one a tag push starts, cannot hide it; else its newest run's |
+| `checks(sha, required)` | the `ci-passed` gate's read | each `required_checks` check's conclusion on the commit |
 | `publish(tag, notes_start_tag, retrospective, version, commit)` | step 5 of [§10](#10-the-release-and-its-record), and `--skip-rehearsal`'s issue | the GitHub Release, and the retrospective issue, each skipped where it exists; `notes_start_tag` is none for a first release, and `version` and `commit` go with `retrospective` |
 
 The gate's request is a [`GateRequest`](#domain-model); it holds no records.

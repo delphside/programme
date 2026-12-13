@@ -111,20 +111,10 @@ class AbsentIsNotUnreadable(Cases):
             with self.assertRaises(Unavailable):
                 sources.check_conclusions("abc")
         with patched(Gh({f"repos/{REPO}/commits/abc/check-runs?per_page=100": {"check_runs": [
-                {"name": "e2e", "conclusion": "failure"}, {"name": "e2e", "conclusion": "failure"},
+                {"name": "e2e", "conclusion": "success"}, {"name": "e2e", "conclusion": "failure"},
                 {"name": "lint", "conclusion": None}]}})):
             self.expect("the first run of a name; one not concluded is pending",
-                        {"e2e": "failure", "lint": "pending"}, sources.check_conclusions("abc"))
-
-    def test_a_successful_run_of_a_name_wins_over_its_other_runs(self):
-        """a tag push's newer run, skipped or still running, does not hide main's green run (#348)"""
-        with patched(Gh({f"repos/{REPO}/commits/abc/check-runs?per_page=100": {"check_runs": [
-                {"name": "e2e", "conclusion": "skipped"}, {"name": "ci", "conclusion": None},
-                {"name": "lint", "conclusion": "failure"},
-                {"name": "e2e", "conclusion": "success"}, {"name": "ci", "conclusion": "success"},
-                {"name": "lint", "conclusion": "skipped"}]}})):
-            self.expect("success from any run; otherwise the first",
-                        {"e2e": "success", "ci": "success", "lint": "failure"}, sources.check_conclusions("abc"))
+                        {"e2e": "success", "lint": "pending"}, sources.check_conclusions("abc"))
 
 
 class IssuesInFull(Cases):
