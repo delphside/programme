@@ -21,12 +21,17 @@ pub struct SeatDto {
     pub score: Option<i32>,
 }
 
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum InvitationKindDto { ByName, Email, Open }
 
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum SeatStateDto {
-    Invited { kind: InvitationKindDto, addressee: Option<String> },
+    Invited {
+        kind: InvitationKindDto,
+        addressee: Option<String>,    // the account, once passed: see below
+        address: Option<String>,      // the address typed: the creator only, email
+        link: Option<String>,         // the invitation's ID: the creator only, open
+    },
     // …the other SeatState variants, each with its player…
 }
 
@@ -37,13 +42,17 @@ pub enum SeatRackDto {
 }
 ```
 
-**An invited seat never carries its invitation's ID** (design authority,
-2026-12-13). The ID is what a link claims with, so it reaches only the
-addressee's own invitation list and the creator's link. `SeatStateDto::Invited`
-carries the invitation's kind and its addressee instead, and `view_for` decides
-who sees the addressee: everybody for an invitation by name, but only the
-creator and the addressee for one by email, because naming the account would
-reveal who holds the address ([71-04](71-04-seats.md), principle 1).
+**What an invited seat shows depends on the viewer** (design authority,
+2026-12-13), and `view_for` decides it. The invitation's ID is what a link
+claims with, so it reaches the emailed link, the addressee's own invitation
+list and, for an open seat, the creator, who shares the link:
+
+| field | who sees it |
+| --- | --- |
+| `kind` | everybody |
+| `addressee` | everybody for `by_name`; for `email` and `open`, the addressee alone, as the creator sees the address typed and never the account it passed to ([*Addresses and invitations*](71-04-seats.md#addresses-and-invitations), principle 1; INV-6) |
+| `address` | the creator, for `email` |
+| `link` | the creator, for `open` |
 
 `ParticipantDto` loses `display_name`, `invitation_status`, `invited_email`,
 `resigned`, `rating_before`, `rating_after` and `current_rating`. The first four

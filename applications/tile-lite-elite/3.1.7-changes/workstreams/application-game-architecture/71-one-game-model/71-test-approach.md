@@ -21,7 +21,7 @@ client."* In ISTQB's terms, what stands in for the client is a set of drivers.
 
 The crate that holds the drivers keeps the name *test client*.
 
-**Testing is organised by work package**, the six in #71's body.[^d56]
+**Testing is organised by work package**, the seven in #71's body.[^d56]
 
 ## A test client, as its own crate: WP A's drivers
 
