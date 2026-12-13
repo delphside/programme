@@ -193,7 +193,7 @@ flowchart TB
   GH["<i>GitHub</i><br>[Software System]<br>tags, Releases, milestones, board"]
   BM["<i>board model</i><br>[Container: Python]<br>GitHub adapter, reused"]
   CTL -->|"gate, checks, next, settle, publish"| BM
-  BM -->|"milestones, issues, Project State,<br>check runs, Release"| GH
+  BM -->|"milestones, issues, Project State,<br>workflow runs or commit statuses, Release"| GH
   BLD -->|"image set SHA-IMAGE, payload inside"| CAND
   GH -->|"fetch the commit (git)"| BLD
   CAND -->|"read: digests, tags"| CTL
@@ -1124,7 +1124,7 @@ GitHub is reached two ways, and one has two forms:
 
 - `git` speaks git's own protocol, over SSH or HTTPS, to the repository
   itself: commits, branches and tags. It knows nothing of issues or Releases.
-- Everything else (issues, milestones, Releases, check runs, the board) is
+- Everything else (issues, milestones, Releases, workflow runs, the board) is
   GitHub's web API, which comes in two forms. The REST API has one URL per
   kind of thing (`repos/R/issues/N`) and suits single reads and writes. The
   GraphQL API is one endpoint taking a query that names exactly the fields
@@ -1199,7 +1199,7 @@ flowchart LR
 | `gate(request)` | the tests-passed and milestone gates: `Refs` in the range, reverts, the work-package classification | passed or refused, with each finding and note (an issue a commit names that has no milestone); what the release carries (`work_packages`, `issues`, and `releases` with `dropped`), which goes into the record; with `--emergency`, the items left out |
 | `settle(record, announcement, tag)` | [§12](#12-settling)'s table | does the table, skipping what is done; returns what is left, with a reason where the issues could not be read |
 | `open_next(version, move)` | step 7 of [§10](#10-the-release-and-its-record) | opens the next milestone and moves the left-out items into it |
-| `checks(sha, required)` | the `ci-passed` gate's read | each `required_checks` check's conclusion on the commit, from the one source `[release.verdict]` names (`verdict.py`): the jobs of the newest run of the named event on a named branch, or the commit statuses a runner of the application's own posts; a tag's, a pull request's or another branch's run never counts |
+| `checks(sha, required)` | the `ci-passed` gate's read | each `required_checks` check's conclusion on the commit, from the one source `[release.verdict]` names (`verdict.py`): for `actions`, the jobs of each workflow's newest run of the named event on a branch the profile names, at its latest attempt, a result other than success winning where two workflows share a job name; for `status`, the commit statuses a CI runner the application runs itself posts. Only those count: a pull request's run tests the commit merged into its base, not the commit |
 | `publish(tag, notes_start_tag, retrospective, version, commit)` | step 5 of [§10](#10-the-release-and-its-record), and `--skip-rehearsal`'s issue | the GitHub Release, and the retrospective issue, each skipped where it exists; `notes_start_tag` is none for a first release, and `version` and `commit` go with `retrospective` |
 
 The gate's request is a [`GateRequest`](#domain-model); it holds no records.
@@ -1245,12 +1245,12 @@ with exit 130, before the pivot or after it, as [interruption](#interruption) sa
 
 The issue reads (`fetch`, `issues_in_full`) take GraphQL where the token allows
 it and fall back to REST where GraphQL is refused, as it is to a cloud session's
-token. Check runs, milestones, comments, an issue found by title and Releases
-are REST always, and the `Project State` write is GraphQL only
-(`setIssueFieldValue`), so settle needs a GraphQL-capable token: where GraphQL
-is refused it leaves that step, and the comment after it, undone and exits 3. A
-read that neither answers refuses, never reads as empty. The repository is
-`TURPIN_GH_REPO` or the origin URL's.
+token. Workflow runs, commit statuses, milestones, comments, an issue found by
+title and Releases are REST always, and the `Project State` write is GraphQL
+only (`setIssueFieldValue`), so settle needs a GraphQL-capable token: where
+GraphQL is refused it leaves that step, and the comment after it, undone and
+exits 3. A read that neither answers refuses, never reads as empty. The
+repository is `TURPIN_GH_REPO` or the origin URL's.
 
 | Call | Through | Used for |
 | --- | --- | --- |
@@ -2116,9 +2116,9 @@ required_hooks = ["pre-deploy", "save-state", "migrate", "smoke", "restore-state
 overridable = ["milestone"]
 
 [release.verdict]                          # where the CI verdict comes from (`ci-passed`)
-source = "actions"                         # or "status": commit statuses a runner of our own posts
-event = "push"
-branches = ["main", "release/*"]
+source = "actions"                         # or "status": commit statuses the application's own runner posts
+event = "push"                             # actions only: the run's event
+branches = ["main", "release/*"]           # actions only: fnmatch patterns
 
 [turpin]
 candidates = "acme/candidates"             # dp: "dark-portal/candidates"
