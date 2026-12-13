@@ -6,7 +6,9 @@ This is the second of two files on the wire, and it is read second. The first,
 the DTOs are invisible and the interface layer, and defines the terms this file
 uses: the DTO, the view and the interface layer. This file holds
 the types that cross the wire: the seat, the game, structured descriptions, the
-envelope and the error body. It is followed by
+message and its answer, invitations and open seats, the envelope and the error
+body. They live in `api::game`
+([*The routes*](71-05-wire.md#the-routes)). It is followed by
 [`71-06-engine.md`](71-06-engine.md).
 
 ## The seat, on the wire
@@ -26,7 +28,28 @@ pub enum SeatRackDto {
     Visible { tiles: RackDto },
     Hidden  { count: u8 },
 }
+
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SeatStateDto {
+    Invited  { invitation: InvitationDto },   // never the invitation's ID
+    Claimed,
+    Declined,
+    Withdrawn,
+    Playing,                                  // rack and score are the seat's
+    Departed { how: DepartureDto },
+}
+
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum InvitationDto {
+    ByName { addressee_id: String },
+    Email  { addressee_id: Option<String>, address: Option<String> },
+    Open,
+}
 ```
+
+The invited state's field is `invitation`, because the enum is already tagged
+by `kind`. What each viewer is shown of it is in
+[*What a viewer sees of an invited seat*](71-04-seats.md#what-a-viewer-sees-of-an-invited-seat).
 
 `ParticipantDto` loses `display_name`, `invitation_status`, `invited_email`,
 `resigned`, `rating_before`, `rating_after` and `current_rating`. The first four
@@ -159,6 +182,85 @@ number and player; once the start has dropped the seat, the event is shown as
 one about a seat that has left. The client renders them, which is
 the only way any of it is readable in a language other than the one the server
 was written in — and this service already ships Spanish dictionaries.
+
+## The message, and its answer
+
+```rust
+/// The body of POST /games/{game_id}/messages: one variant per GameMessage
+/// (71-03-version.md, One version, moved in one place), and no sender.
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum GameMessageDto {
+    Place { seat: u8, candidate: MoveCandidateDto },
+    Pass { seat: u8 },
+    Exchange { seat: u8, tiles: Vec<TileDto> },
+    Resign { seat: u8 },
+    ForceResign { seat: u8 },
+    Abort,
+    SeatAdded { seat: NewSeatDto },   // own, bot { player_id }, by_name { display_name }, by_email { email }, open
+    InvitationAccepted { seat: u32 },
+    InvitationDeclined { seat: u32 },
+    SeatWithdrawn { seat: u32 },
+    KeepRequested,
+    Start,
+    SeatsSwapped { a: u32, b: u32 },
+    ChatPosted { body: String },
+    Hide { seat: Option<u32> },
+}
+```
+
+### The answer to a message
+
+```rust
+/// The 200 answer: the state the message produced, for its sender.
+pub struct AcceptedDto {
+    pub game: GameStateDto,
+    pub reason: Option<InfoReason>,   // left out when None
+}
+
+/// A reason that informs on a success, its outcome ok.
+#[serde(rename_all = "snake_case")]
+pub enum InfoReason {
+    GameAlreadyStarted,               // a keep after the start did nothing
+    #[serde(other)]
+    Unknown,                          // a newer server's; never sent
+}
+```
+
+**An informing reason is not an error** (design authority, 2026-12-13). It has
+no error type, status or blip, so it is its own enum and not a `Reason` of the
+error body: a `Reason` is always a 4xx or 5xx, which is what #402's reasons,
+Tile Lite Elite's 4.4.3 table and `check-api-errors.py` assume. #402's row
+listing `GameAlreadyStarted` as a 200 business `Reason` is therefore the one to
+change. A reason is stable and never reused, as a `Reason` is.
+
+## Invitations and open seats
+
+```rust
+/// GET /invitations/{invitation_id}/preview: what the link's page shows.
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum InvitationPreviewDto {
+    Open    { inviter: PlayerRefDto, game_id: String, variant: String,
+              seats_filled: u8, seats_total: u8 },   // the link is unclaimed
+    Yours   { game_id: String, seat: u32 },   // signed in as its addressee (INV-8)
+    Spent   { inviter: PlayerRefDto },        // never who took it
+    Aborted { inviter: PlayerRefDto },
+}
+
+/// One open seat of a waiting game, for GET /open-seats (GAME-10).
+pub struct OpenSeatDto {
+    pub game_id: String,
+    pub seat: u32,                    // the seat's id
+    pub creator: PlayerRefDto,
+    pub variant: String,
+    pub seats_filled: u8,
+    pub seats_total: u8,
+    pub created_at: i64,
+}
+```
+
+The claim, `POST /invitations/{invitation_id}/claim`, has no body and answers
+with `GameStateDto`; its refusals are `ErrorDto`
+([*The routes*](71-05-wire.md#the-routes)).
 
 ## The envelope
 

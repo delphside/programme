@@ -243,8 +243,8 @@ from 21 sites in `app.rs` today, each a place that could forget something. It
 becomes one:
 
 ```rust
-/// The only function that writes `cache`. Every response and every socket
-/// frame arrives here.
+/// The only function that writes `cache`. Every answer to a message (its
+/// `AcceptedDto.game`) and every socket frame arrives here.
 fn on_server_state(&mut self, incoming: GameStateDto, because: Option<GameEventDto>) {
     if !should_apply(self.cache.peek().as_ref(), &incoming) { return; }  // as today
     self.cache.set(Some(incoming));

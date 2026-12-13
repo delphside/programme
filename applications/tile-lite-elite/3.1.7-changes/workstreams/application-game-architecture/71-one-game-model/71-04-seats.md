@@ -64,9 +64,9 @@ withdrawn: both are terminal, and its invitation is never sent again. A seat is
 *pending* while it is `Invited`, because it might still be filled.
 
 A seat's invitation state moves onto the seat. `game_invitations` remains the
-record of who was asked and when, because accept and decline are addressed by
-invitation ID and email links carry it, but the seat carries where it has got
-to. Altering a seat is then altering the game, which is why the version moves.
+record of who was asked and when, and of the invitation ID, which an emailed
+link carries and a claim presents; accept and decline name the seat, as every
+other message does, and the seat carries where it has got to. Altering a seat is then altering the game, which is why the version moves.
 
 ```rust
 /// How this seat is to be filled. `None` for the creator's own seat and for a
@@ -433,6 +433,44 @@ which engine it runs ([*Bots are users*](#bots-are-users)).
 
 `SeatState`, `Invitation`, `Departure` and `SeatRack` are the types in
 [the model](#the-model).
+
+### What a viewer sees of an invited seat
+
+**The invitation ID is never on a seat a viewer sees** (design authority,
+2026-12-13). It is a bearer credential (principle 4), so it appears only in the
+emailed link and in the addressee's own list of invitations. What else of an
+invitation a viewer sees follows INV-6 and GAME-10:
+
+| Kind | The addressee | The typed address |
+| --- | --- | --- |
+| by name | shown to everybody | none |
+| by email | shown to the addressee alone, once there is one | shown to the creator alone |
+| open | none | none, and no link |
+
+The view's type holds only what a viewer can ever be shown, so `view_for` only
+leaves things out and has no shape to refuse. `game-wire` defines it, separate
+from the server's [model](#the-model):
+
+```rust
+// crates/game-wire: the seat as one viewer sees it
+pub enum SeatState {
+    Invited(Invitation),          // never the invitation's ID
+    Claimed,
+    Declined,                     // terminal
+    Withdrawn,                    // terminal
+    Playing { rack: SeatRack, score: i32 },
+    Departed { score: i32, how: Departure },
+}
+
+pub enum Invitation {
+    ByName { addressee: PlayerId },
+    Email  { addressee: Option<PlayerId>, address: Option<String> },
+    Open,
+}
+```
+
+The seat's player, where there is one, is `SeatView.player` beside the
+state, as on the server's `Seat`.
 
 ## Access
 
