@@ -4,7 +4,7 @@ Project: delphside/dark-portal#7 *#5 WP B Del 2 of 5: consumable profiles* · ty
 
 ## 1. Rules
 
-Taken from the design documents at 73e4cfa (app 0.1.0),
+Taken from the design documents at 484b4f3 (app 0.1.0),
 delphside/dark-portal#7's body and its Decisions table. The documents are drafts
 for delphside/dark-portal#7's design. The first version took them at 47c862a. A
 rule, condition, outcome or approach item marked *changed*, after its ID or
@@ -22,8 +22,9 @@ external-access item, added D62.10, a TT15 item and the gap G68, and, by naming
 Docker's `/dev/shm`, changed R12, AH4, AH6, D60.1 and O43. Decision 19 (owner,
 2026-12-13), with decision 9 extended, replaced the fixed expected refresh
 window with a usual refresh time learned from the hours held: it changed BC5,
-D10.2, D44, O86, S84, E1, K2, BK and TT14, and added BC14 to BC19, D63 to D68,
-O114 to O118, S105 to S110 and the gaps G69 and G70.
+D10.2, D44, O86, O57, S17, S84, E1, K2 (the pushed objects, and a refused object
+being its own error), BK, TD-U, G41, part 9 and TT14, and added BC14 to BC19,
+D63 to D68, O114 to O118, S105 to S110 and the gaps G69 to G72.
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -66,9 +67,9 @@ O114 to O118, S105 to S110 and the gaps G69 and G70.
 | BC2 | A `time_left` that is not one of the four bands, an empty one included, is kept as given in bronze and in silver's `time_left`, and the hour is processed as any other. `dp transform` raises one `TIME_LEFT_UNKNOWN` for the hour, with `hour`, `values` (the distinct values in sorted order) and `listings` (the count of listings holding one). No time left reaches the sold floor or turns a disappearance into a sale. | 5.2.1; 5.2.2 *A time left that is not a band*; 5.4.2; 5.4.5 *Types* |
 | BC3 | A needed field missing, of another kind or moved, or a changed structure (*The conditions under BC3, BC4, BC9 and BC11*) makes the hour a gap. The error is fatal `SNAPSHOT_SHAPE_CHANGED`, *unexpected*, exit `70`. Its metadata is `field` (the path: one of the six needed fields, `item`, `item.id`, `auctions`, `auctions[]` or `$`) and `listings` (the count read before the fault). A body that is not JSON, or is cut off, is `SNAPSHOT_BODY_UNUSABLE` (X4). | 5.2.1 *When Blizzard's response changes*, *When it fails* |
 | BC4 | A value `dp` refuses (*The conditions under BC3, BC4, BC9 and BC11*) makes the hour a gap. The error is fatal `SNAPSHOT_VALUE_UNEXPECTED`, *unexpected*, exit `70`, with `field`, `value` (as sent, cut at the *longest quoted value* setting, 64 characters) and `listings`. An `id` or `item.id` of 0 is kept. | 5.2.1 *What a number is*; 5.4.1; 5.4.5 *Types* |
-| BC5 | *changed*: `dp collect` puts the refresh time, the `last-modified`'s time past the hour, on its report as `refresh_past_hour`, `mm:ss`, where it read a snapshot; a run that read none carries none. The refresh is judged against a usual refresh time learned from the hours held (BC14), by the warnings BC15 to BC17, and the hour is always collected. The fixed expected refresh window, :20:00 to :45:00, is gone. | 5.2.1 *The refresh time*, *When Blizzard's response changes*; 5.4.1; delphside/dark-portal#7 decision 19 (owner, 2026-12-13) |
+| BC5 | *changed*: `dp collect` puts the refresh time, the `last-modified`'s time past the hour, on its report as `refresh_past_hour`, `mm:ss`, where it read a snapshot; a run that read none carries none. The refresh is judged against a usual refresh time learned from the hours held (BC14), by the warnings BC15 to BC17, and the hour is always collected. | 5.2.1 *The refresh time*, *When Blizzard's response changes*; 5.4.1; delphside/dark-portal#7 decision 19 (owner, 2026-12-13) |
 | BC6 | `dp transform` judges the time between the `last-modified` of two held hours that follow one another, with none missed between. Outside the expected refresh interval, 50 to 70 min with both ends included, the hour is still processed, with the warning `REFRESH_INTERVAL_CHANGED`: `hour`, `last_modified`, `previous_last_modified`, `interval_seconds`. | 5.2.1 *A refresh that changes*; 5.4.1 |
-| BC7 | Each hour `dp transform` records in `meta.gap` is one warning `HOUR_MISSED`, with `hour`, raised once the hour is recorded. It is the one gap that is a warning. A rebuild of the lake raises the hour warnings (`TIME_LEFT_UNKNOWN`, `REFRESH_INTERVAL_CHANGED` and `HOUR_MISSED`) again for every hour it processes. | 5.2.1; 5.2.2 *A missed hour* |
+| BC7 | Each hour `dp transform` records in `meta.gap` is one warning `HOUR_MISSED`, with `hour`, raised once the hour is recorded. It is the one gap that is a warning. A rebuild of the lake raises the hour warnings (`TIME_LEFT_UNKNOWN`, `REFRESH_INTERVAL_CHANGED`, `REFRESH_HISTORY_UNREADABLE` and `HOUR_MISSED`) again for every hour it processes. | 5.2.1; 5.2.2 *A missed hour* |
 | BC8 | An item response that is a JSON object may lack a path the reference table reads (`name`, `item_class.name`, `item_subclass.name`, `sell_price`, `purchase_price`), or have it of another type, a decimal or negative price included. The item is kept, with that field null (`vendor_sell_price` 0). `dp transform` raises one `ITEM_FIELD_MISSING` per path, over the answers new since the table was last built, which a rebuild does not repeat: `path`, `items` (the count) and `first_items` (the lowest item IDs, as many as 5, the *item IDs named* setting). The item never fails. | 5.2.1; 5.4.1 |
 | PR1 | `dp probe` reads the `last-modified` of bronze's snapshot of the hour before, takes a token of its own and asks for the snapshot with `If-Modified-Since` that time. A `304` means nothing is newer. A `200` is read for its `last-modified` header and its body is dropped unread. A `last-modified` later than the collected one by less than 50 min (the expected refresh interval's start) is `REFRESH_MORE_OFTEN`: `hour` (the hour before, whose file it compared), `collected_last_modified` and `latest_last_modified`. Later by 50 min or more, or not later, raises nothing. | 5.2.1 *The refresh probe*; 5.4.1 |
 | PR2 | `dp probe` writes nothing, takes no lock and so waits for none, caches no token, and never fails or retries. A file that is there but unreadable, a token it cannot take, a request to Blizzard that fails or a `200` without a `last-modified` is `PROBE_FAILED` (`cause`, `cause_message`), with exit `0`. Where the hour before's file is not there, it compares nothing, asks Blizzard nothing and raises no warning. | 5.2.1 *The refresh probe*; 5.1.1 |
@@ -78,11 +79,11 @@ O114 to O118, S105 to S110 and the gaps G69 and G70.
 | BC11 | A real drop, a rerun included (*The conditions under BC3, BC4, BC9 and BC11*), is collected, with the warning `SNAPSHOT_SHRANK` (`hour`, `listings`, `previous_listings`, `previous_hour`, `share` and `run`), and is the yardstick for the hours after it. Each refusal is recorded in `state/snapshot-refused.json`, which holds only the *refusal run* (the consecutive hours collected and refused) ending at the latest refusal and is deleted when an hour is kept. Proposed (G63). | 5.2.1 *A real drop*; 5.4.1 |
 | BC12 | A bronze file of an earlier hour that cannot be read is skipped, with the warning `PREVIOUS_HOUR_UNREADABLE` (`file` and `compared_with`, the hour used where there is one): the snapshot is judged against the latest earlier hour that can be read, or none. The warning is on the report whether the hour is kept or refused. DuckDB failing to open to read the earlier hours' files is fatal `PREVIOUS_HOUR_READ_FAILED`, *technical, fundamental*, exit `2`. Proposed (G63). | 5.2.1 *A real drop*, *When it fails* |
 | BC13 | The record of refused snapshots is written to a temporary file of the run's own and renamed into place. A record that cannot be written fails the run as `LOCAL_IO_FAILED`, *technical, fundamental*, exit `2`; its report keeps the refusal's account (whichever of `refused_reason` (the reason code), `listings`, `previous_listings`, `previous_hour`, `share` and `refused_in_a_row` are present) and the run's warnings. A record that exists and cannot be read or parsed starts the refusal run again, with the warning `REFUSED_RECORD_UNREADABLE` (`detail`). `dp daily` removes a `state/snapshot-refused.json.*.tmp` file that nothing has touched for the daily run time limit plus the temporary file margin (167 min), and only such files, never the record or another file in `state/`. | 5.2.1 *A real drop*; 5.4.2 *Expiry* |
-| BC14 | The usual refresh time is the median of the refresh times past the hour of the last 24 held hours before the hour collected (*refresh time history*), and there is none where fewer than 6 are held (*refresh time least history*). Times past the hour are on a circle: :59 and :01 are 2 minutes apart, and the median is taken after cutting the circle at its largest gap between two times, the earliest where several are as large. With an even count it is the time half way between the two middle ones, to the second below. One rule reads it, in `dp collect`'s `refresh` module, and `dp transform` uses the same, so a rebuild of the lake finds what the hours found. | 5.2.1 *The usual refresh time*; 5.4.1; delphside/dark-portal#7 decision 19 (owner, 2026-12-13) |
-| BC15 | A refresh further than the *refresh time tolerance* (10 min) from the usual refresh time, exactly the tolerance not being further, with at least 6 hours held, is the warning `REFRESH_TIME_MOVED`: `hour`, `refresh_past_hour`, `usual_refresh_past_hour`, `hours_learned_from` and `tolerance`; the hour is collected, exit `0`. Each hour of a lasting move warns until the usual time follows it, in about half the history's hours, and then stops by itself. A rebuild of the lake does not raise it again, since it is collect's. | 5.2.1 *When Blizzard's response changes*, *The usual refresh time*; 5.4.1 |
+| BC14 | The usual refresh time is the median of the refresh times past the hour of the last 24 held hours before the hour collected (*refresh time history*), and there is none where fewer than 6 are held (*refresh time least history*). Times past the hour are on a circle: :59 and :01 are 2 minutes apart, and the median is taken after cutting the circle at its largest gap between two times, the earliest where several are as large. With an even count it is the time half way between the two middle ones, rounded down to the second. One rule computes it, in `dp collect`'s `refresh` module, and `dp transform` uses the same, so a rebuild of the lake finds what the hours found. | 5.2.1 *The usual refresh time*; 5.4.1; delphside/dark-portal#7 decision 19 (owner, 2026-12-13) |
+| BC15 | A refresh further than the *refresh time tolerance* (10 min) from the usual refresh time, exactly the tolerance not being further, with at least 6 hours held, is the warning `REFRESH_TIME_MOVED`: `hour`, `refresh_past_hour`, `usual_refresh_past_hour`, `hours_learned_from` and `tolerance`; the hour is collected, exit `0`. Each hour of a lasting move warns until the usual time follows it, which it does once 12 of the 24 history hours are at the new time (the median's half), and then stops by itself. A rebuild of the lake does not raise it again, since it is collect's. | 5.2.1 *When Blizzard's response changes*, *The usual refresh time*; 5.4.1 |
 | BC16 | A usual refresh time within the *refresh boundary margin* (5 min, included) of the hour's start, either side, is the warning `REFRESH_NEAR_HOUR_BOUNDARY`: `hour`, `usual_refresh_past_hour`, `hours_learned_from` and `margin`, on every run while it is true; it needs at least 6 hours held, and a rebuild does not raise it again. The hour is collected, exit `0`. | 5.2.1 *When Blizzard's response changes*; 5.4.1 |
-| BC17 | Refresh times of held hours that cannot be read leave the usual time learned from those that could be read, or none: a held file that cannot be read is skipped, and a bronze folder that cannot be listed or a DuckDB that cannot be opened gives none at all. Each is the warning `REFRESH_HISTORY_UNREADABLE`: `hour`, `files` (the count of held files unread) and `detail` where nothing could be read, raised by `dp collect` and by `dp transform` for the hour it handles; the hour is collected or processed, exit `0`. | 5.2.1 *When Blizzard's response changes*, *The usual refresh time* |
-| BC18 | `dp transform` records a move of the schedule in `reference.refresh_move` (`market`, `hour`, `kind`, `refresh_past_hour_seconds`, `usual_refresh_past_hour_seconds`, `hours_learned_from`, `recorded_at`), in the transaction of the hour that shows it, once, as a row of a `kind`. `moved`: a run of at least two hours in a row, each further than the tolerance from the usual time before it, recorded when the second is processed, with the first one's hour, its refresh time, the usual time it moved from and the hours that was learned from; one odd hour only warns. `ended`: the first hour of a recorded run that is back within the tolerance of the usual time, with that hour, its refresh time, the usual time now and the hours that was learned from; a run ends when the schedule returns before the median followed it, or when the median followed it. A move is recorded only where a usual time was learned before it. A retry or a rebuild of the lake writes the same rows, from the hours it processes; an hour processed before migration 6 is not looked back at. | 5.2.1 *A move of the schedule is recorded*; 5.4.2 *reference*; 5.4.5 |
+| BC17 | The usual time is learned from the held hours that can be read; a held file that cannot be read is skipped, and a bronze folder that cannot be listed or a DuckDB that cannot be opened leaves none. Each is the warning `REFRESH_HISTORY_UNREADABLE`: `hour`, `files` (the count of held files unread) and `detail` where nothing could be read, raised by `dp collect` and by `dp transform` for the hour it handles; the hour is collected or processed, exit `0`. | 5.2.1 *When Blizzard's response changes*, *The usual refresh time* |
+| BC18 | `dp transform` records a move of the schedule in `reference.refresh_move` (`market`, `hour`, `kind`, `refresh_past_hour_seconds`, `usual_refresh_past_hour_seconds`, `hours_learned_from`, `recorded_at`), in the transaction of the hour that shows it, once, as a row of kind `moved` or `ended` (*The conditions under BC18*). A move is recorded only where a usual time was learned before it. A retry or a rebuild of the lake writes the same rows, from the hours it processes; an hour processed before migration 6 is not looked back at. | 5.2.1 *A move of the schedule is recorded*; 5.4.2 *reference*; 5.4.5 |
 | BC19 | A refresh that jitters breaks nothing and double-counts nothing. Bronze holds one file for an hour, and a rerun in a collected hour fetches nothing, so a second refresh inside an hour is never read and the next hour is compared with the snapshot the run took, span 1. A refresh that skips an hour, at 10:59:59 and then 12:00:01, leaves hour 11 with no snapshot: the run for hour 11 is served the next hour's snapshot and the hour is a gap, and hour 12 is compared with hour 10, span 2, with `HOUR_MISSED` for hour 11. An event is dated to the hour that shows it, with its span, so none is dated to a missed hour and none counted twice. | 5.2.1 *The snapshot*, *A refresh that jitters breaks nothing, and double-counts nothing*; 5.2.2 *A missed hour* |
 | AH1 | The copy of the catalog for ad hoc sessions is `lake/adhoc/catalog.sqlite` under the data folder. `dp hourly` makes it as its last step, after `export`, so after its commit and while it still holds the VM-wide lock; `dp daily` makes it after its expiry and its clearing of stale temporary files, before it asks again for items. It is a file copy written to a temporary file of the run's own, synced and renamed into place, so a reader sees all of the old copy or all of the new one and one copy file is left; a session that has the old copy open keeps reading it. A lake with no commit yet has no catalog, so there is nothing to copy, and no warning. The step's time is `adhoc_seconds`, in the final line of each job. | 5.4.2 *The ad hoc copy*; 5.1.1; 5.3.2 *What the timings are for* |
 | AH2 | A copy that cannot be made is the warning `ADHOC_COPY_FAILED` (`detail`), with exit `0`: the hour or the day is not failed, no error is carried and the previous copy stays. A rollback journal (`catalog.sqlite-journal`) or a write-ahead log (`catalog.sqlite-wal`) beside the catalog is a write that did not finish, so the catalog alone is not whole: the copy is not made, and that is such a failure, as is a `lake/adhoc` that cannot be made as a folder. | 5.2.1 *When it fails*; 5.4.2 *The ad hoc copy* |
@@ -174,6 +175,19 @@ O114 to O118, S105 to S110 and the gaps G69 and G70.
   drop; one of normal size, or kept as a real drop, clears the record as any
   other hour does.
 
+**The conditions under BC18.**
+
+- `moved`: a run of at least two hours in a row, each further than the
+  tolerance from the usual time before it. It is recorded when the second is
+  processed, with the first one's hour, its refresh time, the usual time it
+  moved from and the hours that was learned from; one odd hour only warns.
+- `ended`: the first hour of a recorded run that is back within the tolerance
+  of the usual time, recorded once, with that hour, its refresh time, the usual
+  time now and the hours that was learned from.
+- A run ends in one of two ways: the schedule returns before the median
+  followed it, or the median followed it and the hour is within the tolerance
+  of the new usual time.
+
 **The start-up under AH5**, in this order:
 
 0. Extensions are neither installed nor loaded on demand, and `ducklake` and
@@ -250,14 +264,17 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
 - **D9, the sequence** (complete): D9.1 first snapshot · D9.2 follows a held
   hour · D9.3 follows a gap.
 - **D10, `last-modified` against the current hour** (complete): D10.1 before it
-  · D10.2 *changed*: equal, at :00:00, :31:40 or :59:59, with no usual refresh
-  time learned, so no `REFRESH_TIME_MOVED` (D44.6 and D44.7 have one) · D10.3
-  the hour after it, at :00:00 or :59:59 · D10.4 missing · D10.5 the host's time
-  zone not UTC · D10.6 a run started inside the previous hour's retry window
-  (11:10), that hour unfetched · D10.7 the same, that hour collected · D10.8 a
-  run started after that window (11:30) · D10.9 a run in the previous hour's
-  window while Blizzard already serves the current hour · D10.10 two hours or
-  more after it.
+  · D10.2 *changed*: equal, at :00:00, :31:40 or :59:59, in datasets with no
+  history held, so no usual refresh time and no `REFRESH_TIME_MOVED`; only that
+  fewer than six held hours warn nothing is asserted, by
+  `a_usual_time_is_learned_only_from_the_least_history`, and the :00:00 and
+  :59:59 cases are not asserted warning-free beyond it (with a usual time,
+  :00:00 gives the `REFRESH_TIME_MOVED` of D44.6) · D10.3 the hour after it, at
+  :00:00 or :59:59 · D10.4 missing · D10.5 the host's time zone not UTC · D10.6
+  a run started inside the previous hour's retry window (11:10), that hour
+  unfetched · D10.7 the same, that hour collected · D10.8 a run started after
+  that window (11:30) · D10.9 a run in the previous hour's window while Blizzard
+  already serves the current hour · D10.10 two hours or more after it.
 - **D11, Blizzard's answer** (not complete): D11.1 200 · D11.2 timeout · D11.3
   429 · D11.4 502, 503, 504 · D11.5 *changed*: 500, unexpected · D11.6
   *changed*: an unusable body, `SNAPSHOT_BODY_UNUSABLE` · D11.7 401 for a new
@@ -515,14 +532,18 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   `item.id` of 0: kept · D43.9 `value` quoting: a 33-byte text whole, 64
   characters whole, 65 cut to 64, a 70-digit number cut to 64 · D43.10 `field`
   and `listings` as BC4.
-- **D44, the refresh time against the usual time** *changed* (complete), with
-  six or more hours held at :31:40: D44.1 10:01 past it (:41:41), warns · D44.2
-  exactly 10:00 past it (:41:40), none · D44.3 :31:40, none · D44.4 exactly
-  10:00 before it (:21:40), none · D44.5 10:01 before it (:21:39), warns · D44.6
-  :00:00, warns · D44.7 :59:59, warns · D44.8 `refresh_past_hour` reads `31:40`,
-  `05:03` and `00:00` · D44.9 the warning's metadata · D44.10 a collected hour
-  rerun (exit `0` at step 1): no warning, no `refresh_past_hour` · D44.11 a run
-  that fails before it reads a snapshot: no `refresh_past_hour`.
+- **D44, the refresh time against the usual time** (not complete: G71), with
+  eight hours held at :46:00, so that the usual time is :46:00: D44.1 *changed*:
+  10:01 past it (:56:01), warns · D44.2 *changed*: exactly 10:00 past it
+  (:56:00), none · D44.3 *changed*: :46:00, none · D44.4 *changed*: exactly
+  10:00 before it (:36:00), none · D44.5 *changed*: 10:01 before it (:35:59),
+  warns · D44.6 *changed*: :00:00, warns, and :31:40, warns · D44.7 :59:59,
+  warns, untested (G71) · D44.8 *changed*: `refresh_past_hour` reads `46:00`,
+  `56:01`, `35:59`, `00:00` and `31:40` as served; `05:03` untested (G71) ·
+  D44.9 *changed*: the warning's metadata: `hour`, `refresh_past_hour`,
+  `usual_refresh_past_hour`, `hours_learned_from` and `tolerance` · D44.10 a
+  collected hour rerun (exit `0` at step 1): no warning, no `refresh_past_hour`
+  · D44.11 a run that fails before it reads a snapshot: no `refresh_past_hour`.
 - **D45, the interval between hours that follow one another** (complete): D45.1
   49:59 (2,999 s), warns · D45.2 50:00, none · D45.3 60:00, none · D45.4 70:00,
   none · D45.5 70:01 (4,201 s), warns · D45.6 1 s (10:59:59, then 11:00:00),
@@ -534,16 +555,16 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   `REFRESH_INTERVAL_CHANGED` · D46.5 a rerun after the gap is recorded raises
   none again · D46.6 a rebuild: the hour warnings raised again for every hour it
   processes.
-- **D47, the probe's comparison** (complete): D47.1 the hour before's file
-  absent: no token, no snapshot request, no warning, exit `0` · D47.2
+- **D47, the probe's comparison** (not complete: G72): D47.1 the hour before's
+  file absent: no token, no snapshot request, no warning, exit `0` · D47.2
   `If-Modified-Since` equals the collected `last-modified` · D47.3 `304`, none ·
   D47.4 `200` equal or earlier, none · D47.5 later by 1 s, by 30:00
   (half-hourly) and by 49:59: warns · D47.6 later by 50:00 and by 60:00 (moved
   to just after the hour): none · D47.7 the day an hourly refresh moves to
-  12:02: one `REFRESH_MORE_OFTEN` beside `REFRESH_TIME_MOVED`; none the next day
-  · D47.8 a `200` whose body never ends: the header read, the probe completes ·
-  D47.9 the metadata, `hour` the hour before · D47.10 a `200` with no
-  `last-modified`: `PROBE_FAILED`.
+  12:02: one `REFRESH_MORE_OFTEN`, the probe's half, with `REFRESH_TIME_MOVED`
+  beside it untested (G72); none the next day · D47.8 a `200` whose body never
+  ends: the header read, the probe completes · D47.9 the metadata, `hour` the
+  hour before · D47.10 a `200` with no `last-modified`: `PROBE_FAILED`.
 - **D48, the probe's failures and isolation** (complete): D48.1 the hour
   before's file unreadable · D48.2 the token refused (401) or its endpoint
   unreachable · D48.3 the snapshot request times out, answers 500, 429 or 503,
@@ -708,11 +729,11 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   folder, `/tmp` and `/dev/shm` the only places written (AH5).
 - **D63, the usual refresh time** (not complete: G69): D63.1 fewer than 6 held
   hours: none, and 6: learned · D63.2 an odd count: the middle time · D63.3 an
-  even count: half way between the two middle times, to the second below · D63.4
-  the order the times arrive in does not matter · D63.5 :59 and :01 are 2
-  minutes apart, so times either side of :00 give a usual time at :00, not :30 ·
-  D63.6 `dp transform` finds the usual time `dp collect` did, one rule for both
-  · D63.7 only the last 24 held hours are used, untested (G69).
+  even count: half way between the two middle times, rounded down to the second
+  · D63.4 the order the times arrive in does not matter · D63.5 :59 and :01 are
+  2 minutes apart, so times either side of :00 give a usual time at :00, not :30
+  · D63.6 `dp transform` finds the usual time `dp collect` did, one rule for
+  both · D63.7 only the last 24 held hours are used, untested (G69).
 - **D64, a move that lasts** (complete): D64.1 each hour of a lasting move warns
   `REFRESH_TIME_MOVED` until the median follows it, and then stops · D64.2 the
   metadata: `hour`, `refresh_past_hour`, `usual_refresh_past_hour`,
@@ -725,19 +746,21 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   cannot be read: skipped, the usual time learned from the rest,
   `REFRESH_HISTORY_UNREADABLE` with `files` the count unread · D66.2 a bronze
   folder that cannot be listed or a DuckDB that cannot be opened: no usual time,
-  the warning with `detail`, the hour collected · D66.3 `dp transform` warns for
-  the hour it handles where an earlier hour's file was missed by it.
+  the warning with `detail`, the hour collected · D66.3 `dp transform` warns
+  `REFRESH_HISTORY_UNREADABLE` for the hour it handles where an earlier held
+  file cannot be read.
 - **D67, a move recorded** (not complete: G70): D67.1 a lasting move: `moved`
   with the first hour of the run, recorded when the second is processed, and
   `ended` when the median follows · D67.2 a move that returns before the median
-  follows: `moved` and `ended` · D67.3 one odd hour: no row · D67.4 a move is
-  recorded only where a usual time was learned before it · D67.5 hours processed
-  over several runs record each row once · D67.6 `dp export` writes
-  `refresh_move.parquet`, rewritten only where the table differs · D67.7
-  `dp daily` pushes `daily/refresh_move.parquet` with the other two, and a
-  refused object is its own error, the rest pushed, the day closed and the next
-  run pushing it again · D67.8 a rebuild records the same rows, and an hour
-  processed before migration 6 is not looked back at, untested (G70).
+  follows, and a two-hour excursion that returns: `moved` and `ended` · D67.3
+  one odd hour: no row · D67.4 a move is recorded only where a usual time was
+  learned before it · D67.5 hours processed over several runs record each row
+  once · D67.6 `dp export` writes `refresh_move.parquet`, rewritten only where
+  the table differs · D67.7 `dp daily` pushes `daily/refresh_move.parquet` with
+  the other two, and a refused object is its own error, the rest pushed, the day
+  closed and the next run pushing it again · D67.8 a rebuild records the same
+  rows, and an hour processed before migration 6 is not looked back at, untested
+  (G70).
 - **D68, a refresh that skips an hour, or comes twice** (complete): D68.1 a
   refresh that skips an hour: the run polls until it comes, and the hour is a
   gap · D68.2 `dp transform`: the next hour is compared with the hour before the
@@ -805,7 +828,7 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
 | O54 | *changed*: `dp daily`'s exit as DX; on `3`, the day stays closed and the next run repeats the failed or left step; on `75`, nothing changed. |
 | O55 | Hours with span > 1 or null are left out of default N and the ladder's mean. |
 | O56 | *changed*: null: the fill price and the units it covers with nothing listed; `median_fill_price` where no hour had any listed. |
-| O57 | The bucket holds the bronze files under their host paths and `daily/item_day.parquet`, `daily/item.parquet` and `daily/refresh_move.parquet`, equal to the export's; host item files are never deleted. |
+| O57 | *changed*: The bucket holds the bronze files under their host paths and `daily/item_day.parquet`, `daily/item.parquet` and `daily/refresh_move.parquet`, equal to the export's; host item files are never deleted. |
 | O58 | The first day is closed on the hours it has, by the first `dp daily` after its last hour, with `hours_held` counting them; the run exits `0` and pushes and deletes as on any night. |
 | O59 | No lock is held while polling; it is taken for the rename, and under `dp hourly` held until `export` ends. |
 | O60 | A run started inside the previous hour's window collects that hour, or exits `0` at step 1 if it is held; after the window, the current hour. |
@@ -862,7 +885,7 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
 | O111 | The session's spill folder is made over to the run user before the session and is its one writable mount, and is removed when the session ends or fails; no container runs and nothing is left where the folder cannot be made or made over. |
 | O112 | A launch refused or ended exits as AH7 says: `2`, `64`, `75`, `70` or `0` by its cause, with no container run for a refusal, the cause said, no lock taken and no copy made. |
 | O113 | *changed*: on E5, TT15's passes: DuckLake attaches `READ_ONLY` and refuses a write; with external access off the session reads the lake's Parquet files in more than one transaction and spills, and refuses a file outside its folders, a `LOAD` of `httpfs` and an `ATTACH` of a file outside them, while an `ATTACH ':memory:'` works; after `.open :memory:` external access is back on and the limits are DuckDB's defaults, and the container's bounds still hold; a runaway query is stopped while the hourly run carries on; the session, not a job, is what the kernel kills; an idle session's swept folder fails its next spill and reopening gives a new one; a session open across an hourly run still answers as of its start, and a new one sees the new hour; a fail goes to the owner as a design question (TT15). Its measures, `dp daily`'s peak memory, the session's spill and the copy's time and size, go to the owner, who settles the proposed `DP_ADHOC_*` numbers from them. |
-| O114 | The usual refresh time is the median of the last 24 held hours' times past the hour, on the circle of the hour, with the half way time to the second below for an even count, and none under 6 held hours; `dp transform` finds the same time as `dp collect`. |
+| O114 | The usual refresh time is the median of the last 24 held hours' times past the hour, on the circle of the hour, with the half way time rounded down to the second for an even count, and none under 6 held hours; `dp transform` finds the same time as `dp collect`. |
 | O115 | `REFRESH_NEAR_HOUR_BOUNDARY` with `hour`, `usual_refresh_past_hour`, `hours_learned_from` and `margin` while the usual time is within 5 min of the hour's start, the margin included; the hour collected, exit `0`. |
 | O116 | `REFRESH_HISTORY_UNREADABLE` with `hour`, `files` and `detail` where nothing could be read, from `dp collect` and `dp transform`; the usual time learned from what could be read, the hour collected or processed, exit `0`. |
 | O117 | `reference.refresh_move` has a `moved` row for a run of two or more hours beyond the tolerance and an `ended` row for the first hour back, each once and from the hours processed; `refresh_move.parquet` is in the export and in the bucket under `daily/`, equal to the table, and a refusal of that object is its own error. |
@@ -918,7 +941,7 @@ The datasets are in part 8.
 | S14 | Long outage (TD-G2) | D8.6, D6.6 | O5, `duration` 12 |
 | S15 | Listing records (TD-A, TD-E, TD-H2) | L2 | O9 |
 | S16 | Queue places, two items (TD-H) | Q1, Q3 | O25, positions |
-| S17 | The hour from `last-modified` (TD-I) | D10.1–2, D10.5 | C3's poll, the file's name; no warning for D10.2's :00:00 and :59:59, where no usual time is learned |
+| S17 | *changed*: The hour from `last-modified` (TD-I) | D10.1–2, D10.5 | C3's poll, the file's name; no warning for D10.2's :00:00 and :59:59, where no usual time is learned |
 | S18 | First collection | D13.1, D11.1, D14.2 | O13, O20, O39 |
 | S19 | Token margin | D13.2–4 | O39 |
 | S20 | Rerun in a collected hour, and at 11:10 with hour 10 held | C1, D10.7 | O14, O60 |
@@ -1596,24 +1619,20 @@ deadline, the day close bound and the item fetch's end. The seam is
   one field. `listings` is 2 in each case. `2.0`, `1e3` and `-0` are gaps,
   quoted as sent (`1e3` stays `1e3`); an `id` and an `item.id` of 0 are kept.
 - **TD-U, refresh times.**
-  - Collect for hour 10, with the clock fixed at 11:35, as `AT_1135` is, and six
-    or more hours held at 10:31:40 or so before it (a usual time of :31:40),
-    served `last-modified` 10:41:40, 10:41:41, 10:21:40, 10:21:39, 10:00:00 and
-    10:59:59, each served as given. With five hours held, the same far times
-    raise none. A rerun in a collected hour, and a run that fails before the
-    snapshot, carry no `refresh_past_hour`.
-  - The usual time: held times of 1, 3 and 5 minutes past (odd, 3), of 1, 2, 3
-    and 4 (even, 2:30 to the second below), of :59 and :01 mixed (2 min apart,
-    usual :00), in any order, and a day and a half of hours of which only the
-    last 24 count. A usual time at :05:00, :04:59, :55:00 and :54:59, the margin
-    included. One held file that is not Parquet, and a bronze folder that cannot
-    be listed.
-  - Moves: 24 hours held at :31:40, then hours at :46:00 until the median
-    follows (a lasting move); two hours at :46:00 and the next at :31:40 (a
-    return); one hour at :46:00 between hours at :31:40 (an odd hour); and hours
-    processed over several runs. A rebuild of a lake holding them. A skip: a
-    refresh at 10:59:59 and the next at 12:00:01, so hour 11 is a gap; and two
-    refreshes in one hour.
+  - Collect for hour 11 of 2026-11-26, each as a fresh run, with eight hours
+    held at :46:00 (a usual time of :46:00), served `last-modified` 11:46:00,
+    11:56:00, 11:36:00, 11:56:01, 11:35:59, 11:00:00 and 11:31:40, each served
+    as given. Served 11:10:00, five held hours raise none, six warn and none
+    held raise none. A rerun in a collected hour, and a run that fails before
+    the snapshot, carry no `refresh_past_hour`.
+  - The usual time: held times of 1, 3 and 5 minutes past (odd, :03:00), of 1,
+    2, 3 and 4 (even, :02:30, rounded down to the second), and of :59 and :01
+    mixed (2 min apart, usual :00:00), each in any order. With a usual time of
+    :59:00, a refresh at :01:00 does not warn and one at :11:01 does. A usual
+    time at :00:00, :05:00 and :55:00 warns near the boundary, and at :05:01,
+    :54:59 and :46:00 it does not.
+  - BC17's cases: one held file that is not Parquet, and a bronze folder that
+    cannot be listed.
   - Consecutive bronze hours: h10 10:31:40, h11 11:21:40 (50:00), h12 12:31:40
     (70:00), h13 13:31:40 (60:00), h14 14:21:39 (49:59, warns), h15 15:31:40
     (70:01, warns).
@@ -2028,8 +2047,7 @@ condition marked partial is covered in part, and says what is left.
 **D44 to D46:**
 
 - `refresh_further_than_the_tolerance_from_the_usual_time_warns_and_exactly_it_does_not`
-  (`src/collect/tests.rs`; D44.1 to D44.9, D10.2; *changed*: it replaces
-  `refresh_outside_the_expected_window_warns_with_the_time_past_the_hour`)
+  (`src/collect/tests.rs`; D44.1 to D44.6, D44.8, D44.9)
 - `every_warning_of_a_run_is_listed_on_its_report` (D44.9, D51.1)
 - `collect_in_a_collected_hour_has_no_refresh_time_and_raises_no_warning`
   (D44.10)
@@ -2047,7 +2065,7 @@ condition marked partial is covered in part, and says what is left.
 **D63 to D68:**
 
 - `a_usual_time_is_learned_only_from_the_least_history`
-  (`src/collect/tests.rs`; D63.1, D44.1 to D44.7 with fewer hours)
+  (`src/collect/tests.rs`; D63.1, D10.2)
 - `fewer_than_the_least_history_learn_nothing_and_the_least_does`
   (`src/collect/refresh.rs`; D63.1)
 - `the_usual_time_is_the_median_of_an_odd_count` (`src/collect/refresh.rs`;
@@ -2077,16 +2095,17 @@ condition marked partial is covered in part, and says what is left.
 - `a_move_that_returns_before_the_median_follows_is_recorded_as_moved_and_ended`
   (`src/transform/tests.rs`; D67.2)
 - `one_odd_hour_is_not_a_move` (`src/transform/tests.rs`; D67.3)
+- `a_two_hour_excursion_that_returns_is_recorded_as_moved_and_ended`
+  (`src/transform/tests.rs`; D67.2)
 - `a_move_is_recorded_only_where_a_usual_time_was_learned_before_it`
   (`src/transform/tests.rs`; D67.4)
 - `a_move_is_recorded_once_when_the_hours_are_processed_over_several_runs`
   (`src/transform/tests.rs`; D67.5)
-- `export_writes_nothing_where_nothing_is_new` and
-  `no_committed_hour_writes_no_hour_file_and_the_other_files`
-  (`src/export/tests.rs`; D67.6: both now name `refresh_move.parquet`)
-- `daily_pushes_each_bronze_file_once_and_the_daily_files_every_run` and the
-  push tests after it (`src/daily/tests.rs`; D67.7: now five objects, three of
-  them daily files)
+- `export_writes_nothing_where_nothing_is_new` (`src/export/tests.rs`; D67.6)
+- `no_committed_hour_writes_no_hour_file_and_the_other_files`
+  (`src/export/tests.rs`; D67.6)
+- `daily_pushes_item_day_item_and_refresh_move_to_the_bucket`
+  (`src/daily/tests.rs`; D67.7)
 - `a_refused_refresh_move_is_that_objects_error_and_the_rest_are_pushed`
   (`src/daily/tests.rs`; D67.7)
 - `a_refresh_that_skips_the_hour_polls_until_it_comes_and_the_hour_is_a_gap`
@@ -2209,11 +2228,6 @@ proposed, G63.
 - `the_probe_carries_nothing_but_its_own_warnings_and_names_each_code_once`
   (D47.9)
 - `a_200_with_no_last_modified_is_a_failed_probe` (D47.10)
-
-D47.7's `REFRESH_TIME_MOVED` beside the probe's warning is
-`refresh_further_than_the_tolerance_from_the_usual_time_warns_and_exactly_it_does_not`
-at :02,
-run a second time against the same day's snapshot.
 
 **D48:**
 
@@ -2406,7 +2420,7 @@ titles, in `deploy/tests/dp-adhoc.bats`. D62 is TT15's alone.
 - `daily_deletes_export_hour_files_older_than_the_hourly_keep`
 - `daily_deletes_host_snapshot_files_older_than_7_days_once_the_bucket_holds_them`
 - `daily_keeps_host_item_files`
-- `daily_pushes_item_day_and_item_to_the_bucket`
+- `daily_pushes_item_day_item_and_refresh_move_to_the_bucket`
 - `daily_keeps_host_bronze_the_bucket_lacks`
 - `daily_deletes_host_bronze_older_than_7_days_without_a_bucket`
 - `daily_asks_again_for_items_whose_latest_response_is_404`
@@ -2617,3 +2631,5 @@ The gaps open now; none blocks the test design, and each says why:
 | G68 no condition shows a `.shell` command meeting the container's bounds: no network, a read-only root, and writes only to `/tmp`, `/dev/shm` and the spill folder (AH4, AH5) | A launcher whose container let a `.shell` command reach the network or write elsewhere would pass every test but the flags' own. | A TT15 item that runs `.shell` commands to reach the network and to write outside `/tmp`, `/dev/shm` and the spill folder, and expects each refused. | The hardening bats test asserts the flags that bound it (D59.5), and TT15's `.open :memory:` item (D62.10) shows the container's bounds holding with DuckDB's own gone; the `.shell` commands themselves are not run. |
 | G69 no test shows that only the last 24 held hours give the usual refresh time (BC14, D63.7) | A usual time learned from every held hour, however old, would pass: the tests hold few hours. | A lake of 36 hours of which the first 12 are at another time, with the usual time asserted as the median of the last 24. | The tests assert the median, the circle and the least history, and the history setting is a number in one place. |
 | G70 no test shows that a rebuild of the lake records the same `refresh_move` rows, or that an hour processed before migration 6 is not looked back at (BC18, D67.8) | A rebuild that wrote different rows, or a migration that back-filled moves, would pass. | A rebuild of a lake that holds a move, compared row for row, and a lake migrated from version 5 with hours already processed, whose table stays empty. | `dp transform` records each row from the hour it processes, tested over several runs, and TT14 lists the rows on E5. |
+| G71 the refresh time of :59:59 against the usual time (D44.7), and the `05:03` reading of `refresh_past_hour` (D44.8), are asserted nowhere | A refresh at :59:59 that raised no `REFRESH_TIME_MOVED`, or a `refresh_past_hour` that dropped a leading zero, would pass. | Two more cases in the test of D44: served 11:59:59 against a usual :46:00, and 11:05:03. | :00:00, which is as far on the circle, and the other readings are asserted. |
+| G72 `REFRESH_TIME_MOVED` beside the probe's `REFRESH_MORE_OFTEN` on the day an hourly refresh moves to :02 (D47.7) has no test | A collect that stayed silent on that day would pass. | A test that collects an hour at 11:31:40 with a usual :31:40 held, then at :02 the next day, and asserts both warnings, one from each command. | The two warnings are tested apart, each on its own rule, and TT14 lists both on E5. |
