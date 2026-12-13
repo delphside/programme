@@ -243,12 +243,13 @@ pub enum InvitationPreviewDto {
     Yours   { game_id: String, seat: u32 },   // signed in as its addressee (INV-8)
     Spent   { inviter: PlayerRefDto },        // never who took it
     Aborted { inviter: PlayerRefDto },
+    Started { inviter: PlayerRefDto },        // the game has left Waiting (INV-7)
 }
 
 /// One open seat of a waiting game, for GET /open-seats (GAME-10).
 pub struct OpenSeatDto {
     pub game_id: String,
-    pub seat: u32,                    // the seat's id
+    pub seat: u32,                    // the seat's ID
     pub creator: PlayerRefDto,
     pub variant: String,
     pub seats_filled: u8,
@@ -276,7 +277,7 @@ pub enum ServerMessageDto {
     GameRemoved { game_id: String },
 }
 
-pub struct SeatRefDto { pub game_id: String, pub seat: u32 }  // the seat's id
+pub struct SeatRefDto { pub game_id: String, pub seat: u32 }  // the seat's ID
 ```
 
 `ExternalLink` maps each `GameUpdate`

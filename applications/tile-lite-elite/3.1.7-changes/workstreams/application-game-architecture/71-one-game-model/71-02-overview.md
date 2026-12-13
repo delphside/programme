@@ -201,10 +201,10 @@ the `game-wire` crate and the test client, with its test-only engine mode. It
 builds the server's side of the spent-link page (INV-8) and of the list of
 games with an open seat (GAME-10); the pages are WP B's (owner, 2026-11-16).
 
-**Waits on**: nothing. It builds the test client and
-stops short of the harness, which is #10's (D63). Its tests:
-[`71-test-wp-a.md`](71-test-wp-a.md). What each event does to each entity it
-touches is in [`71-life-histories.md`](71-life-histories.md) (#542).
+**Waits on**: nothing. It builds the test client and stops short of the harness,
+which is #10's (D63). Its tests: [`71-test-wp-a.md`](71-test-wp-a.md). What each
+event does to each entity it touches is in
+[`71-life-histories.md`](71-life-histories.md) (#542).
 
 ### WP B, #269 Core Client UI
 

@@ -169,12 +169,11 @@ address does (INV-6), and the creator accepts it like anyone.
 own, a bot, by name, by email or open), and a human seat without one is refused
 outright: *"A human seat needs a claim: named, open, or email."*
 
-**Adding an invited seat sends its invitation** (owner, 2026-10-14). The
-client asks for a seat of a kind (by name, by email or open) and the server
-creates the invitation, sends it, and returns the game with the seat already
-`Invited`. No seat waits unsent, so there is no
-state for it and no separate Send. A creator who adds the wrong seat withdraws
-it, as with any invitation.
+**Adding an invited seat sends its invitation** (owner, 2026-10-14). The client
+asks for a seat of a kind (by name, by email or open) and the server creates the
+invitation, sends it, and returns the game with the seat already `Invited`. No
+seat waits unsent, so there is no state for it and no separate Send. A creator
+who adds the wrong seat withdraws it, as with any invitation.
 
 ## Spent seats, and the start
 
