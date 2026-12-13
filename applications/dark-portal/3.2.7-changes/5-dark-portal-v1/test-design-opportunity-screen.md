@@ -14,7 +14,7 @@ from d545f03 on, only `git diff 58f0ef5..a2aa0d6 -- docs/` was read. G29 is
 settled by delphside/dark-portal#55 *Design Turpin adoption for Dark Portal*
 at rebase. A rule, condition or outcome
 marked *changed*, after its ID, took a new meaning at 7469707, 342ef8d or
-d545f03; a new ID is one those versions added. Migration 6's shape (columns
+d545f03; a new ID is one those versions added. Migration 7's shape (columns
 added null, nothing backfilled) is #8 decision 8 (owner, 2026-12-07);
 decisions 1 to 7 (owner, 2026-12-07) are taken as the
 documents state them; delphside/dark-portal#8's
@@ -38,7 +38,7 @@ price*).
 | SC2 | *changed*: the screen's settings are: usual price window 14 days; least hours for a usual price 72 counting hours; auction cut 5% of the sale price; least margin 5% of *U*; least gold sold per hour 100 gold, held as 1,000,000 copper; lasting dip share 10% of the hours compared. All but the window and the cut are *proposed*. | 5.4.1 *Product settings*, the six *screen* rows |
 | SC3 | *new*: no setting is written in `sql/profiles.sql`: it reads each from a macro `dp` makes from its settings and writes into the export's `profiles.sql`: `usual_price_window_hours()`, `least_usual_price_hours()`, `auction_cut()`, `least_margin()`, `least_gold_per_hour()`, `lasting_dip_share()`, beside the profile's three. | 5.4.2 *Views and macros* |
 | IH1 | `gold.item_hour` carries `default_n` (`UINTEGER`), the default *N* at the hour; `fill_price` (`DECIMAL(18, 2)` copper, or null), the fill price at that *N*; and `fill_units` (`UBIGINT`, or null), `default_n` or fewer where fewer are listed. Both are null where nothing is listed. The hour's transform writes them from the hour's price levels. | 5.4.2 `gold` paragraph (#8 decision 7); 5.4.5; 5.2.3 *The price now* (#7 P3, P4) |
-| IH2 | *changed*: migration 6 adds the three columns, null for every hour already held, and fills none; they fill from the first hour transformed after the deploy, so the screen has a usual price once an item has the least hours of counting hours; an hour held before the deploy keeps none and leaves with the hourly keep. The migration adds columns only, so it takes seconds of the deploy's changing wait, run by `dp migrate` (#55); the first `dp export` after it rewrites every `item_hour` file within the hourly keep, and E5 times that run. A lake rebuilt from bronze fills the three columns for every hour it replays, and a comparison with the live lake leaves them out for hours before the deploy. Migrations are recorded in `meta.migration`, one row per version. #8 decision 8. | 5.4.2 `gold` paragraph and `meta`; 5.4.5 `default_n`, `fill_price`, `fill_units` (null for an hour held before migration 6) |
+| IH2 | *changed*: migration 7 adds the three columns, null for every hour already held, and fills none; they fill from the first hour transformed after the deploy, so the screen has a usual price once an item has the least hours of counting hours; an hour held before the deploy keeps none and leaves with the hourly keep. The migration adds columns only, so it takes seconds of the deploy's changing wait, run by `dp migrate` (#55); the first `dp export` after it rewrites every `item_hour` file within the hourly keep, and E5 times that run. A lake rebuilt from bronze fills the three columns for every hour it replays, and a comparison with the live lake leaves them out for hours before the deploy. Migrations are recorded in `meta.migration`, one row per version. #8 decision 8. | 5.4.2 `gold` paragraph and `meta`; 5.4.5 `default_n`, `fill_price`, `fill_units` (null for an hour held before migration 7) |
 | IH3 | *new*: `dp export` rewrites an hour's `item_hour` or `price_level_hour` file whose columns differ from the table's, as after a migration (here with the three new columns null), oldest first; a committed hour's gold changes only by a migration. | 5.4.2 *The export* |
 | UP1 | *changed*: *U* at an hour is the median of the item's counting hours' fill prices over the usual price window ending at that hour (that hour and the hours before it, to 336); a counting hour is an hour held, of any span, whose fill price at its own default *N* covers the full *N*. | 5.2.4 *The usual price*; 5.2.3 *The price now* ("A window *ending at* an hour…") |
 | UP2 | An hour counts only where its fill price covers its full *N*. | 5.2.4 *The usual price* |
@@ -81,7 +81,7 @@ sell price of 0 never listed) is in BV0.
   by IH3.
 - **X3, a partial fill at the latest hour against DK1.** Settled at d545f03:
   it joins the dip hours and the hours compared, and not *U*'s counting hours.
-- **X4, the migration's bound.** Settled at d545f03: migration 6 adds columns
+- **X4, the migration's bound.** Settled at d545f03: migration 7 adds columns
   only.
 - **X5, who applies migrations.** Settled by #55 at rebase (G29). Until then 5.4.2 *`meta`* line 131 still names `dp transform`; #55 rewrites it.
 - **X6, a rebuilt lake against the live one.** Settled at a2aa0d6: 5.4.2
@@ -180,13 +180,13 @@ Each value cites the rule it comes from.
 | O10 | `below_vendor` has no row for the level or item. |
 | O11 | *changed*: `below_vendor_often` gives the hand-counted hours and units, has no row for an item never below, and is in BV5's order. |
 | O12 | `item_hour`'s three columns equal `default_n(item, hour)` and `fill_price(item, hour, default_n)` as the hour was transformed; fill null where nothing is listed. |
-| O13 | *changed*: after migration 6, `item_hour` has `default_n`, `fill_price` and `fill_units`, null on every hour held before it; every other column and table is unchanged; `meta.migration` has version 6 once. |
+| O13 | *changed*: after migration 7, `item_hour` has `default_n`, `fill_price` and `fill_units`, null on every hour held before it; every other column and table is unchanged; `meta.migration` has version 6 once. |
 | O14 | A second run applies no migration and changes nothing. |
 | O15 | `export/profiles.sql` over the export gives row for row what `dp` gives over the lake. |
 | O16 | *changed*: on E5 the hourly run's `transform` and `export`, filling the three columns, stay inside the hourly processing bound (#7 H10) and 1 GB (#7 H7); the first export after the migration, rewriting every hour's file, is timed against the same bound; the screen's read time is reported. |
-| O17 | *changed*: on E6 a deploy from production's level applies migration 6 once, the next hourly run fills its hour and its export rewrites every exported hour's `item_hour` file, and the screen answers with no opportunity until the least hours accrue. |
+| O17 | *changed*: on E6 a deploy from production's level applies migration 7 once, the next hourly run fills its hour and its export rewrites every exported hour's `item_hour` file, and the screen answers with no opportunity until the least hours accrue. |
 | O18 | The owner reads the tables and the chart in the notebook on E4 and judges them against the in-game auction house. |
-| O19 | *changed*: the first hour transformed after migration 6 has the three columns as O12 says; the hours before keep them null. |
+| O19 | *changed*: the first hour transformed after migration 7 has the three columns as O12 says; the hours before keep them null. |
 | O20 | *new*: every export hour file whose columns differ from the table's is rewritten, oldest first, and a run with nothing different writes nothing. |
 | O21 | *new*: an item has no usual price until *L* counting hours after the deploy, and has one at the *L*th. |
 | O22 | *new*: a lake rebuilt from bronze has `default_n`, `fill_price` and `fill_units` filled for every hour it replays, as O12 says; compared with the live lake it equals it in every column and hour except those three columns for hours before the deploy. |
@@ -222,9 +222,9 @@ a usual price (D5.2 makes every cell O4).
 | ID | Scenario | Conditions | Outcomes |
 | --- | --- | --- | --- |
 | S1 | The transform writes the three columns (TD-T) | D12.1–7 | O12 |
-| S2 | Migration 6 on a lake of four weeks (TD-M) | D13.1–3 | O13 |
-| S3 | Migration 6 run twice | D13.5 | O14 |
-| S4 | *changed*: the first transforms after migration 6, to *L* counting hours (TD-M) | D13.4, D13.6, D13.7, D13.11 | O19, O21, O8 |
+| S2 | Migration 7 on a lake of four weeks (TD-M) | D13.1–3 | O13 |
+| S3 | Migration 7 run twice | D13.5 | O14 |
+| S4 | *changed*: the first transforms after migration 7, to *L* counting hours (TD-M) | D13.4, D13.6, D13.7, D13.11 | O19, O21, O8 |
 | S5 | Least hours *L* − 1, *L*, *L* + 1 among hours that do not count (TD-N) | D1.1–3, D1.7–9, D1.13, D5 | O1, O2 |
 | S6 | The window's edge and a span-2 hour (TD-W) | D1.5, D1.6, D1.10, D1.11 | O2 |
 | S7 | Each hour at its own *N* (TD-N2) | D1.12 | O2 |
@@ -251,7 +251,7 @@ a usual price (D5.2 makes every cell O4).
 | S28 | Units below *U* past the ladder's cut-off (TD-U3) | D7.3 | O7 |
 | S29 | *new*: the export after a migration (TD-M exported before and after) | D13.8 | O20, O15 |
 | S30 | *changed*: a lake rebuilt from bronze against the live one (TD-M) | D13.9 | O22 |
-| S31 | *changed*: `dp migrate` applies migration 6 | D13.10, D13.2, D13.5 | O13, O14 |
+| S31 | *changed*: `dp migrate` applies migration 7 | D13.10, D13.2, D13.5 | O13, O14 |
 
 ## 6. Refusals and successes
 
@@ -366,7 +366,7 @@ testing or E6 Deployment rehearsal; **[PD]** on production.
 - **[AUTO] integration, the transform** (S1): bronze replayed through
   `dp transform` as #7 does.
 - **[AUTO] integration, the migration** (S2 to S4, S29 to S31): a lake built
-  at migration 5 from replayed bronze, then migration 6 applied by
+  at migration 5 from replayed bronze, then migration 7 applied by
   `dp migrate`, the deploy's command (#55; until this branch rebases onto #55,
   the test waits for that command). S2 and
   S3 compare every table and column before and after, by row, to show nothing
@@ -376,7 +376,7 @@ testing or E6 Deployment rehearsal; **[PD]** on production.
   `default_n(item, hour)` and `fill_price(item, hour, n)`, and the old hours
   still null. S29 exports before and after. S30 rebuilds the same lake from
   bronze and compares it with the live one: every column and hour equal,
-  leaving out the three columns for hours before migration 6, and those
+  leaving out the three columns for hours before migration 7, and those
   columns filled in the rebuild for every hour.
 - **[AUTO] system** (S22): about 400 constructed hours through `dp hourly`,
   then a fresh DuckDB loading `export/profiles.sql` over a copy of `export/`,
@@ -548,7 +548,7 @@ generated ones reduce to them when the macros return those values.
   gap; levels 1×1, 2×1, 2×1 at *N* 3 → 1.67.
 - **TD-M, the migration.** Four weeks of replayed bronze at migration 5, with
   sell-outs and a gap, item `A` listed in every hour with a full fill; an
-  export taken; then migration 6. Then *L* + 8 hours replayed: after *L* − 1
+  export taken; then migration 7. Then *L* + 8 hours replayed: after *L* − 1
   `A` has no usual price, after *L* it has one over those *L* alone; the old hours, null,
   are neither counting hours nor hours compared. The export after the
   migration has every old hour's `item_hour` file rewritten with the three
@@ -574,7 +574,7 @@ generated ones reduce to them when the macros return those values.
   `transform` and `export` inside the hourly processing bound (5 min, #7 H10)
   and 1 GB (#7 H7); the time the three columns add reported against the same
   steps before the change.
-- TT2 (E5): migration 6 on a lake of the hourly keep at production's size
+- TT2 (E5): migration 7 on a lake of the hourly keep at production's size
   (about 10,500 items, 672 hours), applied by `dp migrate`: passes where it
   completes inside the deploy's changing wait that #55's 5.4.1 sets, its time
   reported. Then the next hourly run: its `transform`
@@ -584,7 +584,7 @@ generated ones reduce to them when the macros return those values.
   three views over a production-sized export: time and memory reported for the
   owner to judge (CL3); not judged by the test.
 - TT4 (E6): deploy from production's level by delphside/dark-portal#11's
-  rehearsal path: migration 6 applied once, the next hourly run fills its hour
+  rehearsal path: migration 7 applied once, the next hourly run fills its hour
   and its export rewrites every exported hour's `item_hour` file, and a client
   reading the export after the deploy loads the screen, which lists no
   opportunity until 72 counting hours have accrued (O17).
@@ -614,17 +614,17 @@ All of these are **[AUTO]**.
 
 ### The migration and the export
 
-- `migration_6_adds_the_three_columns_null_for_every_hour_held`
-- `migration_6_changes_no_other_column_or_table`
-- `migration_6_is_recorded_once_and_not_reapplied`
-- `first_transform_after_migration_6_fills_its_hour`
-- `hours_held_before_migration_6_keep_their_columns_null`
+- `migration_7_adds_the_three_columns_null_for_every_hour_held`
+- `migration_7_changes_no_other_column_or_table`
+- `migration_7_is_recorded_once_and_not_reapplied`
+- `first_transform_after_migration_7_fills_its_hour`
+- `hours_held_before_migration_7_keep_their_columns_null`
 - `usual_price_is_absent_until_the_least_counting_hours_after_the_migration`
 - `hours_null_from_before_the_migration_are_neither_counting_nor_compared`
 - `export_rewrites_old_hour_files_with_the_new_columns_null`
 - `export_rewrites_an_hour_file_whose_columns_differ_oldest_first`
 - `export_with_no_column_difference_writes_nothing`
-- `dp_migrate_applies_migration_6`
+- `dp_migrate_applies_migration_7`
 - `rebuilt_lake_fills_the_three_columns_for_every_hour_it_replays`
 - `rebuilt_lake_equals_the_live_lake_but_the_three_columns_before_the_deploy`
 
@@ -736,7 +736,7 @@ condition that covers it:
 - G10, the settings in `profiles.sql`: every setting a named macro, the
   auction cut a 5.4.1 setting (SC2, SC3, D15). Closed.
 - G11, the migration near the keep's edge. Closed, superseded at d545f03:
-  migration 6 backfills nothing (IH2).
+  migration 7 backfills nothing (IH2).
 - G12, the migration against the export: an hour file whose columns differ is
   rewritten, here with the new columns null (IH3, D13.8, S29). Closed.
 - G13, the migration's bounds and failure. Closed, superseded at d545f03: it
@@ -756,7 +756,7 @@ The gaps of the later versions, closed at 342ef8d, d545f03 and a2aa0d6, or settl
 - G22, a partial fill at the latest hour against the dip count: it is added to
   the dip hours and the hours compared, and *U* keeps to the counting hours
   (d545f03; DK1, D8.8, TD-P, S27). Closed.
-- G23, the migration against the hourly processing bound: migration 6 adds
+- G23, the migration against the hourly processing bound: migration 7 adds
   columns only and runs at the deploy, not in an hourly run (d545f03; IH2).
   Closed; `dp migrate` runs it (G29).
 - G24, the migration over the hourly run time limit: moot, since it backfills
@@ -771,7 +771,7 @@ The gaps of the later versions, closed at 342ef8d, d545f03 and a2aa0d6, or settl
 - G28, what the held figures are compared against: every comparison
   (high-volume, the buy line, the dip hours) uses the held two-decimal figures
   (a2aa0d6; 5.2.4 *The usual price*; UP6, D3.7, TD-U, S10). Closed.
-- G29, which command applies migration 6: the deploy's `dp migrate`, inside
+- G29, which command applies migration 7: the deploy's `dp migrate`, inside
   its changing wait; delphside/dark-portal#55 *Design Turpin adoption for Dark
   Portal* brings it and rewrites 5.4.2 *`meta`* line 131. Settled by #55 at
   rebase (IH2, D13.10, S31, TT2).
