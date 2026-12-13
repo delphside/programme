@@ -217,8 +217,9 @@ pub struct AcceptedDto {
     pub reason: Option<InfoReason>,   // left out when None
 }
 
-/// A reason that informs on a success, its outcome ok.
-#[serde(rename_all = "snake_case")]
+/// A reason that informs on a success.
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]   // as Reason is: "GAME_ALREADY_STARTED"
+#[non_exhaustive]
 pub enum InfoReason {
     GameAlreadyStarted,               // a keep after the start did nothing
     #[serde(other)]
@@ -226,12 +227,10 @@ pub enum InfoReason {
 }
 ```
 
-**An informing reason is not an error** (design authority, 2026-12-13). It has
-no error type, status or blip, so it is its own enum and not a `Reason` of the
-error body: a `Reason` is always a 4xx or 5xx, which is what #402's reasons,
-Tile Lite Elite's 4.4.3 table and `check-api-errors.py` assume. #402's row
-listing `GameAlreadyStarted` as a 200 business `Reason` is therefore the one to
-change. A reason is stable and never reused, as a `Reason` is.
+**An informing reason is its own enum** (design authority, 2026-12-13). It
+informs on a success, so it has no error type, status or blip, while a `Reason`
+of the error body is always a 4xx or 5xx. An `InfoReason` variant is stable and
+never reused, as a `Reason` is.
 
 ## Invitations and open seats
 

@@ -65,8 +65,8 @@ withdrawn: both are terminal, and its invitation is never sent again. A seat is
 
 A seat's invitation state moves onto the seat. `game_invitations` remains the
 record of who was asked and when, and of the invitation ID, which an emailed
-link carries and a claim presents; accept and decline name the seat, as every
-other message does, and the seat carries where it has got to. Altering a seat is then altering the game, which is why the version moves.
+link carries and a claim presents. The seat carries where it has got to.
+Altering a seat is then altering the game, which is why the version moves.
 
 ```rust
 /// How this seat is to be filled. `None` for the creator's own seat and for a
@@ -172,7 +172,7 @@ outright: *"A human seat needs a claim: named, open, or email."*
 **Adding an invited seat sends its invitation** (owner, 2026-10-14). The
 client asks for a seat of a kind (by name, by email or open) and the server
 creates the invitation, sends it, and returns the game with the seat already
-`Invited`, carrying its invitation ID. No seat waits unsent, so there is no
+`Invited`. No seat waits unsent, so there is no
 state for it and no separate Send. A creator who adds the wrong seat withdraws
 it, as with any invitation.
 
@@ -353,7 +353,7 @@ This is how the seat carries them.
   the pass is a no-op for that seat (INV-2, INV-3).
 - **Accepting.** A seat with an addressee can be accepted or declined only by
   that player, and passing never accepts for them (INV-5). `Open` seats are
-  unchanged: anyone may claim one.
+  unchanged: any signed-in player may take one with `InvitationAccepted`.
 
 **The addressee is the creator's blind spot until it accepts.** The creator
 sees the address they typed; other players see an invited seat; the event for
