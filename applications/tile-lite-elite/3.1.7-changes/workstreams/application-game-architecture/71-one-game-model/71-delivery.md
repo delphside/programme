@@ -53,9 +53,9 @@ flowchart LR
 - **`release/1.0.0`** is cut from WP A's branch once WP A passes its own tests.
   WP B merges into it once tested, and the two are then tested together there.
 
-**#576 *sqlx 0.9 upgrade* merges straight to `main`**, at sqlx 0.9.1, with
-#596 *libsqlite3-sys 0.39 when sqlx allows it* in the same pull request. WP A
-needs it for its migration
+**#576 *sqlx 0.9 upgrade* merges straight to `main`**, at sqlx 0.9.1, and
+takes #596 *libsqlite3-sys 0.39 when sqlx allows it* in the same pull
+request. WP A needs it for its migration
 ([*Migration, and what it costs*](#migration-and-what-it-costs)), so WP A
 merges `main` once it lands.
 
