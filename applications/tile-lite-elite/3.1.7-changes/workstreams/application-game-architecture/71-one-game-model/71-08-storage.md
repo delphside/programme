@@ -76,7 +76,7 @@ foreign keys, so the database deletes what belongs to a deleted row.
 SQLite is a database that runs inside the application's own process and keeps
 everything in one file, rather than a server the application talks to
 ([sqlite.org](https://www.sqlite.org/about.html)). The server links it in:
-sqlx's SQLite driver bundles it through `libsqlite3-sys` 0.30.1 in
+sqlx's SQLite driver bundles it through `libsqlite3-sys` 0.40.0 in
 `Cargo.lock`. The features this design relies on:
 
 - A *transaction* groups statements so that all take effect or none does. A
@@ -115,8 +115,9 @@ sqlx's SQLite driver bundles it through `libsqlite3-sys` 0.30.1 in
   explicitly rather than relying on a default.
 - The migration that adds them rebuilds tables, and a table that foreign keys
   point at must not be dropped while the pragma is on, or its `on delete`
-  actions would delete or null the children. [*Migration*](#migration) gives
-  the sequence that avoids it.
+  actions would delete or null the children. No table declares a foreign key
+  before it, so [*Migration*](#migration) renames every old table aside before
+  any new one exists, and nothing ever points at a table it drops.
 - `game_events` has the primary key (`game_id`, `seq`), a per-game sequence the
   log owns. `version` is a column beside it, because `Hide` and `ReminderSent`
   log a row without moving the version. A partial unique index on
@@ -128,9 +129,8 @@ sqlx's SQLite driver bundles it through `libsqlite3-sys` 0.30.1 in
 ### The sqlx technology
 
 sqlx is the Rust library the server uses to talk to the database
-([docs.rs](https://docs.rs/sqlx/0.8.6/sqlx/)). `Cargo.lock` pins 0.8.6;
-delphside/tile-lite-elite#576 moves it to 0.9, which the migration needs
-([*Migration*](#migration)); the rest of this file holds for both.
+([docs.rs](https://docs.rs/sqlx/0.9.1/sqlx/)). `Cargo.lock` pins 0.9.1,
+since delphside/tile-lite-elite#576 (2026-12-13).
 
 - A *pool* (`Pool<Sqlite>`) holds a set of open connections and lends one to
   each query or transaction. `max_connections` caps it, and a request that
@@ -144,8 +144,8 @@ delphside/tile-lite-elite#576 moves it to 0.9, which the migration needs
 - A *migrator* applies numbered `.sql` files in order, records each in the
   `_sqlx_migrations` table with a checksum, and refuses to start if an applied
   file has changed. `sqlx::migrate!` embeds the files at build time. Each file
-  runs in a transaction unless its first line is `-- no-transaction`, which the
-  SQLite driver reads from 0.9; in 0.8.6 only the Postgres driver does.
+  runs in a transaction, and its `_sqlx_migrations` row is written in that
+  transaction, unless its first line is `-- no-transaction`.
 - `SqliteConnectOptions` sets what each connection is opened with: the journal
   mode, `foreign_keys` and the busy timeout, which is how long a writer waits
   for the lock before failing.
@@ -154,11 +154,10 @@ delphside/tile-lite-elite#576 moves it to 0.9, which the migration needs
 
 `persistence.rs` stays the module for the game's tables, with runtime queries
 and `migrate!` as today; `stats.rs` runs its own queries for ratings and
-statistics. The migrations directory gains the one migration of this design,
-and its `README.md` rules (never edit an applied file, add a file to change the
-schema) apply to every later one. That migration breaks two of the rules and is
-a case the README does not mention, so the README gains a line for each
-([*Migration*](#migration)).
+statistics. The migrations directory gains this design's migrations, and its
+`README.md` rules (never edit an applied file, add a file to change the
+schema) apply to every later one. The rebuild breaks two of the rules, so the
+README gains a line for each ([*Migration*](#migration)).
 
 ## serde
 
@@ -197,29 +196,34 @@ It shows every game still in play with its seats and their players. Waiting
 games matter less, because nobody is mid-move, but they are visible the same
 way.
 
-The foreign keys need the tables rebuilt, which SQLite can do safely only with
-the pragma off, and the pragma cannot change inside a transaction. So the
-migration needs `-- no-transaction`, which sqlx-sqlite honours from 0.9: 0.8.6
-reads the line only for Postgres and runs a SQLite file inside a transaction
-whatever it says. **WP A therefore depends on delphside/tile-lite-elite#576
-(sqlx 0.9) landing first.** The migration is one file, in this order:
+**Additive changes may come first** (design authority, 2026-12-13). A
+migration that only adds, such as `game_events` with its foreign key to
+`games`, or a new column with a default, may land ahead of the rebuild, as
+0008. Once deployed to Preview it is never edited, and the rebuild, 0009,
+rebuilds whatever it touches. Every one of them ships in 1.0.0, so the
+deletion still runs once.
 
-1. The first line is `-- no-transaction`, so sqlx does not wrap the file.
-2. `PRAGMA foreign_keys = OFF`, so dropping a table that others point at does
-   not run the `on delete` actions on its children.
-3. `BEGIN`, so that the rest is atomic.
-4. Delete the games, and with them the rows of every table keyed to a game:
+**The rebuild is one file, run inside the transaction sqlx gives it**
+(design authority, 2026-12-13), so the file and its `_sqlx_migrations` row
+commit together. No table declares a foreign key before it, so renaming an old
+table rewrites no reference, and no new table ever points at one that is
+dropped. `PRAGMA foreign_keys` stays on, as the connection sets it, so every
+copy is checked as it happens. In this order:
+
+1. Rename every old table to `*_old`, before any new table exists. Once a new
+   table points at `players`, a rename would rewrite that reference too. A
+   rename also rewrites triggers and views, so the file is written against
+   what `sqlite_schema` holds.
+2. Drop the old tables' indexes, which keep their names when their tables are
+   renamed and would clash with the new ones.
+3. Create the new tables, parents first ([Database](#database)).
+4. Copy the rows to keep, parents first, so each foreign key is checked as the
+   row arrives. `players`, `player_ratings`, `rating_history` and `sessions`
+   keep their rows. No game is copied, nor any row keyed to a game:
    `game_moves`, `game_messages`, `game_participants` and `game_invitations`,
    the four `delete_game` empties by hand (`persistence.rs`). No other table
-   holds a game's ID (`sessions.game_id` went in migration 0003). Without
-   this, step 5 would rebuild those tables with rows that name no game, and
-   step 6's check would fail. The set-null action does not fire with the
-   pragma off, so `rating_history.game_id` is not nulled here: migration 0004
-   declares it `not null`, so the old table cannot hold a null.
-5. Rebuild each table that has rows to keep or gains a constraint: create the
-   new table, copy the rows, drop the old table and rename the new one.
-   `players`, `player_ratings`, `rating_history` and `sessions` keep their
-   rows. `rating_history` is copied into the new nullable table with
+   holds a game's ID (`sessions.game_id` went in migration 0003).
+   `rating_history` is copied into the new nullable table with
    `select …, null as game_id, …`, which is every row, because every game is
    deleted. Before the rating tables are copied, one `players` row is inserted
    for each engine that has rating rows (each distinct `subject_id` whose
@@ -229,30 +233,25 @@ whatever it says. **WP A therefore depends on delphside/tile-lite-elite#576
    ([71-09](71-09-open-questions.md#open-questions-about-the-shapes)).
    `password_reset_tokens` is rebuilt without its rows: a token is
    short-lived, so a player with one pending requests another.
-6. An enforced check, so that a violation fails the migration before the
-   commit. `PRAGMA foreign_key_check` only reports, and the table-valued
-   `pragma_foreign_key_check` lets a constraint refuse a non-zero count:
+5. Drop the `*_old` tables. Nothing points at them, so no `on delete` action
+   fires.
+6. Create the new indexes, then the enforced check, so that a violation fails
+   the migration before the commit. `PRAGMA foreign_key_check` only reports,
+   and the table-valued `pragma_foreign_key_check` lets a constraint refuse a
+   non-zero count:
 
    ```sql
    create temp table fk_ok(n integer check (n = 0));
    insert into fk_ok select count(*) from pragma_foreign_key_check;
+   drop table fk_ok;
    ```
 
-7. `drop table fk_ok`, then `COMMIT`.
-8. `PRAGMA foreign_keys = ON`.
-
-This migration breaks the rules of `migrations/README.md`. It is not additive
-(rule 3), it drops and renames columns in one file (rule 4), and it is the
-`-- no-transaction` case the rules do not mention, so the README gains a line
-for each. An older image cannot roll back across it: it does not boot against
+The rebuild breaks the rules of `migrations/README.md`. It is not additive
+(rule 3) and it drops and renames columns in one file (rule 4), so the README
+gains a line for each. An older image cannot roll back across it: it does not boot against
 the new schema
 ([rolling back across a migration](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.6-when-a-release-goes-wrong.md#2-roll-back-across-a-migration)),
 and the games are gone.
-
-Under sqlx 0.9 the `_sqlx_migrations` row of a `-- no-transaction` file is
-written after the file's own `COMMIT` (sqlx-sqlite 0.9.0, `migrate.rs`), so a
-crash between the two re-runs the file at the next start, and it fails. The
-deploy's database snapshot is the recovery.
 
 This is a **breaking wire change**, so the api major version moves
 ([deciding whether it moves](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.7-how-testing-and-release-work.md#43-decide-whether-the-api-version-moves)):
@@ -350,7 +349,7 @@ deserialising every snapshot, and because a column can be indexed.
 | `app/admin.rs` (430) | force-end becomes a `SystemMessage`; `admin_delete_game` goes through the Event stream ([How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch)) |
 | `stats.rs`, `app/ratings.rs` | unchanged in substance; read `Applied.finished` instead of inspecting status transitions, and settle ratings only for `Finish::Played`, which replaces looking for an `admin_force_end` move record |
 | `crates/ui/src/app.rs` (5,522) | [the client](71-07-client.md) |
-| `crates/engine-core` | **unchanged.** The trait already takes a request and returns an action; what changes is who calls it |
+| `crates/engine-core` | gains `Level`, `LevelError` and `EnginePlayer`, the engine's strength and the player a bot holds for one game ([71-06b](71-06b-engine-bots.md)); otherwise unchanged. What changes most is who calls it |
 
 [^d72]: Decision #479 (D72): how an emailed invitation behaves once an address
     identifies one account. It supersedes D59 (#445).
