@@ -113,6 +113,7 @@ overridable = ["milestone", "pre-deploy", "release-check"]
 
 [release.verdict]
 source = "status"
+poster = "ci-runner"
 
 [turpin]
 candidates = "acme/candidates"
@@ -294,7 +295,7 @@ gh_fixture() { printf '%s\n' "$2" > "$W/gh/fix/$1.json"; }    # NAME JSON
 gh_checks() {   # SHA name=state...: the commit statuses the world's verdict source reads (#348)
   local sha="$1"; shift
   local json='[]' kv
-  for kv in "$@"; do json="$(jq -c --arg n "${kv%%=*}" --arg c "${kv#*=}" '. += [{context:$n,state:$c}]' <<< "$json")"; done
+  for kv in "$@"; do json="$(jq -c --arg n "${kv%%=*}" --arg c "${kv#*=}" '. += [{context:$n,state:$c,creator:{login:"ci-runner"}}]' <<< "$json")"; done
   gh_fixture "repos_acme_acme_commits_${sha}_statuses" "$json"
 }
 # The issues are one fixture, an array in REST's shape, which the gh stub serves and

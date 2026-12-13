@@ -1614,23 +1614,26 @@ def workflow_runs(sha: str, event: str) -> list[dict]:
     return [{"id": r["id"], "workflow": str(r.get("workflow_id")), "branch": r.get("head_branch")} for r in runs]
 
 
-def run_jobs(run_id: int) -> dict[str, str]:
-    """{job name: conclusion} of a run's latest attempt; a job not finished is `pending`."""
+def run_jobs(run_id: int) -> list[tuple[str, str]]:
+    """(job name, conclusion) for each job of a run's latest attempt, as listed; a job not
+    finished is `pending`. Names can repeat (a matrix with a fixed `name:`)."""
     data = rest_get(_repo_path(f"actions/runs/{run_id}/jobs?filter=latest&per_page=100"))
     if data is None:
         raise Unavailable(f"no workflow run {run_id} to read jobs of")
-    return {job["name"]: (job.get("conclusion") or "pending") for job in data.get("jobs", [])}
+    return [(job["name"], job.get("conclusion") or "pending") for job in data.get("jobs", [])]
 
 
-def status_conclusions(sha: str) -> dict[str, str]:
-    """{context: state} of the commit statuses on a commit, the newest of each
-    context: `success`, `failure`, `error` or `pending`."""
+def status_conclusions(sha: str, poster: str) -> dict[str, str]:
+    """{context: state} of the commit statuses `poster` (a GitHub login) set on a commit,
+    the newest of each context: `success`, `failure`, `error` or `pending`. Another
+    poster's status is not read."""
     data = rest_get(_repo_path(f"commits/{sha}/statuses?per_page=100"))
     if data is None:
         raise Unavailable(f"no commit {sha[:12]} to read statuses on")
     out: dict[str, str] = {}
     for status in data:     # GitHub lists them newest first
-        out.setdefault(status["context"], status.get("state") or "pending")
+        if (status.get("creator") or {}).get("login") == poster:
+            out.setdefault(status["context"], status.get("state") or "pending")
     return out
 
 

@@ -8,8 +8,10 @@ design and `verdict.py`):
   actions     only runs of the named event on a named branch count: a tag's run,
               a pull request's and another branch's never do
   newest      the newest run of each workflow, at its latest attempt
-  halves      a job name in two workflows passes only where both pass
-  status      a runner of our own posts commit statuses, read the same way
+  halves      a name with several results (two workflows, a matrix) takes the worst:
+              a failure, then pending, then success
+  status      the application's own runner posts commit statuses, read by check
+              name; another poster's status does not count
   answers     success, failure (any other concluded result), pending, missing
 
 The past cases (0.5.0's and 0.11.0's) are cases of these rules."""
@@ -48,9 +50,9 @@ class Source(Cases):
         self.expect("actions", {"source": "actions", "event": "push", "branches": ["main", "release/*"]},
                     verdict.source())
 
-    def test_a_status_source_needs_no_event_or_branch(self):
-        with using(self.profile_with('[release.verdict]\nsource = "status"\n')):
-            self.expect("status", {"source": "status"}, verdict.source())
+    def test_a_status_source_names_its_poster_and_needs_no_event_or_branch(self):
+        with using(self.profile_with('[release.verdict]\nsource = "status"\nposter = "ci-runner"\n')):
+            self.expect("status", {"source": "status", "poster": "ci-runner"}, verdict.source())
 
     def test_a_missing_or_wrong_key_stops_naming_it(self):
         for table, key in (('[release.verdict]\nevent = "push"\nbranches = ["main"]\n', "release.verdict.source"),
@@ -58,17 +60,28 @@ class Source(Cases):
                            ('[release.verdict]\nsource = "actions"\nbranches = ["main"]\n', "release.verdict.event"),
                            ('[release.verdict]\nsource = "actions"\nevent = "push"\n', "release.verdict.branches"),
                            ('[release.verdict]\nsource = "actions"\nevent = "push"\nbranches = []\n',
-                            "release.verdict.branches")):
+                            "release.verdict.branches"),
+                           ('[release.verdict]\nsource = "actions"\nevent = "push"\nbranches = ["main", "*"]\n',
+                            "release.verdict.branches"),
+                           ('[release.verdict]\nsource = "actions"\nevent = "push"\nbranches = [""]\n',
+                            "release.verdict.branches"),
+                           ('[release.verdict]\nsource = "status"\n', "release.verdict.poster")):
             with self.subTest(key=key, table=table), using(self.profile_with(table)):
                 with self.assertRaises(profile.ProfileError) as caught:
                     verdict.source()
                 self.assertIn(key, caught.exception.message)
+                self.assertIn("app-profile.toml", caught.exception.message, "names the file")
+
+
+def pairs(jobs):
+    """run_jobs's answer: (name, conclusion) per job, as listed"""
+    return list(jobs.items()) if isinstance(jobs, dict) else jobs
 
 
 class Actions(Cases):
     def verdict(self, runs, jobs):
         with mock.patch.object(sources, "workflow_runs", return_value=runs) as asked, \
-                mock.patch.object(sources, "run_jobs", side_effect=lambda id_: jobs[id_]):
+                mock.patch.object(sources, "run_jobs", side_effect=lambda id_: pairs(jobs[id_])):
             got = verdict.conclusions("a" * 40, REQUIRED)
         self.expect("the event asked for is the profile's", "push", asked.call_args.args[1])
         return got
@@ -98,11 +111,39 @@ class Actions(Cases):
         got = self.verdict([run(2, "main"), run(1, "main")],
                            {2: {"check": "success", "e2e": "pending"}, 1: {"check": "success", "e2e": "success"}})
         self.expect("the newer run still running", {"check": "success", "e2e": "pending"}, got)
+        got = self.verdict([run(2, "main"), run(1, "main")],
+                           {2: {"check": "success", "e2e": "success"}, 1: {"check": "failure", "e2e": "failure"}})
+        self.expect("an older run's failure is not read", {"check": "success", "e2e": "success"}, got)
 
     def test_a_job_name_in_two_workflows_passes_only_where_both_pass(self):
+        for order in ((1, 2), (2, 1)):
+            with self.subTest(order=order):
+                runs = {1: run(1, "main", "9"), 2: run(2, "main", "10")}
+                got = self.verdict([runs[i] for i in order],
+                                   {1: {"check": "success", "e2e": "success"}, 2: {"check": "failure"}})
+                self.expect("the failing half wins", {"check": "failure", "e2e": "success"}, got)
+
+    def test_a_name_repeated_in_one_run_takes_the_worst(self):
+        """a matrix with a fixed name: the last job listed does not decide"""
+        for jobs, want in (([("e2e", "failure"), ("e2e", "success")], "failure"),
+                           ([("e2e", "success"), ("e2e", "pending")], "pending"),
+                           ([("e2e", "pending"), ("e2e", "failure")], "failure")):
+            with self.subTest(jobs=jobs):
+                got = self.verdict([run(1, "main")], {1: [("check", "success")] + jobs})
+                self.expect("the worst stands", want, got["e2e"])
+
+    def test_a_failure_in_one_workflow_is_not_hidden_by_a_pending_one(self):
         got = self.verdict([run(1, "main", "9"), run(2, "main", "10")],
-                           {1: {"check": "success", "e2e": "success"}, 2: {"check": "failure"}})
-        self.expect("the failing half wins", {"check": "failure", "e2e": "success"}, got)
+                           {1: {"check": "success", "e2e": "pending"}, 2: {"e2e": "failure"}})
+        self.expect("failure outranks pending", "failure", got["e2e"])
+
+    def test_the_event_asked_for_comes_from_the_profile(self):
+        text = TECHNICAL.read_text().replace('event = "push"', 'event = "workflow_dispatch"')
+        path = Path(tempfile.mkdtemp()) / "app-profile.toml"
+        path.write_text(text)
+        with using(path), mock.patch.object(sources, "workflow_runs", return_value=[]) as asked:
+            verdict.conclusions("a" * 40, REQUIRED)
+        self.expect("the profile's event", "workflow_dispatch", asked.call_args.args[1])
 
 
 class Status(Cases):
@@ -111,12 +152,13 @@ class Status(Cases):
         text = TECHNICAL.read_text()
         start = text.index("[release.verdict]")
         end = text.index("\n[", start + 1)
-        path.write_text(text[:start] + '[release.verdict]\nsource = "status"\n' + text[end:])
+        path.write_text(text[:start] + '[release.verdict]\nsource = "status"\nposter = "ci-runner"\n' + text[end:])
         with using(path), mock.patch.object(sources, "status_conclusions",
-                                            return_value={"check": "success", "e2e": "error"}), \
+                                            return_value={"check": "success", "e2e": "error"}) as asked, \
                 mock.patch.object(sources, "workflow_runs", side_effect=AssertionError("no Actions read")):
             self.expect("the poster's statuses", {"check": "success", "e2e": "error"},
                         verdict.conclusions("a" * 40, REQUIRED))
+        self.expect("the profile's poster", "ci-runner", asked.call_args.args[1])
 
 
 if __name__ == "__main__":
