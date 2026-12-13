@@ -115,13 +115,14 @@ because the client initiates everything.
 
 **The client's decisions are pure functions**, so Core Client UI (#269) is
 testable without a server, a browser or timing. The client is not a reducer
-([*Stop clearing; start matching*](71-07-client.md#stop-clearing-start-matching)): it has one writer of
-the server cache and matches everything else on read. What that leaves to test
-is three functions of plain values — `should_apply_update` (is this update newer
-than what I hold), `current_key` (which composition belongs to this selection)
-and `live_composition` (is the staged word still placeable) — and each is a
-table of inputs and expected answers. *Reconnected and missed three updates*
-becomes a row.
+([*Stop clearing; start matching*](71-07-client.md#stop-clearing-start-matching)):
+it has one writer of the server cache and matches everything else on read. What
+that leaves to test is three functions of plain values — `should_apply_update`
+(does this update replace what I hold: another game, or a newer version of this
+one), `current_key` (which composition belongs to this selection) and
+`live_composition` (is the staged word still placeable) — and each is a table of
+inputs and expected answers. *Reconnected and missed three updates* becomes a
+row.
 
 **So Playwright shrinks to what it is good at.** With the layers below carrying
 ordering, delivery and state, the browser suite needs only enough to show the

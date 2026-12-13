@@ -283,9 +283,10 @@ the scoreless rule reads it and the player is shown it.
 
 ### The composition is keyed by game and seat
 
-A staged word is displaced only when a tile is played in one of its own cells
-(owner, 2026-08-29). An opponent playing elsewhere takes nothing away, so no
-counter is part of the key:
+A play displaces a staged word only when a tile lands in one of its own cells,
+and a staged word ends when a tile it uses leaves the rack (owner, 2026-08-29).
+An opponent playing elsewhere takes nothing away, so no counter is part of the
+key:
 
 ```rust
 pub struct CompositionKey {
