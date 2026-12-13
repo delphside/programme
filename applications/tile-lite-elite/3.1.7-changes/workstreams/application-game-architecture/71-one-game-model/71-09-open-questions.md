@@ -216,8 +216,9 @@ flag, is refused as one to a game that does not exist, and saves nothing. #408 k
 the design authority, 2026-12-13): no, by a status condition in
 `live_composition`, which holds only while the game is `Active`
 ([*The composition is keyed by game and seat*](71-07-client.md#the-composition-is-keyed-by-game-and-seat)).
-D57 (#443) had settled that it does not survive; a clear on a status change
-would bring back the push model the design retires.
+D57 (#443 *Whether the staged-tile fix (#157) belongs to #71*) settles it for
+Abort; a clear on a status change would bring back the push model the design
+retires.
 
 **A bot account's `players` row.** Answered (owner, 2026-11-16, for the
 first two; Claude, as the design authority, for the third). The migration

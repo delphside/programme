@@ -267,10 +267,11 @@ render.
 ### What the composition is keyed on
 
 The key is **the game and the seat**, and nothing else. A composition stays live
-while its cells are still empty and its tiles are still in the seat's rack; it
-is discarded when a tile is played in one of its cells or a tile it uses leaves
-the rack (owner, 2026-08-29). Both are comparisons against the state the client
-already holds, so nothing is stored or bumped to maintain them.
+while its game is selected and `Active`, its cells are still empty and its tiles
+are still in the seat's rack; it is discarded when a tile is played in one of
+its cells or a tile it uses leaves the rack (owner, 2026-08-29). Each is a
+comparison against the state the client already holds, so nothing is stored or
+bumped to maintain them.
 
 `version` cannot serve. It moves for any change, including an opponent's chat
 message, and keying on it would wipe a half-typed word every time somebody
@@ -309,14 +310,18 @@ fn live_composition(&self) -> Option<Composition> {
 
 **A composition is live only while its game is the selected one**, so removing
 or deselecting the game ends it at once. **The other three conditions compare
-against the state the DTO already carries**: the game is in play, the cells are
-empty, the tiles are still in the rack. A game `Aborted` or `Finished` ends the
-composition with the update that says so (design authority, 2026-12-13), so a
-staged word never survives onto a game that is over (D57). The rack check covers what the board
-check cannot: a rack changes without the board changing, after an exchange or a
-timeout returning tiles to the bag, and a composition names tiles by rack
-position. Nothing is stored, nothing is bumped and nothing can be forgotten in a
-handler.
+against the state the DTO already carries**:
+
+- the game is `Active`;
+- the cells are empty;
+- the tiles are still in the rack.
+
+So a staged word ends with its game: an `Aborted` game ends it by D57,[^d57] and
+a `Finished` one by the design authority's ruling of 2026-12-13, each with the
+update that says so. The rack check covers what the board check cannot: a rack
+changes without the board changing, after an exchange or a timeout returning
+tiles to the bag, and a composition names tiles by rack position. Nothing is
+stored, nothing is bumped and nothing can be forgotten in a handler.
 
 **Composing does not need the turn; submitting does.** A composition survives
 an opponent's turn, so a player can arrange a word while waiting (#88, carried
@@ -480,10 +485,10 @@ lands in. Client-only: no server change, no API version move, no migration. The
 staged tile left behind after a game is removed is a symptom of how state
 changes are managed today, so the fix is the composition key, delivered in #269
 (Core Client UI) rather than as a separate release.[^d57] The fault stays live
-until #269 ships. #269's key fixes the Remove case, because a composition is live
-only while its game is selected, and the Abort case, because it is live only
-while its game is `Active`. The two `test.fixme` cases in `e2e/tests/ui-state.spec.ts`,
-which [the as-is](#to-move-away-from) names, are the acceptance tests of #269.
+until #269 ships. #269 fixes the Remove case with the composition key, and the
+Abort case with `live_composition`'s status condition. The two `test.fixme`
+cases in `e2e/tests/ui-state.spec.ts`, which [the as-is](#to-move-away-from)
+names, are the acceptance tests of #269.
 
 [^d57]: Decision #443 (D57): fixed in Core Client UI (#269), by the
-    composition key.
+    composition key and `live_composition`'s status condition.
