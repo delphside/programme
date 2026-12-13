@@ -212,15 +212,12 @@ game's lock, sets `deleted`, and removes the game from the map, so a save
 already under the lock finishes first and a message that comes later finds the
 flag, is refused as one to a game that does not exist, and saves nothing. #408 keeps the map's loading and eviction.
 
-**Does a staged word survive onto a game that is over?** `live_composition`
-([*The composition is keyed by game and seat*](71-07-client.md#the-composition-is-keyed-by-game-and-seat))
-has no condition that fails when the game is `Aborted` or `Finished`, so a
-composition whose cells are free and whose tiles are still in the rack stays
-live while the game is selected. #269's key, which makes a composition live
-only while its game is selected, fixes the Remove `test.fixme` case in
-`e2e/tests/ui-state.spec.ts`; the Abort case needs this answer too.
-Options: (a) a status condition in `live_composition`; (b) a clear on a status
-change, which brings back the push model the design retires. Open, for #269.
+**Does a staged word survive onto a game that is over?** Answered (Claude, as
+the design authority, 2026-12-13): no, by a status condition in
+`live_composition`, which holds only while the game is `Active`
+([*The composition is keyed by game and seat*](71-07-client.md#the-composition-is-keyed-by-game-and-seat)).
+D57 (#443) had settled that it does not survive; a clear on a status change
+would bring back the push model the design retires.
 
 **A bot account's `players` row.** Answered (owner, 2026-11-16, for the
 first two; Claude, as the design authority, for the third). The migration
