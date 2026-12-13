@@ -1199,7 +1199,7 @@ flowchart LR
 | `gate(request)` | the tests-passed and milestone gates: `Refs` in the range, reverts, the work-package classification | passed or refused, with each finding and note (an issue a commit names that has no milestone); what the release carries (`work_packages`, `issues`, and `releases` with `dropped`), which goes into the record; with `--emergency`, the items left out |
 | `settle(record, announcement, tag)` | [§12](#12-settling)'s table | does the table, skipping what is done; returns what is left, with a reason where the issues could not be read |
 | `open_next(version, move)` | step 7 of [§10](#10-the-release-and-its-record) | opens the next milestone and moves the left-out items into it |
-| `checks(sha, required)` | the `ci-passed` gate's read | each `required_checks` check's conclusion on the commit, from the one source `[release.verdict]` names (`verdict.py`): for `actions`, the jobs of each workflow's newest run of the named event on a branch the profile names, at its latest attempt, and where one job name has several results (a matrix, two workflows) the worst stands: a failure, then pending, then success; for `status`, the newest status of each context that the login `poster` names sets, a CI runner the application runs itself. Only those count: a pull request's run tests the commit merged into its base, not the commit |
+| `checks(sha, required)` | the `ci-passed` gate's read | each `required_checks` check's conclusion on the commit, from the one source `[release.verdict]` names (`verdict.py`): for `actions`, the jobs of each workflow's newest run of the named event on a branch or tag the profile's patterns match, at its latest attempt, and where one job name has several results (a matrix, two workflows) the worst stands: a failure, then pending, then success; for `status`, the newest status of each context set by the login `poster` names (a CI runner the application runs itself). Only those count: a pull request's run tests the commit merged into its base, not the commit |
 | `publish(tag, notes_start_tag, retrospective, version, commit)` | step 5 of [§10](#10-the-release-and-its-record), and `--skip-rehearsal`'s issue | the GitHub Release, and the retrospective issue, each skipped where it exists; `notes_start_tag` is none for a first release, and `version` and `commit` go with `retrospective` |
 
 The gate's request is a [`GateRequest`](#domain-model); it holds no records.
@@ -2118,8 +2118,8 @@ overridable = ["milestone"]
 [release.verdict]                          # where the CI verdict comes from (`ci-passed`)
 source = "actions"                         # or "status": commit statuses the application's own runner posts
 event = "push"                             # actions only: the run's event, never a pull request's
-branches = ["main", "release/*"]           # actions only: fnmatch patterns, none matching any name
-# poster = "ci-runner"                    # status only: whose statuses count
+branches = ["main", "release/*"]           # actions only: fnmatch patterns, tag names included; at least one, none empty or matching every name (`*`)
+# poster = "ci-runner"                     # status only: whose statuses count
 
 [turpin]
 candidates = "acme/candidates"             # dp: "dark-portal/candidates"
