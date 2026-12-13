@@ -4,7 +4,7 @@ Project: delphside/dark-portal#7 *#5 WP B Del 2 of 5: consumable profiles* · ty
 
 ## 1. Rules
 
-Taken from the design documents at 484b4f3 (app 0.1.0),
+Taken from the design documents at 58fc829 (app 0.1.0),
 delphside/dark-portal#7's body and its Decisions table. The documents are drafts
 for delphside/dark-portal#7's design. The first version took them at 47c862a. A
 rule, condition, outcome or approach item marked *changed*, after its ID or
@@ -24,7 +24,13 @@ Docker's `/dev/shm`, changed R12, AH4, AH6, D60.1 and O43. Decision 19 (owner,
 window with a usual refresh time learned from the hours held: it changed BC5,
 D10.2, D44, D47, O86, O57, S17, S84, E1, K2 (the pushed objects, and a refused
 object being its own error), BK, TD-U, G41, part 9 and TT14, and added BC14 to
-BC19, D63 to D68, O114 to O118, S105 to S110 and the gaps G69 to G73.
+BC19, D63 to D68, O114 to O118, S105 to S110 and the gaps G69 to G73, of which
+G69, G71 and G73 are closed. The owner's decisions of 2026-12-13 gave each ad
+hoc session its own copy of the catalog and a lock the sweep respects, and the
+usual refresh time exactly the last 24 held hours: they changed R12, AH1, AH3,
+AH5, AH6, AH7, BC14, D10, D44, D57, D58.4, D59.2, D59.3, D60.6, D61.9, D62.6,
+D63, O43, O111, O112, O113, O114, S102, TT15 and part 9, and added AH8, AH9,
+D69, D70, O119, O120, S111, S112 and the gaps G74 and G75.
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -33,7 +39,7 @@ BC19, D63 to D68, O114 to O118, S105 to S110 and the gaps G69 to G73.
 | R7 | Depth: the units listed at or below each price, and turnover per hour as a lower bound. | 5.1.0; 5.2.3 *Depth*, *Flows* |
 | R8v | Volume, estimated from listings vanishing between snapshots, can be seen: a certain floor and an inferred estimate side by side. "Beside each margin" waits for stage 3. | 5.1.0; 5.2.3 *Flows*; delphside/dark-portal#7 decision 2 |
 | R11 | A change in Blizzard's response format or timing that leaves the data sound is tolerated and recorded as a warning in the run's report and log, for the alerting of delphside/dark-portal#2 *Opportunity alerts*. A change that would leave an hour partial, so that missing listings read as sales, makes the hour a gap. | 5.1.0 R11; 5.2.1 *When Blizzard's response changes*; delphside/dark-portal#7 decision 13 |
-| R12 | *changed*: the owner can open a read-only DuckDB session over the lake on the host, able to type any query, beside the hourly and daily jobs. It reads one copy of the catalog that the writers make, takes no lock and writes nothing but its spill folder and the in-memory `/tmp` and `/dev/shm`, so no job waits for it. The operating system, not the query, sets how much memory and CPU the session can take, and DuckDB holds `DP_ADHOC_MEMORY_LIMIT` within those bounds, so a runaway query is stopped and the jobs carry on. | 5.1.0 R12; 5.3.2 *An ad hoc session*; 5.4.2 *The ad hoc copy*, *Ad hoc session bounds*; delphside/dark-portal#7 decision 17 (owner, 2026-12-02) |
+| R12 | *changed*: the owner can open a read-only DuckDB session over the lake on the host, able to type any query, beside the hourly and daily jobs. It reads a copy of the catalog of its own, made at its start from the one the writers make (AH8), takes no VM-wide lock and writes nothing but its spill folder and the in-memory `/tmp` and `/dev/shm`, so no job waits for it. The operating system, not the query, sets how much memory and CPU the session can take, and DuckDB holds `DP_ADHOC_MEMORY_LIMIT` within those bounds, so a runaway query is stopped and the jobs carry on. | 5.1.0 R12; 5.3.2 *An ad hoc session*; 5.4.2 *The ad hoc copy*, *Ad hoc session bounds*; delphside/dark-portal#7 decision 17 (owner, 2026-12-02) and decision of 2026-12-13 |
 | T1 | A snapshot's hour is the UTC hour starting of its `last-modified`: 01:31:40 is 01:00. | 5.2.2 *Times*; 5.4.5 |
 | T2 | An event is dated by the hour of the snapshot that first showed it. An hour is *held* where its snapshot was processed. A comparison's `span` is the elapsed hours since the last snapshot held: 1 unless one was missed, null for the first hour collected. A listing's lifetime is the elapsed hours from its posting hour to the hour it was first missing. | 5.2.2 *Times*; 5.4.5 |
 | TR | Tiers: **observed** for facts read from a snapshot; **certain** for posted and partly sold; **inferred** for sold, expired and cancelled. | 5.2.2 *How sure a fact is*, the events table |
@@ -79,19 +85,21 @@ BC19, D63 to D68, O114 to O118, S105 to S110 and the gaps G69 to G73.
 | BC11 | A real drop, a rerun included (*The conditions under BC3, BC4, BC9 and BC11*), is collected, with the warning `SNAPSHOT_SHRANK` (`hour`, `listings`, `previous_listings`, `previous_hour`, `share` and `run`), and is the yardstick for the hours after it. Each refusal is recorded in `state/snapshot-refused.json`, which holds only the *refusal run* (the consecutive hours collected and refused) ending at the latest refusal and is deleted when an hour is kept. Proposed (G63). | 5.2.1 *A real drop*; 5.4.1 |
 | BC12 | A bronze file of an earlier hour that cannot be read is skipped, with the warning `PREVIOUS_HOUR_UNREADABLE` (`file` and `compared_with`, the hour used where there is one): the snapshot is judged against the latest earlier hour that can be read, or none. The warning is on the report whether the hour is kept or refused. DuckDB failing to open to read the earlier hours' files is fatal `PREVIOUS_HOUR_READ_FAILED`, *technical, fundamental*, exit `2`. Proposed (G63). | 5.2.1 *A real drop*, *When it fails* |
 | BC13 | The record of refused snapshots is written to a temporary file of the run's own and renamed into place. A record that cannot be written fails the run as `LOCAL_IO_FAILED`, *technical, fundamental*, exit `2`; its report keeps the refusal's account (whichever of `refused_reason` (the reason code), `listings`, `previous_listings`, `previous_hour`, `share` and `refused_in_a_row` are present) and the run's warnings. A record that exists and cannot be read or parsed starts the refusal run again, with the warning `REFUSED_RECORD_UNREADABLE` (`detail`). `dp daily` removes a `state/snapshot-refused.json.*.tmp` file that nothing has touched for the daily run time limit plus the temporary file margin (167 min), and only such files, never the record or another file in `state/`. | 5.2.1 *A real drop*; 5.4.2 *Expiry* |
-| BC14 | The usual refresh time is the median of the refresh times past the hour of the last 24 held hours before the hour collected (*refresh time history*), and there is none where fewer than 6 are held (*refresh time least history*). Times past the hour are on a circle: :59 and :01 are 2 minutes apart, and the median is taken after cutting the circle at its largest gap between two times, the earliest where several are as large. With an even count it is the time half way between the two middle ones, rounded down to the second. One rule computes it, in `dp collect`'s `refresh` module, and `dp transform` uses the same, so a rebuild of the lake finds what the hours found. | 5.2.1 *The usual refresh time*; 5.4.1; delphside/dark-portal#7 decision 19 (owner, 2026-12-13) |
+| BC14 | The usual refresh time is the median of the refresh times past the hour of exactly the last 24 held hours before the hour collected, where one that cannot be read lessens the count and no older hour takes its place (*refresh time history*), and there is none where fewer than 6 are held (*refresh time least history*). Times past the hour are on a circle: :59 and :01 are 2 minutes apart, and the median is taken after cutting the circle at its largest gap between two times, the earliest where several are as large. With an even count it is the time half way between the two middle ones, rounded down to the second. One rule computes it, in `dp collect`'s `refresh` module, and `dp transform` uses the same, so a rebuild of the lake finds what the hours found. | 5.2.1 *The usual refresh time*; 5.4.1; delphside/dark-portal#7 decision 19 (owner, 2026-12-13) |
 | BC15 | A refresh further than the *refresh time tolerance* (10 min) from the usual refresh time, exactly the tolerance not being further, with at least 6 hours held, is the warning `REFRESH_TIME_MOVED`: `hour`, `refresh_past_hour`, `usual_refresh_past_hour`, `hours_learned_from` and `tolerance`; the hour is collected, exit `0`. Each hour of a lasting move warns until the usual time follows it, which takes about half the history's hours, and then stops by itself. A rebuild of the lake does not raise it again, since it is collect's. | 5.2.1 *When Blizzard's response changes*, *The usual refresh time*; 5.4.1 |
 | BC16 | A usual refresh time within the *refresh boundary margin* (5 min, included) of the hour's start, either side, is the warning `REFRESH_NEAR_HOUR_BOUNDARY`: `hour`, `usual_refresh_past_hour`, `hours_learned_from` and `margin`, on every run while it is true; it needs at least 6 hours held, and a rebuild does not raise it again. The hour is collected, exit `0`. | 5.2.1 *When Blizzard's response changes*; 5.4.1 |
 | BC17 | The usual time is learned from the held hours that can be read; a held file that cannot be read is skipped, and a bronze folder that cannot be listed or a DuckDB that cannot be opened leaves none. Each is the warning `REFRESH_HISTORY_UNREADABLE`: `hour`, `files` (the count of held files unread) and `detail` where nothing could be read, raised by `dp collect` and by `dp transform` for the hour it handles; the hour is collected or processed, exit `0`. | 5.2.1 *When Blizzard's response changes*, *The usual refresh time* |
 | BC18 | `dp transform` records a move of the schedule in `reference.refresh_move` (`market`, `hour`, `kind`, `refresh_past_hour_seconds`, `usual_refresh_past_hour_seconds`, `hours_learned_from`, `recorded_at`), in the transaction of the hour that shows it, once, as a row of kind `moved` or `ended` (*The conditions under BC18*). A move is recorded only where a usual time was learned before it. A retry or a rebuild of the lake writes the same rows, from the hours it processes; an hour processed before migration 6 is not looked back at. | 5.2.1 *A move of the schedule is recorded*; 5.4.2 *reference*; 5.4.5 |
 | BC19 | A refresh that jitters breaks nothing and double-counts nothing. Bronze holds one file for an hour, and a rerun in a collected hour fetches nothing, so a second refresh inside an hour is never read and the next hour is compared with the snapshot the run took, span 1. A refresh that skips an hour, at 10:59:59 and then 12:00:01, leaves hour 11 with no snapshot: the run for hour 11 is served the next hour's snapshot and the hour is a gap, and hour 12 is compared with hour 10, span 2, with `HOUR_MISSED` for hour 11. An event is dated to the hour that shows it, with its span, so none is dated to a missed hour and none counted twice. | 5.2.1 *The snapshot*, *A refresh that jitters breaks nothing, and double-counts nothing*; 5.2.2 *A missed hour* |
-| AH1 | The copy of the catalog for ad hoc sessions is `lake/adhoc/catalog.sqlite` under the data folder. `dp hourly` makes it as its last step, after `export`, so after its commit and while it still holds the VM-wide lock; `dp daily` makes it after its expiry and its clearing of stale temporary files, before it asks again for items. It is a file copy written to a temporary file of the run's own, synced and renamed into place, so a reader sees all of the old copy or all of the new one and one copy file is left; a session that has the old copy open keeps reading it. A lake with no commit yet has no catalog, so there is nothing to copy, and no warning. The step's time is `adhoc_seconds`, in the final line of each job. | 5.4.2 *The ad hoc copy*; 5.1.1; 5.3.2 *What the timings are for* |
+| AH1 | The copy of the catalog for ad hoc sessions is `lake/adhoc/catalog.sqlite` under the data folder. `dp hourly` makes it as its last step, after `export`, so after its commit and while it still holds the VM-wide lock; `dp daily` makes it after its expiry and its clearing of stale temporary files, before it asks again for items. It is a file copy written to a temporary file of the run's own, synced and renamed into place, so a reader sees all of the old copy or all of the new one and one copy file is left; a session does not open this shared copy itself, since DuckDB's SQLite catalog reopens its file by path as it reads (AH8). A lake with no commit yet has no catalog, so there is nothing to copy, and no warning. The step's time is `adhoc_seconds`, in the final line of each job. | 5.4.2 *The ad hoc copy*; 5.1.1; 5.3.2 *What the timings are for* |
 | AH2 | A copy that cannot be made is the warning `ADHOC_COPY_FAILED` (`detail`), with exit `0`: the hour or the day is not failed, no error is carried and the previous copy stays. A rollback journal (`catalog.sqlite-journal`) or a write-ahead log (`catalog.sqlite-wal`) beside the catalog is a write that did not finish, so the catalog alone is not whole: the copy is not made, and that is such a failure, as is a `lake/adhoc` that cannot be made as a folder. | 5.2.1 *When it fails*; 5.4.2 *The ad hoc copy* |
-| AH3 | `dp daily` removes a `lake/adhoc/catalog.sqlite.*.tmp` file that nothing has touched for the daily run time limit plus the temporary file margin (167 min, *DuckDB spill folder stale after*), never the copy. It removes an `adhoc-XXXXXX` folder under `state/duckdb-tmp/` that nothing has touched for that long as it does any spill folder (K6), and goes by age alone: it cannot tell a killed session from one left idle, so an idle session can lose its folder across a daily run, its next spill then fails and reopening the session gives it a new folder. A folder touched within that age is kept. | 5.4.2 *The ad hoc copy*, *Expiry*; 5.3.2 *An ad hoc session*; 5.4.1 |
+| AH3 | *changed*: `dp daily` removes a `lake/adhoc/catalog.sqlite.*.tmp` file that nothing has touched for the daily run time limit plus the temporary file margin (167 min, *DuckDB spill folder stale after*), never the copy. It removes an `adhoc-XXXXXX` folder under `state/duckdb-tmp/` that nothing has touched for that long as it does any spill folder (K6), and goes by age alone: it cannot tell a killed session from one left idle, so an idle session can lose its folder across a daily run, its next spill then fails and reopening the session gives it a new folder. A folder touched within that age is kept, and so is a stale one a running session holds a lock on (AH9). | 5.4.2 *The ad hoc copy*, *Expiry*; 5.3.2 *An ad hoc session*; 5.4.1 |
 | AH4 | *changed*: `dp-adhoc` runs the session in a container bounded by the operating system, from the settings: `--memory` and `--memory-swap` from `DP_ADHOC_CONTAINER_MEMORY` (the session's own cap, apart from the jobs' `DP_CONTAINER_MEMORY`), `--oom-score-adj 1000` so that the kernel kills the session before a job, `--pids-limit 256`, `--cpus` from `DP_ADHOC_THREADS`, `--cpu-shares 64` so that the jobs win, no network, no capabilities and no new privileges (`--security-opt no-new-privileges`), and a read-only root file system (`--read-only`) with `/tmp` an in-memory `tmpfs`, which counts against the session's cap, beside Docker's default in-memory `/dev/shm`. It uses neither `nice` nor `ionice`, which would act on the launcher and not on the container. | 5.3.2 *An ad hoc session*; 5.4.2 *Ad hoc session bounds*; 5.4.1 |
-| AH5 | *changed*: inside the container DuckDB's `memory_limit` and `threads` are set from `DP_ADHOC_MEMORY_LIMIT` and `DP_ADHOC_THREADS` and locked at the end of the start-up (*The start-up under AH5*), so `SET` cannot change them. The start-up runs in the order in *The start-up under AH5*, and ends with external access off, so a query meets DuckDB's bounds, a first line only, and the container's, the ones that hold whatever is typed (*DuckDB's bounds under AH5* and *The container's bounds under AH5*). DuckLake is attached `READ_ONLY` against the copy, over the live `lake/data/`, with `bronze/` beside it. Nothing written to the in-memory `/tmp` or `/dev/shm` outlives the session. DuckDB's `-safe` mode is not used: the lake needs extensions that it refuses. | 5.3.2 *An ad hoc session*; delphside/dark-portal#7 decision 18 (owner, 2026-12-10) |
-| AH6 | *changed*: the session's spill folder is `adhoc-XXXXXX` under `state/duckdb-tmp/` in the data folder, its one writable volume beside the in-memory `/tmp` and `/dev/shm` (AH4), set as DuckDB's `temp_directory`. The launcher makes it, makes it over to `DP_RUN_USER` (it may be run as root) and removes it on exit, whether the session ended or failed. It refuses with exit `2`, and runs no container, where `state/duckdb-tmp` is not there (a job makes it, and the launcher does not) or the `chown` fails. It takes no copy of its own and leaves nothing behind, and the single copy is untouched. | 5.3.2 *An ad hoc session* |
-| AH7 | The launcher takes no lock. It refuses, with no container run and the cause said, with the statuses `2`, `64` and `75`, and `--help` is `0`; *The exits under AH7* holds every status, the session's own and the container's included. | 5.3.2 *An ad hoc session*, *Exits*; 5.1.1 |
+| AH5 | *changed*: inside the container DuckDB's `memory_limit` and `threads` are set from `DP_ADHOC_MEMORY_LIMIT` and `DP_ADHOC_THREADS` and locked at the end of the start-up (*The start-up under AH5*), so `SET` cannot change them. The start-up runs in the order in *The start-up under AH5*, and ends with external access off, so a query meets DuckDB's bounds, a first line only, and the container's, the ones that hold whatever is typed (*DuckDB's bounds under AH5* and *The container's bounds under AH5*). DuckLake is attached `READ_ONLY` against the session's own copy (AH8), over the live `lake/data/`, with `bronze/` beside it. Nothing written to the in-memory `/tmp` or `/dev/shm` outlives the session. DuckDB's `-safe` mode is not used: the lake needs extensions that it refuses. | 5.3.2 *An ad hoc session*; delphside/dark-portal#7 decision 18 (owner, 2026-12-10) |
+| AH6 | *changed*: the session's spill folder is `adhoc-XXXXXX` under `state/duckdb-tmp/` in the data folder, its one writable volume beside the in-memory `/tmp` and `/dev/shm` (AH4), set as DuckDB's `temp_directory`. It also holds the session's copy of the catalog (AH8) and its lock file (AH9). The launcher makes it, makes it over to `DP_RUN_USER` (it may be run as root) and removes it on exit, the copy with it, whether the session ended or failed. It refuses with exit `2`, and runs no container, where `state/duckdb-tmp` is not there (a job makes it, and the launcher does not) or the `chown` fails. It leaves nothing behind, and the shared copy is untouched. | 5.3.2 *An ad hoc session* |
+| AH7 | *changed*: the launcher takes no VM-wide lock, only a shared one on its own session file (AH9). It refuses, with no container run and the cause said, with the statuses `2`, `64` and `75`, and `--help` is `0`; *The exits under AH7* holds every status, the session's own and the container's included. | 5.3.2 *An ad hoc session*, *Exits*; 5.1.1 |
+| AH8 | Each session takes its own copy of the catalog: the launcher copies the shared copy, `lake/adhoc/catalog.sqlite`, into the session's spill folder at its start, makes the copy over to `DP_RUN_USER` and attaches that copy `READ_ONLY`. The shared copy's folder is neither mounted nor in `allowed_directories`. The session sees the lake as of its own start, even when `dp hourly` renames a new shared copy in, and a new session sees the new one. A copy that cannot be made, or a `chown` of the copy that fails, is exit `2` naming the file, with no container run and nothing left. | 5.3.2 *An ad hoc session*; 5.4.2 *The ad hoc copy*; delphside/dark-portal#7, owner's decision of 2026-12-13 |
+| AH9 | The launcher holds a shared lock on `session.lock` in the spill folder while the container runs, made over to `DP_RUN_USER` like the folder, and a `chown` of it that fails is exit `2`. `dp daily`'s sweep of spill folders spares a stale folder whose lock it cannot take exclusively without waiting, counting it in `spill_folders_in_use` on its final line. It fails closed: a lock file it cannot open, or cannot try, spares the folder and is logged. A folder with no lock file, or a free lock, is removed by age as before (AH3). A launcher killed while its container still runs releases the lock only once the docker client ends too. | 5.3.2 *An ad hoc session*; 5.4.2 *Expiry* |
 | H0 | *changed*: `dp hourly` runs `collect`, `items`, `transform` and `export`, in that order, and runs the last three whatever `collect` returned, then the copy of the catalog for ad hoc sessions (AH1) last. Each of the four can be run alone. It exits with `collect`'s exit where that is not `0`; otherwise `3` where a later step failed, which the copy never does (AH2); otherwise `0`. Where the lock is held past the lock wait the later steps, the copy included, do not run, and the exit is `collect`'s where that is not `0`, otherwise `75`. | 5.1.1; 5.2.1 *When it fails*; 5.4.2 *The ad hoc copy* |
 | H1 | *changed*: every `dp` subcommand that writes takes the VM-wide lock (`DP_LOCK_FILE`), whether a timer or a person starts it. It waits up to 10 minutes, then exits `75`. `dp collect` takes it only to rename its file, so polling holds no lock; `dp hourly` then holds it, without release, from that rename through `export`. Where `collect` took none (its hour was collected already, or it failed first), `dp hourly` takes it for `items`. An ad hoc session takes no lock and makes no copy: it reads the copy the lock's holder made (AH1), so it can neither wait for a job nor make one wait. | 5.1.1; 5.2.1; 5.4.2 *The ad hoc copy* |
 | H2 | *changed*: the pivot is the bronze file. A snapshot error ends `dp collect` with its exit; an `items`, `transform` or `export` error is logged with its type and, under `dp hourly`, gives that step exit `3`. Run alone, `dp transform` and `dp export` exit by a fatal error's type, `dp export` `3` for an error it carried on past and `dp items` `3` for a failure after its first request. | 5.1.1; 5.2.1 *When it fails* |
@@ -193,18 +201,17 @@ BC19, D63 to D68, O114 to O118, S105 to S110 and the gaps G69 to G73.
 0. Extensions are neither installed nor loaded on demand, and `ducklake` and
    `sqlite` are loaded.
 1. `memory_limit`, `threads` and `temp_directory` are set from the settings.
-2. The lake is attached `READ_ONLY` against the copy and made the default
-   database (`USE lake`).
-3. `allowed_directories` is set to the data, bronze, the copy's folder and the
-   spill folder.
+2. The lake is attached `READ_ONLY` against the session's own copy and made the
+   default database (`USE lake`).
+3. `allowed_directories` is set to the data, bronze and the spill folder, which
+   holds the session's copy.
 4. `enable_external_access` is set false.
 5. `lock_configuration` is set, so the limits and the two settings stay.
 
 **DuckDB's bounds under AH5**, a first line only:
 
-- the session reads only the lake's data, bronze, the copy's folder and the
-  spill folder, and writes only the spill folder, since the other three are
-  mounted read-only;
+- the session reads only the lake's data, bronze and the spill folder, and
+  writes only the spill folder, since the other two are mounted read-only;
 - it loads no extension that is not already loaded;
 - it can still attach an in-memory database or a file in those folders.
 
@@ -212,7 +219,7 @@ BC19, D63 to D68, O114 to O118, S105 to S110 and the gaps G69 to G73.
 
 - no network, no capabilities and no new privileges;
 - a read-only root, with `/tmp` and Docker's `/dev/shm` in memory;
-- only the four folders mounted, three of them read-only.
+- only three folders mounted, two of them read-only.
 
 The shell's `.open` starts a fresh database without DuckDB's bounds, and
 `.shell` runs outside DuckDB, so the container's bounds are the ones that hold.
@@ -263,14 +270,15 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   · D8.5 13 · D8.6 14.
 - **D9, the sequence** (complete): D9.1 first snapshot · D9.2 follows a held
   hour · D9.3 follows a gap.
-- **D10, `last-modified` against the current hour** (not complete: G73): D10.1
-  before it · D10.2 *changed*: equal, at :00:00, :31:40 or :59:59, no history
-  held: no usual refresh time, no `REFRESH_TIME_MOVED` · D10.3 the hour after
-  it, at :00:00 or :59:59 · D10.4 missing · D10.5 the host's time zone not UTC ·
-  D10.6 a run started inside the previous hour's retry window (11:10), that hour
-  unfetched · D10.7 the same, that hour collected · D10.8 a run started after
-  that window (11:30) · D10.9 a run in the previous hour's window while Blizzard
-  already serves the current hour · D10.10 two hours or more after it.
+- **D10, `last-modified` against the current hour** (complete): D10.1 before it
+  · D10.2 *changed*: equal, at :00:00, :31:40 or :59:59, no history held: no
+  usual refresh time, no `REFRESH_TIME_MOVED` (11:10:00, 11:00:00 and 11:59:59
+  asserted) · D10.3 the hour after it, at :00:00 or :59:59 · D10.4 missing ·
+  D10.5 the host's time zone not UTC · D10.6 a run started inside the previous
+  hour's retry window (11:10), that hour unfetched · D10.7 the same, that hour
+  collected · D10.8 a run started after that window (11:30) · D10.9 a run in the
+  previous hour's window while Blizzard already serves the current hour · D10.10
+  two hours or more after it.
 - **D11, Blizzard's answer** (not complete): D11.1 200 · D11.2 timeout · D11.3
   429 · D11.4 502, 503, 504 · D11.5 *changed*: 500, unexpected · D11.6
   *changed*: an unusable body, `SNAPSHOT_BODY_UNUSABLE` · D11.7 401 for a new
@@ -528,18 +536,18 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   `item.id` of 0: kept · D43.9 `value` quoting: a 33-byte text whole, 64
   characters whole, 65 cut to 64, a 70-digit number cut to 64 · D43.10 `field`
   and `listings` as BC4.
-- **D44, the refresh time against the usual time** (not complete: G71), with
-  eight hours held at :46:00, so that the usual time is :46:00: D44.1 *changed*:
-  10:01 past it (:56:01), warns · D44.2 *changed*: exactly 10:00 past it
-  (:56:00), none · D44.3 *changed*: :46:00, none · D44.4 *changed*: exactly
-  10:00 before it (:36:00), none · D44.5 *changed*: 10:01 before it (:35:59),
-  warns · D44.6 *changed*: :00:00, warns, and :31:40, warns · D44.7 *changed*:
-  :59:59, warns, untested (G71) · D44.8 *changed*: `refresh_past_hour` reads
-  `46:00`, `56:01`, `35:59`, `00:00` and `31:40` as served; `05:03` untested
-  (G71) · D44.9 *changed*: the warning's metadata: `hour`, `refresh_past_hour`,
-  `usual_refresh_past_hour`, `hours_learned_from` and `tolerance` · D44.10 a
-  collected hour rerun (exit `0` at step 1): no warning, no `refresh_past_hour`
-  · D44.11 a run that fails before it reads a snapshot: no `refresh_past_hour`.
+- **D44, the refresh time against the usual time** (complete), with eight hours
+  held at :46:00, so that the usual time is :46:00: D44.1 *changed*: 10:01 past
+  it (:56:01), warns · D44.2 *changed*: exactly 10:00 past it (:56:00), none ·
+  D44.3 *changed*: :46:00, none · D44.4 *changed*: exactly 10:00 before it
+  (:36:00), none · D44.5 *changed*: 10:01 before it (:35:59), warns · D44.6
+  *changed*: :00:00, :05:03 and :31:40, each warning · D44.7 *changed*: :59:59,
+  warns · D44.8 *changed*: `refresh_past_hour` reads `46:00`, `56:01`, `35:59`,
+  `00:00`, `59:59`, `05:03` and `31:40` as served · D44.9 *changed*: the
+  warning's metadata: `hour`, `refresh_past_hour`, `usual_refresh_past_hour`,
+  `hours_learned_from` and `tolerance` · D44.10 a collected hour rerun (exit `0`
+  at step 1): no warning, no `refresh_past_hour` · D44.11 a run that fails
+  before it reads a snapshot: no `refresh_past_hour`.
 - **D45, the interval between hours that follow one another** (complete): D45.1
   49:59 (2,999 s), warns · D45.2 50:00, none · D45.3 60:00, none · D45.4 70:00,
   none · D45.5 70:01 (4,201 s), warns · D45.6 1 s (10:59:59, then 11:00:00),
@@ -648,22 +656,21 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   the hour's commit: the copy is made after it, as the last step after `export`,
   and equals the catalog then (AH1) · D57.2 a second hour: the copy replaced
   whole, one file left and no temporary, a handle opened on the first copy still
-  reading the first, which shows Linux's rename semantics only; whether DuckDB
-  keeps reading the old copy is D62.6 · D57.3 no commit yet, so no catalog:
-  nothing to copy, no copy and no warning (AH1) · D57.4 a rollback journal
-  beside the catalog: `ADHOC_COPY_FAILED`, exit `0`, no error, the previous copy
-  kept (AH2) · D57.5 a write-ahead log beside it: the same · D57.6 `lake/adhoc`
-  a file, so that the folder cannot be made: the same.
+  reading the first, which shows Linux's rename semantics only; whether a
+  session keeps its own hour is D69.2 and D62.6 · D57.3 no commit yet, so no
+  catalog: nothing to copy, no copy and no warning (AH1) · D57.4 a rollback
+  journal beside the catalog: `ADHOC_COPY_FAILED`, exit `0`, no error, the
+  previous copy kept (AH2) · D57.5 a write-ahead log beside it: the same · D57.6
+  `lake/adhoc` a file, so that the folder cannot be made: the same.
 - **D58, the copy `dp daily` makes, and what it sweeps** (complete): D58.1 after
   the expiry: the copy equals the catalog, `adhoc_seconds` on the final line,
   exit `0` · D58.2 `lake/adhoc` a file: `ADHOC_COPY_FAILED`, exit `0` · D58.3
   `lake/adhoc/catalog.sqlite.*.tmp` untouched for 167 min and 1 s, for 1 s, and
-  the copy itself as old as the first: only the first removed (AH3) · D58.4 an
-  `adhoc-XXXXXX` spill folder
-  untouched for 167 min and 1 s, a killed session's or an idle one's (AH3), and
-  one untouched for 167 min less 1 s, a young one: the first removed and counted
-  in `spill_folders_removed` on the final line (5.4.2 *Expiry*), the second
-  kept.
+  the copy itself as old as the first: only the first removed (AH3) · D58.4
+  *changed*: an `adhoc-XXXXXX` spill folder untouched for 167 min and 1 s, a
+  killed session's or an idle one's (AH3), and one untouched for 167 min less 1
+  s, a young one: the first removed and counted in `spill_folders_removed` on
+  the final line (5.4.2 *Expiry*), the second kept.
 - **D59, the container and DuckDB's limits** (complete): D59.1 the container's
   flags, from settings that differ (`DP_ADHOC_CONTAINER_MEMORY` 3 GB beside
   `DP_CONTAINER_MEMORY` 2 GB, `DP_ADHOC_THREADS` 2): `--memory`,
@@ -671,26 +678,26 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   `--cpu-shares`, `--network none`, the run user, and the jobs' memory not used
   · D59.2 *changed*: DuckDB's `memory_limit` and `threads` set from
   `DP_ADHOC_MEMORY_LIMIT` and `DP_ADHOC_THREADS`, the attach `READ_ONLY` against
-  the copy and made the default database (`USE lake`), then
-  `allowed_directories` set to the four folders (data, bronze, the copy's
-  folder, the spill folder) and `enable_external_access` false, then
-  `lock_configuration` last (*The start-up under AH5*), no `-safe`, no extension
-  installed on demand · D59.3 the data, bronze and the copy's folder mounted
-  read-only: three read-only mounts and the spill folder, and no other volume,
-  no lock file and no environment file passed · D59.4 no `nice` or `ionice` in
-  the launcher (the test searches for `nice`, which finds both) · D59.5 the
-  container hardened: all capabilities dropped, no new privileges, a read-only
-  root with an in-memory `/tmp` (`--tmpfs /tmp`), no network, asserted by one
-  test (part 9).
+  the session's own copy and made the default database (`USE lake`), then
+  `allowed_directories` set to the three folders (data, bronze, the spill
+  folder) and `enable_external_access` false, then `lock_configuration` last
+  (*The start-up under AH5*), no `-safe`, no extension installed on demand ·
+  D59.3 *changed*: the data and bronze mounted read-only: two read-only mounts
+  and the spill folder, the shared copy's folder not mounted, and no other
+  volume, no lock file and no environment file passed · D59.4 no `nice` or
+  `ionice` in the launcher (the test searches for `nice`, which finds both) ·
+  D59.5 the container hardened: all capabilities dropped, no new privileges, a
+  read-only root with an in-memory `/tmp` (`--tmpfs /tmp`), no network, asserted
+  by one test (part 9).
 - **D60, the spill folder** (complete): D60.1 *changed*: the folder is the one
   writable volume beside the in-memory `/tmp` and `/dev/shm`, under
   `state/duckdb-tmp/`, set as `temp_directory` before the configuration is
-  locked, and removed when the session ends · D60.2 made over to the run user
-  · D60.3 the `chown` failing: exit `2`, no container run, no folder left ·
-  D60.4 `state/duckdb-tmp` missing: exit `2`, not made, no container run ·
-  D60.5 the session failing (a kill's `137`): the folder removed too · D60.6
-  after an end or a failure: no copy of its own made, nothing else left, and
-  the single copy untouched.
+  locked, and removed when the session ends · D60.2 made over to the run user ·
+  D60.3 the `chown` failing: exit `2`, no container run, no folder left · D60.4
+  `state/duckdb-tmp` missing: exit `2`, not made, no container run · D60.5 the
+  session failing (a kill's `137`): the folder removed too · D60.6 *changed*:
+  after an end or a failure: the spill folder gone, the session's copy and lock
+  with it, nothing else left, and the shared copy untouched.
 - **D61, a launch refused or ended** (not complete: G66, G67): D61.1 no copy
   yet: exit `2`, says so, no container run · D61.2 the data folder missing: exit
   `2`, says so · D61.3 any setting missing, or `DP_ADHOC_THREADS` or
@@ -699,9 +706,10 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   (`mktemp` failing): exit `2`, untested (G67) · D61.6 the docker daemon
   unreachable: exit `75` · D61.7 docker's own `125`: exit `2`; its `126` and
   `127` are untested (G66) · D61.8 an argument or an unknown option: exit `64`;
-  `--help`: exit `0` · D61.9 the launcher holds no lock · D61.10 the session's
-  own `0`, `1` and an interrupt's `130`: passed on unchanged · D61.11 any other
-  container status, a kill's `137` or the container's own `2`: exit `70`.
+  `--help`: exit `0` · D61.9 *changed*: the launcher holds no VM-wide lock, only
+  a shared one on its own session file (D69.6) · D61.10 the session's own `0`,
+  `1` and an interrupt's `130`: passed on unchanged · D61.11 any other container
+  status, a kill's `137` or the container's own `2`: exit `70`.
 - **D62, what only E5 shows** (complete): D62.1 DuckLake attached `READ_ONLY`
   against the copy over the live files: a read answers and a write is refused ·
   D62.2 *changed*: with external access off, the session reading the lake's
@@ -709,28 +717,28 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   outside its folders, a `LOAD` of an extension not loaded, such as `httpfs`,
   and an `ATTACH` of a file outside the folders, while an `ATTACH ':memory:'`
   works, and a `SET memory_limit` after the lock is refused (a `LOAD` of one
-  already loaded, `ducklake` or `sqlite`, is a no-op and shows nothing) ·
-  D62.3 a runaway query stopped by the container while an
-  hourly run started meanwhile carries on · D62.4 the session the process the
-  kernel kills under host memory pressure · D62.5 a session idle past 167 min
-  across a daily run: its folder swept, its next spill fails, and reopening
-  gives it a new one (AH3) · D62.6 a session opened before an hourly run commits
-  and replaces the copy: queried again, it still answers as of its start (the
-  latest hour in `processed`, the same before and after), and a new session sees
-  the new hour (5.4.2 *The ad hoc copy*; AH1) · D62.7 `dp daily`'s peak memory
-  with its two DuckDB instances during the item retry · D62.8 the session's
-  spill on a year's profile · D62.9 the copy's time and size on the real catalog
-  · D62.10 after `.open :memory:`, external access back on and the limits back
-  at DuckDB's defaults, with the container's bounds still holding: no network, a
-  read-only root, the three read-only folders readable only, and the spill
-  folder, `/tmp` and `/dev/shm` the only places written (AH5).
-- **D63, the usual refresh time** (not complete: G69): D63.1 fewer than 6 held
-  hours: none, and 6: learned · D63.2 an odd count: the middle time · D63.3 an
-  even count: half way between the two middle times, rounded down to the second
-  · D63.4 the order the times arrive in does not matter · D63.5 :59 and :01 are
-  2 minutes apart, so times either side of :00 give a usual time at :00, not :30
-  · D63.6 `dp transform` finds the usual time `dp collect` did, one rule for
-  both · D63.7 only the last 24 held hours are used, untested (G69).
+  already loaded, `ducklake` or `sqlite`, is a no-op and shows nothing) · D62.3
+  a runaway query stopped by the container while an hourly run started meanwhile
+  carries on · D62.4 the session the process the kernel kills under host memory
+  pressure · D62.5 a session idle past 167 min across a daily run: its folder
+  swept, its next spill fails, and reopening gives it a new one (AH3) · D62.6
+  *changed*: a session opened at one hour still sees that hour as the latest in
+  `processed` after the next hour's run renames a new shared copy in, and a new
+  session sees the new hour (5.4.2 *The ad hoc copy*; AH8) · D62.7 `dp daily`'s
+  peak memory with its two DuckDB instances during the item retry · D62.8 the
+  session's spill on a year's profile · D62.9 the copy's time and size on the
+  real catalog · D62.10 after `.open :memory:`, external access back on and the
+  limits back at DuckDB's defaults, with the container's bounds still holding:
+  no network, a read-only root, the three read-only folders readable only, and
+  the spill folder, `/tmp` and `/dev/shm` the only places written (AH5).
+- **D63, the usual refresh time** (complete): D63.1 fewer than 6 held hours:
+  none, and 6: learned · D63.2 an odd count: the middle time · D63.3 an even
+  count: half way between the two middle times, rounded down to the second ·
+  D63.4 the order the times arrive in does not matter · D63.5 :59 and :01 are 2
+  minutes apart, so times either side of :00 give a usual time at :00, not :30 ·
+  D63.6 `dp transform` finds the usual time `dp collect` did, one rule for both
+  · D63.7 exactly the last 24 held hours are used, and an unreadable file among
+  them lessens the count, no older hour taking its place.
 - **D64, a move that lasts** (complete): D64.1 each hour of a lasting move warns
   `REFRESH_TIME_MOVED` until the median follows it, and then stops · D64.2 the
   metadata: `hour`, `refresh_past_hour`, `usual_refresh_past_hour`,
@@ -764,6 +772,25 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   gap, span 2, with `HOUR_MISSED` for the missed hour, no event dated to it and
   none counted twice · D68.3 two refreshes in one hour: the second is never
   fetched, one snapshot is held, and the next hour has span 1.
+- **D69, the session's own copy and lock** (not complete: G74, G75): D69.1 the
+  session attaches a copy in its own spill folder, the shared copy untouched,
+  and the copy is gone after exit (AH8) · D69.2 the session's copy holds the
+  shared copy as it was at start, though a new one is renamed over it after ·
+  D69.3 a copy of the catalog that fails: exit `2` naming the file, no container
+  run, nothing left · D69.4 a `chown` of the copy that fails: exit `2`, no
+  container run, nothing left · D69.5 the lock file made over to the container's
+  user, and a `chown` of it that fails: exit `2` (AH9) · D69.6 the lock held
+  while the container runs and gone with the folder after, the launcher taking
+  no VM-wide lock · D69.7 a launcher killed while its container runs: the lock
+  released only once the docker client ends, untested (G74) · D69.8 a lock that
+  cannot be taken at the start: exit `2`, untested (G75).
+- **D70, the sweep and a session's lock** (complete): D70.1 a stale `adhoc-`
+  folder whose lock is held: kept, not counted as removed, counted in
+  `spill_folders_in_use` (AH9) · D70.2 the same folder once the lock is free:
+  removed, counted in `spill_folders_removed` · D70.3 a stale folder whose lock
+  file cannot be tried (a lock file that cannot be opened): kept and counted in
+  `spill_folders_in_use`, the run exit `0` · D70.4 a stale folder with no lock
+  file: removed by age (D58.4).
 
 ## 3. Outcomes
 
@@ -811,7 +838,7 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
 | O40 | Backoff of 30, 60, 120, 240, 300 s, or the `Retry-After`; a 2-minute poll; timeouts of 60 and 10 s. |
 | O41 | A rebuild from bronze equals an incremental build from the same first hour. |
 | O42 | The secret is absent from logs, bronze and the export. |
-| O43 | *changed*: an ad hoc session is bounded by the operating system from its settings (AH4), with DuckDB's own limits set and locked, external access off after the attach and the lake mounted read-only (AH5). It takes no lock, makes no copy of its own and writes nothing but its spill folder and the in-memory `/tmp` and `/dev/shm`. |
+| O43 | *changed*: an ad hoc session is bounded by the operating system from its settings (AH4), with DuckDB's own limits set and locked, external access off after the attach and the lake mounted read-only (AH5). It takes no VM-wide lock, reads a copy of its own and writes nothing but its spill folder and the in-memory `/tmp` and `/dev/shm`. |
 | O44 | *changed*: the reappearing ID, whatever its value: a warning naming it; no event, no live row, no place in any queue; its record unchanged. |
 | O45 | Exit `2` before any file is written (wrong clock, or 403, 404). |
 | O46 | *changed*: `dp daily` itself runs another attempt 15 min after one ends `75`, and none starts at or after the earlier of 03:00 and 130 min after its start; it exits with the last attempt's status; no unit restarts it. |
@@ -879,14 +906,16 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
 | O108 | A copy that cannot be made, in `dp hourly` or `dp daily`, is `ADHOC_COPY_FAILED` with exit `0`, no error and the previous copy kept; with no catalog there is no copy and no warning. |
 | O109 | `dp daily` makes the copy after its expiry, equal to the catalog, with `adhoc_seconds` on its final line and exit `0`. |
 | O110 | `dp daily` removes a stale temporary file of the copy and a stale `adhoc-` spill folder, counting the folder in `spill_folders_removed` on its final line (5.4.2 *Expiry*), and keeps a young one of each and the copy itself; an idle session's folder goes as a dead one's does (AH3). |
-| O111 | The session's spill folder is made over to the run user before the session and is its one writable mount, and is removed when the session ends or fails; no container runs and nothing is left where the folder cannot be made or made over. |
-| O112 | A launch refused or ended exits as AH7 says: `2`, `64`, `75`, `70` or `0` by its cause, with no container run for a refusal, the cause said, no lock taken and no copy made. |
-| O113 | *changed*: on E5, TT15's passes: DuckLake attaches `READ_ONLY` and refuses a write; with external access off the session reads the lake's Parquet files in more than one transaction and spills, and refuses a file outside its folders, a `LOAD` of `httpfs` and an `ATTACH` of a file outside them, while an `ATTACH ':memory:'` works; after `.open :memory:` external access is back on and the limits are DuckDB's defaults, and the container's bounds still hold; a runaway query is stopped while the hourly run carries on; the session, not a job, is what the kernel kills; an idle session's swept folder fails its next spill and reopening gives a new one; a session open across an hourly run still answers as of its start, and a new one sees the new hour; a fail goes to the owner as a design question (TT15). Its measures, `dp daily`'s peak memory, the session's spill and the copy's time and size, go to the owner, who settles the proposed `DP_ADHOC_*` numbers from them. |
-| O114 | The usual refresh time is the median of the last 24 held hours' times past the hour, on the circle of the hour, with the half way time rounded down to the second for an even count, and none under 6 held hours; `dp transform` finds the same time as `dp collect`. |
+| O111 | *changed*: The session's spill folder holds the session's copy and lock file, is made over to the run user before the session and is its one writable mount, and is removed when the session ends or fails, the copy and lock with it; no container runs and nothing is left where the folder cannot be made or made over. |
+| O112 | *changed*: A launch refused or ended exits as AH7 says: `2`, `64`, `75`, `70` or `0` by its cause, with no container run for a refusal, the cause said, no VM-wide lock taken and no copy made of the shared one. |
+| O113 | *changed*: on E5, TT15's passes: DuckLake attaches `READ_ONLY` and refuses a write; with external access off the session reads the lake's Parquet files in more than one transaction and spills, and refuses a file outside its folders, a `LOAD` of `httpfs` and an `ATTACH` of a file outside them, while an `ATTACH ':memory:'` works; after `.open :memory:` external access is back on and the limits are DuckDB's defaults, and the container's bounds still hold; a runaway query is stopped while the hourly run carries on; the session, not a job, is what the kernel kills; an idle session's swept folder fails its next spill and reopening gives a new one; a session open across an hourly run still sees its own hour as the latest, and a new one sees the new hour. Its measures, `dp daily`'s peak memory, the session's spill and the copy's time and size, go to the owner, who settles the proposed `DP_ADHOC_*` numbers from them. |
+| O114 | *changed*: The usual refresh time is the median of exactly the last 24 held hours' times, where an unreadable one lessens the count and no older hour takes its place, past the hour, on the circle of the hour, with the half way time rounded down to the second for an even count, and none under 6 held hours; `dp transform` finds the same time as `dp collect`. |
 | O115 | `REFRESH_NEAR_HOUR_BOUNDARY` with `hour`, `usual_refresh_past_hour`, `hours_learned_from` and `margin` while the usual time is within 5 min of the hour's start, the margin included; the hour collected, exit `0`. |
 | O116 | `REFRESH_HISTORY_UNREADABLE` with `hour`, `files` and `detail` where nothing could be read, from `dp collect` and `dp transform`; the usual time learned from what could be read, the hour collected or processed, exit `0`. |
 | O117 | `reference.refresh_move` has a `moved` row for a run of two or more hours beyond the tolerance and an `ended` row for the first hour back, each once and from the hours processed; `refresh_move.parquet` is in the export and in the bucket under `daily/`, equal to the table, and a refusal of that object is its own error. |
 | O118 | A skipped hour is a gap and the next hour has span 2, with `HOUR_MISSED`; a second refresh in one hour is never fetched and the next hour has span 1; no event is dated to a missed hour or counted twice. |
+| O119 | A session's own copy of the catalog is made in its spill folder at its start, equals the shared copy then and is gone with the folder; a new shared copy renamed in later is not seen by a session already open, and a failed copy or `chown` is exit `2` with nothing left. |
+| O120 | `dp daily` spares a stale `adhoc-` folder whose lock is held, or whose lock file it cannot try, and counts it in `spill_folders_in_use`; it removes one whose lock is free or absent, counting it in `spill_folders_removed`. |
 
 ## 4. Matrix
 
@@ -938,7 +967,7 @@ The datasets are in part 8.
 | S14 | Long outage (TD-G2) | D8.6, D6.6 | O5, `duration` 12 |
 | S15 | Listing records (TD-A, TD-E, TD-H2) | L2 | O9 |
 | S16 | Queue places, two items (TD-H) | Q1, Q3 | O25, positions |
-| S17 | *changed*: the hour from `last-modified` (TD-I) | D10.1–2, D10.5 | C3's poll, the file's name; no `REFRESH_TIME_MOVED` for D10.2, where no usual time is learned, with :00:00 and :59:59 not asserted (G73) |
+| S17 | *changed*: the hour from `last-modified` (TD-I) | D10.1–2, D10.5 | C3's poll, the file's name; no `REFRESH_TIME_MOVED` for D10.2, where no usual time is learned, :00:00 and :59:59 included |
 | S18 | First collection | D13.1, D11.1, D14.2 | O13, O20, O39 |
 | S19 | Token margin | D13.2–4 | O39 |
 | S20 | Rerun in a collected hour, and at 11:10 with hour 10 held | C1, D10.7 | O14, O60 |
@@ -1023,7 +1052,7 @@ The datasets are in part 8.
 | S99 | A copy that cannot be made, or nothing to copy | D57.3–6, D58.2 | O108 |
 | S100 | The copy `dp daily` makes | D58.1 | O109, O74 |
 | S101 | The copy's temporary files and a session's spill folder swept by `dp daily` | D58.3–4 | O110 |
-| S102 | The session's spill folder | D60.1–6 | O111 |
+| S102 | *changed*: the session's spill folder | D60.1–6 | O111 |
 | S103 | A launch refused or ended | D61 | O112 |
 | S104 | What only E5 shows of the session (TT15) | D62 | O113 |
 | S105 | The usual refresh time (TD-U) | D63 | O114 |
@@ -1032,6 +1061,8 @@ The datasets are in part 8.
 | S108 | `refresh_move` exported and pushed (TD-U) | D67.6–7 | O117 |
 | S109 | A refresh that skips an hour, or comes twice (TD-U) | D68 | O118 |
 | S110 | A move that lasts (TD-U) | D64 | O86 |
+| S111 | The session's own copy and lock (launcher) | D69 | O119, O111 |
+| S112 | The sweep and a session's lock | D70 | O120 |
 
 ## 6. Refusals and successes
 
@@ -1077,7 +1108,7 @@ The datasets are in part 8.
 | R7 | S40, S41, S48; UT2; PD3 |
 | R8v | S1, S2, S41; UT3; PD4 |
 | R11 | S78–S90, S92–S96, S105–S110; TT13; PD7; TT14 as a report |
-| R12 | S32, S98, S104; TT15 |
+| R12 | S32, S98, S104, S111; TT15 |
 | T1 | S17 |
 | T2 | S1, S11, S12, S14 |
 | TR | S1, S2 |
@@ -1131,13 +1162,15 @@ The datasets are in part 8.
 | BC19 | S109 |
 | AH1 | S98, S100, S104; TT15 |
 | AH2 | S99 |
-| AH3 | S101 |
+| AH3 | S101, S112 |
 | AH4 | S32, S104; TT15 |
 | AH5 | S32, S104; TT15 |
-| AH6 | S32, S102, S104; TT15 |
-| AH7 | S103 |
+| AH6 | S32, S102, S104, S111; TT15 |
+| AH7 | S103, S111 |
+| AH8 | S104, S111; TT15 |
+| AH9 | S111, S112 |
 | H0 | S36, S67, S77, S80, S90, S98 |
-| H1 | S31, S32, S36, S44, S56, S58, S67, S103 |
+| H1 | S31, S32, S36, S44, S56, S58, S67, S103, S111 |
 | H2 | S27, S29, S34, S36, S45 |
 | H3 | S11, S21, S33, S34, S61, S66, S86, S109; PD5 |
 | H4 | S35 |
@@ -1177,7 +1210,7 @@ The datasets are in part 8.
 | K3 | S42, S45 |
 | K4 | S54 |
 | K5 | S71; TT8 |
-| K6 | S72, S97, S101 |
+| K6 | S72, S97, S101, S112 |
 | DL | S69, S100; TT8, TT11 |
 | DC | S70 |
 | E1 | S33, S45, S108; TT7 |
@@ -1297,6 +1330,8 @@ The datasets are in part 8.
 | S108 | BC18, E1, K2, BK, R11 |
 | S109 | BC19, H3, R11 |
 | S110 | BC15, R11 |
+| S111 | R12, AH6, AH7, AH8, AH9, H1 |
+| S112 | AH3, AH9, K6 |
 
 ## 8. Approach
 
@@ -1328,11 +1363,12 @@ The datasets are in part 8.
 - **[AUTO] the ad hoc session**: the copy by `dp hourly` and `dp daily` (D57,
   D58) is integration, in `src/hourly/tests.rs` and `src/daily/tests.rs`, over a
   temporary data folder with a text file for a catalog, which a copy does not
-  read; the launcher (D59 to D61) is `deploy/tests/dp-adhoc.bats`, with `docker`
+  read; the sweep and a session's lock (D70) are in `src/daily/tests.rs`; the
+  launcher (D59 to D61 and D69) is `deploy/tests/dp-adhoc.bats`, with `docker`
   and `chown` scripts that record their arguments, run by the repository's CI
   beside the crate's tests, and the launcher's failures by the exit they give.
-  What a script cannot show, DuckLake attached `READ_ONLY` against the copy and
-  a query stopped by the container, is TT15.
+  What a script cannot show, DuckLake attached `READ_ONLY` against the session's
+  copy and a query stopped by the container, is TT15.
 - **[AUTO] Blizzard's changes and the probe**: D38 to D48, D50 and D51 are
   integration against the Blizzard stub on the injected clock, the parser also
   by component tests on constructed bodies. D39.10 to D39.14 and D45 seed bronze
@@ -1812,8 +1848,8 @@ rules:
 - TT15 (E5), the ad hoc session (R12), which only a real lake and host show
   (5.3.2's list of what only E5 shows). It passes where all of these hold, and
   fails otherwise:
-  - DuckLake attached `READ_ONLY` against the copy over the live files answers a
-    read and refuses a write (D62.1);
+  - DuckLake attached `READ_ONLY` against the session's copy over the live files
+    answers a read and refuses a write (D62.1);
   - *changed*: with external access off, the session reads the lake's Parquet
     files, in more than one transaction, and spills, and refuses a file outside
     its folders, a `LOAD` of `httpfs`, which is not loaded, an `ATTACH` of a
@@ -1827,13 +1863,10 @@ rules:
     (D62.4);
   - a session left idle across a daily run loses its folder, its next spill
     fails and reopening gives it a new one (D62.5, AH3);
-  - a session opened before an hourly run commits and replaces the copy, having
-    noted the latest hour in `processed`, still answers the same when queried
-    again, and a new session sees the new hour (D62.6; 5.4.2 *The ad hoc copy*,
-    AH1); where the open session sees the new hour, this item fails, and Claude
-    takes it to the owner as a design question: a private copy per session, or
-    5.4.2's statement that an open session sees the lake as of its start
-    relaxed.
+  - a session opened at one hour, having noted the latest hour in `processed`,
+    still answers the same when queried again after the next hour's run has
+    renamed a new shared copy in, and a new session sees the new hour (D62.6;
+    5.4.2 *The ad hoc copy*, AH8);
   - after `.open :memory:` the session has external access back on and the
     limits back at DuckDB's defaults, while the container's bounds still hold:
     no network, a read-only root, the three read-only folders readable only, and
@@ -2066,7 +2099,7 @@ condition marked partial is covered in part, and says what is left.
 **D44 to D46:**
 
 - `refresh_further_than_the_tolerance_from_the_usual_time_warns_and_exactly_it_does_not`
-  (`src/collect/tests.rs`; D44.1 to D44.6, D44.8, D44.9)
+  (`src/collect/tests.rs`; D44.1 to D44.9)
 - `every_warning_of_a_run_is_listed_on_its_report` (D44.9, D51.1)
 - `collect_in_a_collected_hour_has_no_refresh_time_and_raises_no_warning`
   (D44.10)
@@ -2083,8 +2116,13 @@ condition marked partial is covered in part, and says what is left.
 
 **D63 to D68:**
 
+- `the_usual_time_is_learned_from_the_last_24_held_hours_and_no_more`
+  (`src/collect/tests.rs`; D63.7)
+- `an_unreadable_file_among_the_last_24_lessens_the_count_and_no_older_hour_takes_its_place`
+  (`src/collect/tests.rs`; D63.7, D66.1)
+
 - `a_usual_time_is_learned_only_from_the_least_history`
-  (`src/collect/tests.rs`; D63.1, D10.2)
+  (`src/collect/tests.rs`; D63.1, D10.2: 11:10:00, 11:00:00 and 11:59:59)
 - `fewer_than_the_least_history_learn_nothing_and_the_least_does`
   (`src/collect/refresh.rs`; D63.1)
 - `the_usual_time_is_the_median_of_an_odd_count` (`src/collect/refresh.rs`;
@@ -2327,7 +2365,14 @@ titles, in `deploy/tests/dp-adhoc.bats`. D62 is TT15's alone.
 - `daily_removes_a_stale_temporary_file_of_the_ad_hoc_copy_and_keeps_the_copy`
   (`src/daily/tests.rs`; D58.3; AH3)
 - `daily_removes_an_ad_hoc_sessions_spill_folder_a_kill_left_and_keeps_a_live_ones`
-  (`src/daily/tests.rs`; D58.4; AH3, K6)
+  (`src/daily/tests.rs`; D58.4, D70.4; AH3, K6)
+
+**The sweep and a session's lock**, Rust:
+
+- `a_stale_ad_hoc_folder_is_kept_while_its_lock_is_held_and_removed_once_it_is_free`
+  (`src/daily/tests.rs`; D70.1, D70.2; AH9)
+- `a_stale_folder_whose_lock_cannot_be_tried_is_kept_and_counted`
+  (`src/daily/tests.rs`; D70.3; AH9)
 
 **The launcher**, bats, with `docker` and `chown` as scripts:
 
@@ -2335,8 +2380,8 @@ titles, in `deploy/tests/dp-adhoc.bats`. D62 is TT15's alone.
   (D59.1; AH4, H7, O43)
 - `DuckDB's own limits are set from the settings, locked, and external access is off after the attach`
   (D59.2; AH5, H7)
-- `the lake's data, bronze and the copy's folder are mounted read-only and nothing else is`
-  (D59.3; AH5)
+- `the lake's data and bronze are mounted read-only, the shared copy's folder is not mounted, and nothing else is`
+  (D59.3; AH5, AH8)
 - `the session's spill folder is its one writable mount, set as temp_directory, and is removed on exit`
   (D60.1; AH6)
 - `the spill folder is made over to the container's user, and a failed chown is exit 2`
@@ -2345,8 +2390,8 @@ titles, in `deploy/tests/dp-adhoc.bats`. D62 is TT15's alone.
   (D60.4; AH6)
 - `the spill folder is removed when the session fails too`
   (D60.5, D61.11; AH6, AH7)
-- `the session takes no copy of its own and leaves nothing behind, the single copy untouched`
-  (D60.6; AH6)
+- `the session attaches a copy in its own spill folder, the shared copy untouched, and the copy is gone after exit`
+  (D69.1, D60.6; AH6, AH8)
 - `a session's failure leaves nothing behind either`
   (D60.6; AH6)
 - `no copy yet exits 2 and says so, with no container run`
@@ -2361,8 +2406,18 @@ titles, in `deploy/tests/dp-adhoc.bats`. D62 is TT15's alone.
   (D61.8; AH7)
 - `the launcher does not nice the docker client, which bounds nothing`
   (D59.4; AH4)
-- `the launcher takes no lock`
-  (D61.9; AH7, H1)
+- `the launcher takes no VM-wide lock, only a shared one on its own session file`
+  (D61.9, D69.6; AH7, AH9, H1)
+- `the session's lock file is made over to the container's user, and a failed chown of it is exit 2`
+  (D69.5; AH9)
+- `a failed chown of the catalog copy exits 2 with no container run and nothing left`
+  (D69.4; AH8)
+- `the session's lock is held while the container runs and gone with the folder after`
+  (D69.6; AH9)
+- `a failed copy of the catalog exits 2 naming the file, with no container run and nothing left`
+  (D69.3; AH8)
+- `the session's copy holds the shared copy as it was at start, though a new one is renamed over it after`
+  (D69.2; AH8)
 - `the container is hardened: no capabilities, no new privileges, a read-only root, no network`
   (D59.5; AH4)
 - `the session's own exit status passes through: 0, 1 and an interrupt's 130; others are mapped`
@@ -2636,6 +2691,15 @@ covers it:
 - G65, the in-memory `/tmp`: the bats test
   `the container is hardened: no capabilities, no new privileges, a read-only root, no network`
   asserts `--tmpfs /tmp` as well (AH4, D59.5).
+- G69, only the last 24 held hours give the usual refresh time:
+  `the_usual_time_is_learned_from_the_last_24_held_hours_and_no_more` and
+  `an_unreadable_file_among_the_last_24_lessens_the_count_and_no_older_hour_takes_its_place`
+  (BC14, D63.7).
+- G71, :59:59 and `05:03` against the usual time: the test of D44 serves both
+  (D44.7, D44.8).
+- G73, :00:00 and :59:59 with no history:
+  `a_usual_time_is_learned_only_from_the_least_history` serves 11:00:00 and
+  11:59:59 (D10.2).
 
 The gaps open now; none blocks the test design, and each says why:
 
@@ -2648,8 +2712,7 @@ The gaps open now; none blocks the test design, and each says why:
 | G66 docker's `126` and `127` as exit `2` have no bats test in `dp-adhoc` (AH7, D61.7) | A launcher that gave them another status would pass. | Two more runs of the test of `125`, with `FAKE_RUN_STATUS` 126 and 127. | `125` is tested and the three share one arm of the launcher's `case`; `dp-run` tests its own. |
 | G67 a spill folder that cannot be made, `mktemp` failing, has no test (AH7, *The exits under AH7*, D61.5) | A launcher that ran the container with no spill folder, or exited with another status, would pass. | A `mktemp` script that fails, and an assertion of exit `2` with no container run. | The missing spill root and the failed `chown` are tested, and TT15 runs the real session. |
 | G68 no condition shows a `.shell` command meeting the container's bounds: no network, a read-only root, and writes only to `/tmp`, `/dev/shm` and the spill folder (AH4, AH5) | A launcher whose container let a `.shell` command reach the network or write elsewhere would pass every test but the flags' own. | A TT15 item that runs `.shell` commands to reach the network and to write outside `/tmp`, `/dev/shm` and the spill folder, and expects each refused. | The hardening bats test asserts the flags that bound it (D59.5), and TT15's `.open :memory:` item (D62.10) shows the container's bounds holding with DuckDB's own gone; the `.shell` commands themselves are not run. |
-| G69 no test shows that only the last 24 held hours give the usual refresh time (BC14, D63.7) | A usual time learned from every held hour, however old, would pass: the tests hold few hours. | A lake of 36 hours of which the first 12 are at another time, with the usual time asserted as the median of the last 24. | The tests assert the median, the circle and the least history, and the history setting is a number in one place. |
 | G70 no test shows that a rebuild of the lake records the same `refresh_move` rows, or that an hour processed before migration 6 is not looked back at (BC18, D67.8) | A rebuild that wrote different rows, or a migration that back-filled moves, would pass. | A rebuild of a lake that holds a move, compared row for row, and a lake migrated from version 5 with hours already processed, whose table stays empty. | `dp transform` records each row from the hour it processes, tested over several runs, and TT14 lists the rows on E5. |
-| G71 the refresh time of :59:59 against the usual time (D44.7), and the `05:03` reading of `refresh_past_hour` (D44.8), are asserted nowhere | A refresh at :59:59 that raised no `REFRESH_TIME_MOVED`, or a `refresh_past_hour` that dropped a leading zero, would pass. | Two more cases in the test of D44: served 11:59:59 against a usual :46:00, and 11:05:03. | :00:00, which is as far on the circle, and the other readings are asserted. |
 | G72 `REFRESH_TIME_MOVED` beside the probe's `REFRESH_MORE_OFTEN` on the day an hourly refresh moves to :02 (D47.7) has no test | A collect that stayed silent on that day would pass. | A test that collects an hour at 11:31:40 with a usual :31:40 held, then at :02 the next day, and asserts both warnings, one from each command. | The two warnings are tested apart, each on its own rule, and TT14 lists both on E5. |
-| G73 the :00:00 and :59:59 cases of D10.2 with no history held are not asserted warning-free (D10.2, S17) | A collect that warned of a refresh at :00:00 or :59:59 with no usual time learned would pass: only the 11:10:00 case of `a_usual_time_is_learned_only_from_the_least_history` shows none. | Two more cases in that test: served 11:00:00 and 11:59:59 with no hours held, each asserting no warning. | The no-history rule is one place, `usual`, whose least history is asserted, and 11:10:00 passes through it. |
+| G74 a launcher killed while its container runs releases the session's lock only once the docker client ends too, and the sweep may then take the folder from under a running container (AH9, D69.7) | A launcher that held the lock on a descriptor the client does not inherit would pass, and so would one that never released it. | A bats test that kills the launcher with the fake container still running and tries the lock from another process before and after the client ends. | The lock is held and released in the tests above, and the window is a launcher killed while a stale folder is swept in the same minutes, which TT15 does not make. |
+| G75 a session lock that cannot be taken at the start has no test (AH9, D69.8) | A launcher that ran the container without the lock, so that the sweep could take its folder, would pass. | A bats test that makes `flock` fail and asserts exit `2` with no container run and nothing left. | The lock's make-over and its holding are tested, and a `flock` failing is rare. |
