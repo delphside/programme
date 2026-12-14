@@ -1,7 +1,7 @@
 """The files a pull request names, and which pull requests share one.
 
-Pure: no GitHub, no clock. `board-overlap.py` reads the pull requests and
-hands their facts here.
+Pure: no GitHub, no clock. `sources.py` reads the pull requests and hands their
+facts here, for `board-overlap.py` and `board-digest.py`.
 
 A pull request names the files it expects to change in one line of its body,
 `Claims: path, path, …`. A path is relative to the repository root, bare or in

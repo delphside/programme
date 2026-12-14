@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from typing import Callable, Sequence
 
 from . import profile
+from .claims import Pull, parse_claims
 from .refs import pull_names
 from .model import (PR_STATE, Comment, Link, MergedPull, Milestone, Observed,
                     OpenItem, RawBoardItem, RawIssue, RawPullRequest, RawSubIssue)
@@ -1579,6 +1580,34 @@ def rest_list(path: str) -> list:
     """Every item of a REST list endpoint, a hundred to a page. A failure,
     a missing endpoint included, raises `Unavailable`."""
     return _Rest().list(path)
+
+
+class NoSuch(Exception):
+    """The pull request or repository the user named is not there."""
+
+
+def pull_of(repo: str, raw: dict) -> Pull:
+    """A pull request from GitHub's REST form, its files read. A renamed file
+    counts under both its names."""
+    number = raw["number"]
+    changed = []
+    for f in rest_list(f"repos/{repo}/pulls/{number}/files"):
+        changed += [f["filename"], *([f["previous_filename"]] if f.get("previous_filename") else [])]
+    return Pull(repo, number, raw.get("title") or "", tuple(dict.fromkeys(changed)),
+                parse_claims(raw.get("body")))
+
+
+def open_pulls(repo: str, named: bool = False, leaving_out: int | None = None) -> list[Pull]:
+    """Every open pull request of `repo` (`owner/name`) with its files, except
+    number `leaving_out`, whose files are not read. `named` says the user named
+    the repository, so that its absence is `NoSuch`."""
+    try:
+        raws = rest_list(f"repos/{repo}/pulls?state=open")
+    except NotFound as exc:
+        if named:
+            raise NoSuch(f"there is no repository {repo}, or this token cannot see it") from exc
+        raise
+    return [pull_of(repo, raw) for raw in raws if raw["number"] != leaving_out]
 
 
 def _rest_write(method: str, path: str, **fields) -> None:
