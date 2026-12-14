@@ -42,11 +42,11 @@ verified addresses, and INV-4 is #439's.
 - [ ] **Claude** — every `GameCommand` arm, `Player` and `System`, has a test that it moves `version` (except `Hide` and `ReminderSent`, which save without moving it, and a `KeepRequested` (RET-3) or a second `Start`, either on a game Active or Finished, each answered with `GameAlreadyStarted` and saving nothing), and a refused one that it changes nothing
 - [ ] **Claude** — the round-trip property passes over generated `GameView`s, and `view_for` gives a viewer holding two seats both racks
 - [ ] **Claude** — the in-process bot is handed only the games its account holds a seat in, each redacted for its account, and is never answered 429
-- [ ] **Claude** — a bot seated in a new game while running plays it: the seat list gains a seat in the game, `updates_for` joins that game's channel before it reads the game, and the glue makes a bot object for the seat
+- [ ] **Claude** — a bot seated in a new game while the server runs plays it: the start makes a bot task and a bot object for each bot seat (`ensure_bot`), and the bot plays when its seat comes on turn
 - [ ] **Claude** — a game already on an in-process bot's turn at the server's start-up is played
-- [ ] **Claude** — a bot holding two seats in one game plays each seat, and when one seat is removed `updates_for` stays in the game's channel for the other
+- [ ] **Claude** — a bot holding two seats in one game plays each seat, each through its own bot task
 - [ ] **Claude** — an event for one game reaches no socket of another game
-- [ ] **Claude** — a deleted game (the sweep or `admin_delete_game`) ends the bot objects of its seats and leaves every seat list that held it
+- [ ] **Claude** — a deleted game (the sweep or `admin_delete_game`) ends the bot tasks and bot objects of its seats
 - [ ] **Claude** — a slow receiver reads the newest state and skips the stale ones, and is given neither an error nor a disconnect
 - [ ] **Claude** — a game in which one listed bot holds every seat (a bot showdown) settles with a net rating change of zero for that bot
 - [ ] **Claude** — two seats of one listed bot share one account and one rating per edition
@@ -54,9 +54,8 @@ verified addresses, and INV-4 is #439's.
 - [ ] **Claude** — the same engine plays the same move through the glue and through the external transport
 - [ ] **Claude** — a bot's account has no `email` and no `password_hash`; reading a `players` row that is a bot with either, or a human without both, is an error; a password sign-in to a bot account always fails; registering, or renaming to, a display name ending in a space and `(bot)` is refused in any case and with trailing spaces (`Alice (Bot)`, `ALICE (BOT)`, `Alice (bot)` followed by spaces), and one not ending so succeeds; a listed bot named `<engine> (bot)` finds the account the migration made, with its ratings; and a player already named so stops the migration before it commits, naming the account
 - [ ] **Claude** — an engine's `start` refuses a level of 0 or above its maximum, a bot list giving one stops the server at start-up, an engine starts at its default when the bot list gives none, and one with a maximum of 1 plays at level 1
-- [ ] **Claude** — G1: a bot seat the start renumbers keeps its bot object and plays on its new number, and a swap writes no seat list
-- [ ] **Claude** — G2: a bot object ends on the first view that shows its game finished or aborted, and one made at start-up for a game already over ends on that game's first view
-- [ ] **Claude** — G3: an account subscribed over every seated game has an `Invited` seat in its list from the moment it is the seat's addressee, keeps a declined or withdrawn seat until the start, and loses a spent seat at the start; deleting a waiting game takes it from its addressee's list too
+- [ ] **Claude** — G1: a bot seat the start renumbers is given its bot object after the renumbering and plays on its new number
+- [ ] **Claude** — G2: a bot object ends on the first view that shows its game finished or aborted, and none is made at start-up for a game already over
 - [ ] **Claude** — G4: a bot list naming an account that does not exist, an engine not compiled in, or a level outside that engine's range, stops the server at start-up naming the setting, and deleting a listed bot's account is refused
 - [ ] **Claude** — G5: hiding a game and sending a reminder each log a row with the next `seq` and the version unchanged
 - [ ] **Claude** — G6: a bot's move whose save fails is submitted once more after `Retry-After` and applied if that save succeeds; a second failure leaves the seat on turn
@@ -112,3 +111,21 @@ verified addresses, and INV-4 is #439's.
 - [ ] **Claude** — #106: inviting yourself by name gives a `Claimed` seat, as the creator's own seat is ([71-04](71-04-seats.md#how-a-seat-is-filled))
 - [ ] **Claude** — #105: a player who is not the creator, withdrawing from their own seat, finds the game gone from their list in the same change; a creator withdrawing from their own seat keeps the game on their list; and a seat the creator withdraws stays in its player's list until that player hides it ([71-03](71-03-version.md#one-version-moved-in-one-place))
 - [ ] **Claude** — INV-8: for a spent link the server answers with who sent the invitation and that it is no longer available, and never names the account that took it; the account it passed to, signed in, is given the invitation instead
+
+## Left to #10
+
+WP A builds no seat-list watch and no subscription over every seated game:
+both arrive with #10 *Bot client harness*
+([71-06](71-06-engine.md#how-the-event-stream-uses-watch)). These conditions are
+#10's tests, not WP A's:
+
+- a bot seated in a new game: its account's seat list gains the seat, and
+  `updates_for` joins the game's channel before it reads the game;
+- a bot holding two seats in one game: when one seat is removed, `updates_for`
+  stays in the game's channel for the other;
+- a deleted game leaves every seat list that held it;
+- G1: a swap writes no seat list;
+- G3: an account subscribed over every seated game has an `Invited` seat in its
+  list from the moment it is the seat's addressee, keeps a declined or
+  withdrawn seat until the start, and loses a spent seat at the start; deleting
+  a waiting game takes it from its addressee's list too.
