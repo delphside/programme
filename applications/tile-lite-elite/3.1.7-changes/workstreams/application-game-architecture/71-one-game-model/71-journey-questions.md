@@ -178,13 +178,13 @@ record of a reminder sent are exempt, and a rule for who may chat.
 
 Answered: the current rating is always visible, and stats and history are public
 unless the player, or whoever runs a bot, makes them private, RATE-5 (owner,
-2026-10-16). The private flag needs a column on `players`; which migration
-carries it is settled with WP C's schema. What follows is the question as
-raised. `get_player_stats` and `get_player_rating_history`, and for a bot
-`get_engine_stats` and `get_engine_rating_history` (ratings.rs), require only a
-signed-in caller. ACC-3 says the history belongs to the player and not who may
-see it. Proposed: a rule that any signed-in player may read any player's or
-bot's rating and history.
+2026-10-16). The private flag needs a column on `players`; WP A's later
+migrations carry it ([71-08](71-08-storage.md#database)). What follows is the
+question as raised. `get_player_stats` and `get_player_rating_history`, and for
+a bot `get_engine_stats` and `get_engine_rating_history` (ratings.rs), require
+only a signed-in caller. ACC-3 says the history belongs to the player and not
+who may see it. Proposed: a rule that any signed-in player may read any player's
+or bot's rating and history.
 
 ## Q15 RET-3 has no definition of "last activity" for a game not started, and nothing implements it
 
