@@ -313,7 +313,13 @@ def _round(place: Place, raw: str, record, args) -> object:
     head = args.head or (sha or "HEAD")
     for path, change in review.measure_targets(record, judgments):
         cwd, mine = _checkout(change, place.ref, roots)
-        measures[path] = measure(cwd, path, base if mine else None, head if mine else "HEAD")
+        if mine:
+            measures[path] = measure(cwd, path, base, head)
+        elif "@" in change:  # another commit straight to main: that commit, in its checkout
+            other = change.split("@")[1]
+            measures[path] = measure(cwd, path, f"{other}^", other)
+        else:
+            measures[path] = measure(cwd, path, None, "HEAD")
     return review.add_round(record, place.ref, args.round, reports, judgments, measures)
 
 

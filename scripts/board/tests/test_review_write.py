@@ -368,6 +368,32 @@ class TheMeasuring(Fixture):
         c = {d.path: d for d in self.record().documents}["c.md"]
         self.assertEqual((f"{REPO}#8", 4, 3, 1), (c.change, c.words, c.lines, c.places))
 
+    def test_a_commit_recorded_on_a_holder_is_measured_as_that_commit_once_it_is_on_main(self):
+        other = History()
+        self.addCleanup(other.close)
+        (other.path / "c.md").write_text("one\n")
+        other.git("add", "-A")
+        other.commit("base")
+        (other.path / "c.md").write_text("one two three\nfour\n")
+        other.git("add", "-A")
+        other.commit("the commit")
+        sha = other.git("rev-parse", "HEAD")
+        other.git("update-ref", "refs/remotes/origin/main", sha)
+        (other.path / "c.md").write_text("one two three\nfour\nlater work\n")
+        other.git("add", "-A")
+        other.commit("later")
+        commit = f"{REPO}@{sha}"
+        self.first_round()
+        note = self.dir / "note.md"
+        self.assertEqual(0, self.run_cmd("recorded-on", "--note", str(note), "--commit", commit, "--holder", PR)[0])
+        judgments = {"documents": [{"path": "c.md", "change": commit, "type": "rule", "kind": "applied",
+                                    "last_review": "never", "terms_added": 0}],
+                     "runs": [{"reviewer": "reader", "scope": "c.md", "tokens": 900, "runs": 1}], "findings": []}
+        code, _, err = self.run_cmd(*self.round_args(2, (READER,), judgments), "--repo-root", f"{REPO}={other.path}")
+        self.assertEqual((0, ""), (code, err))
+        c = {d.path: d for d in self.record().documents}["c.md"]
+        self.assertEqual((commit, 3, 1), (c.change, c.lines, c.places))
+
     def test_a_document_missing_at_head_is_refused(self):
         judgments = json.loads(json.dumps(JUDGMENTS))
         judgments["documents"][1]["path"] = "docs/none.md"
