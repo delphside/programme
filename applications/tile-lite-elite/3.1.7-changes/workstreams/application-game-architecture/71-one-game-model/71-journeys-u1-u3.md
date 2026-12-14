@@ -79,7 +79,7 @@ flowchart TD
   d0 -- "privacy" --> t5["Server: stats and history private or public<br/>(no transition)<br/>RATE-5"]
   d0 -- "User ID" --> v1{"Server: not blank, and not another account's<br/>ignoring case?"}
   v1 -- no --> r1["refused, nothing changes"]
-  v1 -- yes --> t1["Server: User ID changed (no transition)<br/>each game the player is in bumps its version<br/>and is announced; the game holds no copy of the name"]
+  v1 -- yes --> t1["Server: User ID changed (no transition)<br/>each game that names the player bumps its version<br/>and is announced; the game holds no copy of the name"]
   d0 -- "email" --> v2{"Server: is the new email address<br/>not verified by another account?<br/>a pending email blocks nobody<br/>Q5"}
   v2 -- no --> r2["refused, nothing changes"]
   v2 -- yes --> t2["Server: new email None → Pending for this account,<br/>old email Live → None at once,<br/>verification link emailed, good for a day<br/>Q5"]

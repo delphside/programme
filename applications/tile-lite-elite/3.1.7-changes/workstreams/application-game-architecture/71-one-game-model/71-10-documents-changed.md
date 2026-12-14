@@ -174,7 +174,7 @@ gains what this settles:
   invited, accepted or claimed once the game has started
 - a seat by name that names a bot's account is refused (design authority,
   2026-12-14, interim; whether a listed bot is seated instead is the owner's
-  question, owed before #268 *#71 WP A: Core Game Lifecycle* ships)
+  question, in [71-09](71-09-open-questions.md#open-questions))
 - GAME-1's "whatever state" means Waiting or Active: an abort of a game already
   over is refused, and the ratings it settled stand (owner, 2026-11-16)
 - GAME-12's "players seated": an invited addressee and a player who is or was

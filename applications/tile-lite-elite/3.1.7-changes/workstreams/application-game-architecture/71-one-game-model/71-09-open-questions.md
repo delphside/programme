@@ -71,8 +71,8 @@ handler as a move (design authority, 2026-12-14):
   player, an invited seat's addressee, the creator or a chat entry's author, in
   every state, `Finished` and `Aborted` included, since that state is what a
   client renders;
-- DEL-2's check reads more than this (an invitation whose seat has gone, the
-  log's actors), so the fan-out does not reuse it;
+- the fan-out has its own query, narrower than DEL-2's check, which also reads
+  an invitation whose seat has gone and the log's actors;
 - the fan-out sends with `submit_if_handle`, as the `AccountDeleted` sweep
   does, so a game that has stopped naming the account meanwhile applies
   nothing;
@@ -85,9 +85,9 @@ fresh name arrives because building the DTO resolves it, which is what the
 lookup rule bought.
 
 So the fan-out lives in `update_player_details`: find the games that name the
-player, send one message to each. Nothing new in the handler, no "reload" signal, and
-nothing for a client to learn — it receives the same update it receives when
-somebody passes.
+player, send one message to each. Nothing new in the handler, no "reload"
+signal, and nothing for a client to learn — it receives the same update it
+receives when somebody passes.
 
 It also leaves the log honest. A version bump with no event behind it would be
 unexplained the next time anybody reads the history; `UpdateUserDetails` says
@@ -111,7 +111,7 @@ the version would be sending nothing.
 **And it scales the right way, which is the reverse of what I assumed.** A
 bare reload is work proportional to *everyone connected*, arriving as a
 request storm from clients that mostly did not care. Bumping the affected
-games is work proportional to *the games that one player is in* — a handful,
+games is work proportional to *the games that name one player* — a handful,
 touched at the rate people rename themselves, which is rarely. The targeted
 version is the cheap one at any population worth worrying about, and it is
 also the one that needs no round trip: the client is handed the answer rather
@@ -209,7 +209,8 @@ Meanwhile it is refused, as
 safe under either answer.
 
 **May a display name hold invisible characters?** The owner's decision, to be
-asked with 4.1.0's bot rules before #268 *#71 WP A: Core Game Lifecycle* ships;
+asked with the bot rules 4.1.0 is to gain
+([71-10](71-10-documents-changed.md)) before #268 *#71 WP A: Core Game Lifecycle* ships;
 nothing is built until he answers. Recommended: registration and a
 rename refuse a character of Unicode general category Cc, and of Cf except
 U+200D ZERO WIDTH JOINER and the tag characters U+E0020 to U+E007F, which emoji
