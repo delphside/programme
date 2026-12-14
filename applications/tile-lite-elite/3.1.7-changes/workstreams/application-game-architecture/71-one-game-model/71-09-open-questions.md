@@ -257,9 +257,9 @@ account per engine with rating rows ([*Migration*](71-08-storage.md#migration)):
 
   So a look-alike (a Greek omicron, full-width brackets, a no-break space, no
   space) is refused, no engine's name can clash with a player's, now or for a
-  bot added later, and players can see who is a bot. One function,
-  `is_bot_display_name`, makes the test wherever Rust checks the rule; folding
-  for uniqueness is separate and stays as it is. The checks are:
+  bot added later, and players can see who is a bot. `is_bot_display_name`
+  computes `f` and makes the test wherever Rust checks the rule; folding for
+  uniqueness is separate and stays as it is. The checks are:
   - registration and rename refuse a name the function matches;
   - the migration's SQL check is a suffix test, because SQL cannot compute a
     skeleton, and a player whose name the suffix test matches stops the
