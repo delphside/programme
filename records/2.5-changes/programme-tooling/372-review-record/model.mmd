@@ -1,0 +1,45 @@
+classDiagram
+    direction LR
+    class Review {
+      sequence of rounds over one or more changes
+      holder : the change that carries it
+    }
+    class Change {
+      ref : owner/repo#N, or a commit on main
+      owes : rounds | none owed (reason)
+    }
+    class Document {
+      path
+      type : rule | procedure | ... | code  (Claude)
+      kind : correction | applied | ... | code  (Claude)
+      words, lines, places  (git)
+      last_review, terms_added
+    }
+    class Round {
+      n : 0 for reference, then 1, 2, ...
+    }
+    class Run {
+      reviewer : reader | truth | change | reference
+      scope : one document, or the whole review
+      tokens, runs  (reported)
+      estimate %  (reported)
+    }
+    class Finding {
+      reviewers : set  (was the also marker)
+      rule, text
+      document : or the whole review
+      count
+      caused_by : a finding, or the owner
+      on_resume, missed_in
+    }
+    class OwnerResult {
+      not reviewed | reviewed, none | findings
+      after_merge : date
+    }
+    Review "1" --> "1..*" Change : covers
+    Change "1" --> "0..*" Document : changes
+    Review "1" --> "0..*" Round : runs
+    Round "1" --> "1..*" Run : has
+    Round "1" --> "0..*" Finding : made
+    Finding --> "0..1" Finding : caused_by
+    Review "1" --> "1" OwnerResult : ends with
