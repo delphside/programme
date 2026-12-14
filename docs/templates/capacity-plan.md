@@ -88,7 +88,7 @@ placeholders:
 | *chart of one metric* | *chart of another metric* |
 
 <!--
-Then say what it means, which the table cannot, as 1.4 sets out.
+Then say what it means, which the table cannot.
 -->
 
 *Which rows are moving, when each reaches its ceiling and whether to act.*
