@@ -352,9 +352,9 @@ This is how the seat carries them.
   the pass is a no-op for that seat (INV-2, INV-3).
 - **Accepting.** A seat with an addressee can be accepted or declined only by
   that player, and passing never accepts for them (INV-5). `Open` seats are
-  unchanged: any signed-in player may take one with `InvitationAccepted`, by
-  seat, and a pass is refused on one with `InvitationNotAvailable`, because the
-  claim is the emailed link's.
+  unchanged: any signed-in player takes one with `InvitationAccepted { seat }`.
+  `InvitationPassed` on an open seat is refused with `InvitationNotAvailable`:
+  only an emailed link can be passed.
 
 **The addressee is the creator's blind spot until it accepts.** The creator
 sees the address they typed; other players see an invited seat; the event for
