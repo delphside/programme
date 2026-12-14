@@ -178,8 +178,7 @@ seat would wait for ever.
 - Whether a listed bot named this way takes its bot seat is the owner's
   question
   ([*May an invitation name a bot's account?*](71-09-open-questions.md#open-questions));
-  if he agrees to seat a listed bot, that replaces the refusal for listed
-  bots.
+  if he agrees, that replaces the refusal for listed bots.
 
 **Every seat has a kind.** A seat is added as one of five kinds (the creator's
 own, a bot, by name, by email or open), and a human seat without one is refused

@@ -77,8 +77,8 @@ handler as a move (design authority, 2026-12-14):
 - the fan-out sends through `submit_if_handle`
   ([*One version, moved in one place*](71-03-version.md#one-version-moved-in-one-place)),
   whose closure, run under the game's lock, checks `mentioned_players` and
-  sends nothing to a game that has stopped naming the account meanwhile, since
-  `UpdateUserDetails` itself has nothing to check;
+  sends nothing to a game that has stopped naming the account since the games
+  were found, as `UpdateUserDetails` itself has nothing to check;
 - a rename to the same name sends nothing.
 
 **It carries nothing to apply**, and that is the point rather than a wrinkle.
@@ -222,10 +222,18 @@ refuse:
 - every character of category Cf, except U+200D ZERO WIDTH JOINER and the tag
   characters U+E0020 to U+E007F, which emoji sequences need.
 
-That refuses the controls the bot-name test leaves in place, such as a
-bidirectional override that makes reversed text display as `(bot)`
-([*A bot account's `players` row*](#open-questions-about-the-shapes)). The two
-exceptions are safe because the test drops them as default-ignorable. If he
+The bot-name test
+([*A bot account's `players` row*](#open-questions-about-the-shapes)) misses two
+kinds of control this refuses:
+
+- a control the test keeps, such as any Cc or a Cf that is not
+  default-ignorable (U+FFF9 to U+FFFB, U+0600 to U+0605), which placed inside or
+  after `(bot)` stops the match while the name still looks like a bot's;
+- a bidirectional control, which the test drops but which reorders what is
+  shown, so `)tob(` behind an override passes the test and displays as `(bot)`.
+
+The two exceptions are safe because the test drops them and they reorder
+nothing. If he
 agrees, the pre-deploy read, `server --list-bot-names`, also lists existing
 names holding them.
 
