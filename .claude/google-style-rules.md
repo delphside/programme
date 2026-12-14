@@ -217,12 +217,15 @@ Source: [lists](https://developers.google.com/style/lists)
   more related pieces of data.
 - Introduce a list with a complete sentence, not a partial one that the items
   finish. It ends with a colon, or a full stop where other material follows.
-  A list needs none if the heading before it gives the context.
+  A list needs none if the heading before it gives the context. A lead-in the
+  items finish: 1.5 differs, see
+  [1.5 *Lists that finish their lead-in*](../docs/1.5-writing-documents.md#lists-that-finish-their-lead-in).
 - Keep every item in the same grammatical form.
 - Start each item with a capital letter and end it with a full stop, except an
   item of one word, with no verb, entirely in code font or entirely a link or
   title. Where punctuation would be inconsistent, rewrite the items in parallel
-  form or punctuate them all.
+  form or punctuate them all. Items that finish their lead-in: 1.5 differs, as
+  in the preceding bullet.
 - Give an explanation to every item or to none; a description list does it for
   all. Run-in headings end with a full stop (the description starts with a
   capital) or a colon (the description starts in lower case); no dash.
@@ -323,7 +326,9 @@ and [inclusive-documentation](https://developers.google.com/style/inclusive-docu
   does not prevent you from continuing").
 - Define abbreviations at first use. Avoid all capitals and camel case where
   possible, and exclamation marks, question marks and semicolons, which
-  some screen readers do not read.
+  some screen readers do not read. Semicolons ending list items: 1.5 differs,
+  see
+  [1.5 *Lists that finish their lead-in*](../docs/1.5-writing-documents.md#lists-that-finish-their-lead-in).
 - Headings follow the hierarchy; every image has alt text (empty if purely
   decorative) and no new information is only in an image or in colour. Use text,
   not an image of text or code.
