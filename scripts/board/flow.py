@@ -110,7 +110,7 @@ MERGED = "merged, not moved"
 LEDGER_LOST = "no readable ledger"
 NEAR_LIMIT = "pinned body near GitHub's limit"
 BOARD_ADD_NOT_STARTED = "board-add not started"
-# The workflow a full run starts (why: `.github/workflows/board-add.yml`).
+# The workflow a full run starts (why: docs/1.1's `board-add.yml` row).
 BOARD_ADD_WORKFLOW = "board-add.yml"
 # GitHub caps an issue body at 65,536 characters; the sweep stays under this.
 BODY_LIMIT = 65_000
