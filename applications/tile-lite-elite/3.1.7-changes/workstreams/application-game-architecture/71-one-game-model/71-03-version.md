@@ -215,9 +215,17 @@ pub enum GameCommand {
     Player {
         sender: PlayerId,
         message: GameMessage,         // from a client, through the Transport API
-        resolved: Option<Resolved>,   // accounts looked up before the lock, for chat, adding a seat and accepting
+        resolved: Option<Resolved>,   // names and accounts looked up before the lock, for chat, adding a seat and accepting
     },
     System(SystemMessage),   // issued by the server itself, never by a client
+}
+
+/// What the Game service looked up before `apply`, because a game holds no
+/// accounts. Built in `apply.rs`.
+pub struct Resolved {
+    pub player: Option<PlayerId>,    // the account a name resolves to, or a bot's
+    pub display_name: String,        // what the seat is called
+    pub engine_id: Option<String>,   // the engine a bot's seat runs
 }
 
 /// In `game-wire`, so every client can build one.
@@ -266,19 +274,21 @@ refuse.
 There is still one handler: it matches `Player` or `System`, then the message.
 
 **Creating a game is not a message**, because there is no game yet to send it
-to. The Game service builds it with `GameSession::new`, at version 1, and the
-Game service's `create` saves it, logs `Created` as its first row and writes the
-seat lists, as for any `Applied`; no game channel exists yet to publish to.
+to. The Game service builds it with `GameSession::new`, at version 1, and its
+`create` saves it, logs `Created` as its first row and writes the seat lists, as
+for any `Applied`; no game channel exists yet to publish to.
 
 `Start` deals the racks and drops the spent seats in one step. Undo and redo
 join the enum with #272. Anything that changes what a client of the game could
 be shown is a variant, and a variant is the only way in.
 
-The handler applies the change, advances the version, records the event and
-publishes, in that order and in one place, and it is the only writer to a game.
+`apply` applies the change and advances the version, and it is the only writer
+to a game. The Game service's submit function then saves the game and logs the
+event, and the Event stream publishes it, in the steps under *A change has
+happened only once it is in the database* below.
 
-**Version rises by exactly 1 per command that changes the game.** A command
-that changes nothing moves no version, writes no log row and publishes
+**Version rises by exactly 1 per command that changes what a client is shown.**
+A command that changes nothing moves no version, writes no log row and publishes
 nothing.
 
 **Two messages save without advancing the version.** `Hide` changes one
@@ -301,7 +311,7 @@ game is deleted.** That hide, with their seat or with none, marks the game as
 well as the seat. Before the end, a hide of a seat hides only that seat.
 
 **A keep after the start, and a second `Start`, are not errors** (owner,
-2026-11-16). Each changes nothing
+2026-11-16). Each succeeds and changes nothing
 ([*One version, moved in one place*](#one-version-moved-in-one-place)). The Game
 service answers each with the game's state (200 over HTTP) and the informing
 reason `GameAlreadyStarted`, an `InfoReason`
@@ -309,18 +319,27 @@ reason `GameAlreadyStarted`, an `InfoReason`
 carried in `Applied.info`. The sender check still runs first, so one from anyone
 but the creator is refused before it.
 
+**A keep or a start on an `Aborted` game is refused** (design authority,
+2026-12-14): the answer is 400 `GameAborted`, as for an accept, decline or claim
+on an aborted game, because the game never started. Only a keep or a start after
+the game started, that is on an `Active` or a `Finished` game, answers
+`GameAlreadyStarted`. `ApplyError::GameNotWaiting` goes; `GameAborted` covers
+it.
+
 **A rejected message changes nothing.** The handler validates against the game
 as it stands and applies only a message that will succeed, so a refused
 exchange or placement leaves the racks and the bag as they were.
 
-**A change has happened only once it is in the database** [^d69]. Under the
-game's own lock, in this order:
+**A change has happened only once it is in the database** [^d69]. The Game
+service's submit function takes the game's own lock, which covers steps 1 to 4,
+and publishing follows its release. In this order:
 
-1. `apply` sets the game's *unsaved* flag (`GameSession.unsaved: bool`).
-2. `apply` applies the change in memory.
+1. The submit function sets the game's *unsaved* flag (`GameSession.unsaved:
+   bool`).
+2. `apply` applies the change in memory and advances the version.
 3. The submit function's `save` writes it, with its log row.
 4. `save` clears the flag.
-5. `events::publish` publishes.
+5. The lock is released, and `events::publish_to_watchers` publishes.
 
 The lock keeps every other reader out until the flag clears. A save that fails
 leads to one of these cases:
@@ -485,10 +504,10 @@ alongside it is the result:
 
 ```rust
 pub struct Applied {
-    pub version: i64,          // the version this change produced; unchanged when nothing changed
+    pub version: i64,          // the version this change produced; unchanged when nothing changed or when the change is not one a client is shown (`Hide`, `ReminderSent`)
     pub event: Option<GameEvent>,  // what happened, structured — for the log and the client; None when nothing changed
     pub finished: Option<Finish>,  // the caller settles stats, and ratings for Played, on the edge
-    pub info: Option<InfoReason>,  // set for a keep once the game has left `Waiting`, or a second start (nothing changed): GameAlreadyStarted
+    pub info: Option<InfoReason>,  // GameAlreadyStarted, for a keep or a second start after the start (nothing changed; not on an Aborted game, which is refused)
 }
 
 pub enum Finish {
@@ -509,8 +528,8 @@ pub enum ApplyError {
     SeatNotPlaying { seat: u8 },
     GameNotActive,
     GameOver,                  // an abort or force-end of a game already Finished or Aborted (GAME-1, GAME-11)
-    SeatChangeAfterStart(SeatChange),  // a seat message after the start; `SeatChange` names its kind: Add, Withdraw, Reorder (a swap) or Invitation (accept, decline, claim); wire code `GameNotWaiting`
-    GameAborted,               // an accept, decline, claim or start on an aborted game: the player is told why
+    SeatChangeAfterStart(SeatChange),  // a seat message after the start; `SeatChange`, an enum in `apply.rs`, names its kind: Add, Withdraw, Reorder (a swap) or Invitation (accept, decline, claim); wire code `GameNotWaiting`
+    GameAborted,               // an accept, decline, claim, keep or start on an aborted game: the player is told why
     InvitationNotAvailable,    // a link claimed after its seat found an addressee (INV-2)
     IllegalMove(rules_shared::MoveError),
     Unknown(String),
@@ -532,32 +551,31 @@ runs `authorise` (`messages.rs`) against this table, under the game's lock,
 inside the closure it passes to the Game service's submit function, and refuses
 with a 403 (`NotGameCreator`, `NotYourSeat`). An in-process bot sends only for
 its own seats, which its glue checks (`require_own_engine_seat`, `bots.rs`).
-Three rows, `InvitationAccepted`, `InvitationDeclined` and `ChatPosted`, are
-decided in `apply` instead, because only the game's state tells whether the
-caller is the seat's addressee (so one caller wins a race for a seat) or holds a
-seat that may chat:
+Every other caller (the invitation claim, the scheduler's sweeps, the admin
+force-end and a rename) reaches `apply` through the same submit functions and
+sends a `SystemMessage`, which only `server-game` can build, so it has no sender
+to check against this table. Three rows, `InvitationAccepted`,
+`InvitationDeclined` and `ChatPosted`, are decided in `apply` instead, because
+only the game's state tells whether the caller is the seat's addressee (so one
+caller wins a race for a seat) or holds a seat that may chat. `apply` refuses:
 
-| Message | Who may send it |
-| --- | --- |
-| `Place`, `Pass`, `Exchange`, `Resign` | the seat's player |
-| `Hide` | the seat's player once they are no longer playing in it: the seat `Withdrawn`, `Declined` or `Departed`, or the game `Finished` or `Aborted`; with no seat, the creator once the game is `Finished` or `Aborted` (owner, 2026-11-16; U5.2, DEL-5) |
-| `ForceResign`, `Abort`, `SeatAdded`, `SeatsSwapped`, `Start`, `KeepRequested` | the creator (GAME-6, RET-3) |
-| `SeatWithdrawn` | the creator, or the seat's player (GAME-9) |
-| `InvitationAccepted` | the seat's addressee; on an `Open` seat, any signed-in player (GAME-10) |
-| `InvitationDeclined` | the seat's addressee only |
-| `ChatPosted` | the creator, or the player of a seat `Invited` (its addressee), `Claimed`, `Playing` or `Departed`; not of a seat `Declined` or `Withdrawn` unless they hold another seat that qualifies (GAME-12; owner, 2026-11-16) |
+- an accept by anyone but the seat's addressee, and an accept of an emailed
+  seat whose link nobody has claimed, which has no addressee
+  (`ApplyError::NotYourInvitation`);
+- a decline by anyone but the seat's addressee, so a seat with no addressee
+  cannot be declined (`ApplyError::NotYourInvitation`);
+- a chat message from a caller who holds no seat that may chat
+  (`ApplyError::NotSeated`).
 
 A link with no addressee is claimed through `InvitationPassed`, the server's
 own message, and accepts nothing; only then may its new addressee accept or
 decline ([*Who may accept*](71-04-seats.md#who-may-accept); INV-2, INV-5). The
 claim is a `POST` ([*The routes*](71-05-wire.md#the-routes)).
 
-The submit function then calls `apply`, which refuses an accept or decline from
-anyone but the seat's addressee, where it has one
-(`ApplyError::NotYourInvitation`), and uses the sender to decide a withdrawal's
-and a creator hide's effect. The command's `sender` is also the log row's
-`actor_id`: the submit function's `save` writes the row, and `events::publish`
-only publishes. A message to a game that has been deleted is answered as one to
+`apply` also uses the sender to decide a withdrawal's and a creator hide's
+effect. The command's `sender` is also the log row's `actor_id`: the submit
+function's `save` writes the row, and `events::publish_to_watchers` only
+publishes. A message to a game that has been deleted is answered as one to
 a game that does not exist.
 
 **A bot's turn is noticed from the game's channel, not from `Applied`.** Every
