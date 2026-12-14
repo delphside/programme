@@ -4,16 +4,23 @@ From the rules, not the code: the removed files and the repositories' visibility
 are read once and reach `build`, and a private repository is kept out of the
 waiting list. No network: every read is stubbed."""
 
+import contextlib
 import importlib.util
+import io
+import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
-from board import sources
+from board import profile, sources
+from board.claims import Pull
+from board.digest import report_code
 from board.sources import MergedPullRequest, MergedPullRequests
 
 from .cases import Cases
 
+OWN_PROGRAMME_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = Path(__file__).resolve().parents[1] / "board-digest.py"
 
 
@@ -63,6 +70,87 @@ class TheDigestScript(Cases):
         self.expect("private and unreadable repositories are counted only",
                     {"o/other", "o/hidden"}, set(calls["private_repositories"]))
         self.expect("an unreadable repository is passed on", ("o/hidden",), tuple(calls["unread_repositories"]))
+
+
+class WritingTheReport(Cases):
+    """`--write` warns of an open pull request of the programme's repository that
+    names or changes the report it writes, and writes it all the same."""
+
+    def run_write(self, pulls):
+        """Run `--write` in a temporary live checkout with `pulls` open (or the
+        exception to raise instead). Returns the exit status, stderr and the
+        report's path."""
+        bd = load()
+        tmp = self.tmp = tempfile.TemporaryDirectory()  # kept: its finalizer deletes the directory
+        self.addCleanup(tmp.cleanup)
+        live = Path(tmp.name)
+        reports = live / "records/2.4-weekly-digest"
+        registers = mock.Mock()
+        registers.read_text.return_value = ""
+        programme = mock.Mock()
+        real = profile.programme_file(OWN_PROGRAMME_ROOT)
+        programme.string.side_effect = lambda key: "o/programme" if key == "programme.repository" else real.string(key)
+        err = io.StringIO()
+        asked = []
+
+        def listing(repo):
+            asked.append(repo)
+            if isinstance(pulls, Exception):
+                raise pulls
+            return pulls
+
+        with mock.patch.object(bd.profile, "repository_name", return_value="o/own"), \
+             mock.patch.object(bd.profile, "watched_repositories", return_value=()), \
+             mock.patch.object(bd.profile, "programme_file", return_value=programme), \
+             mock.patch.object(bd.records, "improvement_registers", return_value=registers), \
+             mock.patch.object(bd.records, "weekly_digests", return_value=reports), \
+             mock.patch.object(bd.records, "live", return_value=live), \
+             mock.patch.object(bd, "fetch", return_value=sources.Snapshot((), 0, 0, 0, True)), \
+             mock.patch.object(bd, "visibility", return_value={"o/own": False}), \
+             mock.patch.object(bd, "merged_pull_requests", return_value=MergedPullRequests([])), \
+             mock.patch.object(bd, "removed_files", return_value=({}, ())), \
+             mock.patch.object(bd, "changed_files", return_value=({}, ())), \
+             mock.patch.object(bd, "open_pull_requests", return_value=()), \
+             mock.patch.object(bd, "open_pulls", side_effect=listing), \
+             contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = bd.main(["--write"])
+        self.expect("the programme's repository is the one asked", ["o/programme"], asked)
+        return code, err.getvalue(), reports / f"{report_code(date.today())}.md"
+
+    @property
+    def report(self):
+        return f"records/2.4-weekly-digest/{report_code(date.today())}.md"
+
+    def test_a_pull_request_claiming_the_report_warns_and_it_is_still_written(self):
+        code, err, path = self.run_write([Pull("o/programme", 7, "notes", (), (self.report,))])
+        self.expect("exit", 0, code)
+        self.assertTrue(path.exists(), "the report is written")
+        self.assertIn(f"WARNING o/programme#7 notes names or changes {self.report}: its notes are not in this "
+                      "report until it merges", err)
+        self.assertIn("delete", err)
+
+    def test_a_pull_request_changing_the_report_warns(self):
+        code, err, _ = self.run_write([Pull("o/programme", 8, "edit", (self.report,), ())])
+        self.expect("exit", 0, code)
+        self.assertIn("WARNING o/programme#8", err)
+
+    def test_a_claim_of_the_directory_warns(self):
+        _, err, _ = self.run_write([Pull("o/programme", 9, "dir", (), ("records/2.4-weekly-digest/",))])
+        self.assertIn("WARNING o/programme#9", err)
+
+    def test_an_unrelated_pull_request_gives_no_warning(self):
+        code, err, path = self.run_write([Pull("o/programme", 3, "other", ("docs/1.1.md",), ("scripts/",)),
+                                          Pull("o/programme", 4, "next week", ("records/2.4-weekly-digest/PRG_WD_2099_W01.md",), ())])
+        self.expect("exit", 0, code)
+        self.expect("nothing said", "", err)
+        self.assertTrue(path.exists())
+
+    def test_pull_requests_that_cannot_be_read_are_said_and_it_is_still_written(self):
+        code, err, path = self.run_write(sources.Unavailable("gh failed"))
+        self.expect("exit", 0, code)
+        self.assertTrue(path.exists())
+        self.assertIn("could not check for open pull requests in o/programme claiming", err)
+        self.assertNotIn("WARNING", err)
 
 
 if __name__ == "__main__":

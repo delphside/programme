@@ -15,6 +15,15 @@ Three of the four parts are derived from git and the board. The fourth is a
 judgement about someone else's preferences, so `--decided` supplies it and an
 empty one says it was not written rather than that there was nothing.
 
+`--write` also checks, after it has written, for an open pull request of the
+programme's repository (`programme.repository`) that changes or names, on its
+`Claims:` line (`board/claims.py`), the report it wrote: its notes are not in the
+report until it merges. It prints one `WARNING` line to stderr for each, and a
+hint that the report can be deleted and regenerated while it is still in review.
+A pull request that cannot be read is said on stderr too, never passed over in
+silence. It is a check that reports: the report is written and the exit status
+is 0 either way. Without `--write` it reads no pull requests for this.
+
 The registers (records/2.7) are read from, and the digests written to, the live
 checkout (`PROGRAMME_DIR`), both through `records.py`.
 
@@ -31,9 +40,30 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from board import profile, records  # noqa: E402
+from board.claims import against  # noqa: E402
 from board.digest import (build, draft, elsewhere, notes_for_write, render, report_code,  # noqa: E402
                           window_start, without_section)
-from board.sources import Unavailable, changed_files, fetch, merged_pull_requests, open_pull_requests, removed_files, visibility  # noqa: E402
+from board.sources import (Unavailable, changed_files, fetch, merged_pull_requests, open_pull_requests,  # noqa: E402
+                           open_pulls, removed_files, visibility)
+
+
+def claiming(report: str) -> list[str]:
+    """The lines to warn with: one for each open pull request of the programme's
+    repository that changes or names `report` (a path in that repository), then
+    a hint; or one line saying the pull requests could not be read."""
+    repository = profile.programme_file().string("programme.repository")
+    try:
+        pulls = open_pulls(repository)
+    except Unavailable as exc:
+        return [f"board-digest: could not check for open pull requests in {repository} claiming "
+                f"{report}, so its notes may not be in this report: {exc}"]
+    lines = [f"board-digest: WARNING {pull.ref} {pull.title} names or changes {report}: "
+             "its notes are not in this report until it merges"
+             for pull, _ in against([report], pulls)]
+    if lines:
+        lines.append(f"board-digest: delete {report} and run --write again once they have merged; "
+                     "a report still in review may be regenerated")
+    return lines
 
 
 def main(argv=None) -> int:
@@ -120,6 +150,8 @@ def main(argv=None) -> int:
             npath.write_text(draft(ncode, (today + timedelta(days=1)).isoformat()))
         print(path.relative_to(records.live()))
         print(npath.relative_to(records.live()))
+        for line in claiming(path.relative_to(records.live()).as_posix()):
+            print(line, file=sys.stderr)
         return 0
 
     print(text)

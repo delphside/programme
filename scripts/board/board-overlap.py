@@ -55,41 +55,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from board import profile, records  # noqa: E402
-from board.claims import Pull, against, pairs, parse_claims  # noqa: E402
+from board.claims import Pull, against, pairs  # noqa: E402
 from board.cli import EX_DATAERR, EX_TEMPFAIL, PR_REF, REPO, Parser  # noqa: E402
-from board.sources import NotFound, Unavailable, rest_get, rest_list  # noqa: E402
+from board.sources import NoSuch, Unavailable, open_pulls, pull_of, rest_get  # noqa: E402
 
 # The programme file beside this script: the pinned copy's, in an application's
 # checkout, and the repository's own in the programme's.
 OWN_PROGRAMME_FILE = Path(__file__).resolve().parents[2] / "config" / "programme.toml"
-
-
-class NoSuch(Exception):
-    """The pull request or repository the user named is not there."""
-
-
-def _pull(repo: str, raw: dict) -> Pull:
-    """A pull request from GitHub's REST form, its files read. A renamed file
-    counts under both its names."""
-    number = raw["number"]
-    changed = []
-    for f in rest_list(f"repos/{repo}/pulls/{number}/files"):
-        changed += [f["filename"], *([f["previous_filename"]] if f.get("previous_filename") else [])]
-    return Pull(repo, number, raw.get("title") or "", tuple(dict.fromkeys(changed)),
-                parse_claims(raw.get("body")))
-
-
-def open_pulls(repo: str, named: bool = False, leaving_out: int | None = None) -> list[Pull]:
-    """Every open pull request of `repo` (`owner/name`) with its files, except
-    number `leaving_out`, whose files are not read. `named` says the user named
-    the repository, so that its absence is `NoSuch`."""
-    try:
-        raws = rest_list(f"repos/{repo}/pulls?state=open")
-    except NotFound as exc:
-        if named:
-            raise NoSuch(f"there is no repository {repo}, or this token cannot see it") from exc
-        raise
-    return [_pull(repo, raw) for raw in raws if raw["number"] != leaving_out]
 
 
 def _one(ref: str) -> tuple[Pull | None, str]:
@@ -103,7 +75,7 @@ def _one(ref: str) -> tuple[Pull | None, str]:
     state = raw.get("state", "open")
     if state != "open":
         return None, f"ok overlap: {ref} is {'merged' if raw.get('merged') else state}, so nothing was compared"
-    return _pull(repo, raw), ""
+    return pull_of(repo, raw), ""
 
 
 def _line(pull: Pull, common) -> str:
