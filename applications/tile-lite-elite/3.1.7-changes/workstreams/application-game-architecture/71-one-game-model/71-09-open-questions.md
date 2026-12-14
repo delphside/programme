@@ -197,8 +197,8 @@ memory and returns `Applied`; the submit function's `save` persists it and
 `events::publish_to_watchers` publishes it. That keeps `GameSession` free of the
 database, and makes `apply` a pure function of state and message — which is what
 makes it testable without a pool. The cost is that a caller can forget to save
-or publish. Enforceable by making `Applied` `#[must_use]`, which is weaker than the
-type-level guarantee the server side otherwise gets.
+or publish. Enforceable by making `Applied` `#[must_use]`, which is weaker than
+the type-level guarantee the server side otherwise gets.
 
 **Can a handler save a game that has been deleted?** A handler holds a clone of
 the game's `Arc`
