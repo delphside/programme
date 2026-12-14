@@ -74,10 +74,11 @@ handler as a move (design authority, 2026-12-14):
 - `GameSession::mentioned_players` gives that set, which is narrower than
   DEL-2's check: DEL-2 also reads an invitation whose seat has gone and the
   log's actors;
-- the fan-out sends through `submit_if_handle`, whose `prepare` checks
-  `mentioned_players` under the game's lock and sends nothing to a game that
-  has stopped naming the account meanwhile, since `UpdateUserDetails` itself
-  has nothing to check;
+- the fan-out sends through `submit_if_handle`
+  ([*One version, moved in one place*](71-03-version.md#one-version-moved-in-one-place)),
+  whose closure, run under the game's lock, checks `mentioned_players` and
+  sends nothing to a game that has stopped naming the account meanwhile, since
+  `UpdateUserDetails` itself has nothing to check;
 - a rename to the same name sends nothing.
 
 **It carries nothing to apply**, and that is the point rather than a wrinkle.
@@ -211,10 +212,10 @@ Meanwhile it is refused, as
 safe under either answer.
 
 **May a display name hold invisible characters?** The owner's decision, to be
-asked with the bot rules 4.1.0 is to gain
-([*The reference documents*](71-10-documents-changed.md#the-reference-documents))
-before #268 *#71 WP A: Core Game Lifecycle* ships; nothing is built until he
-answers. Recommended: registration and a rename refuse:
+asked before #268 *#71 WP A: Core Game Lifecycle* ships, together with the bot
+rules 4.1.0 gains
+([*The reference documents*](71-10-documents-changed.md#the-reference-documents));
+nothing is built until he answers. Recommended: registration and a rename refuse:
 
 - every character of Unicode general category Cc;
 - every character of category Cf, except U+200D ZERO WIDTH JOINER and the tag

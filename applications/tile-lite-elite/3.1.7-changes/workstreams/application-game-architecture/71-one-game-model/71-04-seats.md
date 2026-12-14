@@ -175,7 +175,7 @@ seat would wait for ever.
 - An account is a bot's when it has no address and no password hash
   ([*A bot account's `players` row*](71-09-open-questions.md#open-questions-about-the-shapes)),
   so a seat by email cannot name one.
-- Whether a listed bot named this way takes its bot seat instead is the owner's
+- Whether a listed bot named this way takes its bot seat is the owner's
   question
   ([*May an invitation name a bot's account?*](71-09-open-questions.md#open-questions));
   if he agrees to seat a listed bot, that replaces the refusal for listed
