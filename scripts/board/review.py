@@ -15,6 +15,18 @@ refused and every change goes through the one writer.
     read(body) -> Record          the block in the section, and its view checked
     problems(body, files)         what `board-review-record.py` reports; empty when the record is good
 
+The helper's write commands build on the same data, still with no I/O (the script
+reads and writes, measures and runs git):
+
+    parse_report(text) -> Report          a reviewer agent's report: its last `review-findings` block
+    parse_judgments(data) -> Judgments    Claude's judgments for a round, strictly read
+    measure_targets(record, judgments, change)  the (path, change) pairs whose size is to be measured
+    add_round(...) -> Record              the record with one more Round
+    set_owner, add_owner_finding, none_owed, recorded_on, add_change   the other commands' records
+    splice_section(body, record) -> str   the body with the section replaced or added, every other byte kept
+    current(body) -> Record | None        the record held, or None for no section or an empty one
+    current_note / splice_note            the same for a commit's bullet in a note file
+
 Only `version` 1 is read. No I/O happens here.
 """
 
@@ -22,7 +34,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from typing import Any, Mapping, Sequence
 
@@ -496,7 +508,7 @@ def render(record: Record) -> str:
         if f.after_merge is not None:
             line += f" (after merge, {f.after_merge})"
         out.append(line)
-    return "\n".join(out)
+    return "\n".join(out).lstrip("\n")      # no whole-review line before the first document's heading leaves it first
 
 
 # --------------------------------------------------------------------------
@@ -591,3 +603,455 @@ def problems(body: str | None, files: Sequence[str] | None = None) -> list[str]:
     except RecordError as exc:
         return [str(exc)]
     return []
+
+
+# --------------------------------------------------------------------------
+# the helper's write commands: building the new record
+# --------------------------------------------------------------------------
+
+MAX_BODY = 65536          # GitHub's limit on a pull request body, in characters
+GRADES = ("material", "minor")
+EVIDENCE = ("verified", "inferred")
+
+
+def finalize(record: Record) -> Record:
+    """The record, written and read back: refused with a `RecordError` unless `load` accepts what
+    `dump` writes of it, so no field is taken on trust."""
+    return load(dump(record))
+
+
+@dataclass(frozen=True)
+class ReportFinding:
+    id: str
+    document: str | None
+    rule: str
+    text: str
+    grade: str
+    evidence: str
+
+
+@dataclass(frozen=True)
+class Report:
+    reviewer: str
+    estimate: int | None      # None for the reference reviewer, whatever it gave
+    findings: Mapping[str, ReportFinding]
+    name: str = ""            # the report file's basename, which names it where a reviewer has several
+
+
+_OPEN_FINDINGS = re.compile(r"^\s*```json review-findings\s*$")
+_CLOSE_FENCE = re.compile(r"^\s*```\s*$")
+
+
+def parse_report(text: str) -> Report:
+    """A reviewer agent's report: the last fenced block opened with ```` ```json review-findings ````,
+    `{"reviewer", "estimate", "findings": [{"id", "document", "rule", "text", "grade", "evidence"}]}`.
+    Refused with a `RecordError` where there is none, it is not closed, or it is not that."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    opens = [i for i, line in enumerate(lines) if _OPEN_FINDINGS.match(line)]
+    if not opens:
+        raise RecordError("the report has no findings block (a fenced block opened with ```json review-findings)")
+    rest = lines[opens[-1] + 1:]
+    close = next((i for i, line in enumerate(rest) if _CLOSE_FENCE.match(line)), None)
+    if close is None:
+        raise RecordError("the report's findings block is not closed")
+    try:
+        data = json.loads("\n".join(rest[:close]), object_pairs_hook=_no_repeats)
+    except json.JSONDecodeError as exc:
+        raise RecordError(f"the report's findings block is not JSON: {exc.msg} (at character {exc.pos})") from exc
+    d = _keys(data, ("reviewer", "estimate", "findings"), "findings block")
+    reviewer = _str(d["reviewer"], "findings block reviewer", choices=REVIEWERS)
+    estimate = _int(d["estimate"], "findings block estimate", low=0, high=100, null=True)
+    if estimate is None and reviewer != "reference":
+        raise RecordError(f"findings block estimate: the {reviewer} reviewer gives one, 0 to 100, not null")
+    found: dict[str, ReportFinding] = {}
+    for i, raw in enumerate(_list(d["findings"], "findings block findings")):
+        where = f"findings block findings[{i}]"
+        f = _keys(raw, ("id", "document", "rule", "text", "grade", "evidence"), where)
+        fid = _str(f["id"], f"{where}.id")
+        if fid in found:
+            raise RecordError(f"{where}.id: {fid!r} is used twice in the report")
+        found[fid] = ReportFinding(fid, _str(f["document"], f"{where}.document", null=True),
+                                   _str(f["rule"], f"{where}.rule"), _str(f["text"], f"{where}.text"),
+                                   _str(f["grade"], f"{where}.grade", choices=GRADES),
+                                   _str(f["evidence"], f"{where}.evidence", choices=EVIDENCE))
+    return Report(reviewer, None if reviewer == "reference" else estimate, found)
+
+
+@dataclass(frozen=True)
+class JDocument:
+    path: str
+    change: str
+    type: str
+    kind: str
+    last_review: str
+    terms_added: int
+
+
+@dataclass(frozen=True)
+class JRun:
+    reviewer: str
+    scope: str | None
+    tokens: int
+    runs: int
+    report: str | None = None    # the basename of the report its estimate comes from
+
+
+@dataclass(frozen=True)
+class JFinding:
+    sources: tuple[tuple[str, str], ...]     # (reviewer, id in that reviewer's report)
+    overrides: Mapping[str, Any]             # any of rule, text, document, as given
+    count: int
+    caused_by: str | None                    # an id, "owner", "#<index>" or None
+    on_resume: bool
+    missed_in: int | None
+
+
+@dataclass(frozen=True)
+class Judgments:
+    documents: tuple[JDocument, ...]
+    runs: tuple[JRun, ...]
+    findings: tuple[JFinding, ...]
+
+
+def parse_judgments(data: Any) -> Judgments:
+    """Claude's judgments, strictly: an unknown or missing key, or a figure that is not a whole
+    number (`"1,200k"`, `1.2`), is refused."""
+    d = _keys(data, ("documents", "runs", "findings"), "judgments")
+    documents = []
+    for i, raw in enumerate(_list(d["documents"], "judgments documents")):
+        where = f"judgments documents[{i}]"
+        x = _keys(raw, ("path", "change", "type", "kind", "last_review", "terms_added"), where)
+        documents.append(JDocument(_str(x["path"], f"{where}.path"), _str(x["change"], f"{where}.change", pattern=_REF),
+                                   _str(x["type"], f"{where}.type", choices=TYPES),
+                                   _str(x["kind"], f"{where}.kind", choices=KINDS),
+                                   _date(x["last_review"], f"{where}.last_review", never=True),
+                                   _int(x["terms_added"], f"{where}.terms_added", low=0)))
+    runs = []
+    for i, raw in enumerate(_list(d["runs"], "judgments runs")):
+        where = f"judgments runs[{i}]"
+        x = _keys(raw, ("reviewer", "scope", "tokens", "runs", "report") if isinstance(raw, dict) and "report" in raw else
+                ("reviewer", "scope", "tokens", "runs"), where)
+        runs.append(JRun(_str(x["reviewer"], f"{where}.reviewer", choices=REVIEWERS),
+                         _str(x["scope"], f"{where}.scope", null=True),
+                         _int(x["tokens"], f"{where}.tokens (whole tokens)", low=1),
+                         _int(x["runs"], f"{where}.runs", low=1),
+                         _str(x["report"], f"{where}.report", null=True) if "report" in x else None))
+    findings = []
+    optional = ("rule", "text", "document", "count", "caused_by", "on_resume", "missed_in")
+    for i, raw in enumerate(_list(d["findings"], "judgments findings")):
+        where = f"judgments findings[{i}]"
+        if not isinstance(raw, dict):
+            _fail(where, "must be an object")
+        unknown = sorted(set(raw) - {"from", *optional})
+        if unknown:
+            _fail(where, f"unknown key {', '.join(unknown)}")
+        if "from" not in raw:
+            _fail(where, "missing key from")
+        pairs = []
+        for j, pair in enumerate(_list(raw["from"], f"{where}.from")):
+            if not isinstance(pair, list) or len(pair) != 2:
+                _fail(f"{where}.from[{j}]", "must be [reviewer, finding id]")
+            pairs.append((_str(pair[0], f"{where}.from[{j}] reviewer", choices=REVIEWERS),
+                          _str(pair[1], f"{where}.from[{j}] id")))
+        if not pairs:
+            _fail(f"{where}.from", "must name at least one report finding")
+        over = {}
+        for key in ("rule", "text"):
+            if key in raw:
+                over[key] = _str(raw[key], f"{where}.{key}")
+        if "document" in raw:
+            over["document"] = _str(raw["document"], f"{where}.document", null=True)
+        findings.append(JFinding(tuple(pairs), over, _int(raw.get("count", 1), f"{where}.count", low=1),
+                                 _str(raw.get("caused_by"), f"{where}.caused_by", null=True),
+                                 _bool(raw.get("on_resume", False), f"{where}.on_resume"),
+                                 _int(raw.get("missed_in"), f"{where}.missed_in", low=0, null=True)))
+    return Judgments(tuple(documents), tuple(runs), tuple(findings))
+
+
+def holds_rounds(record: Record | None) -> bool:
+    """Whether the record is a review held on this change, with rounds."""
+    return record is not None and record.holder is None and record.change.owes == "rounds" and bool(record.rounds)
+
+
+def measure_targets(record: Record | None, judgments: Judgments) -> list[tuple[str, str]]:
+    """The (path, change) of each document to measure: those the record holds, again, and those
+    the judgments bring for the first time."""
+    held = list(record.documents) if holds_rounds(record) else []
+    seen = {d.path for d in held}
+    return [(d.path, d.change) for d in held] + [(d.path, d.change) for d in judgments.documents if d.path not in seen]
+
+
+def _starting(record: Record | None, change: str) -> Record:
+    """The record to add to: the one held, or a new one where the section is absent or owes none."""
+    if record is not None and record.holder is not None:
+        raise RecordError(f"this change's review is recorded on {record.holder}; add its rounds there")
+    if record is not None and record.change.ref != change:
+        raise RecordError(f"the record is for {record.change.ref}, not {change}")
+    if holds_rounds(record):
+        return record
+    return Record(VERSION, Change(change, "rounds", None), None, (change,), (), (), Owner("not reviewed", ()))
+
+
+def add_round(record: Record | None, change: str, n: int, reports: Sequence[Report], judgments: Judgments,
+              measures: Mapping[str, tuple[int, int, int]]) -> Record:
+    """The record with Round `n` added from the reports and the judgments, `measures` giving
+    (words, lines, places) for each of `measure_targets`. Round numbers are only added, never
+    rewritten; a finding is recorded only where the judgments list it."""
+    base = _starting(record, change)
+    if any(r.n == n for r in base.rounds):
+        raise RecordError(f"round {n} is already in the record; rounds are added, never rewritten")
+    by_reviewer: dict[str, list[Report]] = {}
+    names = [rep.name for rep in reports]
+    for rep in reports:
+        by_reviewer.setdefault(rep.reviewer, []).append(rep)
+    if len(set(names)) != len(names):
+        dup = sorted({x for x in names if names.count(x) > 1})
+        raise RecordError(f"two reports have the file name {', '.join(map(repr, dup))}; a report is named by its file name")
+
+    def size(path: str) -> tuple[int, int, int]:
+        if path not in measures:
+            raise RecordError(f"{path} was not measured")
+        return measures[path]
+
+    documents = [replace(d, **dict(zip(("words", "lines", "places"), size(d.path)))) for d in base.documents]
+    held = {d.path for d in documents}
+    for j in judgments.documents:
+        if j.path not in held:
+            words, lines, places = size(j.path)
+            documents.append(Document(j.path, j.change, j.type, j.kind, words, lines, places, j.last_review, j.terms_added))
+            held.add(j.path)
+    runs = []
+    named: set[tuple[str, str]] = set()
+    for j in judgments.runs:
+        mine = by_reviewer.get(j.reviewer)
+        if not mine:
+            raise RecordError(f"a run is given for the {j.reviewer} reviewer, who has no report")
+        if j.report is not None:
+            chosen = [r for r in mine if r.name == j.report]
+            if not chosen:
+                raise RecordError(f"a {j.reviewer} run names the report {j.report!r}, which is none of that reviewer's")
+            report = chosen[0]
+        elif len(mine) > 1:
+            raise RecordError(f"the {j.reviewer} reviewer has {len(mine)} reports; a run says which with \"report\": "
+                              f"{', '.join(repr(r.name) for r in mine)}")
+        else:
+            report = mine[0]
+        named.add((j.reviewer, report.name))
+        runs.append(Run(j.reviewer, j.scope, j.tokens, j.runs, report.estimate))
+    for who, mine in by_reviewer.items():
+        if len(mine) == 1 and not any(r.reviewer == who for r in runs):
+            raise RecordError(f"the {who} reviewer has a report and no run in the judgments")
+        for r in mine:
+            if (who, r.name) not in named:
+                raise RecordError(f"the {who} report {r.name!r} is named by no run")
+    ids = [f"R{n}-{k}" for k in range(1, len(judgments.findings) + 1)]
+    used: set[tuple[str, str, str]] = set()
+    findings = []
+
+    def pick(who: str, fid: str, where: str) -> tuple[Report, ReportFinding]:
+        mine = by_reviewer.get(who)
+        if not mine:
+            raise RecordError(f"{where}: there is no report from the {who} reviewer")
+        if len(mine) == 1:
+            report, plain = mine[0], fid
+        else:
+            hit = [r for r in mine if fid.startswith(r.name + "#")]
+            if not hit:
+                raise RecordError(f"{where}: the {who} reviewer has {len(mine)} reports, so {fid!r} is ambiguous; "
+                                  f"write <report file name>#<id>")
+            report, plain = max(hit, key=lambda r: len(r.name)), None
+            plain = fid[len(report.name) + 1:]
+        if plain not in report.findings:
+            raise RecordError(f"{where}: the {who} report holds no finding {fid!r}")
+        return report, report.findings[plain]
+
+    for i, j in enumerate(judgments.findings):
+        where = f"judgments findings[{i}]"
+        picked = []
+        for who, fid in j.sources:
+            report, found = pick(who, fid, where)
+            key = (who, report.name, found.id)
+            if key in used:
+                raise RecordError(f"{where}: the {who} finding {fid!r} is judged twice")
+            used.add(key)
+            picked.append(found)
+        first = picked[0]
+        caused = j.caused_by
+        if caused is not None and caused.startswith("#"):
+            if not re.fullmatch(r"#(0|[1-9]\d*)", caused) or int(caused[1:]) >= len(ids):
+                raise RecordError(f"{where}.caused_by: {caused} names no entry of this file")
+            caused = ids[int(caused[1:])]
+        findings.append(Finding(ids[i], tuple(sorted({who for who, _ in j.sources})),
+                                j.overrides.get("rule", first.rule), j.overrides.get("text", first.text),
+                                j.overrides["document"] if "document" in j.overrides else first.document,
+                                j.count, caused, j.on_resume, j.missed_in))
+    rounds = tuple(sorted((*base.rounds, Round(n, tuple(runs), tuple(findings))), key=lambda r: r.n))
+    return finalize(replace(base, documents=tuple(documents), rounds=rounds))
+
+
+def _held(record: Record | None, what: str) -> Record:
+    if not holds_rounds(record):
+        raise RecordError(f"there is no review of rounds on this change to {what}")
+    return record
+
+
+def set_owner(record: Record | None, result: str) -> Record:
+    """The owner's result `not reviewed` or `reviewed, none`; refused where his findings are recorded."""
+    held = _held(record, "set the owner's result on")
+    if held.owner.findings:
+        raise RecordError("the owner's findings are recorded; a result is not set over them")
+    return finalize(replace(held, owner=Owner(result, ())))
+
+
+def add_owner_finding(record: Record | None, rule: str, text: str, count: int, after_merge: str | None) -> Record:
+    held = _held(record, "add the owner's finding to")
+    finding = OwnerFinding(rule, text, count, after_merge)
+    return finalize(replace(held, owner=Owner("findings", (*held.owner.findings, finding))))
+
+
+def none_owed(record: Record | None, change: str, reason: str) -> Record:
+    if holds_rounds(record):
+        raise RecordError("this change already holds rounds, so it cannot be marked as owing none")
+    return finalize(Record(VERSION, Change(change, "none", reason), None, (change,), (), (), None))
+
+
+def recorded_on(record: Record | None, change: str, holder: str) -> Record:
+    """This change's record where its review is held on `holder`."""
+    if holds_rounds(record):
+        raise RecordError("this change already holds rounds, so its review cannot be recorded on another")
+    return finalize(Record(VERSION, Change(change, "rounds", None), holder, (), (), (), None))
+
+
+def add_change(holder: Record | None, change: str) -> Record:
+    """The holder's record with `change` among its changes."""
+    held = _held(holder, "record another change on")
+    if change in held.changes:
+        return held
+    return finalize(replace(held, changes=(*held.changes, change)))
+
+
+# --------------------------------------------------------------------------
+# the helper's write commands: where the record sits
+# --------------------------------------------------------------------------
+
+def _is_footer(line: str) -> bool:
+    return bool(line.strip()) and not _without_footers(line)
+
+
+def _split_keep(text: str) -> list[str]:
+    return re.split(r"(?<=\n)", text)[:-1] if text.endswith("\n") else re.split(r"(?<=\n)", text)
+
+
+def _section_span(lines: Sequence[str]) -> tuple[int, int] | None:
+    """The line numbers of the `## Review rounds` heading and of the heading after its section
+    (or the number of lines), as `section` reads them."""
+    start, fenced = None, False
+    for i, raw in enumerate(lines):
+        line = raw.rstrip("\r\n")
+        if _FENCE.match(line):
+            fenced = not fenced
+        m = None if fenced else _HEADING.match(line)
+        if start is not None:
+            if m:
+                return start, i
+        elif m and len(m.group(1)) == 2 and m.group(2).lower() == HEADING.lower():
+            start = i
+    return None if start is None else (start, len(lines))
+
+
+def current(body: str | None) -> Record | None:
+    """The record the body holds, or None where it has no section or an empty one. A section that
+    is there and is no record is refused (`RecordError`), so no writer overwrites what it cannot read."""
+    text = section(body)
+    if text is None or not _without_footers(text):
+        return None
+    return read(body)
+
+
+def _with_ending(text: str, ending: str) -> str:
+    return text.replace("\n", ending) if ending != "\n" else text
+
+
+def splice_section(body: str | None, record: Record) -> str:
+    """The body with its `## Review rounds` section replaced by the record's, or added at the end,
+    every other byte kept. The footer lines a section ends with (`digest.without_footers`) are kept,
+    after the record. The body is read back and must give the record."""
+    body = body or ""
+    lines = _split_keep(body)
+    span = _section_span(lines)
+    composed = compose(record)
+    if span is None:
+        glue = "" if not body else ("\n" if not body.endswith("\n") else "") + "\n"
+        new = f"{body}{glue}## {HEADING}\n\n{composed}\n"
+    else:
+        start, end = span
+        heading = lines[start]
+        ending = "\r\n" if heading.endswith("\r\n") else "\n"
+        footers, fenced = [], False
+        for raw in lines[start + 1:end]:
+            line = raw.rstrip("\r\n")
+            if line.strip().startswith("```"):
+                fenced = not fenced
+            if not fenced and _is_footer(line):
+                footers.append(line)
+        block = "\n" + composed + "\n" + ("".join("\n" + f for f in footers) + "\n" if footers else "")
+        block = _with_ending(block, ending) + (ending if end < len(lines) else "")
+        if not heading.endswith("\n"):
+            heading += ending
+        new = "".join(lines[:start]) + heading + block + "".join(lines[end:])
+    if read(new) != record:
+        raise RecordError("the section as written does not read back as the record (it holds a heading or fence the "
+                          "record's text cannot sit in); nothing was written")
+    return new
+
+
+def too_long(body: str) -> bool:
+    return len(body) > MAX_BODY
+
+
+def _note_span(text: str, ref: str) -> tuple[list[str], int, int] | None:
+    """The lines of a note, and the line numbers after the `- REF` bullet's line to the last
+    non-blank line of its entry (exclusive), or None where the note has no such bullet."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    at = [i for i, line in enumerate(lines) if line.rstrip() == f"- {ref}"]
+    if not at:
+        return None
+    if len(at) > 1:
+        raise RecordError(f"the note has {len(at)} bullets for {ref}; it takes one")
+    end = at[0] + 1
+    for j in range(at[0] + 1, len(lines)):
+        if lines[j].strip() and not lines[j].startswith(" "):
+            break
+        if lines[j].strip():
+            end = j + 1
+    return lines, at[0] + 1, end
+
+
+def current_note(text: str, ref: str) -> Record | None:
+    """The record under the `- REF` bullet of a note (its lines indented two spaces), or None where
+    the bullet is absent or has nothing under it."""
+    found = _note_span(text, ref)
+    if found is None:
+        return None
+    lines, start, end = found
+    inner = "\n".join(line[2:] if line.startswith("  ") else line for line in lines[start:end]).strip()
+    if not inner:
+        return None
+    return read(f"## {HEADING}\n\n{inner}\n")
+
+
+def splice_note(text: str, ref: str, record: Record) -> str:
+    """The note with the record under its `- REF` bullet, the bullet added at the end where absent."""
+    indented = "\n".join(("  " + line) if line else "" for line in compose(record).split("\n"))
+    found = _note_span(text, ref)
+    if found is None:
+        lead = text if not text or text.endswith("\n") else text + "\n"
+        new = f"{lead}{chr(10) if lead.strip() else ''}- {ref}\n{indented}\n"
+    else:
+        lines, start, end = found
+        new = "\n".join([*lines[:start], indented, *lines[end:]])
+        if not new.endswith("\n"):
+            new += "\n"
+    if current_note(new, ref) != record:
+        raise RecordError("the note as written does not read back as the record; nothing was written")
+    return new
