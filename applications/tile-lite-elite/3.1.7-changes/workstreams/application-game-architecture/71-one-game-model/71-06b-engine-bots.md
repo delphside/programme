@@ -82,7 +82,7 @@ sequenceDiagram
   participant C as Creator's client
   participant GS as Game service
   participant A as apply
-  participant P as publish
+  participant P as publish_to_watchers
   participant SW as Seat-list watch
   participant NW as That game's watch
   participant BT as Bot task

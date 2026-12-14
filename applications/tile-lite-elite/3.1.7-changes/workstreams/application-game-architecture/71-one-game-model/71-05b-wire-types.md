@@ -273,9 +273,8 @@ the game's `variant` as stored in `rating_history.edition`:
 - `PlayerStatsDto` gains `edition`: the edition of its single `rating`, the one
   last rated.
 
-The route returns every edition's points,
-oldest first, and a client groups or picks. Both changes are additive on api
-3.0.
+`GET /players/{player_id}/rating-history` returns every edition's points, oldest
+first, and a client groups or picks. Both changes are additive on api 3.0.
 
 ## The envelope
 
@@ -320,9 +319,11 @@ headers are in [#402's design](https://github.com/delphside/programme/blob/main/
 with #71*. This design calls that body `ErrorDto` and adds only what Core
 refuses:
 
-- **One `Reason` variant per `ApplyError` variant**, and one per refusal of the
-  Game service's sender check ([*The message*](71-03-version.md#the-message)),
-  replacing `MoveRefused`. `IllegalMove`'s `MoveError` is the body's `detail`.
+- **Each `ApplyError` maps to its `Reason`**, which several variants may share
+  (every `SeatChangeAfterStart` is `GameNotWaiting`), and the message route's
+  `authorise` refuses with `NotGameCreator` or `NotYourSeat`
+  ([*The message*](71-03-version.md#the-message)), replacing `MoveRefused`.
+  `IllegalMove`'s `MoveError` is the body's `detail`.
 - **`SubmitError::NotSaved` is `ServiceBusy`**: 503, technical, a blip, with
   `Retry-After` ([the interface layer](71-05-wire.md#the-interface-layer)).
 - **A deleted game is `GameNotFound`**, 404, and a live socket on it closes
