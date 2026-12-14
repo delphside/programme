@@ -41,10 +41,10 @@ verified addresses, and INV-4 is #439's.
 
 - [ ] **Claude** — every `GameCommand` arm, `Player` and `System`, has a test that it moves `version` (except `Hide` and `ReminderSent`, which save without moving it, and a `KeepRequested` (RET-3) or a second `Start`, either on a game Active or Finished, each answered with `GameAlreadyStarted` and saving nothing), and a refused one that it changes nothing
 - [ ] **Claude** — the round-trip property passes over generated `GameView`s, and `view_for` gives a viewer holding two seats both racks
-- [ ] **Claude** — the in-process bot is handed only the games its account holds a seat in, each redacted for its account, and is never answered 429
-- [ ] **Claude** — a bot seated in a new game while the server runs plays it: the start makes a bot task and a bot object for each bot seat (`ensure_bot`), and the bot plays when its seat comes on turn
+- [ ] **Claude** — each in-process bot task is handed only its seat's game, redacted for the bot's account, and is never answered 429; its one-game subscription joins the game's channel before it reads the game
+- [ ] **Claude** — a bot seated in a new game while the server runs plays it: the game's start makes a bot task and a bot object for each bot seat (`ensure_bot`), and the bot plays when its seat comes on turn
 - [ ] **Claude** — a game already on an in-process bot's turn at the server's start-up is played
-- [ ] **Claude** — a bot holding two seats in one game plays each seat, each through its own bot task
+- [ ] **Claude** — a bot holding two seats in one game plays each seat through its own bot task
 - [ ] **Claude** — an event for one game reaches no socket of another game
 - [ ] **Claude** — a deleted game (the sweep or `admin_delete_game`) ends the bot tasks and bot objects of its seats
 - [ ] **Claude** — a slow receiver reads the newest state and skips the stale ones, and is given neither an error nor a disconnect
@@ -112,20 +112,9 @@ verified addresses, and INV-4 is #439's.
 - [ ] **Claude** — #105: a player who is not the creator, withdrawing from their own seat, finds the game gone from their list in the same change; a creator withdrawing from their own seat keeps the game on their list; and a seat the creator withdraws stays in its player's list until that player hides it ([71-03](71-03-version.md#one-version-moved-in-one-place))
 - [ ] **Claude** — INV-8: for a spent link the server answers with who sent the invitation and that it is no longer available, and never names the account that took it; the account it passed to, signed in, is given the invitation instead
 
-## Left to #10
+## Tests left to the bot client harness
 
-WP A builds no seat-list watch and no subscription over every seated game:
-both arrive with #10 *Bot client harness*
-([71-06](71-06-engine.md#how-the-event-stream-uses-watch)). These conditions are
-#10's tests, not WP A's:
-
-- a bot seated in a new game: its account's seat list gains the seat, and
-  `updates_for` joins the game's channel before it reads the game;
-- a bot holding two seats in one game: when one seat is removed, `updates_for`
-  stays in the game's channel for the other;
-- a deleted game leaves every seat list that held it;
-- G1: a swap writes no seat list;
-- G3: an account subscribed over every seated game has an `Invited` seat in its
-  list from the moment it is the seat's addressee, keeps a declined or
-  withdrawn seat until the start, and loses a spent seat at the start; deleting
-  a waiting game takes it from its addressee's list too.
+The seat-list watch and the subscription over every seated game arrive with
+#10 *Bot client harness*
+([71-06](71-06-engine.md#how-the-event-stream-uses-watch)), and their tests are
+in [#10's test approach](https://github.com/delphside/tile-lite-elite/issues/10).
