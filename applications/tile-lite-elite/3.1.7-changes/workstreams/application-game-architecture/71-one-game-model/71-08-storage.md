@@ -194,13 +194,13 @@ It shows every game still in play with its seats and their players. Waiting
 games matter less, because nobody is mid-move, but they are visible the same
 way.
 
-**Additive changes may come first** (design authority, 2026-12-13). A migration
+**Additive changes come first** (design authority, 2026-12-13). A migration
 that only adds, such as `game_events` or a new column with a default, lands
-ahead of the rebuild: 0008 adds `game_events`. It declares no foreign key, so that the rebuild's
-renames stay safe, and the code deletes its rows by hand until then, as
-`delete_game` does for every table today. Once applied anywhere it is never
-edited (`migrations/README.md`, rule 1). The rebuild, 0009, rebuilds the tables
-0008 added with their foreign keys. Both ship in 1.0.0, so the deletion still
+ahead of the rebuild: 0008 adds `game_events`. It declares no foreign key, so
+that the rebuild's renames stay safe, and the code deletes its rows by hand
+until then, as `delete_game` does for every table today. Once applied anywhere
+it is never edited (`migrations/README.md`, rule 1). The rebuild, 0009,
+rebuilds the table 0008 added with its foreign keys. Both ship in 1.0.0, so the deletion still
 runs once.
 
 **The rebuild is one file, run inside the transaction sqlx gives it**

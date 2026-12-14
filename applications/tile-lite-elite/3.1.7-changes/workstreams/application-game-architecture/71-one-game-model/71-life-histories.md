@@ -74,7 +74,8 @@ the life of any entity here and is left out.
 ## The matrix
 
 C creates, U updates, D deletes, R reads, and — leaves the entity alone. A
-code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
+code in brackets, (G1) to (G7), names the gap whose answer fills the cell, and
+(#10) marks a cell that comes with #10 *Bot client harness*.
 
 ### Stored entities
 
@@ -122,7 +123,7 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 | E7 | U | U | — (the seat stays until E10) | U | U | — | — | — |
 | E8 | U | U | — (the seat stays until E10) | U | U | — | — | — |
 | E9 | U | U | — (a swap alters no `SeatRef`, G1) | U | U | — | — | — |
-| E10 | U | U | U, the accounts of dropped seats (G3) | U, leaves a game the account no longer sits in (#10) | U | C, per bot seat (`ensure_bot`) | C, per bot seat, after the renumbering (G1) | — |
+| E10 | U | U | U, the accounts of dropped seats (G3) | C, per bot seat (`ensure_bot`); U, leaves a game the account no longer sits in (#10) | U | C, per bot seat (`ensure_bot`) | C, per bot seat, after the renumbering (G1) | — |
 | E11 | U | U | — | U | U | — | U; acts if on turn | — |
 | E12 | — | — | — | — | — | — | — | — (not in WP A, G7; a hint, once built, takes a permit) |
 | E13 | U | U | — | U | U | — | — | — |
@@ -146,8 +147,8 @@ The Seat-list watch column follows G3's answer, which is in
 [the Event stream](71-06-engine.md#how-the-event-stream-uses-watch). The watch
 arrives with the socket that carries it (#10 *Bot client harness*), not in
 WP A, so each cell in that column is the design's end state. So is each
-Subscription cell marked (#10): it is the every-seated-game scope, which comes
-with that socket.
+Subscription cell marked (#10): it describes a subscription over every seated
+game, which comes with that socket.
 
 Every change that moves the version also sets and clears the Game entry's
 `unsaved` flag under its lock; that is the Game entry's U in E4 to E18, E12
@@ -316,8 +317,8 @@ first view that shows its game over, and its task ends with it; at start-up
 design authority, 2026-12-14.
 
 **G3.** [The Event stream](71-06-engine.md#how-the-event-stream-uses-watch)
-gives every account a seat-list watch, written by `publish` and by deleting a
-game, and drops a seat when it is removed or its game deleted. It
+gives every account a seat-list watch, written by `publish_to_watchers` and by
+deleting a game, and drops a seat when it is removed or its game deleted. It
 does not say whether an `Invited` seat is in its addressee's list, nor which
 accounts a change writes. Proposed: a seat is in an account's list while that
 account is its player, or for an `Invited` seat its addressee, in any state, so
