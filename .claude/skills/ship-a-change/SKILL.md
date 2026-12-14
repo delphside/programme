@@ -77,8 +77,9 @@ cloud session's 2.89.0, does not.
 Making the release checks that the milestone holds only what ships
 ([1.2 *Making the release*](../../../docs/1.2-change-lifecycle.md#making-the-release)).
 When `turpin release` asks about an open issue, not a project, that no commit
-names, the owner decides, as Tile Lite Elite's [4.3.3 §1.6](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#16-ship-it) describes: fold the
-issue into a work package, move it out of the milestone, or ship it in the
+names, the owner decides, as Tile Lite Elite's
+[4.3.3 §1.6](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#16-ship-it)
+describes: fold the issue into a work package, move it out of the milestone, or ship it in the
 milestone.
 
 **Regression runs with one worker and the rate limits relaxed, then restored.**

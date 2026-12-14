@@ -26,7 +26,7 @@ agent shares. This file adds to it.
 3. Each work package's body, if the project has them: the sub-issues
    `gh api repos/delphside/<repo>/issues/<N>/sub_issues` lists, leaving out
    the folded requirements (issue type `Requirement`).
-4. The design folder, every file, whole, in the programme's live checkout
+4. The design folder, every file, in the programme's live checkout
    ([1.2 §2.4](../../docs/1.2-change-lifecycle.md#which-document-goes-where)
    says where a project's folder is). Where the design is more than about 300
    lines, read the section the handover gives; from round 3, the fixes and the
