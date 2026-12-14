@@ -6,10 +6,11 @@ follows [`71-08-storage.md`](71-08-storage.md) and is followed by
 
 ## Open questions
 
-**Core writes the log; undo reads it later.**[^d61] Every `Applied` appends one
-row to `game_events` ([its columns](71-08-storage.md#database)), written by
-`publish` and never rewritten, and `game_moves` becomes what is read from it.
-The row holds the same serialised event that goes over the wire, so there is one
+**Core writes the log; undo reads it later.**[^d61] Every `Applied` that changes
+the game appends one row to `game_events`
+([its columns](71-08-storage.md#database)), written by the submit function's
+`save` and never rewritten, and `game_moves` becomes what is read from it. The
+row holds the same serialised event that goes over the wire, so there is one
 serialisation rather than a second format to keep in step. Current state stays
 authoritative and behaviour never reads the log; undo (WP E) is its first
 reader. Because nothing is rewritten, `created_at` is when a change happened.
@@ -195,8 +196,8 @@ the design authority): the caller, as
 memory and returns `Applied`; the submit function's `save` persists it and
 `events::publish` publishes it. That keeps `GameSession` free of the database,
 and makes `apply` a pure function of state and message — which is what makes it
-testable without a pool. The cost is that a caller can forget to publish.
-Enforceable by making `Applied` `#[must_use]`, which is weaker than the
+testable without a pool. The cost is that a caller can forget to save or
+publish. Enforceable by making `Applied` `#[must_use]`, which is weaker than the
 type-level guarantee the server side otherwise gets.
 
 **Can a handler save a game that has been deleted?** A handler holds a clone of

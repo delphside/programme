@@ -240,7 +240,7 @@ On iPhone it works only once the site is added to the home screen, which is
 the client's to explain (WP D). The VAPID key pair is a server secret, held
 like the others the server already has.
 
-**Schema needs**: none of its own. The columns and tables it reads are added by
+**Schema needs**: none of its own. The columns and tables it uses are added by
 WP A's later migrations, which [71-08](71-08-storage.md#database) lists
 (D64).
 

@@ -273,10 +273,9 @@ the game's `variant` as stored in `rating_history.edition`:
 - `PlayerStatsDto` gains `edition`: the edition of its single `rating`, the one
   last rated.
 
-**Rating history is labelled, not filtered.** The route returns every edition's
-points, oldest first, and a client groups or picks. It takes no query
-parameter: nothing needs the server to filter, and adding one later is
-additive. Both changes are additive on api 3.0.
+**Rating history is labelled.** The route returns every edition's points,
+oldest first, and a client groups or picks; a filter parameter, if ever needed,
+is additive. Both changes are additive on api 3.0.
 
 ## The envelope
 

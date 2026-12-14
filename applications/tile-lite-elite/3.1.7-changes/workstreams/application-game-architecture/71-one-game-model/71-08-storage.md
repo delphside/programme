@@ -105,8 +105,8 @@ sqlx's SQLite driver bundles it through `libsqlite3-sys` 0.40.0 in
 ### How storage uses SQLite
 
 - Every write path is one transaction, as `save_game` is today. The new `save`
-  writes the `games` row, the seat rows and, for an `Applied`, the
-  `game_events` row together, so a game and its log never disagree.
+  writes the `games` row, the seat rows and, for an `Applied` that carries an
+  event, the `game_events` row together, so a game and its log never disagree.
 - WAL stays, with the pool of five connections `connect` opens.
 - Foreign keys are declared in the table definitions
   ([Database](#database)), and the connection options turn the pragma on
@@ -120,8 +120,7 @@ sqlx's SQLite driver bundles it through `libsqlite3-sys` 0.40.0 in
   log owns. `version` is a column beside it, because `Hide` and `ReminderSent`
   log a row without moving the version. A partial unique index on
   (`game_id`, `version`), over the rows whose `kind` is not `seat_hidden` or
-  `reminder_sent`, makes the database refuse an event written twice rather than
-  leaving it to the caller. `kind` is a column for that reason.
+  `reminder_sent`, makes the database refuse an event written twice. `kind` is a column for that reason.
 
 ## sqlx
 
@@ -219,14 +218,13 @@ so every copy is checked as it happens. In this order:
    ones.
 2. Rename to `*_old`, before any new table exists, every table that
    [Database](#database) changes or that gains a foreign key, except `games`
-   (step 3): `players`,
-   `game_participants`, `game_invitations`, `game_moves`, `game_messages`,
-   `game_events`, `sessions`, `password_reset_tokens`, `player_ratings` and
-   `rating_history`. Once a new table points at `players`, a rename would
-   rewrite that reference too. `engine_profiles`, `database_size_history` and
-   `_sqlx_migrations` stay as they are, with their rows. No migration from 0001
-   to 0008 creates a trigger or a view, which a rename would also rewrite; the
-   file fails if `sqlite_schema` holds one.
+   (step 3): `players`, `game_participants`, `game_invitations`, `game_moves`,
+   `game_messages`, `game_events`, `sessions`, `password_reset_tokens`,
+   `player_ratings` and `rating_history`. Once a new table points at `players`,
+   a rename would rewrite that reference too. `engine_profiles`,
+   `database_size_history` and `_sqlx_migrations` stay as they are, with their
+   rows. No migration from 0001 to 0008 creates a trigger or a view, which a
+   rename would also rewrite; the file fails if `sqlite_schema` holds one.
 3. Empty `games` in place. It gains no foreign key and keeps its columns, so it
    is not renamed, and the new children point at it.
 4. Create each new table with its indexes and copy the rows to keep into it,
@@ -315,7 +313,7 @@ last old blob has gone.
 | `game_participants` | drop `display_name`, `kind`, `engine_id` and the built `id` ([*The seat*](71-04-seats.md#the-seat)). The primary key becomes (`game_id`, `seat_id`), where `seat_id` is the seat's `SeatId`; `seat_number` stays as the turn order without its unique constraint, because a swap changes two numbers at once. A seat's state, invitation and hide are in the snapshot. Keep `outcome`, `bingo_count`, `score` — stats read them without loading a snapshot |
 | `game_invitations` | `seat_number` becomes `seat_id`, which a swap and the start leave alone; its existing `invited_player_id` is the addressee: the player who may accept, set at send when the address is one an account has verified, or later when a link is claimed or the address is verified; null while the link is still the credential, so a set addressee also means the link is spent (see [*Who may accept*](71-04-seats.md#who-may-accept)).[^d72] An index on the invited address over open rows with no addressee serves the pass on verification. It stays the record of who was asked and what they said, which DEL-2 reads |
 | `player_ratings`, `rating_history` | the key becomes `(player_id, edition)` and `subject_kind` goes, in one migration with the rest of Core.[^d58] An edition is the game's `variant` (`games.variant`, 4.2), so a game is rated in the edition it was played in, bot against bot included. The rating step sums an account's per-seat changes into one update, and a seat's change against another of its own seats cancels, so a bot that holds several seats in one game needs no special case and a game it plays only against itself nets zero (`settle_ratings`, `stats.rs`). A bot's rows move to the ID of its account, and every existing row becomes English (International)'s; other editions start at 1500. `rating_history.game_id` becomes nullable, which the set-null rule below needs |
-| `game_events` | new: `game_id`, `seq`, `version`, `kind` (the event's tag), `actor_id`, `payload_json` (the serialised `GameEventDto`), `created_at`; primary key (`game_id`, `seq`), where `seq` is a per-game sequence the log owns, so `Hide` and `ReminderSent` log a row without moving `version`, and undo still finds the version of each row. `actor_id` holds a `players.id`, the literal `administrator` for an administrator's `SystemMessage` (no account, and IDs are UUIDs, so the two cannot collide), or null for the server's own change. It has no foreign key; DEL-2 keeps it true, because an account a log row names cannot be deleted. Appended once per `Applied`, never updated or deleted except with its game (RET-1).[^d61] |
+| `game_events` | new: `game_id`, `seq`, `version`, `kind` (the event's tag), `actor_id`, `payload_json` (the serialised `GameEventDto`), `created_at`; primary key (`game_id`, `seq`), where `seq` is a per-game sequence the log owns, so `Hide` and `ReminderSent` log a row without moving `version`, and undo still finds the version of each row. `actor_id` holds a `players.id`, the literal `administrator` for an administrator's `SystemMessage` (no account, and IDs are UUIDs, so the two cannot collide), or null for the server's own change. It has no foreign key; DEL-2 keeps it true, because an account a log row names cannot be deleted. Appended once per `Applied` that carries an event, never updated or deleted except with its game (RET-1).[^d61] |
 | `players` | gains `stats_private integer not null default 0`: whether the player's stats and rating history are hidden from others (RATE-5) |
 | `push_subscriptions` | new, for Web Push (WP C): `id`, `player_id`, `endpoint text not null unique`, `p256dh text not null`, `auth text not null`, `created_at`. One row per device a player has allowed; a send answered 404 or 410 deletes it |
 | `notification_preferences` | new: `player_id`, `event_kind text not null`, `enabled integer not null`; primary key (`player_id`, `event_kind`). A missing row means the event kind's default, so a new kind needs no migration |
