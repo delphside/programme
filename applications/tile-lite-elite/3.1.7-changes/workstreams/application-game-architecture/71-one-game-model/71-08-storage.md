@@ -121,8 +121,9 @@ sqlx's SQLite driver bundles it through `libsqlite3-sys` 0.40.0 in
 - `game_events` has the primary key (`game_id`, `seq`), a per-game sequence the
   log owns. `version` is a column beside it, because `Hide` and `ReminderSent`
   log a row without moving the version. A partial unique index on
-  (`game_id`, `version`), over the rows that move the version, makes the
-  database refuse an event written twice rather than leaving it to the caller.
+  (`game_id`, `version`), over the rows whose `kind` is not `seat_hidden` or
+  `reminder_sent`, makes the database refuse an event written twice rather than
+  leaving it to the caller. `kind` is a column for that reason.
 
 ## sqlx
 
@@ -216,13 +217,14 @@ one that is dropped. `PRAGMA foreign_keys` stays on, as the connection sets it,
 so every copy is checked as it happens. In this order:
 
 1. Rename to `*_old`, before any new table exists, every table that
-   [Database](#database) changes or that gains a foreign key: `games`,
-   `players`, `game_participants`, `game_invitations`, `game_moves`,
+   [Database](#database) changes or that gains a foreign key: `players`, `game_participants`, `game_invitations`, `game_moves`,
    `game_messages`, `game_events`, `sessions`, `password_reset_tokens`,
    `player_ratings` and `rating_history`. Once a new table points at
    `players`, a rename would rewrite that reference too. `engine_profiles`,
    `database_size_history` and `_sqlx_migrations` stay as they are, with their
-   rows. No migration from 0001 to 0008 creates a trigger or a view, which a
+   rows. `games` gains no foreign key and keeps its columns, so it is not
+   renamed: it is emptied in place, and the new children point at it. No
+   migration from 0001 to 0008 creates a trigger or a view, which a
    rename would also rewrite; the file fails if `sqlite_schema` holds one.
 2. Drop the old tables' named indexes, which keep their names when their
    tables are renamed and would clash with the new ones.
@@ -309,11 +311,11 @@ last old blob has gone.
 
 | Table | Change |
 | --- | --- |
-| `games` | add `version`, `turn` and `last_scoring_turn`, all `integer not null default 0`, `last_activity_at integer not null`, which RET-3's countdown reads, and `hidden_by_creator integer not null default 0`, for a creator who holds no seat (U5.2). `snapshot_json` changes shape and gains `schema_version` (#302, [*So that this is the last deletion*](#so-that-this-is-the-last-deletion)) |
-| `game_participants` | drop `display_name`, `kind`, `engine_id` and the built `id` ([*The seat*](71-04-seats.md#the-seat)). The primary key becomes (`game_id`, `seat_id`), where `seat_id` is the seat's `SeatId`; `seat_number` stays as the turn order without its unique constraint, because a swap changes two numbers at once. Add `state text not null`, `invitation_id text`, `hidden_by_player integer not null default 0`. Keep `outcome`, `bingo_count`, `score` — stats read them without loading a snapshot |
-| `game_invitations` | `seat_number` becomes `seat_id`, which a swap and the start leave alone; gains `addressee_id text`: the player who may accept, set at send when the address is one an account has verified, or later when a link is claimed or the address is verified; null while the link is still the credential, so a set addressee also means the link is spent (see [*Who may accept*](71-04-seats.md#who-may-accept)).[^d72] An index on the invited address over open rows with no addressee serves the pass on verification. It stays the record of who was asked and what they said, which DEL-2 reads |
+| `games` | no column of its own in the rebuild: `version`, `turn`, `last_scoring_turn` and the creator's hide are fields of `snapshot_json`, which changes shape and gains `schema_version` (#302, [*So that this is the last deletion*](#so-that-this-is-the-last-deletion)). `last_activity_at` is the first column the design adds, by [its own migration](#last_activity_at) |
+| `game_participants` | drop `display_name`, `kind`, `engine_id` and the built `id` ([*The seat*](71-04-seats.md#the-seat)). The primary key becomes (`game_id`, `seat_id`), where `seat_id` is the seat's `SeatId`; `seat_number` stays as the turn order without its unique constraint, because a swap changes two numbers at once. A seat's state, invitation and hide are in the snapshot. Keep `outcome`, `bingo_count`, `score` — stats read them without loading a snapshot |
+| `game_invitations` | `seat_number` becomes `seat_id`, which a swap and the start leave alone; its existing `invited_player_id` is the addressee: the player who may accept, set at send when the address is one an account has verified, or later when a link is claimed or the address is verified; null while the link is still the credential, so a set addressee also means the link is spent (see [*Who may accept*](71-04-seats.md#who-may-accept)).[^d72] An index on the invited address over open rows with no addressee serves the pass on verification. It stays the record of who was asked and what they said, which DEL-2 reads |
 | `player_ratings`, `rating_history` | the key becomes `(player_id, edition)` and `subject_kind` goes, in one migration with the rest of Core.[^d58] An edition is the game's `variant` (`games.variant`, 4.2), so a game is rated in the edition it was played in, bot against bot included. The rating step sums an account's per-seat changes into one update, and a seat's change against another of its own seats cancels, so a bot that holds several seats in one game needs no special case and a game it plays only against itself nets zero (`settle_ratings`, `stats.rs`). A bot's rows move to the ID of its account, and every existing row becomes English (International)'s; other editions start at 1500. `rating_history.game_id` becomes nullable, which the set-null rule below needs |
-| `game_events` | new: `game_id`, `seq`, `version`, `event` (the serialised `GameEventDto`), `actor_id` (the account that sent the message, the administrator for an administrator's `SystemMessage`, null for the server's own), `created_at`; primary key (`game_id`, `seq`), where `seq` is a per-game sequence the log owns, so `Hide` and `ReminderSent` log a row without moving `version`, and undo still finds the version of each row. Appended once per `Applied`, never updated or deleted except with its game (RET-1).[^d61] |
+| `game_events` | new: `game_id`, `seq`, `version`, `kind` (the event's tag), `actor_id`, `payload_json` (the serialised `GameEventDto`), `created_at`; primary key (`game_id`, `seq`), where `seq` is a per-game sequence the log owns, so `Hide` and `ReminderSent` log a row without moving `version`, and undo still finds the version of each row. `actor_id` holds a `players.id`, the literal `administrator` for an administrator's `SystemMessage` (no account, and IDs are UUIDs, so the two cannot collide), or null for the server's own change. It has no foreign key; DEL-2 keeps it true, because an account a log row names cannot be deleted. Appended once per `Applied`, never updated or deleted except with its game (RET-1).[^d61] |
 | `players` | gains `stats_private integer not null default 0`: whether the player's stats and rating history are hidden from others (RATE-5) |
 | `push_subscriptions` | new, for Web Push (WP C): `id`, `player_id`, `endpoint text not null unique`, `p256dh text not null`, `auth text not null`, `created_at`. One row per device a player has allowed; a send answered 404 or 410 deletes it |
 | `notification_preferences` | new: `player_id`, `event_kind text not null`, `enabled integer not null`; primary key (`player_id`, `event_kind`). A missing row means the event kind's default, so a new kind needs no migration |
@@ -342,9 +344,22 @@ know is an error naming the version, not a missing-field error. Why it is
 separate from `version` is in
 [*So that this is the last deletion*](#so-that-this-is-the-last-deletion).
 
-**`version` and `turn` become columns** rather than living only inside
-`snapshot_json`, because a sweep needs to find games by state without
-deserialising every snapshot, and because a column can be indexed.
+**State stays in `snapshot_json`, and a column arrives only with the query that
+needs it** ([*Columns for what a query needs*](#worth-keeping)), so the rebuild
+adds none beyond those above. A `games` column is added when the code that reads
+it is, by an additive migration (design authority, 2026-12-14).
+
+### `last_activity_at`
+
+`games.last_activity_at` is `integer not null default 0`, added by an additive
+migration after 0009 with the code that sets it, and backfilled with
+`update games set last_activity_at = created_at`. RET-3's countdown selects the
+games not started by it without loading a snapshot, which is the test for a
+column. The save writes it in the same transaction as the snapshot. The one
+handler sets it for RET-3's activity only: a seat added, withdrawn, reordered,
+accepted, declined or claimed, or a keep on a `Waiting` game. A chat, a hide, a
+rename or a reminder never does. The games list's latest-move reading
+(`last_activity_by_game`) is a different thing and is unchanged.
 
 ## Modules
 

@@ -6,8 +6,8 @@ This is the second of two files on the wire, and it is read second. The first,
 the DTOs are invisible and the interface layer, and defines the terms this file
 uses: the DTO, the view and the interface layer. This file holds
 the types that cross the wire: the seat, the game, structured descriptions, the
-message and its answer, invitations and open seats, the envelope and the error
-body. They live in `api::game`
+message and its answer, invitations and open seats, the rating types, the
+envelope and the error body. They live in `api::game`
 ([*The routes*](71-05-wire.md#the-routes)). It is followed by
 [`71-06-engine.md`](71-06-engine.md).
 
@@ -221,7 +221,7 @@ pub struct AcceptedDto {
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]   // as Reason is: "GAME_ALREADY_STARTED"
 #[non_exhaustive]
 pub enum InfoReason {
-    GameAlreadyStarted,               // a keep after the start did nothing
+    GameAlreadyStarted,               // a keep or a second start after the start did nothing
     #[serde(other)]
     Unknown,                          // a newer server's; never sent
 }
@@ -262,6 +262,21 @@ The claim, `POST /invitations/{invitation_id}/claim`, has no body and answers
 with `GameStateDto`; its refusals are `ErrorDto`
 ([*The routes*](71-05-wire.md#the-routes)).
 
+## The rating types
+
+A rating is one for each edition ([D58](71-08-storage.md#database)), so a point
+means nothing without its edition. Both types carry it, as `edition: String`,
+the game's `variant` as stored in `rating_history.edition`:
+
+- `RatingPointDto` gains `edition`: the edition the point was rated in.
+- `PlayerStatsDto` gains `edition`, naming the edition of its single `rating`,
+  the one last rated.
+
+**Rating history is labelled, not filtered.** The route returns every edition's
+points, oldest first, and a client groups or picks. It takes no query
+parameter: nothing needs the server to filter, and adding one later is
+additive. Both changes are additive on api 3.0.
+
 ## The envelope
 
 ```rust
@@ -284,8 +299,9 @@ pub struct SeatRefDto { pub game_id: String, pub seat: u32 }  // the seat's ID
 ([the interface layer](71-05-wire.md#the-interface-layer)) to a
 `ServerMessageDto` one to one: `Game` to `State`, `Seats` to `Seats`,
 `GameRemoved` to `GameRemoved`. A refused submission is an HTTP error
-(`ErrorDto`, next), so the envelope has no variant for it. Which socket carries
-`Seats` for an external harness, one per account or a separate route, is #10's.
+(`ErrorDto`, next), so the envelope has no variant for it. No socket yet carries
+an account's seat list: which one does for an external harness, one per account
+or a separate route, is #10's.
 
 **Whole state, never a diff.** A diff needs the client to hold the prior version
 and needs the server to know which one it holds; the state is small, and the

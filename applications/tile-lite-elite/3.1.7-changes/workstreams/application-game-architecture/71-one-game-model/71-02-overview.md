@@ -240,8 +240,9 @@ On iPhone it works only once the site is added to the home screen, which is
 the client's to explain (WP D). The VAPID key pair is a server secret, held
 like the others the server already has.
 
-**Schema needs**, which ship in WP A's migration (D64):
-`games.last_activity_at`, already in WP A's schema; `push_subscriptions` and
+**Schema needs**, which ship in migrations (D64):
+`games.last_activity_at`, WP A's, added after 0009 with the keep that sets it
+([71-08](71-08-storage.md#last_activity_at)); `push_subscriptions` and
 `notification_preferences` for Web Push; and `players.stats_private` for RATE-5.
 Which events ping is data in `notification_preferences`, keyed by event kind, so
 choosing or adding one changes no schema. **Which events ping, and whether a
@@ -274,9 +275,9 @@ the move records already sent.
 **Takes**: [*What this makes possible*](#what-this-makes-possible), undo — a
 new, higher version whose content is an earlier state, with `turn` walking back.
 
-**Schema needs**: none of its own. It reads `games.version`, `turn` and
-`last_scoring_turn`, `game_events` and the snapshot's schema version, all WP
-A's; undo and redo are new messages and events in columns that hold JSON.
+**Schema needs**: none of its own. It reads the snapshot's `version`, `turn`,
+`last_scoring_turn` and schema version, and `game_events`, all WP A's; undo and
+redo are new messages and events in columns that hold JSON.
 
 **Waits on**: WP A, which writes the history it reads (D61). Its tests:
 [`71-test-wp-e.md`](71-test-wp-e.md).

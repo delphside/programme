@@ -236,7 +236,7 @@ what a subscriber receives:
 | Scope | Who subscribes | Receives |
 | --- | --- | --- |
 | one game | the WebSocket handler, as today | that game's channel |
-| every seated game | the glue, once for each listed bot; an external harness over its socket | the channel of each game it holds a seat in, and the account's seat list |
+| every seated game | the glue, once for each listed bot; an external harness, once a socket carries the list ([71-05b](71-05b-wire-types.md#the-envelope)) | the channel of each game it holds a seat in, and the account's seat list |
 
 **A subscription starts with the current state.** The first yields cover
 start-up and, for a WebSocket, reconnection, so a game already on the bot's turn
@@ -359,7 +359,8 @@ change is what bounds it, and what happens when it fails.
   an engine not trusted to honour the signal.
 - **A search that fails stays the bot's problem.** An engine error, a panic
   (the `JoinError`) or a search past its budget leaves the seat on turn, as a
-  silent human's would, and the move time limit retires it. It is logged, and
+  silent human's would. An overrun waits for the move time limit before the
+  seat is retired, and the limit retires it. It is logged, and
   never returned to the human whose move set it off.
 
 ```mermaid
