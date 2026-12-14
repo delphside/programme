@@ -64,13 +64,14 @@ already shipping Spanish dictionaries.
 
 **A change to user details is a `SystemMessage` like any other**, sent once per
 game that names the player. It bumps the version, records the event
-(`user_details_updated`, its actor the player) and publishes, through the same
+(`user_details_updated`, its actor as
+[*Database*](71-08-storage.md#database) says) and publishes, through the same
 handler as a move (design authority, 2026-12-14):
 
 - a game names the player when its stored state names the account as a seat's
   player, an invited seat's addressee, the creator or a chat entry's author, in
-  every state, `Finished` and `Aborted` included, since the stored state is
-  what a client renders;
+  every state, `Finished` and `Aborted` included, because the stored state
+  is what a client renders;
 - `GameSession::mentioned_players` gives that set, which is narrower than
   DEL-2's check: DEL-2 also reads an invitation whose seat has gone and the
   log's actors;
@@ -78,7 +79,7 @@ handler as a move (design authority, 2026-12-14):
   ([*One version, moved in one place*](71-03-version.md#one-version-moved-in-one-place)),
   whose closure, run under the game's lock, checks `mentioned_players` and
   sends nothing to a game that has stopped naming the account since the games
-  were found, as `UpdateUserDetails` itself has nothing to check;
+  were found, because `UpdateUserDetails` itself has nothing to check;
 - a rename to the same name sends nothing.
 
 **It carries nothing to apply**, and that is the point rather than a wrinkle.
@@ -226,16 +227,17 @@ The bot-name test
 ([*A bot account's `players` row*](#open-questions-about-the-shapes)) misses two
 kinds of control this refuses:
 
-- a control the test keeps, such as any Cc or a Cf that is not
-  default-ignorable (U+FFF9 to U+FFFB, U+0600 to U+0605), which placed inside or
-  after `(bot)` stops the match while the name still looks like a bot's;
+- a control the test keeps, such as a Cc other than the whitespace ones
+  (U+0009 to U+000D and U+0085, which the test removes), or an invisible Cf that
+  is not default-ignorable (U+FFF9 to U+FFFB), which, placed inside or after
+  `(bot)`, stops the match while the name still looks like a bot's;
 - a bidirectional control, which the test drops but which reorders what is
-  shown, so `)tob(` behind an override passes the test and displays as `(bot)`.
+  shown, so reversed text behind an override passes the test and displays as
+  `(bot)`.
 
 The two exceptions are safe because the test drops them and they reorder
-nothing. If he
-agrees, the pre-deploy read, `server --list-bot-names`, also lists existing
-names holding them.
+nothing. If he agrees, the pre-deploy read, `server --list-bot-names`, also
+lists existing names holding them.
 
 **May a player whose seat was declined or withdrawn open the game?** Waits on
 the owner's decision (asked 2026-12-14). Recommended: keep the 403 that
