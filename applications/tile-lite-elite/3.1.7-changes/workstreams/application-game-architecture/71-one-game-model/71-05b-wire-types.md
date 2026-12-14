@@ -333,7 +333,7 @@ refuses:
   with 4404.
 - **An administrator's delete of an `Active` game is `GameInPlay`**, 400,
   business (design authority, 2026-12-14): it changes nothing, as ADM-2 in
-  [4.1.0](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.1.0-rules.md)
+  [4.1.0](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.1.0-rules.md#administration)
   requires.
 
 This supersedes D65 (#465).

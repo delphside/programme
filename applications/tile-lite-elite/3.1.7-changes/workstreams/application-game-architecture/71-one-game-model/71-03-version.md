@@ -492,8 +492,8 @@ not a description.
 | a seat added, withdrawn or swapped | ✓ | — |
 | a seat hidden, a reminder sent | — | — |
 
-**`turn` moves forward only for a placement, a pass or an exchange** (design
-authority, 2026-12-14):
+**`turn` moves forward only for a placement, a pass or an exchange, or a redo
+of one** (design authority, 2026-12-14):
 
 - it is 0 when the game starts;
 - the placement, pass or exchange that ends the game moves it, as any other

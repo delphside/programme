@@ -76,16 +76,16 @@ how:
 - `GameSession::mentioned_players` gives that set, which is narrower than
   DEL-2's check: DEL-2 also reads an invitation whose seat has gone and the
   log's actors;
-- the fan-out visits every game the server holds, through `submit_if_handle`
-  ([*One version, moved in one place*](71-03-version.md#one-version-moved-in-one-place)),
-  which reaches every game, because the server loads every game at its start
-  and drops one only when it is deleted; once
-  delphside/tile-lite-elite#408 *#291 WP D Del 5 of 6: Game storage in memory
-  and database* lets it drop a game that still exists, the fan-out reaches
-  those games too;
-- `submit_if_handle`'s closure, run under the game's lock, sends only to a
-  game whose `mentioned_players` still holds the account, because
-  `UpdateUserDetails` itself has nothing to check;
+- the fan-out visits every game the server holds, which is every game, as the
+  server loads each at its start and drops one only when it is deleted, and
+  sends through `submit_if_handle`
+  ([*One version, moved in one place*](71-03-version.md#one-version-moved-in-one-place));
+- `submit_if_handle`'s closure, run under the game's lock, sends only to a game
+  whose `mentioned_players` holds the account, because `UpdateUserDetails`
+  itself has nothing to check;
+- delphside/tile-lite-elite#408 *#291 WP D Del 5 of 6: Game storage in memory
+  and database*, which lets the server drop a game that still exists, makes
+  the fan-out reach those games too;
 - a rename to the same name sends nothing.
 
 **It carries nothing to apply**, and that is the point rather than a wrinkle.
@@ -94,8 +94,8 @@ message exists only to say *the rendering of this game is out of date*. The
 fresh name arrives because building the DTO resolves it, which is what the
 lookup rule bought.
 
-So the fan-out lives in `update_player_details`: find the games that name the
-player, send one message to each. Nothing new in the handler, no "reload"
+So the fan-out lives in `update_player_details`: visit every game, and send
+one message to each that names the player. Nothing new in the handler, no "reload"
 signal, and nothing for a client to learn — it receives the same update it
 receives when somebody passes.
 
