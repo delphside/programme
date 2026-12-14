@@ -295,20 +295,21 @@ be shown is a variant, and a variant is the only way in.
 of a game's state. The Game service has submit functions (`submit`,
 `submit_with`, `submit_if` and `submit_if_handle`) that share one sequence: a
 submit function saves the game and logs the event, and the Event stream
-publishes it, in the numbered steps under the bold lead **A change has happened
-only once it is in the database**.
+publishes it, in the numbered steps of
+[*One version, moved in one place*](#one-version-moved-in-one-place), under the
+lead *A change has happened only once it is in the database*.
 
 **Version rises by exactly 1 per command that changes what a client is shown.**
 A command that changes nothing moves no version, writes no log row and publishes
 nothing.
 
-**Two messages save without advancing the version.** `Hide` changes one
-player's own list, not the game, and `ReminderSent` records that a reminder
-went so it is not sent twice. Neither is anything another client is shown, so
-each is saved under the same lock and nothing is published, and neither counts
-as activity for RET-3. Each still logs its event (`SeatHidden`,
-`ReminderSent`), with a row keyed by the log's own sequence and not by version
-(G5 in [the life histories](71-life-histories.md#gaps-the-matrix-found)).
+**Two messages save without advancing the version.** `Hide` changes only who
+sees the game in their list, and `ReminderSent` records that a reminder went so
+it is not sent twice. Neither is anything another client is shown, so each is
+saved under the same lock and nothing is published, and neither counts as
+activity for RET-3. Each still logs its event (`SeatHidden`, `ReminderSent`),
+with a row keyed by the log's own sequence and not by version (G5 in
+[the life histories](71-life-histories.md#gaps-the-matrix-found)).
 
 **A player who is not the creator, withdrawing from their own seat, hides the
 game too** (#105 *withdrawing should immediately hide the game*; owner,
@@ -320,9 +321,9 @@ manage it as its creator (the creator exception, design authority, 2026-12-14).
 
 **A creator's game leaves their list only by a hide once it is over, or when the
 game is deleted.** That hide marks the game, and the seat where it names one.
-Before the end, a creator's hide sets that seat's hide and leaves the game on
-their list, and a creator with no seat is refused a hide before the end
-(`GameNotOver`).
+Before the end, a creator's hide of a seat they have left sets only that seat's
+hide and leaves the game on their list; a creator still playing, or with no
+seat, is refused a hide before the end (`GameNotOver`).
 
 **A keep after the start, and a second `Start`, succeed and change nothing**
 (owner, 2026-11-16, for the keep; design authority, 2026-12-13, for a second
@@ -583,12 +584,15 @@ checked where it is known:
 - three rows, `InvitationAccepted`, `InvitationDeclined` and `ChatPosted`, are
   decided in `apply` instead, because only the game's state tells whether the
   caller is the seat's addressee (so one caller wins a race for a seat) or
-  holds a seat that may chat.
+  holds a seat that may chat;
+- `Hide`'s sender is checked by `authorise` and its timing by `apply`, which
+  refuses a hide before the seat has left or the game is over with a 400
+  (`GameNotOver`).
 
 | Message | Who may send it |
 | --- | --- |
 | `Place`, `Pass`, `Exchange`, `Resign` | the seat's player |
-| `Hide` | the seat's player once they are no longer playing in it: the seat `Withdrawn`, `Declined` or `Departed`, or the game `Finished` or `Aborted`; with no seat, the creator once the game is `Finished` or `Aborted` (owner, 2026-11-16; U5.2, DEL-5) |
+| `Hide` | the seat's player; with no seat, the creator (owner, 2026-11-16; U5.2, DEL-5). `apply` refuses it until the seat is `Withdrawn`, `Declined` or `Departed`, or the game is `Finished` or `Aborted` (with no seat, until the game is over): `GameNotOver` |
 | `ForceResign`, `Abort`, `SeatAdded`, `SeatsSwapped`, `Start`, `KeepRequested` | the creator (GAME-6, RET-3) |
 | `SeatWithdrawn` | the creator, or the seat's player (GAME-9) |
 | `InvitationAccepted` | the seat's addressee; on an `Open` seat, any signed-in player (GAME-10) |
