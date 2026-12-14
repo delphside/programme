@@ -231,10 +231,10 @@ creates one account per engine with rating rows
   row that breaks it is an error, and a password sign-in to a bot account
   always fails.
 - **A bot's `display_name` is one no player can register**: it ends in `(bot)`
-  once the name is reduced to Unicode's confusable skeleton
-  ([UTS #39](https://www.unicode.org/reports/tr39/)), after NFKC
-  normalisation, with all whitespace removed. So a look-alike (a Greek omicron, full-width brackets, a
-  no-break space, no space) is refused, no engine's name can clash with a
+  once the name is reduced to Unicode's confusable skeleton ([UTS
+  #39](https://www.unicode.org/reports/tr39/)), after NFKC normalisation, with
+  all whitespace removed. So a look-alike (a Greek omicron, full-width brackets,
+  a no-break space, no space) is refused, no engine's name can clash with a
   player's, now or for a bot added later, and players can see who is a bot. One
   function, `is_bot_display_name`, makes the test wherever the rule is checked;
   folding for uniqueness is separate and stays as it is. The checks are:

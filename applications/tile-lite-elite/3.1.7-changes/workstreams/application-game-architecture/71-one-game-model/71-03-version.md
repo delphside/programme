@@ -291,9 +291,9 @@ at once; one sent by the creator does not, and the player may hide it later as
 above. A creator who withdraws from their own seat keeps the game on their
 list, because they still manage it as its creator.
 
-**A creator's game leaves their list only by a hide once it is over, or when
-the game is deleted.** That hide, with their seat or with none, marks the game as well as the seat.
-Before the end, a hide of a seat hides only that seat.
+**A creator's game leaves their list only by a hide once it is over, or when the
+game is deleted.** That hide, with their seat or with none, marks the game as
+well as the seat. Before the end, a hide of a seat hides only that seat.
 
 **A keep after the start, and a second `Start`, are not errors** (owner,
 2026-11-16). Each does nothing: no change, no version, no log row, nothing
@@ -521,15 +521,16 @@ sentence and reason.
 
 **The caller's role is checked before `apply`, for all but three messages.**
 `apply` is a function of the game and the command, and a `GameMessage` names no
-sender: the command's `sender` is the caller its link supplies. The message
-route runs `authorise` (`messages.rs`) against this table, under the game's
-lock, in the step it hands the Game service's submit function, and refuses
-with a 403 (`NotGameCreator`, `NotYourSeat`). An in-process bot sends only for
-its own seats, which its glue checks (`require_own_engine_seat`, `bots.rs`).
-Three rows, `InvitationAccepted`, `InvitationDeclined` and `ChatPosted`, are
-decided in `apply` instead, because only the game's state tells whether the
-caller is the seat's addressee (so one caller wins a race for a seat) or holds
-a seat that may chat:
+sender: the command's `sender` is the caller the interface link supplies ([the
+interface layer](71-05-wire.md#the-interface-layer)). The message route runs
+`authorise` (`messages.rs`) against this table, under the game's lock, inside
+the closure it passes to the Game service's submit function, and refuses with a
+403 (`NotGameCreator`, `NotYourSeat`). An in-process bot sends only for its own
+seats, which its glue checks (`require_own_engine_seat`, `bots.rs`). Three rows,
+`InvitationAccepted`, `InvitationDeclined` and `ChatPosted`, are decided in
+`apply` instead, because only the game's state tells whether the caller is the
+seat's addressee (so one caller wins a race for a seat) or holds a seat that may
+chat:
 
 | Message | Who may send it |
 | --- | --- |
@@ -547,9 +548,9 @@ decline ([*Who may accept*](71-04-seats.md#who-may-accept); INV-2, INV-5). The
 claim is a `POST` ([*The routes*](71-05-wire.md#the-routes)).
 
 The submit function then calls `apply`, which refuses an accept or decline
-from anyone but the seat's addressee (`ApplyError::NotYourInvitation`) and
-uses the sender to decide a withdrawal's and a creator hide's effect. The
-submit function passes the caller to `events::publish` with the `Applied`,
+from anyone but the seat's addressee, where it has one
+(`ApplyError::NotYourInvitation`), and uses the sender to decide a
+withdrawal's and a creator hide's effect. The submit function passes the caller to `events::publish` with the `Applied`,
 which writes it to the log row's `actor_id`. A message to a game that has been
 deleted is answered as one to a game that does not exist.
 
