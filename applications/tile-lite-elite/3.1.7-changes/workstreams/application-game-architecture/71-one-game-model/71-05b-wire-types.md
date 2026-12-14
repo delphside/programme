@@ -331,5 +331,9 @@ refuses:
   `Retry-After` ([the interface layer](71-05-wire.md#the-interface-layer)).
 - **A deleted game is `GameNotFound`**, 404, and a live socket on it closes
   with 4404.
+- **An administrator's delete of a game in play is `GameInPlay`**, 400,
+  business (ADM-2; design authority, 2026-12-14): `DELETE
+  /admin/games/{game_id}` deletes a `Waiting`, `Finished` or `Aborted` game
+  and changes nothing for an `Active` one, which is force-ended first.
 
 This supersedes D65 (#465).
