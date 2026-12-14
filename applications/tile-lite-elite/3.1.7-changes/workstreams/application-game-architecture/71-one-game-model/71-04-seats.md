@@ -374,8 +374,8 @@ player whose verification passed it before they used the link.
 refused with `GameAborted`, and the invitation's page and the accept answer tell
 the player the game was aborted. The abort is checked first: a seat already
 declined or withdrawn, or a link already claimed by someone else, still answers
-`GameAborted` once its game is aborted. Only the #71 flow does this; today's
-code is not changed for it.
+`GameAborted` once its game is aborted. Only the #71 *One Game Model* flow does
+this; today's code is not changed for it.
 
 **Withdrawing an invitation spends its seat** with `SeatWithdrawn`, which
 closes the invitation and kills its link; RET-3 does the same for a whole game
@@ -420,9 +420,10 @@ pub struct Seat {
 long as its game exists; `number` is its place in the turn order, which the
 start changes when it drops spent seats. Once play starts the numbers stay, and
 a departed seat keeps its number while the turn passes over it. Anything that
-holds on to a seat, such as a bot's seat list, holds the `id`. `SeatId` is a
-`u32`, one more than the highest in the game, so it survives a reload with the
-seat; seats are added only before the start, and the start only drops them.
+holds on to a seat, such as an external harness's seat list (#10 *Bot client
+harness*), holds the `id`. `SeatId` is a `u32`, one more than the highest in the
+game, so it survives a reload with the seat; seats are added only before the
+start, and the start only drops them.
 
 `display_name` is gone, because a name is a lookup. `resigned: bool` is gone:
 `SeatState::Departed { how: Departure::Resigned, .. }` says it, and says which

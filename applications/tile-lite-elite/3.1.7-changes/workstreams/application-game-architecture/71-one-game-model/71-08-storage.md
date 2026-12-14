@@ -201,11 +201,7 @@ renames stay safe, and the code deletes its rows by hand until then, as
 `delete_game` does for every table today. Once applied anywhere it is never
 edited (`migrations/README.md`, rule 1). The rebuild, 0009, rebuilds the tables
 0008 added with their foreign keys. Both ship in 1.0.0, so the deletion still
-runs once. Without 0008, the rebuild is 0008 and creates `game_events` new:
-
-- steps 1 and 2 leave `game_events` out;
-- step 4 copies nothing from it;
-- the text that follows reads 0001 to 0007 where it says 0008.
+runs once.
 
 **The rebuild is one file, run inside the transaction sqlx gives it**
 (design authority, 2026-12-13), so the file and its `_sqlx_migrations` row
@@ -241,8 +237,8 @@ so every copy is checked as it happens. In this order:
    engine that has rating rows (each distinct `subject_id` whose `subject_kind`
    is `engine`), and that engine's rows are copied to the new account's ID;
    without it, every bot row fails its foreign key as it is copied. What that
-   row holds, and how a listed bot finds it, is open
-   ([71-09](71-09-open-questions.md#open-questions-about-the-shapes)).
+   row holds, and how a listed bot finds it, are answered in
+   [71-09](71-09-open-questions.md#open-questions-about-the-shapes).
    `password_reset_tokens` is rebuilt without its rows: a token is short-lived,
    so a player with one pending requests another.
 5. Drop the `*_old` tables. Nothing points at them, so no `on delete` action
@@ -309,7 +305,7 @@ last old blob has gone.
 
 | Table | Change |
 | --- | --- |
-| `games` | no column of its own in the rebuild: `version`, `turn`, `last_scoring_turn` and the creator's hide are fields of `snapshot_json`, which changes shape and gains `schema_version` (#302, [*So that this is the last deletion*](#so-that-this-is-the-last-deletion)). `last_activity_at` is added after the rebuild ([*`last_activity_at`*](#last_activity_at)) |
+| `games` | no column of its own in the rebuild: `version`, `turn`, `last_scoring_turn` and the creator's hide are fields of `snapshot_json`, which changes shape and gains `schema_version` (#302 *snapshot_json has no schema version, so evolving it needs a shim per field forever*, [*So that this is the last deletion*](#so-that-this-is-the-last-deletion)). `last_activity_at` is added after the rebuild ([*`last_activity_at`*](#last_activity_at)) |
 | `game_participants` | drop `display_name`, `kind`, `engine_id` and the built `id` ([*The seat*](71-04-seats.md#the-seat)). The primary key becomes (`game_id`, `seat_id`), where `seat_id` is the seat's `SeatId`; `seat_number` stays as the turn order without its unique constraint, because a swap changes two numbers at once. A seat's state, invitation and hide are in the snapshot. Keep `outcome`, `bingo_count`, `score` — stats read them without loading a snapshot |
 | `game_invitations` | `seat_number` becomes `seat_id`, which a swap and the start leave alone; its existing `invited_player_id` is the addressee: the player who may accept, set at send when the address is one an account has verified, or later when a link is claimed or the address is verified; null while the link is still the credential, so a set addressee also means the link is spent (see [*Who may accept*](71-04-seats.md#who-may-accept)).[^d72] An index on the invited address over open rows with no addressee serves the pass on verification. It stays the record of who was asked and what they said, which DEL-2 reads |
 | `player_ratings`, `rating_history` | the key becomes `(player_id, edition)` and `subject_kind` goes, in one migration with the rest of Core.[^d58] An edition is the game's `variant` (`games.variant`, 4.2), so a game is rated in the edition it was played in, bot against bot included. The rating step sums an account's per-seat changes into one update, and a seat's change against another of its own seats cancels, so a bot that holds several seats in one game needs no special case and a game it plays only against itself nets zero (`settle_ratings`, `stats.rs`). A bot's rows move to the ID of its account, and every existing row becomes English (International)'s; other editions start at 1500. `rating_history.game_id` becomes nullable, which the set-null rule below needs |
@@ -335,24 +331,25 @@ The last row is #66's fix: `RatingPointDto.game_id` becomes `Option<String>`, so
 a client is told plainly that the game has gone rather than handed an ID that
 names nothing.
 
-**`schema_version` is a field of `snapshot_json`** (#302), an integer whose
-first value is 1, read before anything else in the blob. A reader matches on it
-and has one deserialiser per version it still accepts; a version it does not
-know is an error naming the version, not a missing-field error. Why it is
+**`schema_version` is a field of `snapshot_json`** (#302 *snapshot_json has no
+schema version, so evolving it needs a shim per field forever*), an integer
+whose first value is 1, read before anything else in the blob. A reader matches
+on it and has one deserialiser per version it still accepts; a version it does
+not know is an error naming the version, not a missing-field error. Why it is
 separate from `version` is in
 [*So that this is the last deletion*](#so-that-this-is-the-last-deletion).
 
 **State stays in `snapshot_json`, and a column exists only where a query needs
 it** ([*Worth keeping*](#worth-keeping)). Every schema change the project needs
 ships in 1.0.0 ([D64 in 71-delivery](71-delivery.md)), so what the rebuild
-leaves of the table above goes in additive migrations on WP A's branch, after
-the rebuild and before the 1.0.0 release:
+leaves of the [*Database*](#database) table goes in additive migrations on WP
+A's branch, after the rebuild and before the 1.0.0 release:
 
 - `games.last_activity_at`, with the code that sets it
   ([*`last_activity_at`*](#last_activity_at));
 - `players.stats_private`, `push_subscriptions` and `notification_preferences`,
-  with their rows in the foreign-key table above, added with no reader yet, for
-  WP C to WP E;
+  with their rows in the on-delete table that follows *Foreign keys arrive
+  with the rebuild*, added with no reader yet, for WP C to WP E;
 - the invited-address index on `game_invitations`, likewise.
 
 The rebuild builds the rest.

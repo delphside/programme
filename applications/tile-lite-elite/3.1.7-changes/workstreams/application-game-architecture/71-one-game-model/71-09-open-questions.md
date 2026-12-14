@@ -241,33 +241,38 @@ account per engine with rating rows ([*Migration*](71-08-storage.md#migration)):
   bot, with neither, so a bot with an address cannot be represented. Reading a
   row that breaks it is an error, and a password sign-in to a bot account
   always fails.
-- **A bot's `display_name` is one no player can register**: one function `f`
+- **A bot's `display_name` is one no player can register**: one function `g`
   reduces the name and the literal `(bot)` alike, in this order, by:
   1. NFKC normalisation;
-  2. case folding (`to_lowercase`);
-  3. reducing it to its confusable skeleton, as defined by
+  2. reducing it to its confusable skeleton, as defined by
      [UTS #39](https://www.unicode.org/reports/tr39/);
-  4. case folding again;
-  5. removing all whitespace, including any the skeleton produced.
+  3. lower-casing;
+  4. removing all whitespace, including any the skeleton produced.
 
-  A name is refused when `f(name)` ends with `f("(bot)")` (design authority,
-  2026-12-14). Folding before and after the skeleton catches a capital and a
-  lower-case look-alike, and comparing against `f("(bot)")` cancels whatever the
-  skeleton does to the O.
+  A name is refused when `g(lower(name))` or `g(upper(name))` ends with
+  `g("(bot)")`. The upper variant catches capital look-alikes, the lower variant
+  lower-case ones, and the digit 0 maps to O either way (design authority,
+  2026-12-14).
+
+  A `players` row is classified by its credentials: no address and no hash is a
+  bot, both is a person, and anything else is an error. The name rule applies
+  only to input (registration and rename) and to the pre-deploy read, so an
+  existing person's name never makes their row unreadable.
 
   So a look-alike (a Greek omicron, full-width brackets, a no-break space, no
   space) is refused, no engine's name can clash with a player's, now or for a
   bot added later, and players can see who is a bot. `is_bot_display_name`
-  computes `f` and makes the test wherever Rust checks the rule; folding for
+  computes `g` and makes the test wherever Rust checks the rule; folding for
   uniqueness is separate and stays as it is. The checks are:
   - registration and rename refuse a name the function matches;
-  - the migration's SQL check is a suffix test, because SQL cannot compute a
-    skeleton, and a player whose name the suffix test matches stops the
-    migration before it commits, naming the account;
-  - before the 1.0.0 deploy, the release runbook of
+  - the migration's SQL check tests for a name ending in `(bot)` after
+    lower-casing, with a space before it and trailing spaces ignored, because
+    SQL cannot compute a skeleton, and a player whose name that test matches
+    stops the migration before it commits, naming the account;
+  - before the 1.0.0 deploy, `server --list-bot-names` (read-only) lists every
+    person the rule matches, as the release runbook of
     [#268 *#71 WP A: Core Game Lifecycle*](https://github.com/delphside/tile-lite-elite/issues/268)
-    runs the Rust function over every production name with
-    `server --list-bot-names` (read-only).
+    says, and each is renamed on the owner's say before the deploy goes ahead.
 
   A real player whose name a check matches is renamed only on the owner's
   decision.

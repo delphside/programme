@@ -179,14 +179,16 @@ gains what this settles:
 - a display name that ends in `(bot)` or looks like one, by the test in
   [*A bot account's `players` row*](71-09-open-questions.md#open-questions-about-the-shapes),
   is a bot's: registration and a rename refuse one (owner, 2026-11-16;
-  look-alikes, design authority, 2026-12-14)
+  look-alikes, design authority, 2026-12-14; the owner's agreement to the
+  look-alike rule is owed at step 13)
 - RET-3's keep matters only before the start; after it, a keep does nothing
   and the creator is told the game has already started, not given an error
   (owner, 2026-11-16)
 - inviting yourself by name gives your own seat, claimed (#106); your own
   address is invited like any other (owner, 2026-11-16)
 - a player who is not the creator, withdrawing from their own seat, hides the
-  game from their list (#105; owner, 2026-11-16; the creator exception, design
-  authority, 2026-12-14)
+  game from their list (#105 *withdrawing should immediately hide the game*;
+  owner, 2026-11-16; the creator exception, design authority, 2026-12-14, the
+  owner's agreement to the exception owed)
 
 Undo's rules wait for the undo work itself.

@@ -22,7 +22,7 @@ the life of any entity here and is left out.
 
 ## The entities
 
-| entity | kind | one per | where it is defined |
+| Entity | Kind | One per | Where it is defined |
 | --- | --- | --- | --- |
 | Game | stored | game | `GameSession`, [`71-03-version.md`](71-03-version.md#the-session) |
 | Seat | stored | seat of a game | `Seat`, [`71-04-seats.md`](71-04-seats.md#the-seat) |
@@ -30,7 +30,7 @@ the life of any entity here and is left out.
 | Log row | stored | applied change | `game_events`, [*Open questions*](71-09-open-questions.md#open-questions) (D61) |
 | Rating | stored | account and edition | D58; `rating_history`, [`71-08-storage.md`](71-08-storage.md#database) |
 | Game entry | runtime | game in memory | the games map, its per-game lock and the `unsaved` flag, [*One version, moved in one place*](71-03-version.md#one-version-moved-in-one-place) and [*The one handler*](71-03-version.md#the-one-handler) (D69, D70) |
-| Game watch | runtime | game with a subscriber | Event stream registry, [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
+| Game watch | runtime | game in the server's map | Event stream registry, [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | Seat-list watch | runtime | account | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | Subscription | runtime | call of `updates_for` | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | WebSocket task | runtime | open socket | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
@@ -40,7 +40,7 @@ the life of any entity here and is left out.
 
 ## The events
 
-| id | event | from |
+| ID | Event | From |
 | --- | --- | --- |
 | E1 | the server starts | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | E2 | the server stops | — |
@@ -80,7 +80,7 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 
 | | Game | Seat | Invitation | Log row | Rating |
 | --- | --- | --- | --- | --- | --- |
-| E1 | R, as each is first used (#408) | — | — | — | — |
+| E1 | R, as each is first used (#408 *Game storage in memory and database*) | — | — | — | — |
 | E2 | — | — | — | — | — |
 | E3 | C, version 1 | C, each | C, each invited seat | C | — |
 | E4 | U | C | C, an invited seat | C | — |
@@ -107,13 +107,13 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 | E25 | — | — | — | — | — |
 | E26 | — | — | — | — | — |
 | E27 | as E11, E22 or E23 | as E11, E22 or E23 | — | as E11, E22 or E23 | — |
-| E28 | R, refused if any game names it | — | D, sent and received | — | D, with its history |
+| E28 | R, refused if any game names it; U, by the `AccountDeleted` sweep, which releases a creator field still naming it | U, released by the sweep if it still names the account | D, sent and received | C, `PlayerReleased`, for each game the sweep changes | D, with its history |
 
 ### Runtime entities
 
 | | Game entry | Game watch | Seat-list watch | Subscription | WebSocket task | Bot task | Bot object | Search permit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| E1 | C, as each game is first used (#408) | C, as each game is loaded (`open_feed`) | — | C, per bot seat of a game under way: that game's view | — | C, per engine seat of a game under way (`resume`); a bad list stops start-up (G4) | C, per bot task; none for a game already over (G2) | — |
+| E1 | C, as each game is first used (#408 *Game storage in memory and database*) | C, as each game is loaded (`open_feed`) | — | C, per bot seat of a game under way: that game's view | — | C, per engine seat of a game under way (`resume`); a bad list stops start-up (G4) | C, per bot task; none for a game already over (G2) | — |
 | E2 | D | D | D | D | D | D | D | D, the search lost; E1 replays the turn |
 | E3 | C | C, as the game is inserted (`open_feed`) | U, each subscribed account whose seats it adds, addressees included (G3) | U, joins the game for each subscribed account it seats | — | — | — | — |
 | E4 | U | U | U, the seat's player's or addressee's, if it has one and is subscribed (G3) | U, joins the game if it is new to the account | U, sends a frame | — | — | — |
@@ -175,7 +175,7 @@ stateDiagram-v2
     Submitted --> [*]: game over (G2), or GameRemoved
 ```
 
-| state | on turn, Active | not on turn | engine returns a move | failure or search time limit | applied or refused | not saved (503) | game over | `GameRemoved` |
+| State | On turn, Active | Not on turn | Engine returns a move | Failure or search time limit | Applied or refused | Not saved (503) | Game over | `GameRemoved` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Waiting | → Searching | — | impossible | impossible | impossible | impossible | → ended (G2) | → ended |
 | Searching | — (the search goes on) | — (the search goes on) | → Submitted | → Waiting | impossible | impossible | → ended, the search abandoned (G2) | → ended, the search abandoned |
@@ -200,7 +200,7 @@ stateDiagram-v2
     Live --> [*]: the subscriber goes, or one game's GameRemoved
 ```
 
-| scope and state | first yields | a change | falls behind | the account gains a game | loses its last seat in a game | `GameRemoved` | the subscriber goes |
+| Scope and state | First yields | A change | Falls behind | The account gains a game | Loses its last seat in a game | `GameRemoved` | The subscriber goes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | one game, Starting | the game's view → Live | impossible: the channel is joined before the game is read | impossible | not in scope | not in scope | → ended | → ended |
 | one game, Live | impossible | — | — (skips) | not in scope | not in scope | → ended | → ended |
@@ -224,17 +224,17 @@ stateDiagram-v2
     Published --> [*]: game deleted
 ```
 
-| state | game loaded or inserted | publish | last subscriber leaves | game deleted |
+| State | Game loaded or inserted | Publish | Last subscriber leaves | Game deleted |
 | --- | --- | --- | --- | --- |
 | absent | → idle | — (nothing to write) | impossible | — |
-| idle | — | → published | — (nothing held) | → absent, receivers closed |
+| idle | — | → published, if anybody is subscribed | — (nothing held) | → absent, receivers closed |
 | published | — | — (the value replaced, if newer) | → idle | → absent, receivers closed |
 
 ### Seat-list watch
 
 One per account with a subscriber over every seated game (G3).
 
-| state | first subscriber | a change alters the account's `SeatRef`s | a change alters none | last subscriber leaves |
+| State | First subscriber | A change alters the account's `SeatRef`s | A change alters none | Last subscriber leaves |
 | --- | --- | --- | --- | --- |
 | absent | → open, built from the stored seats | — (nothing to write) | — | impossible |
 | open | — | — (the list rewritten) | — | → absent |
@@ -258,7 +258,7 @@ stateDiagram-v2
     Deleted --> [*]: the last clone dropped
 ```
 
-| state | a message | the save succeeds | the save fails | a reader arrives | the game deleted |
+| State | A message | The save succeeds | The save fails | A reader arrives | The game deleted |
 | --- | --- | --- | --- | --- | --- |
 | Clean | → Unsaved, applied under the lock | impossible | impossible | reads | → Deleted |
 | Unsaved | impossible: the lock is held | → Clean, published | reload: → Clean, or → Stuck if it fails; 503 either way | impossible: the lock is held | impossible: the lock is held |
@@ -271,7 +271,7 @@ Seven questions had no answer in the design. G1, G4 and G7 are the owner's,
 as cards in the #71 thread; the rest are technical and Claude's as the design
 authority, recorded here for review.
 
-| | gap | cells | whose |
+| | Gap | Cells | Whose |
 | --- | --- | --- | --- |
 | G1 | A seat is named by its number, and the start renumbers | E9, E10 × Bot object | owner |
 | G2 | A bot object outlives its game's end | E15 to E17 × Bot object; Bot object *game over* | Claude |
@@ -307,7 +307,7 @@ and makes none for such a game's seats in `Seats`.
 
 Answered (Claude, 2026-11-16, as the design authority): the object ends on the
 first view that shows its game over, and its task ends with it; at start-up
-`resume` makes no task for a game that is not under way
+`resume` makes a task only for the engine seats of a game under way
 ([the model](71-06-engine.md#the-model)).
 
 **G3.** [The Event stream](71-06-engine.md#how-the-event-stream-uses-watch)

@@ -101,10 +101,10 @@ is that of [the interface layer](71-05-wire.md#the-interface-layer).
    viewer, under both transports.
 
 *The glue* is the in-process code that joins layer 3 to layer 4: one task for
-each bot seat of a game under way (a seat held by a *listed bot*, a bot the
-server's settings list), started by `ensure_bot` (`bots.rs`); the task holds one
-`Bot<InProcessLink>` for that seat (a *bot object*). Every subscriber, a
-WebSocket or a bot seat, is its own task. The two loops are:
+each bot seat of a game under way (`Active`; a seat held by a *listed bot*, a
+bot the server's settings list), started by `ensure_bot` (`bots.rs`); the task
+holds one `Bot<InProcessLink>` for that seat (a *bot object*). Every
+subscriber, a WebSocket or a bot seat, is its own task. The two loops are:
 
 ```text
 Bot object, on each update from its link:   // the link holds the identity,
@@ -217,8 +217,8 @@ function that redacts for a recipient, under both transports. The Event stream
 is a registry from game ID to that game's `watch` channel (`app/events.rs`),
 which holds only the latest state. A game's channel exists while the game is in
 the server's map: `open_feed` makes it when the game is loaded or inserted, and
-`close_feed` ends it when the game is deleted. The last subscriber to leave
-drops the published state, which `Drop for GameUpdates` sets back to `Idle`.
+`close_feed` ends it when the game is deleted. The last subscriber leaving sets
+the channel's value back to `Idle` (`Drop for GameUpdates`).
 `publish_to_watchers` writes the full, unredacted state to its game's channel
 only, so an event reaches the sockets of its game and no others, and the cost of
 a change grows with that game's receivers only. **An account subscribed to every
@@ -422,9 +422,9 @@ now does for a bot that never answers.
 - **Every change can put a bot on turn**, not only a move: a timeout, a
   force-resign or a seat leaving each hand the turn on, and each is published,
   so the bot hears of it from its game's channel whichever it was. The Game
-  service starts a seat's bot task (`ensure_bot`, `game_service.rs`) after it
-  saves a change to a game under way; the bot still hears its turn only from its
-  game's channel.
+  service starts a seat's bot task (`ensure_bot`, `bots.rs`, called from
+  `game_service.rs`) after it saves a change to a game under way; the bot still
+  hears its turn only from its game's channel.
 - **The submitted move is re-validated on arrival**, because the game may have
   moved while the engine was thinking: aborted, or its seat retired. A human
   gets that check today; a bot searching off the lock needs the same one. That
