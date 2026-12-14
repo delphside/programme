@@ -319,12 +319,14 @@ headers are in [#402's design](https://github.com/delphside/programme/blob/main/
 with #71*. This design calls that body `ErrorDto` and adds only what Core
 refuses:
 
-- **Each `ApplyError` maps to its `Reason`**, which several variants may share
+- **Each `ApplyError` maps to its `Reason`**, which several variants share
   (every `SeatChangeAfterStart` is `GameNotWaiting`). `IllegalMove`'s
   `MoveError` is the body's `detail`.
 - **The message route's `authorise` refuses with `NotGameCreator` or
   `NotYourSeat`** ([*The message*](71-03-version.md#the-message)). These
-  replace `MoveRefused`.
+  replace `MoveRefused` for a sender-role refusal only. `MoveRefused` stays
+  for an illegal move and for a message the rules cannot hold (`IllegalMove`,
+  `RackMismatch`, `BagTooSmall`, `TilesNotInRack` and a `WireError`).
 - **`SubmitError::NotSaved` is `ServiceBusy`**: 503, technical, a blip, with
   `Retry-After` ([the interface layer](71-05-wire.md#the-interface-layer)).
 - **A deleted game is `GameNotFound`**, 404, and a live socket on it closes

@@ -128,11 +128,11 @@ workspace extends model.dsl {
 
         !element tle.server {
             // 71-06-engine.md, "The engine is a client", and 71-06b-engine-bots.md,
-            // "The bots the server runs". The design names no path.
+            // "The bots the server runs". Built in `bots.rs`.
             bot = component "In-process bot" "An engine seat as a client of the game: one bot object per seat, over the glue and the in-process link." {
                 tags "new" "wp:268"
                 properties {
-                    "artefact" "crates/server-game/src/bot.rs (proposed)"
+                    "artefact" "crates/server-game/src/app/bots.rs"
                 }
             }
             // 71-06-engine.md, "The model" (the four layers): the in-process transport,
@@ -142,7 +142,7 @@ workspace extends model.dsl {
             glue = component "In-process glue" "The in-process transport: the bot's two calls without a socket." {
                 tags "new" "wp:268"
                 properties {
-                    "artefact" "crates/server-game/src/bot_link.rs (proposed)"
+                    "artefact" "crates/server-game/src/app/bots.rs"
                 }
             }
             // 71-05-wire.md, "The interface layer".
@@ -218,10 +218,10 @@ workspace extends model.dsl {
             tags "removed" "wp:268"
         }
 
-        // games -> store: a submit function's save now writes each applied
-        // change
-        // (71-08-storage.md, "Modules"), and a new game too
-        // (71-03-version.md, "One version, moved in one place").
+        // games -> store: the relationship below is replaced by the one added
+        // further down, "saves each applied change and appends it to the game
+        // log" (71-08-storage.md, "Modules"; a new game too, 71-03-version.md,
+        // "One version, moved in one place").
         !relationships "tle.server.games -> tle.server.store" {
             tags "removed" "wp:268"
         }
@@ -291,7 +291,7 @@ workspace extends model.dsl {
         tle.server.bot -> tle.server.wire "uses GameView, GameLink, Bot and take_turn from" {
             tags "new" "wp:268"
         }
-        tle.server.glue -> tle.server.events "hears of its games' changes and new seats through updates_for, which the WebSocket also uses, from" {
+        tle.server.glue -> tle.server.events "hears of its seat's game's changes through updates_for, which the WebSocket also uses, from" {
             tags "new" "wp:268"
         }
         tle.server.glue -> tle.server.games "submits the bot's GameMessage to, as the bot's account" {

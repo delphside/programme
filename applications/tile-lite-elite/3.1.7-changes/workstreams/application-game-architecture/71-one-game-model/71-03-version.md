@@ -260,9 +260,11 @@ pub enum SystemMessage {
 ```
 
 **`AccountDeleted` is a defensive sweep.** DEL-2 refuses to delete an account
-any game names. It releases any seat that still names the account, and the
-creator field if it names the account, logging one `PlayerReleased` for each
-game it changes; in a game that names the account nowhere it applies nothing.
+any game names. The sweep releases any seat that still names the account, and
+the creator field if it names the account, logging one `PlayerReleased` for
+each game it changes; in a game that names the account nowhere it applies
+nothing. The administrator's account deletion (`admin.rs`) sends it to every
+loaded game with `submit_if_handle`.
 
 **The `GameLink` supplies a message's sender.** It knows who sends it: a
 signed-in session, or a listed bot's identity in-process. So a sender cannot be
@@ -290,11 +292,11 @@ join the enum with #272. Anything that changes what a client of the game could
 be shown is a variant, and a variant is the only way in.
 
 `apply` applies the change and advances the version, and it is the only writer
-to a game. The Game service has submit functions (`submit`, `submit_with`,
-`submit_if` and `submit_if_handle`) that share one sequence: a submit function
-saves the game and logs the event, and the Event stream publishes it, in the
-numbered steps of this section (*A change has happened only once it is in the
-database*).
+of a game's state. The Game service has submit functions (`submit`,
+`submit_with`, `submit_if` and `submit_if_handle`) that share one sequence: a
+submit function saves the game and logs the event, and the Event stream
+publishes it, in the numbered steps under the bold lead **A change has happened
+only once it is in the database**.
 
 **Version rises by exactly 1 per command that changes what a client is shown.**
 A command that changes nothing moves no version, writes no log row and publishes
@@ -319,7 +321,8 @@ manage it as its creator (the creator exception, design authority, 2026-12-14).
 **A creator's game leaves their list only by a hide once it is over, or when the
 game is deleted.** That hide marks the game, and the seat where it names one.
 Before the end, a creator's hide sets that seat's hide and leaves the game on
-their list.
+their list, and a creator with no seat is refused a hide before the end
+(`GameNotOver`).
 
 **A keep after the start, and a second `Start`, succeed and change nothing**
 (owner, 2026-11-16, for the keep; design authority, 2026-12-13, for a second
@@ -335,8 +338,7 @@ claim; design authority, 2026-12-13 and 2026-12-14, for the rest):
 
 | Message | Game state | Answer |
 | --- | --- | --- |
-| keep or start | `Aborted` | 400 `GameAborted` |
-| accept, decline or claim | `Aborted` | 400 `GameAborted` |
+| keep, start, accept, decline or claim | `Aborted` | 400 `GameAborted` |
 | add, withdraw or swap | `Active`, `Finished` or `Aborted` | 400 `GameNotWaiting` (`SeatChangeAfterStart`) |
 | accept, decline or claim | `Active` or `Finished` | 400 `GameNotWaiting` (`SeatChangeAfterStart`) |
 | keep or start | `Active` or `Finished` | 200 with `GameAlreadyStarted` |
@@ -562,15 +564,16 @@ adds one, and each keeps its
 [4.4.3](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.3-api-schema.md)
 sentence and reason.
 
-**The caller's role is checked before `apply`, for all but three messages.**
+**A player's message is checked before `apply`, for all but three messages.**
 `apply` is a function of the game and the command, and a `GameMessage` names no
 sender: the command's `sender` is the caller the interface link supplies
 ([the interface layer](71-05-wire.md#the-interface-layer)). Each caller is
 checked where it is known:
 
-- the message route runs `authorise` (`messages.rs`) against the table below,
-  under the game's lock, inside the closure it passes to a submit function of
-  the Game service, and refuses with a 403 (`NotGameCreator`, `NotYourSeat`);
+- the message route runs `authorise` (`messages.rs`) against the following
+  table, under the game's lock, inside the closure it passes to a submit
+  function of the Game service, and refuses with a 403 (`NotGameCreator`,
+  `NotYourSeat`);
 - an in-process bot sends only for its own seats, which its glue checks
   (`require_own_engine_seat`, `bots.rs`);
 - every other caller, such as the invitation claim, the scheduler's sweeps, the

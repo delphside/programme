@@ -151,7 +151,7 @@ two are one arrow rather than two facts that have to agree.
 `Departed` only after it. A seat cannot be invited into a game in progress:
 adding a player mid-game is not a small extension of this model but a different
 one, and the diagram is where that shows up. So the handler answers any seat
-message once the game has left `Waiting` according to the game's state, in the
+message according to the game's state once the game has left `Waiting`, in the
 table in [71-03](71-03-version.md#one-version-moved-in-one-place).
 
 **Finished and Aborted freeze the seats** rather than giving them states of

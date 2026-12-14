@@ -75,7 +75,7 @@ under the game's lock, `require_own_engine_seat` (`bots.rs`) checks that the
 caller holds the seat; the turn check is `apply`'s.
 
 A bot task starts when a saved change to a game under way finds an engine seat
-with no task (`ensure_bot`, `game_service.rs`):
+with no task (`ensure_bot`, `bots.rs`, called from `game_service.rs`):
 
 ```mermaid
 sequenceDiagram
