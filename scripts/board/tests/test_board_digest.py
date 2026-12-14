@@ -131,7 +131,7 @@ class WritingTheReport(Cases):
         self.assertTrue(path.exists(), "the report is written")
         self.assertIn(f"WARN o/programme#7 notes names or changes {self.report}: its notes are not in this "
                       "report until it merges", err)
-        self.assertIn("delete", err)
+        self.assertIn("git restore", err)
 
     def test_a_pull_request_changing_the_report_warns(self):
         code, err, _ = self.run_write([Pull("o/programme", 8, "edit", (self.report,), ())])
