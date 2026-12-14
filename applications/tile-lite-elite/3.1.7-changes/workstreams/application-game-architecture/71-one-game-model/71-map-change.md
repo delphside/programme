@@ -40,8 +40,9 @@ submit function of the Game service saves and logs the change, and
 channel only, which holds the latest state. Every caller builds a
 `GameCommand` and hands it to the Game service's submit functions, which alone
 call `apply`: the handlers (Game service), the Roster, the Invitations, the
-Scheduler's timeouts and reminders, the admin routes (Admin endpoints) and the
-account service (Accounts) for a rename. The engine proxy goes; the in-process
+Scheduler's timeouts and reminders, the admin routes (Admin endpoints) for a
+force-end or an account deletion, and the account service (Accounts) for a
+rename. The engine proxy goes; the in-process
 bot is a client of the game, hears it is on turn from the Event stream and
 submits through the [in-process glue](71-06-engine.md#the-model) to the Game
 service, which calls `apply` for it. The server builds each `GameView`; the

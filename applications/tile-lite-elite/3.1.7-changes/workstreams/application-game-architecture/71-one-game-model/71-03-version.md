@@ -322,16 +322,16 @@ the informing reason `GameAlreadyStarted`, an `InfoReason`
 carried in `Applied.info`. The message route's `authorise` still runs first, so
 one from anyone but the creator is refused before it.
 
-**A message to a game that is not `Waiting` is answered by the game's state**
-(design authority, 2026-12-14), a keep or a start on an aborted game with
-`GameAborted` because the game never started:
+**A seat message, a keep or a start on a game that is not `Waiting` is answered
+according to the game's state**, a keep or a start on an aborted game with
+`GameAborted` because the game never started (design authority, 2026-12-14):
 
 | Message | Game state | Answer |
 | --- | --- | --- |
 | keep or start | `Aborted` | 400 `GameAborted` |
 | accept, decline or claim | `Aborted` | 400 `GameAborted` |
-| add, withdraw or swap | `Active`, `Finished` or `Aborted` | `SeatChangeAfterStart` |
-| accept, decline or claim | `Active` or `Finished` | `SeatChangeAfterStart` |
+| add, withdraw or swap | `Active`, `Finished` or `Aborted` | 400 `SeatChangeAfterStart` |
+| accept, decline or claim | `Active` or `Finished` | 400 `SeatChangeAfterStart` |
 | keep or start | `Active` or `Finished` | 200 with `GameAlreadyStarted` |
 
 The wire code `GameNotWaiting` stays as `SeatChangeAfterStart`'s; the built
@@ -473,6 +473,7 @@ not a description.
 | an invitation passed, accepted, declined | ✓ | — |
 | a keep asked for before the start | ✓ | — |
 | a rename (`UpdateUserDetails`) | ✓ | — |
+| a deleted account's seats released (`AccountDeleted`) | ✓ | — |
 | a resignation, force-resign, timeout | ✓ | — |
 | a start, an abort, an admin force-end | ✓ | — |
 | undo, redo | ✓ | ✓ back / ✓ forward |
