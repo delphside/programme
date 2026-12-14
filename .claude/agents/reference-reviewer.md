@@ -70,3 +70,6 @@ documented in a combined row.
 - **Findings**: numbered. Each gives the document's line, what it says, and what
   the code says with its file and line.
 - **Questions for the owner**: last, as the common file says.
+- **Findings block**: end the report with the block the common file's
+  [findings block](../agents-common.md#the-findings-block) gives.
+  Give `estimate: null`.

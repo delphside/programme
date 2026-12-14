@@ -63,7 +63,7 @@ hidden data block and a visible view rendered from it:
 ```text
 ## Review rounds
 
-<!-- review-record {"version": 1, "changes": [...], "rounds": [...], "owner": {...}} -->
+<!-- review-record {"version": 1, "change": {...}, "holder": null, "changes": [...], "documents": [...], "rounds": [...], "owner": {...}} -->
 
 <the view, rendered from the data>
 ```
@@ -79,9 +79,13 @@ hidden data block and a visible view rendered from it:
   hand edit is refused and every change goes through the helper.
 - A commit straight to `main` has the same block and view in its note in the
   week's digest draft.
-- Each pull request template opens the section with a data block for a
-  Change that owes none, and its view, `None owed:`; the session writes the
-  reason with the helper, or replaces the block when it runs rounds.
+- No pull request template opens the section: a template cannot know the
+  pull request's own reference. The helper writes it, `none-owed` for a
+  change that owes none, and a change whose files all owe none may leave it
+  out.
+- A "recorded on" Change's section holds only its `holder`; the holder's
+  record lists every Change and every Document, each Document naming its
+  Change.
 
 Every tool reads only the current `version` (decision 3). A change to the
 model ships with a one-off conversion of the records of open pull requests.

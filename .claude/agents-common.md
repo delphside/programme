@@ -72,6 +72,37 @@ headings:
   *Completeness*, whatever headings its own file names, and are only what the
   documents cannot settle.
 
+### The findings block
+
+A reviewer's report ends with a findings block, which `board-review-record.py`
+reads to write the review record
+([1.1](../docs/1.1-programme-tooling.md#the-review-record)). It is the last
+block of the report, after *Questions for the owner*, opened with
+```` ```json review-findings ```` and closed with ```` ``` ````, and holds one
+JSON object:
+
+```json review-findings
+{"reviewer": "truth", "estimate": 80, "findings": [
+  {"id": "1", "document": "docs/1.5-writing-documents.md",
+   "rule": "1.5 *One fact, one home*", "text": "a rule written twice",
+   "grade": "material", "evidence": "verified"}]}
+```
+
+| Key | Value |
+| --- | --- |
+| `reviewer` | `reader`, `truth`, `change` or `reference`: the reviewer you are |
+| `estimate` | your completeness estimate, a whole number from 0 to 100; `null` for the `reference` reviewer, which gives none, and only for it |
+| `findings` | a list, empty where you have none; one object per finding, minor ones too |
+| `id` | the finding's number in your report, a string used once |
+| `document` | the path of the document or code file it concerns, or `null` where it concerns the whole change |
+| `rule` | the rule broken, as the report cites it |
+| `text` | the finding, briefly |
+| `grade` | `material` or `minor` |
+| `evidence` | `verified` or `inferred` |
+
+Every key is required and no other is read. Where a reviewer's own file grades
+only as *material* or *minor*, that is the `grade`.
+
 ## The two document reviewers
 
 `document-reviewer-reader` and `document-reviewer-truth` share these rules:
