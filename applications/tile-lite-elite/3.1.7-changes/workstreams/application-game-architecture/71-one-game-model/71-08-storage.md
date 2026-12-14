@@ -46,8 +46,6 @@ Sources: `crates/server-game/src/persistence.rs` and
   `save_game` deletes and reinserts in full on every save, as it does the seats.
 - **No log of changes.** Nothing records what happened to a game, only its
   latest state.
-- **`version` is not a column.** `turn_number` is one, but `version` lives only
-  inside the blob, so finding games by it means deserialising each.
 - **Ratings keyed by `(subject_kind, subject_id)`.** `rating_history.game_id`
   is not null, so a point of a deleted game would name nothing.
 - **Names copied into rows.** `game_participants.display_name` and
@@ -205,8 +203,8 @@ edited (`migrations/README.md`, rule 1). The rebuild, 0009, rebuilds the tables
 0008 added with their foreign keys. Both ship in 1.0.0, so the deletion still
 runs once. Without 0008, the rebuild is 0008 and creates `game_events` new:
 
-- step 1 leaves `game_events` out;
-- step 5 copies nothing from it;
+- steps 1 and 2 leave `game_events` out;
+- step 4 copies nothing from it;
 - the text that follows reads 0001 to 0007 where it says 0008.
 
 **The rebuild is one file, run inside the transaction sqlx gives it**
@@ -216,7 +214,10 @@ renaming an old table rewrites no reference, and no new table ever points at
 one that is dropped. `PRAGMA foreign_keys` stays on, as the connection sets it,
 so every copy is checked as it happens. In this order:
 
-1. Rename to `*_old`, before any new table exists, every table that
+1. Drop the named indexes of the tables step 2 renames, not `games`'s. They
+   keep their names when their tables are renamed and would clash with the new
+   ones.
+2. Rename to `*_old`, before any new table exists, every table that
    [Database](#database) changes or that gains a foreign key: `players`,
    `game_participants`, `game_invitations`, `game_moves`, `game_messages`,
    `game_events`, `sessions`, `password_reset_tokens`, `player_ratings` and
@@ -225,13 +226,10 @@ so every copy is checked as it happens. In this order:
    `_sqlx_migrations` stay as they are, with their rows. No migration from 0001
    to 0008 creates a trigger or a view, which a rename would also rewrite; the
    file fails if `sqlite_schema` holds one.
-2. Empty `games` in place. It gains no foreign key and keeps its columns, so it
+3. Empty `games` in place. It gains no foreign key and keeps its columns, so it
    is not renamed, and the new children point at it.
-3. Drop the old tables' named indexes, which keep their names when their
-   tables are renamed and would clash with the new ones.
-4. Create the new tables and their indexes, parents first
-   ([Database](#database)).
-5. Copy the rows to keep, parents first, so each foreign key is checked as the
+4. Create each new table with its indexes and copy the rows to keep into it,
+   parents first ([Database](#database)), so each foreign key is checked as the
    row arrives. `players`, `player_ratings`, `rating_history` and `sessions`
    keep their rows, `players` first. No game is copied, nor any row keyed to a
    game: `game_moves`, `game_messages`, `game_participants` and
@@ -248,9 +246,9 @@ so every copy is checked as it happens. In this order:
    ([71-09](71-09-open-questions.md#open-questions-about-the-shapes)).
    `password_reset_tokens` is rebuilt without its rows: a token is short-lived,
    so a player with one pending requests another.
-6. Drop the `*_old` tables. Nothing points at them, so no `on delete` action
+5. Drop the `*_old` tables. Nothing points at them, so no `on delete` action
    fires.
-7. Run the enforced check, so that a violation fails the migration before the
+6. Run the enforced check, so that a violation fails the migration before the
    commit. `PRAGMA foreign_key_check` only reports, and the table-valued
    `pragma_foreign_key_check` lets a constraint refuse a non-zero count:
 
@@ -312,7 +310,7 @@ last old blob has gone.
 
 | Table | Change |
 | --- | --- |
-| `games` | no column of its own in the rebuild: `version`, `turn`, `last_scoring_turn` and the creator's hide are fields of `snapshot_json`, which changes shape and gains `schema_version` (#302, [*So that this is the last deletion*](#so-that-this-is-the-last-deletion)). `last_activity_at` is the first column the design adds, by [its own migration](#last_activity_at) |
+| `games` | no column of its own in the rebuild: `version`, `turn`, `last_scoring_turn` and the creator's hide are fields of `snapshot_json`, which changes shape and gains `schema_version` (#302, [*So that this is the last deletion*](#so-that-this-is-the-last-deletion)). `last_activity_at` is added after 0009 ([below](#last_activity_at)) |
 | `game_participants` | drop `display_name`, `kind`, `engine_id` and the built `id` ([*The seat*](71-04-seats.md#the-seat)). The primary key becomes (`game_id`, `seat_id`), where `seat_id` is the seat's `SeatId`; `seat_number` stays as the turn order without its unique constraint, because a swap changes two numbers at once. A seat's state, invitation and hide are in the snapshot. Keep `outcome`, `bingo_count`, `score` — stats read them without loading a snapshot |
 | `game_invitations` | `seat_number` becomes `seat_id`, which a swap and the start leave alone; its existing `invited_player_id` is the addressee: the player who may accept, set at send when the address is one an account has verified, or later when a link is claimed or the address is verified; null while the link is still the credential, so a set addressee also means the link is spent (see [*Who may accept*](71-04-seats.md#who-may-accept)).[^d72] An index on the invited address over open rows with no addressee serves the pass on verification. It stays the record of who was asked and what they said, which DEL-2 reads |
 | `player_ratings`, `rating_history` | the key becomes `(player_id, edition)` and `subject_kind` goes, in one migration with the rest of Core.[^d58] An edition is the game's `variant` (`games.variant`, 4.2), so a game is rated in the edition it was played in, bot against bot included. The rating step sums an account's per-seat changes into one update, and a seat's change against another of its own seats cancels, so a bot that holds several seats in one game needs no special case and a game it plays only against itself nets zero (`settle_ratings`, `stats.rs`). A bot's rows move to the ID of its account, and every existing row becomes English (International)'s; other editions start at 1500. `rating_history.game_id` becomes nullable, which the set-null rule below needs |
@@ -345,23 +343,26 @@ know is an error naming the version, not a missing-field error. Why it is
 separate from `version` is in
 [*So that this is the last deletion*](#so-that-this-is-the-last-deletion).
 
-**State stays in `snapshot_json`, and a column, table or index arrives with
-the code that reads it** ([*Columns for what a query needs*](#worth-keeping)),
-by an additive migration after 0009 (design authority, 2026-12-14). Still to
-come after 0009, of the [*Database*](#database) table:
+**State stays in `snapshot_json`, and a column exists only where a query needs
+it** ([*Worth keeping*](#worth-keeping)). That decides what is a column, not
+when it is added. Every schema change the project needs ships in 1.0.0 (D64;
+design authority, 2026-12-14), so what 0009 does not build of the
+[*Database*](#database) table goes in additive migrations on WP A's branch,
+after 0009 and before the 1.0.0 release:
 
+- `games.last_activity_at`, with the code that sets it
+  ([below](#last_activity_at));
 - `players.stats_private`, `push_subscriptions` and `notification_preferences`,
-  with their foreign-key rows;
-- the invited-address index on `game_invitations`;
-- [`games.last_activity_at`](#last_activity_at).
+  with their foreign-key rows, added with no reader yet, for #270 to #272;
+- the invited-address index on `game_invitations`, likewise.
 
 0009 builds the rest.
 
 ### `last_activity_at`
 
-`games.last_activity_at` is `integer not null default 0`, added by an additive
-migration after 0009 with the code that sets it, and backfilled with
-`update games set last_activity_at = created_at`. RET-3's countdown selects the
+`games.last_activity_at` is `integer not null default 0`, added with the code
+that sets it and backfilled with `update games set last_activity_at =
+created_at`. RET-3's countdown selects the
 waiting games whose last activity is older than its limit without loading a
 snapshot, which is the test for a column. The one handler sets it for the
 changes that
@@ -378,7 +379,7 @@ same transaction as the snapshot. The games list's latest-move reading
 | `app/games.rs` (1,030 lines) | the action handlers become thin: parse, build a `GameMessage`, call `apply`, publish. `run_engine_turns` and `MAX_ENGINE_TURNS_PER_TRIGGER` go, and so do `suggest_move` and its route, until #585 builds hints (G7) |
 | `app/roster.rs` (391) | seat add/remove/swap, and the creator's force-resign (GAME-6), become `GameMessage`s |
 | `app/invitations.rs` (442) | send/accept/decline become `GameMessage`s; the table write stays, the seat write moves into `apply` |
-| `app/events.rs` (105) | gains `publish(Applied, actor)` — persist, publish, one place — and `updates_for`, the one redacted subscription, that a socket and the in-process glue both use; the channels and their rules are in [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
+| `app/events.rs` (105) | gains `publish(Applied)`, which only publishes (the submit function's save persists and logs it), and `updates_for`, the one redacted subscription, that a socket and the in-process glue both use; the channels and their rules are in [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | `app/sweeps_game.rs` (301), `app/scheduler_jobs.rs` (297) | timeouts and reminders go through `apply` rather than writing rows, which is what makes them visible to clients. A scheduler job is a caller like any other |
 | `app/sweeps_capacity.rs` (81) | expiring a finished or aborted game deletes it rather than changing it, so it does not call `apply`; it goes through the Event stream ([How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch)) |
 | `app/admin.rs` (430) | force-end becomes a `SystemMessage`; `admin_delete_game` goes through the Event stream ([How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch)) |
