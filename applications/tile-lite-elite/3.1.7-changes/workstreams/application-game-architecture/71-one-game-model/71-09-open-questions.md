@@ -85,7 +85,7 @@ how:
   whose `mentioned_players` holds the account, because `UpdateUserDetails`
   itself has nothing to check;
 - once delphside/tile-lite-elite#408 *#291 WP D Del 5 of 6: Game storage in
-  memory and database* lets the server drop a game that still exists, #408
+  memory and database* lets the server drop a game that still exists, it
   makes the fan-out reach such a game too;
 - a rename to the same name sends nothing.
 
@@ -95,9 +95,9 @@ message exists only to say *the rendering of this game is out of date*. The
 fresh name arrives because building the DTO resolves it, which is what the
 lookup rule bought.
 
-So the fan-out lives in `update_player_details`: visit every game, and send
-one message to each that names the player. Nothing new in the handler, no
-"reload" signal, and nothing for a client to learn — it receives the same update it
+So the fan-out lives in `update_player_details`: visit every game, and send one
+message to each that names the player. Nothing new in the handler, no "reload"
+signal, and nothing for a client to learn — it receives the same update it
 receives when somebody passes.
 
 It also leaves the log honest. A version bump with no event behind it would be
