@@ -33,7 +33,7 @@ from board.model import RawIssue, section
 from board.sources import MergedPullRequest
 
 from .cases import Cases
-from .test_review import OTHER, PR, RECORDS, SHA, body_with, doc, finding, record, run
+from .test_review import OTHER, PR, RECORDS, SHA, body_with, doc, finding, for_change, record, run
 
 
 def digest(tooling=48, total=100, **kw):
@@ -318,7 +318,8 @@ def pr(n, body, title="a change", bot=False, repository="o/p"):
 
 def reviewed(*records, notes=""):
     """The digest's text for pull requests (one per record, numbered from 378, in programme) as `build` hands them."""
-    prs = [MergedPullRequest("delphside/programme", 378 + i, f"change {i}", "## Review rounds\n\n" + review.compose(r))
+    prs = [MergedPullRequest("delphside/programme", 378 + i, f"change {i}",
+                             "## Review rounds\n\n" + review.compose(for_change(r, f"delphside/programme#{378 + i}")))
            for i, r in enumerate(records)]
     return week(*prs, notes=notes)
 
@@ -422,6 +423,19 @@ class TheCountsFromARecord(Cases):
         self.expect("and nothing else of it", 0, counts(r, owner_between=("2026-11-30", "2026-12-06")).tokens)
 
 
+    def test_a_record_in_the_week_leaves_out_an_owner_finding_dated_after_it(self):
+        r = record(owner=review.Owner("findings", (review.OwnerFinding("1.5", "in", 2, None),
+                                                   review.OwnerFinding("1.5", "before", 1, "2026-12-09"),
+                                                   review.OwnerFinding("1.5", "after", 4, "2026-12-20"))))
+        self.expect("the week's last day", 3, counts(r, last_day="2026-12-14").owner)
+        self.expect("without a window, all", 7, counts(r).owner)
+
+    def test_the_week_the_digest_covers_is_the_window_of_its_owner_findings(self):
+        r = record(owner=review.Owner("findings", (review.OwnerFinding("1.5", "after", 4, "2026-12-20"),)))
+        text = reviewed(r)
+        self.expect("not counted in the week it was not made", True, "found by the owner afterwards: 0" in text)
+
+
 class TheDigestReadsRecordsOnlyThroughTheModel(Cases):
     def test_a_review_recorded_on_another_pull_request_is_counted_once_from_its_holder(self):
         holder = record(changes=(PR, OTHER), documents=(doc(), doc("b.md", change=OTHER)),
@@ -435,6 +449,18 @@ class TheDigestReadsRecordsOnlyThroughTheModel(Cases):
         self.expect("counted once", 1, text.count("**This week:** material findings: reader 1;"))
         self.expect("not twice", 0, text.count("reader 2"))
         self.expect("the other pull request is not heading a record", False, "#### delphside/tile-lite-elite#700" in text)
+
+    def test_a_record_written_for_another_change_is_unparsed_and_not_counted(self):
+        copy = MergedPullRequest("delphside/programme", 379, "a copy",
+                                 "## Review rounds\n\n" + review.compose(record()))
+        own = MergedPullRequest("delphside/programme", 378, "own", "## Review rounds\n\n" + review.compose(record()))
+        self.expect("only the one it is written for", [378], [r.number for r in review_rounds([own, copy])])
+        got = unparsed([own, copy])
+        self.expect("the copy is listed with the reason", [379], [n for _, n, _, _ in got])
+        self.expect("saying whose it is", True, "is for delphside/programme#378" in got[0][3])
+        text = week(own, copy)
+        self.expect("counted once", 1, text.count("**This week:** material findings: reader 1;"))
+        self.expect("and said", True, "Unparsed, so counted as nothing: delphside/programme#379" in text)
 
     def test_the_holder_carries_the_counts_only_when_it_merged_in_the_week(self):
         dependent = [MergedPullRequest("delphside/tile-lite-elite", 700, "other",
@@ -574,6 +600,13 @@ class TheTableGivesCI12sInputsPerDocumentAndOutputsPerRound(Cases):
         self.expect("a holder", [], document_rows(RECORDS["a recorded on holder"]))
 
 
+class OneFenceRule(Cases):
+    def test_a_tilde_fence_hides_a_footer_line_and_a_heading_like_a_backtick_one(self):
+        self.expect("without_footers", "a\n~~~\n---\n~~~", owes.without_footers("a\n~~~\n---\n~~~"))
+        self.expect("below", "~~~\n#### x\n~~~\n##### y", below("~~~\n#### x\n~~~\n#### y"))
+        self.expect("the model reads fences by the same rule", True, review._FENCE is owes.FENCE)
+
+
 class TheDocumentReviewsSection(Cases):
     def test_a_record_is_shown_as_its_view_with_its_headings_one_level_down(self):
         text = reviewed(RECORDS["several documents across two changes"])
@@ -603,7 +636,7 @@ class TheDocumentReviewsSection(Cases):
         self.expect("one each", 2, text.count("material findings: ") - 1)
 
     def test_only_pull_requests_with_a_section_are_collected(self):
-        prs = [MergedPullRequest("o/p", 1, "docs", "## Review rounds\n\n" + review.compose(record())),
+        prs = [MergedPullRequest("o/p", 1, "docs", "## Review rounds\n\n" + review.compose(for_change(record(), "o/p#1"))),
                MergedPullRequest("o/p", 2, "code", "Before: x")]
         self.expect("one", [1], [r.number for r in review_rounds(prs)])
         self.expect("and the other is unrecorded", [2], [n for _, n, _ in unrecorded(prs)])

@@ -2,10 +2,12 @@
 
 import json
 import unittest
+from dataclasses import replace
 
 from board import owes
 from board.review import (Change, Document, Finding, Owner, OwnerFinding, Record, RecordError, Round, Run, compose,
-                          dump, holds_section, load, note_ref, old_form, problems, read, render, section)
+                          dump, holds_section, leave_holder, load, note_ref, old_form, parse_judgments, problems, read,
+                          render, section)
 
 PR, OTHER = "delphside/programme#378", "delphside/tile-lite-elite#700"
 SHA = "delphside/programme@" + "a" * 40
@@ -31,6 +33,12 @@ def record(**kw):
     fields = dict(version=1, change=Change(PR, "rounds", None), holder=None, changes=(PR,), documents=(doc(),),
                   rounds=(Round(1, (run(),), (finding(),)),), owner=Owner("not reviewed", ()))
     return Record(**{**fields, **kw})
+
+
+def for_change(rec, ref):
+    """The record as the one written for the change `ref`, wherever it named `PR`."""
+    return replace(rec, change=replace(rec.change, ref=ref), changes=tuple(ref if c == PR else c for c in rec.changes),
+                   documents=tuple(replace(d, change=ref) if d.change == PR else d for d in rec.documents))
 
 
 def body_with(rec, before="# Title\n\nText\n\n", after="\n\n## Other\n\nmore\n"):
@@ -332,3 +340,42 @@ class SectionAndRead(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JudgmentsNameReports(unittest.TestCase):
+    def runs(self, **kw):
+        return parse_judgments({"documents": [], "findings": [], "runs": [
+            {"reviewer": "reader", "scope": None, "tokens": 5, "runs": 1, **kw}]}).runs[0]
+
+    def test_a_report_is_a_name_or_a_list_of_names_and_none_is_none(self):
+        self.assertEqual(("a.md",), self.runs(report="a.md").reports)
+        self.assertEqual(("a.md", "b.md"), self.runs(report=["a.md", "b.md"], runs=2).reports)
+        self.assertEqual((), self.runs().reports)
+
+    def test_the_runs_are_at_least_the_number_of_reports(self):
+        with self.assertRaises(RecordError) as caught:
+            self.runs(report=["a.md", "b.md"])
+        self.assertIn("runs", str(caught.exception))
+
+    def test_an_empty_list_a_repeated_name_and_a_non_name_are_refused(self):
+        for bad in ([], ["a.md", "a.md"], [1], 3):
+            with self.subTest(bad), self.assertRaises(RecordError):
+                self.runs(report=bad, runs=2)
+
+
+class LeavingAHolderModel(unittest.TestCase):
+    def test_the_change_is_taken_out_and_a_holder_that_does_not_list_it_is_left(self):
+        holder = record(changes=(PR, OTHER), documents=(doc(),))
+        self.assertEqual((PR,), leave_holder(holder, OTHER).changes)
+        self.assertIsNone(leave_holder(holder, "delphside/programme#1"))
+        self.assertIsNone(leave_holder(None, OTHER))
+
+    def test_a_change_a_document_belongs_to_cannot_be_taken_out(self):
+        holder = record(changes=(PR, OTHER), documents=(doc(), doc("b.md", change=OTHER)))
+        with self.assertRaises(RecordError) as caught:
+            leave_holder(holder, OTHER)
+        self.assertIn("cannot be taken out", str(caught.exception))
+
+    def test_a_document_with_no_words_is_a_record(self):
+        rec = record(documents=(doc(words=0),))
+        self.assertEqual(rec, load(dump(rec)))

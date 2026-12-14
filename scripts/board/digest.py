@@ -344,7 +344,7 @@ def below(text: str) -> str:
     fence, so in the digest they sit under its pull request's heading."""
     out, fenced = [], False
     for line in text.splitlines():
-        if line.strip().startswith("```"):
+        if owes.FENCE.match(line):
             fenced = not fenced
         out.append("#" + line if not fenced and _HEADING4.match(line) else line)
     return "\n".join(out)
@@ -377,6 +377,8 @@ def review_rounds(pull_requests) -> list[Reviewed]:
             record = review.read(pr.body)
         except review.RecordError:
             continue
+        if record.change.ref.casefold() != f"{pr.repository}#{pr.number}".casefold():
+            continue        # a record written for another change: `unparsed` lists it
         if review.holds_rounds(record):
             out.append(Reviewed(pr.repository, pr.number, pr.title, record))
     return out
@@ -399,7 +401,7 @@ def unparsed(pull_requests) -> list[tuple[str, int, str, str]]:
     out = []
     for pr in pull_requests:
         if not pr.bot and review.holds_section(pr.body):
-            if reasons := review.problems(pr.body):
+            if reasons := review.problems(pr.body, None, f"{pr.repository}#{pr.number}"):
                 out.append((pr.repository, pr.number, pr.title, reasons[0]))
     return out
 
@@ -448,17 +450,24 @@ class Counts:
     spent: collections.Counter = field(default_factory=collections.Counter)
     found: collections.Counter = field(default_factory=collections.Counter)
 
-    def add(self, record: review.Record, owner_between: tuple[str, str] | None = None) -> "Counts":
+    def add(self, record: review.Record, owner_between: tuple[str, str] | None = None,
+            last_day: str | None = None) -> "Counts":
         """The record's counts added. A record that holds no rounds adds nothing. With
         `owner_between` (first and last day), only the owner's findings made after the merge on
-        a day in it are counted: a pull request merged in an earlier week."""
+        a day in it are counted: a pull request merged in an earlier week. Otherwise the
+        owner's findings count unless `last_day` is given and they were made after it, so a
+        finding added after the week is left to its own week's count."""
         if not review.holds_rounds(record):
             return self
         if owner_between is None:
             self._rounds(record)
         first, last = owner_between or ("", "9999-12-31")
         for f in record.owner.findings:
-            if owner_between is None or (f.after_merge is not None and first <= f.after_merge <= last):
+            if owner_between is not None:
+                counted = f.after_merge is not None and first <= f.after_merge <= last
+            else:
+                counted = f.after_merge is None or last_day is None or f.after_merge <= last_day
+            if counted:
                 self.owner += f.count
         return self
 
@@ -944,9 +953,9 @@ def render(d: Digest, judgements: list[str] | None = None, notes: str = "") -> s
         out.append("")
         out.append(below(review.render(reviewed.record)))
         out.append("")
-        out.append(Counts().add(reviewed.record).summary() + ".")
+        out.append(Counts().add(reviewed.record, last_day=until).summary() + ".")
         out.append("")
-        total.add(reviewed.record)
+        total.add(reviewed.record, last_day=until)
         rows += document_rows(reviewed.record)
     for repository, number, title, reason in d.unparsed:
         out.append(f"#### {repository}#{number} {title}")
@@ -979,7 +988,7 @@ def render(d: Digest, judgements: list[str] | None = None, notes: str = "") -> s
         out.append("")
     in_notes = Counts()
     for _, record in held.commits:
-        in_notes.add(record)
+        in_notes.add(record, last_day=until)
         rows += document_rows(record)
     for _, record in held.later:
         in_notes.add(record, (start, until))
@@ -987,7 +996,7 @@ def render(d: Digest, judgements: list[str] | None = None, notes: str = "") -> s
         out.append(f"From the notes below (changes with no pull request, and findings after a merge): {in_notes.summary()}.")
         out.append("")
         for _, record in held.commits:
-            total.add(record)
+            total.add(record, last_day=until)
         for _, record in held.later:
             total.add(record, (start, until))
     if rows:

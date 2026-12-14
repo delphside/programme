@@ -24,7 +24,7 @@ from board.model import PR_STATE, RawIssue, RawSubIssue
 from board.sources import Refused, Unavailable
 
 from .cases import Cases
-from .test_review import body_with, record
+from .test_review import body_with, for_change, record
 
 REAL_RUN = subprocess.run
 OWNER_REPO = "fakeorg/widget"
@@ -565,10 +565,11 @@ class EveryWatchedRepository(Cases):
                     ({("fakeorg/dark-portal", 6): ("x",)}, (("fakeorg/programme", 5),)), (removed, unread))
 
     def test_build_leaves_a_private_repositorys_pull_requests_out_of_the_review_record(self):
-        body = body_with(record(), before="")
-        prs = (sources.MergedPullRequest("fakeorg/widget", 1, "own", body),
-               sources.MergedPullRequest("fakeorg/programme", 2, "other", body),
-               sources.MergedPullRequest("fakeorg/service-desk", 3, "SECRET", body, private=True))
+        def body(ref):
+            return body_with(for_change(record(), ref), before="")
+        prs = (sources.MergedPullRequest("fakeorg/widget", 1, "own", body("fakeorg/widget#1")),
+               sources.MergedPullRequest("fakeorg/programme", 2, "other", body("fakeorg/programme#2")),
+               sources.MergedPullRequest("fakeorg/service-desk", 3, "SECRET", body("fakeorg/service-desk#3"), private=True))
         with mock.patch.object(digest.repo, "_git", return_value=""):
             d = build(sources.Snapshot((), 0, 0, 0, True), None, since="2026-10-19", merged_prs=prs)
         self.expect("elsewhere is every pull request outside the application", [2, 3],

@@ -6,6 +6,7 @@
     board-review-record.py owner ...        set the owner's result, or add one of his findings
     board-review-record.py recorded-on ...  record this change on the review another holds
     board-review-record.py none-owed ...    record that this change owes no rounds
+    board-review-record.py repair ...       write the view again from a data block that reads
 
 With no command it is `check`, exactly as it was. Each write command takes `--pr OWNER/REPO#N`,
 or `--note PATH --commit OWNER/REPO@SHA` for a commit straight to `main` (its record is under the
@@ -24,7 +25,9 @@ work; it exits 3 where an error follows its pivot (below). `round`:
   Each report ends with a ```json review-findings block (docs/1.1 *The review record*); the
   judgments file is JSON, `{"documents": [...], "runs": [...], "findings": [...]}`: `documents`
   the first time a path appears (`path`, `change`, `type`, `kind`, `last_review`, `terms_added`),
-  `runs` (`reviewer`, `scope`, `tokens` as a whole number, `runs`, and `report`, a report's file name, where the reviewer has several), `findings` each with `from`, a
+  `runs` (`reviewer`, `scope`, `tokens` as a whole number, `runs`, and `report`, a report's file name
+  or a list of them, the first the reviewer's own and the rest its resumed checks, where the reviewer
+  has several: `runs` is then at least the number of reports), `findings` each with `from`, a
   list of `[reviewer, id]` pairs and optionally `rule`, `text`, `document`, `count`, `caused_by` (an
   id, `"owner"`, or `"#<index>"`, the 0-based place of another entry of this list), `on_resume`,
   `missed_in`. Only the findings listed are recorded. A reviewer may give several reports (one per document, say): a `from` id is then `<report file name>#<id>`, a plain id is refused, and each run names its report. `words`, `lines`
@@ -32,7 +35,10 @@ work; it exits 3 where an error follows its pivot (below). `round`:
   in the current directory for this change's documents and in the `--repo-root` checkout for
   another change's, whether in another repository or in this one (where `--base` and `--head` are
   the defaults, and the change's own checkout must be given: this one is only for its own change);
-  `--base` defaults to the merge base with `origin/main`. For a commit straight to `main`
+  `--base` defaults to the merge base with `origin/main`. With `--pr` and no `--head`, the current
+  directory's `HEAD` must be the pull request's head (and a `--repo-root` checkout of another pull
+  request must be at that one's head), or the command refuses, saying which checkout to run from.
+  A document the change deletes is recorded with 0 words and its removed lines. For a commit straight to `main`
   (`--commit OWNER/REPO@SHA`) the defaults are `SHA^` and `SHA`. Existing documents are measured
   again.
 
@@ -43,7 +49,12 @@ work; it exits 3 where an error follows its pivot (below). `round`:
                                             (a finding already recorded, with the same rule, text
                                             and date, is not added again, and the command says so)
     recorded-on --holder OWNER/REPO#N       also adds this change to the holder's changes, written first
-    none-owed --reason TEXT
+                                            (and takes it out of a previous holder's, before that)
+    none-owed --reason TEXT                 over a record held on another change, takes this change
+                                            out of that holder's changes first
+    repair                                  where the data block reads and is a valid record but the
+                                            view differs (a hand edit of the view), writes the view
+                                            again from the data; refuses anything else
 
 The check:
 
@@ -90,7 +101,8 @@ change live: the pull request's body, or the note where there is no pull request
 writes the holder first, and puts it back if this change's write then fails. Only `owner --pr ...
 --note` has a step after its pivot, the note; if that fails the pull request is already written, the
 command exits 3 saying so, and running the same command again is safe: the finding is not added a
-second time and the note is written.
+second time and the note is written. It refuses a note bullet holding text that is no record unless
+`--replace-old` is given.
 """
 
 from __future__ import annotations
@@ -110,20 +122,25 @@ from board.cli import EX_BUSINESS, EX_ERRORS, EX_PERMANENT, EX_TEMPFAIL, PR_REF,
 from board import review  # noqa: E402
 from board.sources import Unavailable, pull_files, rest_get, rest_patch, run_detached  # noqa: E402
 
-COMMANDS = ("check", "round", "owner", "recorded-on", "none-owed")
-COMMIT_REF = re.compile(rf"({REPO})@([0-9a-f]{{40}})")
+COMMANDS = ("check", "round", "owner", "recorded-on", "none-owed", "repair")
+COMMIT_REF = review.COMMIT_REF
 GIT_TIMEOUT = 60
+
+
+def pull(pr: str) -> dict:
+    """The pull request's JSON through REST."""
+    owner, name, number = PR_REF.fullmatch(pr).groups()
+    data = rest_get(f"repos/{owner}/{name}/pulls/{number}")
+    if data is None:
+        raise Unavailable(f"there is no pull request {pr}")
+    return data
 
 
 def _body(pr: str | None) -> str:
     """The body to judge: stdin, or the pull request's through REST."""
     if pr is None:
         return sys.stdin.read()
-    owner, name, number = PR_REF.fullmatch(pr).groups()
-    data = rest_get(f"repos/{owner}/{name}/pulls/{number}")
-    if data is None:
-        raise Unavailable(f"there is no pull request {pr}")
-    return data.get("body") or ""
+    return pull(pr).get("body") or ""
 
 
 def _files(pr: str | None, path: str | None) -> list[str] | None:
@@ -195,27 +212,24 @@ class Place:
 
     def get(self) -> str:
         if self.pr is not None:
-            owner, name, number = PR_REF.fullmatch(self.pr).groups()
-            data = rest_get(f"repos/{owner}/{name}/pulls/{number}")
-            if data is None:
-                raise Unavailable(f"there is no pull request {self.pr}")
-            return data.get("body") or ""
+            return pull(self.pr).get("body") or ""
         try:
             path = Path(self.note)
             return path.read_text(encoding="utf-8") if path.exists() else ""
         except (OSError, UnicodeDecodeError) as exc:
             raise Unavailable(f"cannot read the note {self.note}: {exc}") from exc
 
-    def record(self, raw: str):
+    def record(self, raw: str, view: bool = True):
         """The record held, or None where there is none; with `replace_old`, an old-form section is
-        printed on stderr and taken as none."""
+        printed on stderr and taken as none. With `view` false its view is not compared (`repair`)."""
         if self.replace_old:
             old = review.old_form(raw) if self.pr is not None else review.old_form_note(raw, self.commit)
             if old is not None:
                 print(f"board-review-record.py: replacing the old-form section of {self.ref}, which read:\n{old}",
                       file=sys.stderr)
                 return None
-        return review.current(raw) if self.pr is not None else review.current_note(raw, self.commit)
+        return (review.current(raw, view=view) if self.pr is not None
+                else review.current_note(raw, self.commit, view=view))
 
     def put(self, raw: str, record) -> str:
         new = review.splice_section(raw, record) if self.pr is not None else review.splice_note(raw, self.commit, record)
@@ -247,11 +261,27 @@ def _git(cwd: Path, *args: str) -> bytes:
     return run.stdout
 
 
+def _has(cwd: Path, rev: str, path: str) -> bool:
+    """Whether `path` is in the tree of `rev`."""
+    try:
+        run = run_detached(["git", "-C", str(cwd), "cat-file", "-e", f"{rev}:{path}"], capture_output=True,
+                           timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise Failure(f"git could not run in {cwd}: {exc}") from exc
+    return run.returncode == 0
+
+
 def measure(cwd: Path, path: str, base: str | None, head: str) -> tuple[int, int, int]:
-    """(words, lines, places) of a document: `wc -w` of the file at `head`; the lines added plus
-    removed, and the `@@` hunks, of `git diff -U0 BASE...HEAD -- path`."""
-    words = len(_git(cwd, "show", f"{head}:{path}").split())
+    """(words, lines, places) of a document: `wc -w` of the file at `head` (0 for an empty one, and for
+    one the change deletes, present at the base and absent at the head); the lines added plus
+    removed, and the `@@` hunks, of `git diff -U0 BASE...HEAD -- path`. A path in neither is refused."""
     base = base or _git(cwd, "merge-base", "origin/main", head).decode().strip()
+    if _has(cwd, head, path):
+        words = len(_git(cwd, "show", f"{head}:{path}").split())
+    elif _has(cwd, _git(cwd, "merge-base", base, head).decode().strip(), path):
+        words = 0
+    else:
+        raise Refusal(f"{path} is in neither the base ({base}) nor the head ({head}) of {cwd}")
     diff = _git(cwd, "diff", "-U0", "--no-color", "--no-ext-diff", f"{base}...{head}", "--", path)
     lines = places = 0
     for line in diff.decode("utf-8", "replace").split("\n"):
@@ -292,6 +322,17 @@ def _read_json(path: str, what: str):
         raise Failure(f"{what} {path} is not JSON: {exc.msg} (at character {exc.pos})") from exc
 
 
+def _at_head(cwd: Path, pr: str) -> None:
+    """Refuse unless the checkout `cwd` is at the head of the pull request `pr`: the sizes are
+    measured from the checkout, so another commit would record another change's sizes."""
+    want = (pull(pr).get("head") or {}).get("sha")
+    have = _git(cwd, "rev-parse", "HEAD").decode().strip()
+    if want and have != want:
+        where = "this directory" if cwd == Path(".") else str(cwd)
+        raise Refusal(f"{where} is at {have[:12]}, not at the head of {pr}, {want[:12]}; run from a checkout "
+                      f"of {pr}'s branch at its head (or name the commit with --head)")
+
+
 def _round(place: Place, raw: str, record, args) -> object:
     review.check_open_to_rounds(record, place.ref)
     reports = []
@@ -311,31 +352,75 @@ def _round(place: Place, raw: str, record, args) -> object:
     sha = place.commit.split("@")[1] if place.commit else None
     base = args.base or (f"{sha}^" if sha else None)
     head = args.head or (sha or "HEAD")
+    at_head: set[str] = set()      # the pull requests whose checkout is already known to be at their head
     for path, change in review.measure_targets(record, judgments):
         cwd, mine = _checkout(change, place.ref, roots)
         if mine:
+            if place.pr is not None and args.head is None and change not in at_head:
+                _at_head(cwd, change)
+                at_head.add(change)
             measures[path] = measure(cwd, path, base, head)
         elif "@" in change:  # another commit straight to main: that commit, in its checkout
             other = change.split("@")[1]
             measures[path] = measure(cwd, path, f"{other}^", other)
         else:
+            if change not in at_head:
+                _at_head(cwd, change)
+                at_head.add(change)
             measures[path] = measure(cwd, path, None, "HEAD")
     return review.add_round(record, place.ref, args.round, reports, judgments, measures)
 
 
 def _holder_write(holder: str, record_for) -> tuple[Place, str, str]:
-    """The holder's place, its body, and the body with `record_for(its record)` in its section.
-    An old-form section on the holder is never replaced: it is another change's."""
+    """The holder's place, its body, and the body with `record_for(its record)` in its section, which
+    returns None where the holder needs no change. An old-form section on the holder is never
+    replaced: it is another change's."""
     place = Place(holder, None, None)
     raw = place.get()
-    return place, raw, place.put(raw, record_for(place.record(raw)))
+    changed = record_for(place.record(raw))
+    return place, raw, raw if changed is None else place.put(raw, changed)
+
+
+def _rerun(command: str, args, place: Place) -> str:
+    """The command that finishes a write left half done, as it was typed."""
+    parts = [f"board-review-record.py {command} --pr {place.ref}"]
+    if command == "recorded-on":
+        parts.append(f"--holder {args.holder}")
+    elif command == "none-owed":
+        parts.append(f"--reason {args.reason!r}")
+    return " ".join(parts)
+
+
+def _write_with_holders(command: str, args, place: Place, new: str, holders) -> None:
+    """Write each of `holders` (place, raw, new) in order, then this change's body, the pivot; if the
+    pivot fails put the holders back, last first, and where one cannot be put back say which, and the
+    command to run again, which finishes the job."""
+    done = []
+    try:
+        for holder, raw, new_raw in holders:
+            if new_raw != raw:
+                holder.write(new_raw)
+                done.append((holder, raw))
+        place.write(new)
+    except Unavailable:
+        for holder, raw in reversed(done):
+            try:
+                holder.write(raw)
+            except Unavailable:
+                print(f"board-review-record.py: {holder.ref} was changed for {place.ref} and could not be put back; "
+                      f"run `{_rerun(command, args, place)}` again, which finishes it, or restore {holder.ref}'s "
+                      "body by hand", file=sys.stderr)
+        raise
 
 
 def write(command: str, args) -> int:
-    place = Place(args.pr, args.note, args.commit, args.replace_old)
+    place = Place(args.pr, args.note, args.commit, getattr(args, "replace_old", False))
     raw = place.get()
+    if command == "repair":
+        return repair(place, raw)
     record = place.record(raw)
     already = False
+    old_holder = record.holder if record is not None and record.holder is not None else None
     if command == "round":
         new_record = _round(place, raw, record, args)
     elif command == "owner":
@@ -351,25 +436,19 @@ def write(command: str, args) -> int:
     else:
         new_record = review.recorded_on(record, place.ref, args.holder)
     new = place.put(raw, new_record)
-    if command == "recorded-on":
-        holder, holder_raw, holder_new = _holder_write(args.holder, lambda r: review.add_change(r, place.ref))
-        if holder_new != holder_raw:
-            holder.write(holder_new)
-        try:
-            place.write(new)
-        except Unavailable:
-            if holder_new != holder_raw:      # the holder lists this change and this one is not recorded: undo it
-                try:
-                    holder.write(holder_raw)
-                except Unavailable:
-                    print(f"board-review-record.py: {args.holder} now lists {place.ref} and could not be put back; "
-                          "restore its body by hand", file=sys.stderr)
-            raise
+    if command in ("recorded-on", "none-owed"):
+        holders = []
+        if old_holder is not None and old_holder != getattr(args, "holder", None):
+            holders.append(_holder_write(old_holder, lambda r: review.leave_holder(r, place.ref)))
+        if command == "recorded-on":
+            holders.append(_holder_write(args.holder, lambda r: review.add_change(r, place.ref)))
+        _write_with_holders(command, args, place, new, holders)
     elif args.pr is not None and args.note is not None:
         # an owner finding after a merge in an earlier week: the pull request (the pivot), then the
         # digest's note. The finding is added once, so the same command run again is safe.
-        note = Place(None, args.note, args.pr)
+        note = Place(None, args.note, args.pr, args.replace_old)
         note_raw = note.get()
+        note.record(note_raw)          # refuses a bullet that is no record, unless --replace-old
         note_new = note.put(note_raw, new_record)
         if not already:
             place.write(new)
@@ -386,14 +465,36 @@ def write(command: str, args) -> int:
     return 0
 
 
+def repair(place: Place, raw: str) -> int:
+    """Write the view again from the data block, where the block reads and is a valid record but
+    the view is not what it renders as. Nothing else is repaired."""
+    try:
+        matched = place.record(raw) is not None
+    except review.RecordError:
+        matched = False
+    if matched:
+        print(f"{place.ref}: the record's view already matches its data; nothing to repair")
+        return 0
+    try:
+        record = place.record(raw, view=False)
+    except review.RecordError as exc:
+        raise review.RecordError(f"the data cannot be repaired by the helper: {exc}") from exc
+    if record is None:
+        raise review.RecordError("the data cannot be repaired by the helper: there is no record here")
+    place.write(place.put(raw, record))
+    print(f"wrote review record: repair on {place.ref}")
+    return 0
+
+
 def _write_parser(command: str) -> Parser:
     ap = Parser(prog=f"board-review-record.py {command}", description=__doc__,
                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pr", metavar="OWNER/REPO#N", help="the pull request whose body holds the record")
     ap.add_argument("--note", metavar="PATH", help="the note file holding a commit's record (with --commit)")
     ap.add_argument("--commit", metavar="OWNER/REPO@SHA", help="the commit straight to main (with --note)")
-    ap.add_argument("--replace-old", action="store_true",
-                    help="replace a section that is no record (an old-form one), printing it on stderr first")
+    if command != "repair":
+        ap.add_argument("--replace-old", action="store_true",
+                        help="replace a section that is no record (an old-form one), printing it on stderr first")
     if command == "round":
         ap.add_argument("--round", type=int, required=True, metavar="N", help="the round's number, 0 for the reference reviewer")
         ap.add_argument("--reports", nargs="+", required=True, metavar="FILE", help="each reviewer's report, one for each")
@@ -411,7 +512,7 @@ def _write_parser(command: str) -> Parser:
         ap.add_argument("--after-merge", metavar="YYYY-MM-DD", help="with --finding: it came after the merge")
     elif command == "recorded-on":
         ap.add_argument("--holder", required=True, metavar="OWNER/REPO#N", help="the pull request holding the review")
-    else:
+    elif command == "none-owed":
         ap.add_argument("--reason", required=True)
     return ap
 

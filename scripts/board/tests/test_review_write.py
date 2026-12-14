@@ -90,6 +90,12 @@ class Fixture(unittest.TestCase):
         (self.repo.path / "docs" / "b.md").write_text(B_NEW)
         self.repo.git("add", "-A")
         self.repo.commit("change")
+        self.at_head()
+
+    def at_head(self, number=7, repo=None, history=None):
+        """The pull request's head is this checkout's `HEAD`, as a pull request's is."""
+        self.world.pulls[(REPO if repo is None else repo, number)]["head"]["sha"] = (history or self.repo).git(
+            "rev-parse", "HEAD").strip()
 
     # -- running ----------------------------------------------------------
     def run_cmd(self, *argv, cwd=None):
@@ -180,6 +186,7 @@ class TheRound(Fixture):
         (self.repo.path / "docs" / "a.md").write_text(A_NEW + "and one more line\n")
         self.repo.git("add", "-A")
         self.repo.commit("more")
+        self.at_head()
         judgments = {"documents": [{"path": "docs/a.md", "change": PR, "type": "design", "kind": "new-rule",
                                     "last_review": "never", "terms_added": 9}],
                      "runs": [{"reviewer": "reader", "scope": "docs/a.md", "tokens": 1000, "runs": 1}],
@@ -317,6 +324,7 @@ class TheMeasuring(Fixture):
         other.commit("change")
         change = f"{OTHER_REPO}#3"
         self.world.add_pull(OTHER_REPO, 3, body="")
+        self.at_head(3, OTHER_REPO, other)
         self.first_round()
         self.assertEqual(0, self.run_cmd("recorded-on", "--pr", change, "--holder", PR)[0])
         judgments = {"documents": [{"path": "x.md", "change": change, "type": "rule", "kind": "applied",
@@ -352,6 +360,7 @@ class TheMeasuring(Fixture):
         (other.path / "c.md").write_text("one two three\nfour\n")
         other.git("add", "-A")
         other.commit("change")
+        self.at_head(8, REPO, other)
         self.first_round()
         self.assertEqual(0, self.run_cmd("recorded-on", "--pr", f"{REPO}#8", "--holder", PR)[0])
         judgments = {"documents": [{"path": "c.md", "change": f"{REPO}#8", "type": "rule", "kind": "applied",
@@ -400,8 +409,9 @@ class TheMeasuring(Fixture):
         judgments["runs"][1]["scope"] = "docs/none.md"
         judgments["findings"][2] = {"from": [["truth", "1"]]}
         code, _, err = self.run_cmd(*self.round_args(1, judgments=judgments))
-        self.assertEqual(2, code, "git failing is technical")
+        self.assertEqual(1, code, "a path in neither the base nor the head is a refusal")
         self.assertIn("docs/none.md", err)
+        self.assertIn("neither the base", err)
         self.assertEqual([], self.writes())
 
 
@@ -757,8 +767,8 @@ class TheNoteForAnOwnerFindingAfterAMerge(Fixture):
         self.checks()
 
     def test_a_second_finding_replaces_the_bullet_and_keeps_the_rest_of_the_note(self):
-        self.path.write_text("- " + PR + "\n  stale\n\nclosing words\n")
         self.assertEqual(0, self.finding()[0])
+        self.path.write_text(self.path.read_text() + "\nclosing words\n")
         self.assertEqual(0, self.run_cmd("owner", "--pr", PR, "--finding", "1.2", "again", "--after-merge",
                                          "2026-12-09", "--note", str(self.path))[0])
         text = self.path.read_text()
@@ -983,3 +993,304 @@ class ReplacingAnOldFormSection(Fixture):
         self.assertNotIn(OLD, text)
         self.assertTrue(text.endswith("closing\n"))
         self.assertEqual("none", review.current_note(text, COMMIT).change.owes)
+
+
+class TheHeadOfTheCheckout(Fixture):
+    """Sizes are measured from the checkout, so `round --pr` refuses a checkout that is not the pull request's head."""
+
+    def test_a_checkout_at_another_commit_is_refused_and_says_which_to_run_from(self):
+        self.repo.git("checkout", "-q", "--detach", "HEAD~1")
+        code, _, err = self.run_cmd(*self.round_args())
+        self.assertEqual(1, code, err)
+        self.assertIn(f"not at the head of {PR}", err)
+        self.assertIn("run from a checkout", err)
+        self.assertEqual([], self.writes())
+
+    def test_a_checkout_at_the_head_is_measured(self):
+        self.first_round()
+
+    def test_the_head_flag_names_the_commit_instead(self):
+        self.repo.git("checkout", "-q", "--detach", "HEAD~1")
+        code, _, err = self.run_cmd(*self.round_args(1, (READER, TRUTH, CHANGE, REFERENCE), None, "--head", "main"))
+        self.assertNotIn("not at the head", err)
+
+    def test_another_pull_requests_checkout_is_held_to_that_pull_requests_head(self):
+        other = History()
+        self.addCleanup(other.close)
+        (other.path / "x.md").write_text("one two\n")
+        other.git("add", "-A")
+        other.commit("base")
+        other.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        (other.path / "x.md").write_text("one two three four five\nsix\n")
+        other.git("add", "-A")
+        other.commit("change")
+        change = f"{OTHER_REPO}#3"
+        self.world.add_pull(OTHER_REPO, 3, body="")
+        self.at_head(3, OTHER_REPO, other)
+        self.first_round()
+        self.run_cmd("recorded-on", "--pr", change, "--holder", PR)
+        judgments = {"documents": [{"path": "x.md", "change": change, "type": "rule", "kind": "applied",
+                                    "last_review": "never", "terms_added": 0}],
+                     "runs": [{"reviewer": "reader", "scope": "x.md", "tokens": 900, "runs": 1}], "findings": []}
+        other.git("checkout", "-q", "--detach", "HEAD~1")
+        before = self.body()
+        code, _, err = self.run_cmd(*self.round_args(2, (READER,), judgments), "--repo-root", f"{OTHER_REPO}={other.path}")
+        self.assertEqual(1, code, err)
+        self.assertIn(f"not at the head of {change}", err)
+        self.assertIn(str(other.path), err)
+        self.assertEqual(before, self.body())
+
+
+class SeveralReportsOfOneRun(Fixture):
+    """A resumed check's report is given with the first, and both are the one run."""
+    FIRST = findings_block("reader", 80, [finding("1", text="the first check")])
+    RESUMED = findings_block("reader", 60, [finding("1", text="found on resume"), finding("2", text="and another")])
+
+    def go(self, runs, findings=None):
+        judgments = {"documents": JUDGMENTS["documents"][:1], "runs": runs,
+                     "findings": findings if findings is not None else [
+                         {"from": [["reader", "first.md#1"]]},
+                         {"from": [["reader", "resumed.md#1"], ["reader", "resumed.md#2"]], "on_resume": True}]}
+        files = [self.file("first.md", self.FIRST), self.file("resumed.md", self.RESUMED)]
+        return self.run_cmd("round", "--pr", PR, "--round", "1", "--reports", *files,
+                            "--judgments", self.file("j.json", judgments))
+
+    def run_of(self, names, runs=2):
+        return [{"reviewer": "reader", "scope": "docs/a.md", "tokens": 100, "runs": runs, "report": names}]
+
+    def test_one_run_names_both_reports_and_takes_the_first_ones_estimate(self):
+        code, _, err = self.go(self.run_of(["first.md", "resumed.md"]))
+        self.assertEqual((0, ""), (code, err))
+        rnd = self.record().rounds[0]
+        self.assertEqual([("reader", "docs/a.md", 2, 80)], [(r.reviewer, r.scope, r.runs, r.estimate) for r in rnd.runs])
+        self.assertEqual(["the first check", "found on resume"], [f.text for f in rnd.findings])
+        self.checks()
+
+    def test_the_runs_must_be_at_least_the_number_of_reports(self):
+        before = self.body()
+        code, _, err = self.go(self.run_of(["first.md", "resumed.md"], runs=1))
+        self.assertEqual(1, code, err)
+        self.assertIn("runs", err)
+        self.assertEqual((before, []), (self.body(), self.writes()))
+
+    def test_a_report_named_twice_or_by_two_runs_is_refused(self):
+        code, _, err = self.go(self.run_of(["first.md", "first.md"]))
+        self.assertEqual((1, True), (code, "twice" in err))
+        two = [{"reviewer": "reader", "scope": "docs/a.md", "tokens": 1, "runs": 1, "report": ["first.md"]},
+               {"reviewer": "reader", "scope": None, "tokens": 1, "runs": 2, "report": ["first.md", "resumed.md"]}]
+        code, _, err = self.go(two)
+        self.assertEqual((1, True), (code, "two runs" in err))
+
+    def test_a_plain_name_still_names_one_report(self):
+        code, _, err = self.go([{"reviewer": "reader", "scope": "docs/a.md", "tokens": 1, "runs": 1, "report": "first.md"},
+                                {"reviewer": "reader", "scope": None, "tokens": 1, "runs": 1, "report": "resumed.md"}])
+        self.assertEqual((0, ""), (code, err))
+        self.assertEqual(2, len(self.record().rounds[0].runs))
+
+
+class Repairing(Fixture):
+    def edited(self):
+        self.first_round()
+        good = self.body()
+        bad = good.replace("- R1 reader", "- R1 truth", 1)
+        self.assertNotEqual(good, bad)
+        self.world.pulls[(REPO, 7)]["body"] = bad
+        code, out, _ = self.run_cmd("--pr", PR, "--exit-code")
+        self.assertEqual(1, code, out)
+        return good, bad
+
+    def test_a_hand_edited_view_is_written_again_from_the_data(self):
+        good, _ = self.edited()
+        code, out, err = self.run_cmd("repair", "--pr", PR)
+        self.assertEqual((0, ""), (code, err))
+        self.assertEqual(good, self.body())
+        self.checks()
+        self.assertEqual(1, len(self.writes()) - 1)    # the round's write and this one
+
+    def test_a_view_that_matches_is_left_alone(self):
+        self.first_round()
+        n = len(self.writes())
+        code, out, err = self.run_cmd("repair", "--pr", PR)
+        self.assertEqual((0, ""), (code, err))
+        self.assertIn("nothing to repair", out)
+        self.assertEqual(n, len(self.writes()))
+
+    def test_anything_but_a_readable_block_is_refused_saying_the_data_cannot_be_repaired(self):
+        self.first_round()
+        good = self.body()
+        cases = {"broken data": good.replace('"version":1', '"version":2'),
+                 "not json": good.replace('{"change"', '{"change"x'),
+                 "no block": BODY.replace("## Review rounds\n", "## Review rounds\n\n- R1 reader — a rule — text\n"),
+                 "no section": "# Title\n",
+                 "two blocks": good.replace("\n\n- R1", "\n\n<!-- review-record {} -->\n- R1", 1)}
+        for name, text in cases.items():
+            with self.subTest(name):
+                self.world.pulls[(REPO, 7)]["body"] = text
+                n = len(self.writes())
+                code, _, err = self.run_cmd("repair", "--pr", PR)
+                self.assertEqual(1, code, err)
+                self.assertIn("cannot be repaired by the helper", err)
+                self.assertEqual((text, n), (self.body(), len(self.writes())))
+
+    def test_a_commits_note_is_repaired_too(self):
+        path = self.dir / "note.md"
+        judgments = json.loads(json.dumps(JUDGMENTS))
+        commit = f"{REPO}@{self.repo.git('rev-parse', 'HEAD')}"
+        for d in judgments["documents"]:
+            d["change"] = commit
+        args = self.round_args(1, judgments=judgments)
+        args[args.index("--pr"):args.index("--pr") + 2] = ["--note", str(path), "--commit", commit]
+        self.assertEqual(0, self.run_cmd(*args)[0])
+        good = path.read_text()
+        path.write_text(good.replace("- R1 reader", "- R1 truth", 1))
+        code, _, err = self.run_cmd("repair", "--note", str(path), "--commit", commit)
+        self.assertEqual((0, ""), (code, err))
+        self.assertEqual(good, path.read_text())
+
+
+class Sizes(Fixture):
+    """A document with no words, and one the change deletes, are recorded."""
+
+    def go(self, path, change=PR):
+        judgments = {"documents": [{"path": path, "change": change, "type": "rule", "kind": "applied",
+                                    "last_review": "never", "terms_added": 0}],
+                     "runs": [{"reviewer": "reader", "scope": path, "tokens": 100, "runs": 1}], "findings": []}
+        return self.run_cmd(*self.round_args(1, (READER,), judgments))
+
+    def test_an_empty_document_is_recorded_with_no_words(self):
+        (self.repo.path / "docs" / "empty.md").write_text("")
+        self.repo.git("add", "-A")
+        self.repo.commit("an empty file")
+        self.at_head()
+        code, _, err = self.go("docs/empty.md")
+        self.assertEqual((0, ""), (code, err))
+        d = {d.path: d for d in self.record().documents}["docs/empty.md"]
+        self.assertEqual((0, 0, 0), (d.words, d.lines, d.places))
+        self.checks()
+
+    def test_a_document_the_change_deletes_is_recorded_with_its_removed_lines(self):
+        self.repo.git("rm", "-q", "docs/a.md")
+        self.repo.commit("delete it")
+        self.at_head()
+        code, _, err = self.go("docs/a.md")
+        self.assertEqual((0, ""), (code, err))
+        d = {d.path: d for d in self.record().documents}["docs/a.md"]
+        self.assertEqual((0, len(A_BASE.splitlines()), 1), (d.words, d.lines, d.places))
+        self.checks()
+
+    def test_a_path_in_neither_the_base_nor_the_head_is_refused(self):
+        code, _, err = self.go("docs/never.md")
+        self.assertEqual(1, code)
+        self.assertIn("neither the base", err)
+        self.assertEqual([], self.writes())
+
+
+class LeavingAHolder(Fixture):
+    def held_by(self, number, holder=PR):
+        self.world.pulls[(REPO, number)]["body"] = BODY if number != 8 else "# Other change\n"
+        self.assertEqual(0, self.run_cmd("recorded-on", "--pr", f"{REPO}#{number}", "--holder", holder)[0])
+
+    def test_none_owed_takes_the_change_out_of_the_old_holders_changes_first(self):
+        self.first_round()
+        self.held_by(8)
+        self.assertEqual((PR, f"{REPO}#8"), self.record().changes)
+        n = len(self.writes())
+        self.assertEqual(0, self.run_cmd("none-owed", "--pr", f"{REPO}#8", "--reason", "a typo")[0])
+        self.assertEqual((PR,), self.record().changes)
+        self.assertEqual("none", self.record(8).change.owes)
+        self.assertEqual([f"repos/{REPO}/pulls/7", f"repos/{REPO}/pulls/8"], [w[1] for w in self.writes()[n:]])
+        self.checks(7)
+        self.checks(8)
+
+    def test_recorded_on_another_holder_leaves_the_first(self):
+        self.first_round()
+        self.world.add_pull(REPO, 9, body=BODY)
+        self.at_head(9)
+        judgments = json.loads(json.dumps(JUDGMENTS))
+        for d in judgments["documents"]:
+            d["change"] = f"{REPO}#9"
+        self.assertEqual(0, self.run_cmd(*self.round_args(1, judgments=judgments, pr=f"{REPO}#9"))[0])
+        self.held_by(8)
+        self.assertEqual(0, self.run_cmd("recorded-on", "--pr", f"{REPO}#8", "--holder", f"{REPO}#9")[0])
+        self.assertEqual((PR,), self.record().changes)
+        self.assertEqual((f"{REPO}#9", f"{REPO}#8"), self.record(9).changes)
+        self.assertEqual(f"{REPO}#9", self.record(8).holder)
+
+    def test_a_failed_pivot_puts_the_old_holder_back(self):
+        self.first_round()
+        self.held_by(8)
+        held = self.body(7)
+        self.world.refuse_writes.add("pulls/8")
+        self.assertEqual(2, self.run_cmd("none-owed", "--pr", f"{REPO}#8", "--reason", "r")[0])
+        self.assertEqual(held, self.body(7))
+
+    def test_a_failed_undo_names_the_rerun_that_repairs_it(self):
+        self.first_round()
+        self.held_by(8)
+        original, seen = self.world.write, []
+
+        def write(args, kw):
+            path = args[args.index("-X") + 2]
+            if path.endswith("pulls/7"):
+                seen.append(path)
+                if len(seen) > 1:
+                    return self.world.done(1, err="HTTP 403")
+            if path.endswith("pulls/8"):
+                return self.world.done(1, err="HTTP 403")
+            return original(args, kw)
+        self.world.write = write
+        code, _, err = self.run_cmd("none-owed", "--pr", f"{REPO}#8", "--reason", "a typo")
+        self.assertEqual(2, code)
+        self.assertIn(f"board-review-record.py none-owed --pr {REPO}#8", err)
+        self.assertIn("again", err)
+        self.world.write = original
+        self.assertEqual(0, self.run_cmd("none-owed", "--pr", f"{REPO}#8", "--reason", "a typo")[0], "the rerun finishes it")
+        self.assertEqual((PR,), self.record().changes)
+
+
+class TheNoteBulletThatIsNoRecord(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.first_round()
+        self.path = self.dir / "note.md"
+        self.path.write_text(f"- {PR}\n  stale\n\nclosing words\n")
+
+    def finding(self, *extra):
+        return self.run_cmd("owner", "--pr", PR, "--finding", "1.5", "late", "--after-merge", "2026-12-08",
+                            "--note", str(self.path), *extra)
+
+    def test_it_is_refused_without_the_flag_and_nothing_is_written(self):
+        before = self.body()
+        code, _, err = self.finding()
+        self.assertEqual(1, code, err)
+        self.assertIn("--replace-old", err)
+        self.assertEqual(before, self.body())
+        self.assertIn("stale", self.path.read_text())
+
+    def test_with_the_flag_it_is_replaced_and_the_old_text_printed(self):
+        code, _, err = self.finding("--replace-old")
+        self.assertEqual(0, code, err)
+        self.assertIn("stale", err)
+        self.assertNotIn("stale", self.path.read_text())
+        self.assertTrue(self.path.read_text().endswith("closing words\n"))
+
+
+class TheDigestReadsTheNoteItIsGiven(Fixture):
+    def test_a_note_written_into_a_weeks_draft_is_read_through_the_digests_own_functions(self):
+        from board import digest
+        path = self.dir / "draft.md"
+        path.write_text(digest.draft("DIGEST_2026_W50", "2026-12-07"))
+        commit = f"{REPO}@{self.repo.git('rev-parse', 'HEAD')}"
+        judgments = json.loads(json.dumps(JUDGMENTS))
+        for d in judgments["documents"]:
+            d["change"] = commit
+        args = self.round_args(1, judgments=judgments)
+        args[args.index("--pr"):args.index("--pr") + 2] = ["--note", str(path), "--commit", commit]
+        self.assertEqual(0, self.run_cmd(*args)[0])
+        self.assertEqual(0, self.run_cmd("owner", "--note", str(path), "--commit", commit, "--none")[0])
+        notes = digest.notes_of(path.read_text())
+        self.assertTrue(notes.startswith(f"- {commit}"), notes)
+        self.assertNotIn(digest.PLACEHOLDER, notes)
+        got = digest.note_reviews(notes)
+        self.assertEqual(([commit], []), ([ref for ref, _ in got.commits], got.unparsed))
+        self.assertEqual("reviewed, none", got.commits[0][1].owner.result)

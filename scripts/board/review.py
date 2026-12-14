@@ -53,7 +53,10 @@ KINDS = ("correction", "applied", "new-rule", "new-term", "new-procedure", "code
 REVIEWERS = ("reader", "truth", "change", "reference")
 RESULTS = ("not reviewed", "reviewed, none", "findings")
 
-_REF = re.compile(rf"{REPO}(?:#[1-9]\d*|@[0-9a-f]{{40}})")
+_SHA = "[0-9a-f]{40}"
+_REF = re.compile(rf"{REPO}(?:#[1-9]\d*|@{_SHA})")
+# A commit straight to `main`, `OWNER/REPO@SHA`: group 1 the repository, group 2 the SHA.
+COMMIT_REF = re.compile(rf"({REPO})@({_SHA})")
 # A note's top-level bullet that holds a record: `- OWNER/REPO@SHA` or `- OWNER/REPO#N`.
 _NOTE_BULLET = re.compile(rf"- ({_REF.pattern})\s*")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -255,7 +258,7 @@ def _document(data: Any, i: int) -> Document:
     d = _keys(data, ("path", "change", "type", "kind", "words", "lines", "places", "last_review", "terms_added"), where)
     return Document(_str(d["path"], f"{where}.path"), _str(d["change"], f"{where}.change", pattern=_REF),
                     _str(d["type"], f"{where}.type", choices=TYPES), _str(d["kind"], f"{where}.kind", choices=KINDS),
-                    _int(d["words"], f"{where}.words", low=1), _int(d["lines"], f"{where}.lines", low=0),
+                    _int(d["words"], f"{where}.words", low=0), _int(d["lines"], f"{where}.lines", low=0),
                     _int(d["places"], f"{where}.places", low=0),
                     _date(d["last_review"], f"{where}.last_review", never=True),
                     _int(d["terms_added"], f"{where}.terms_added", low=0))
@@ -520,7 +523,7 @@ def render(record: Record) -> str:
 # --------------------------------------------------------------------------
 
 _HEADING = re.compile(r"^(#{1,2})\s+(.*?)\s*$")
-_FENCE = re.compile(r"^\s*(```|~~~)")
+_FENCE = owes.FENCE
 
 
 def section(body: str | None) -> str | None:
@@ -549,11 +552,12 @@ def holds_section(body: str | None) -> bool:
     return text is not None and bool(owes.without_footers(text))
 
 
-def read(body: str | None) -> Record:
+def read(body: str | None, *, view: bool = True) -> Record:
     """The record in the body's `## Review rounds` section: its one data block, loaded,
     with the visible text after it the same as `render` of the data. Refused with a
     `RecordError` where there is no section, no block or two, text before the block,
-    data that is not the model, or a view that differs."""
+    data that is not the model, or a view that differs. With `view` false the view is not
+    compared: only `repair` reads so, to write the view again from data it can read."""
     text = section(body)
     if text is None:
         raise RecordError("there is no Review rounds section")
@@ -577,7 +581,7 @@ def read(body: str | None) -> Record:
         raise RecordError("the data block has no closing `-->`")
     record = load(text[start + len(BLOCK_OPEN):end])
     visible = text[end + len(BLOCK_CLOSE):].strip("\n").rstrip()
-    if visible != render(record):
+    if view and visible != render(record):
         raise RecordError("the text after the data block is not what the data renders as, so it was edited by hand; "
                           "change the record with the helper, which writes both")
     return record
@@ -700,7 +704,7 @@ class JRun:
     scope: str | None
     tokens: int
     runs: int
-    report: str | None = None    # the basename of the report its estimate comes from
+    reports: tuple[str, ...] = ()   # the basenames of its reports: the first's estimate is the run's, the rest are resumed checks
 
 
 @dataclass(frozen=True)
@@ -738,11 +742,19 @@ def parse_judgments(data: Any) -> Judgments:
         where = f"judgments runs[{i}]"
         x = _keys(raw, ("reviewer", "scope", "tokens", "runs", "report") if isinstance(raw, dict) and "report" in raw else
                 ("reviewer", "scope", "tokens", "runs"), where)
+        named = x.get("report")
+        if isinstance(named, list):
+            names = tuple(_str(n, f"{where}.report[{k}]") for k, n in enumerate(named))
+            if not names:
+                _fail(f"{where}.report", "must name at least one report where it is a list")
+            if len(set(names)) != len(names):
+                _fail(f"{where}.report", "names a report twice")
+        else:
+            names = () if named is None else (_str(named, f"{where}.report"),)
         runs.append(JRun(_str(x["reviewer"], f"{where}.reviewer", choices=REVIEWERS),
                          _str(x["scope"], f"{where}.scope", null=True),
                          _int(x["tokens"], f"{where}.tokens (whole tokens)", low=1),
-                         _int(x["runs"], f"{where}.runs", low=1),
-                         _str(x["report"], f"{where}.report", null=True) if "report" in x else None))
+                         _int(x["runs"], f"{where}.runs", low=len(names) or 1), names))
     findings = []
     optional = ("rule", "text", "document", "count", "caused_by", "on_resume", "missed_in")
     for i, raw in enumerate(_list(d["findings"], "judgments findings")):
@@ -839,17 +851,23 @@ def add_round(record: Record | None, change: str, n: int, reports: Sequence[Repo
         mine = by_reviewer.get(j.reviewer)
         if not mine:
             raise RecordError(f"a run is given for the {j.reviewer} reviewer, who has no report")
-        if j.report is not None:
-            chosen = [r for r in mine if r.name == j.report]
-            if not chosen:
-                raise RecordError(f"a {j.reviewer} run names the report {j.report!r}, which is none of that reviewer's")
+        if j.reports:
+            chosen = []
+            for name in j.reports:
+                hit = [r for r in mine if r.name == name]
+                if not hit:
+                    raise RecordError(f"a {j.reviewer} run names the report {name!r}, which is none of that reviewer's")
+                chosen.append(hit[0])
             report = chosen[0]
         elif len(mine) > 1:
             raise RecordError(f"the {j.reviewer} reviewer has {len(mine)} reports; a run says which with \"report\": "
                               f"{', '.join(repr(r.name) for r in mine)}")
         else:
             report = mine[0]
-        named.add((j.reviewer, report.name))
+        for each in chosen if j.reports else [report]:
+            if (j.reviewer, each.name) in named:
+                raise RecordError(f"the {j.reviewer} report {each.name!r} is named by two runs")
+            named.add((j.reviewer, each.name))
         runs.append(Run(j.reviewer, j.scope, j.tokens, j.runs, report.estimate))
     for who, mine in by_reviewer.items():
         if len(mine) == 1 and not any(r.reviewer == who for r in runs):
@@ -926,6 +944,18 @@ def add_owner_finding(record: Record | None, rule: str, text: str, count: int, a
     return finalize(replace(held, owner=Owner("findings", (*held.owner.findings, finding))))
 
 
+def leave_holder(holder: Record | None, change: str) -> Record | None:
+    """The holder's record without `change` among its changes, or None where there is nothing to
+    change: it holds no rounds, or does not list it. Refused (`RecordError`) where a document of
+    the holder's belongs to `change`, as the record would then be false."""
+    if not holds_rounds(holder) or change not in holder.changes or change == holder.change.ref:
+        return None
+    try:
+        return finalize(replace(holder, changes=tuple(c for c in holder.changes if c != change)))
+    except RecordError as exc:
+        raise RecordError(f"{change} cannot be taken out of {holder.change.ref}'s changes: {exc}") from exc
+
+
 def none_owed(record: Record | None, change: str, reason: str) -> Record:
     if holds_rounds(record):
         raise RecordError("this change already holds rounds, so it cannot be marked as owing none")
@@ -982,11 +1012,11 @@ def old_form(body: str | None) -> str | None:
     return None if "<!-- review-record" in text else text
 
 
-def current(body: str | None) -> Record | None:
+def current(body: str | None, *, view: bool = True) -> Record | None:
     """The record the body holds, or None where it has no section or an empty one. A section that
     is there and is no record is refused (`RecordError`), so no writer overwrites what it cannot read;
     a writer asked to replace an old-form one (`old_form`) does not ask."""
-    return read(body) if holds_section(body) else None
+    return read(body, view=view) if holds_section(body) else None
 
 
 def _with_ending(text: str, ending: str) -> str:
@@ -1011,7 +1041,7 @@ def splice_section(body: str | None, record: Record) -> str:
         footers, fenced = [], False
         for raw in lines[start + 1:end]:
             line = raw.rstrip("\r\n")
-            if line.strip().startswith("```"):
+            if owes.FENCE.match(line):
                 fenced = not fenced
             if not fenced and owes.is_footer(line):
                 footers.append(line)
@@ -1072,11 +1102,11 @@ def old_form_note(text: str, ref: str) -> str | None:
     return None if inner is None else old_form(f"## {HEADING}\n\n{inner}\n")
 
 
-def current_note(text: str, ref: str) -> Record | None:
+def current_note(text: str, ref: str, *, view: bool = True) -> Record | None:
     """The record under the `- REF` bullet of a note (its lines indented two spaces), or None where
     the bullet is absent or has nothing under it."""
     inner = _note_text(text, ref)
-    return None if inner is None else current(f"## {HEADING}\n\n{inner}\n")
+    return None if inner is None else current(f"## {HEADING}\n\n{inner}\n", view=view)
 
 
 def splice_note(text: str, ref: str, record: Record) -> str:
