@@ -299,7 +299,7 @@ sequenceDiagram
   participant B as Bot object
 
   D->>DG: delete the game
-  Note over DG: deletes its rows, takes the game's lock, sets deleted,<br/>removes it from the map
+  Note over DG: takes the game's lock, deletes its rows, sets deleted,<br/>removes it from the map
   DG->>ES: close_feed
   ES->>GW: drop the sender
   ES->>SW: write the new seat list of each account its seats name
