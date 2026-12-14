@@ -103,10 +103,10 @@ say. Three rules are this file's own:
 ## Given a new rule or procedure
 
 Read the rule or procedure and the documents its handover names, and list each
-case it must answer: a situation the rule meets, and what should happen. For
-each case, name the existing rule that already answers it, with its document
-and section, or mark it *open*. Report the list in that form, open cases last;
-no specification is produced.
+case it must answer: a situation the rule meets, and what the rule requires
+there. For each case, name the existing rule that already answers it, with its
+document and section, or mark it *open*. Report only that list, open cases
+last.
 
 ## Never
 
