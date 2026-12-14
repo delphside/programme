@@ -1,0 +1,9 @@
+flowchart LR
+    A["<i>Reviewer agent</i><br/>reports findings in a<br/>fixed block, with grade"] -->|report| H
+    C["<i>Claude</i><br/>judges material, cites rule,<br/>gives type and kind, run tokens"] -->|judgments| H
+    G[("<i>git</i><br/>diff of the change")] -->|words, lines, places| H
+    H["<i>Record helper</i><br/>adds a round, or the owner's result,<br/>to the Review"] -->|writes data + rendered text| P
+    P[("<i>Review record</i><br/>PR body section, or the<br/>digest draft's note for main")]
+    P -->|read through the one model| K["<i>Required check</i><br/>refuses what the model<br/>cannot read, or text<br/>that differs from its data"]
+    P -->|read through the one model| D["<i>board-digest.py</i><br/>counts findings, cost,<br/>CI-12 inputs"]
+    O["<i>Owner</i>"] -->|reads plain text| P
