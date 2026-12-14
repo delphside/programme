@@ -1089,6 +1089,7 @@ class ListSource(Stubbed):
         self.assertIn(plain, self.lines({"branches": [], "work_packages": []}))
         self.assertIn(plain, self.lines(ABSENT))
         self.assertIn(plain, self.lines(None))
+        self.assertIn(plain, self.lines({"branches": None, "work_packages": []}))
 
     def test_list_env_ends_with_the_environments_line(self):
         got = self.lines({"branches": ["claude/x"], "work_packages": ["#684"]}, "rehearsal")
