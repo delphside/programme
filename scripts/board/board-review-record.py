@@ -10,26 +10,21 @@
                                                         # no --files-from they are read through REST
     board-review-record.py --exit-code ...              # exit 1 when it finds anything
 
-Reads the section with the weekly digest's own parser (`board/digest.py`) and
-prints one line per finding, `WARN review record: <finding>`, or `ok review
-record` when there is none. A section opening `None owed`, or `Recorded on
-OWNER/REPO#N` for a review recorded in full on that pull request, has none, and
-so has a pull request with no section whose changed files all owe no review
-rounds (`digest.owes_no_rounds`, from the programme file's `review_record`);
-with the files not given, a missing section is a finding. A `Recorded on` with
-lines the digest reads after it is a record of its own, whose cost is on the
-named pull request. The findings are in `digest.record_problems`: no section
-(naming up to three changed files that owe a record, where the files are known),
-a `Recorded on` naming no
-OWNER/REPO#N, no line the digest reads, a round line it does not read, a
-heading that is not `####`, a document with no `doc:` line, `doc:` fields it
-does not read, a round with no cost line, a finding by a reviewer its round's
-cost line gives no figure for, several `doc:` lines with no `####` heading, a
-finding naming a reviewer the digest does not know, no owner line, an owner
-line in neither of docs/1.1's forms, `minor` on a finding line outside an
-`(also …)` marker, an `also` inside another marker, a `Recorded on` record with
-a cost line of its own, a cost line with a figure in k written the same in two
-blocks, and cost figures or `(count …)` markers it does not read.
+Reads the section through the review model (`board/review.py`), which takes one
+form: a `<!-- review-record {json} -->` data block first in the `## Review
+rounds` section, then a blank line, then the view the model renders from it
+(docs/1.1 *The review record*). It prints one line per finding, `WARN review
+record: <finding>`, or `ok review record` when there is none. It refuses a
+section with no data block or with two, text before the block, data that is
+not valid JSON, is of another `version` than 1 or is not the model (an unknown,
+missing or mistyped key, or fields that contradict each other), and a view that
+differs from what the data renders as, so a hand edit is refused. The older line
+forms, `None owed`, `Recorded on` and the round lines, are refused too, as a
+section with no data block. A pull request with no section, or an empty one, is
+judged as before: it passes where every changed file owes no review rounds
+(`digest.owes_no_rounds`, from the programme file's `review_record`) and is a
+finding otherwise, naming up to three changed files that owe a record; with the
+files not given, a missing section is a finding.
 
 A check run to report, so it exits 0 whatever it finds, unless it is asked for
 a gate with --exit-code, as `.github/workflows/review-record.yml` does
@@ -56,7 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from board import profile  # noqa: E402
 from board.cli import EX_TEMPFAIL, PR_REF, Parser  # noqa: E402
-from board.digest import record_problems  # noqa: E402
+from board import review  # noqa: E402
 from board.sources import Unavailable, pull_files, rest_get  # noqa: E402
 
 
@@ -102,11 +97,11 @@ def main(argv: list[str]) -> int:
     except Unavailable as exc:
         print(f"board-review-record.py: cannot judge: {exc}", file=sys.stderr)
         return EX_TEMPFAIL if exc.transient else 2
-    problems = record_problems(body, files)
+    problems = review.problems(body, files)
     for problem in problems:
         print(f"WARN review record: {problem}")
     if not problems:
-        print("ok review record: nothing the digest would leave unread")
+        print("ok review record: the data block reads and its view matches")
     return 1 if problems and args.exit_code else 0
 
 

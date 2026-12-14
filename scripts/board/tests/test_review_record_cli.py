@@ -8,15 +8,14 @@ from pathlib import Path
 from unittest import mock
 
 from board import sources
-from board.digest import record_problems
+from board import review
 
 from .cli import run
+from .test_review import RECORDS, block_of, body_with, record
 
 COMMAND = "board/board-review-record.py"
-GOOD = ("## Review rounds\n\n- doc: docs/a.md; type rule; words 5; change applied; lines 1; places 1; "
-        "last review never; terms added 0\n- R1 none\n- R1 cost: reader 5k\n- owner — not reviewed\n")
-
-
+GOOD = body_with(record(), before="", after="")
+OK = "ok review record: the data block reads and its view matches"
 class TheCommand(unittest.TestCase):
     def test_a_good_body_on_stdin_is_ok(self):
         for flags in ((), ("--exit-code",)):
@@ -24,19 +23,91 @@ class TheCommand(unittest.TestCase):
             self.assertEqual((0, ""), (done.returncode, done.stderr), flags)
             self.assertTrue(done.stdout.startswith("ok review record"), done.stdout)
 
-    def test_none_owed_is_ok(self):
-        done = run(COMMAND, "--exit-code", stdin="## Review rounds\n\nNone owed: a record\n")
-        self.assertEqual(0, done.returncode)
+    def test_a_change_owing_none_is_ok_with_its_data_block(self):
+        done = run(COMMAND, "--exit-code", stdin=body_with(RECORDS["a change owing none with a reason"]))
+        self.assertEqual((0, OK + "\n"), (done.returncode, done.stdout))
+
+    def test_each_good_record_passes(self):
+        for name, rec in RECORDS.items():
+            done = run(COMMAND, "--exit-code", stdin=body_with(rec))
+            self.assertEqual((0, ""), (done.returncode, done.stderr), name)
+            self.assertEqual(OK + "\n", done.stdout, name)
+
+    def test_each_refusal_is_exit_1_and_passes_once_its_cause_is_removed(self):
+        rec = record()
+        good = body_with(rec)
+        block = block_of(rec)
+        view = review.render(rec)
+        old_forms = {
+            "markers before the dash": "- R1 reader (on resume) — a rule — text",
+            "a finding both reviewers made": "- R1 reader and R1 truth — a rule — text",
+            "also with notes": "- R1 reader — a rule — text (also truth, a note)",
+            "an also inside another marker": "- R1 reader — a rule — text (from a fix to R3 reader; also truth)",
+            "no hyphen opening the line": "R3 none",
+            "none material": "- R2 reader — none material (minor: x)",
+            "R<n> — none material": "- R2 — none material",
+            "an owner line with a note": "owner — not reviewed (rules agreed)",
+            "None owed": "None owed: a record",
+            "Recorded on": "Recorded on delphside/programme#1",
+            "a doc line": "- doc: docs/a.md; type rule; words 5; change applied; lines 1; places 1; last review never; terms added 0",
+        }
+        cases = {
+            "visible text edited by hand": (good.replace("- R1 reader", "- R1 truth"), good),
+            "no data block": ("## Review rounds\n\n" + view, good),
+            "two data blocks": (good.replace(block, block + "\n" + block), good),
+            "unreadable JSON": (good.replace('"version":1', '"version":'), good),
+            "version 2": (good.replace('"version":1', '"version":2'), good),
+        }
+        for name, line in old_forms.items():
+            cases["the old form: " + name] = ("## Review rounds\n\n" + line + "\n", good)
+        for name, (bad, fixed) in cases.items():
+            for flags in ((), ("--exit-code",)):
+                done = run(COMMAND, *flags, stdin=bad)
+                self.assertEqual(1 if flags else 0, done.returncode, (name, done.stdout, done.stderr))
+                self.assertTrue(done.stdout.startswith("WARN review record: "), (name, done.stdout))
+                self.assertNotIn("ok review record", done.stdout, name)
+            done = run(COMMAND, "--exit-code", stdin=fixed)
+            self.assertEqual((0, OK + "\n"), (done.returncode, done.stdout), name)
+
+    def test_an_unexpected_exception_is_a_non_zero_exit_and_never_ok(self):
+        with mock.patch.object(review, "read", side_effect=RuntimeError("boom")), \
+                mock.patch("builtins.print") as out, mock.patch("traceback.print_exc"), \
+                mock.patch("sys.stdin") as stdin:
+            stdin.read.return_value = GOOD
+            from board import profile
+            code = profile.run(_command().main, ["--exit-code"])
+        self.assertNotEqual(0, code)
+        self.assertFalse([c for c in out.call_args_list if "ok review record" in str(c)])
+
+    def test_an_unexpected_exception_in_the_command_process_exits_non_zero_without_ok(self):
+        import os
+        import subprocess
+        import sys
+        top = Path(__file__).resolve().parents[2]
+        code = ("import sys, runpy; from board import review\n"
+                "def boom(*a, **k): raise RuntimeError('boom')\n"
+                "review.read = boom\n"
+                "sys.argv = ['board-review-record.py', '--exit-code']\n"
+                "runpy.run_path('board/board-review-record.py', run_name='__main__')")
+        done = subprocess.run([sys.executable, "-c", code], input=GOOD, capture_output=True, text=True, cwd=top,
+                              env=os.environ.copy())
+        self.assertNotEqual(0, done.returncode)
+        self.assertNotIn("ok review record", done.stdout)
+
+    def test_the_digests_parser_is_no_longer_the_check(self):
+        source = (Path(__file__).resolve().parents[1] / "board-review-record.py").read_text()
+        self.assertNotIn("record_problems", source.split('"""')[2])
 
     def test_findings_are_warned_and_exit_0(self):
         done = run(COMMAND, stdin="no section here")
         self.assertEqual(0, done.returncode)
-        self.assertEqual("WARN review record: " + record_problems("no section here")[0] + "\n", done.stdout)
+        self.assertEqual("WARN review record: " + review.problems("no section here")[0] + "\n", done.stdout)
 
     def test_findings_exit_1_with_exit_code(self):
-        done = run(COMMAND, "--exit-code", stdin=GOOD.replace("- owner — not reviewed\n", ""))
+        done = run(COMMAND, "--exit-code", stdin=GOOD.replace("- owner — not reviewed", "- owner — reviewed"))
         self.assertEqual(1, done.returncode)
-        self.assertEqual(["WARN review record: there is no owner line"], done.stdout.splitlines())
+        self.assertEqual(1, len(done.stdout.splitlines()))
+        self.assertIn("edited by hand", done.stdout)
 
     def test_files_from_a_file_judge_a_missing_section(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -122,7 +193,7 @@ class ReadingAPullRequest(unittest.TestCase):
             data = [{"filename": "scripts/a.py"}] if "/files" in args[-1] else {"body": GOOD}
             return mock.Mock(returncode=0, stdout=json.dumps(data), stderr="")
         code, lines = self.call(gh, "--pr", "o/r#7", "--exit-code")
-        self.assertEqual((0, ["ok review record: nothing the digest would leave unread"]), (code, lines))
+        self.assertEqual((0, [OK]), (code, lines))
         self.assertEqual(["gh", "api", "repos/o/r/pulls/7/files?per_page=100&page=1"], seen[0])
         self.assertEqual(["gh", "api", "repos/o/r/pulls/7"], seen[1])
 
@@ -132,7 +203,7 @@ class ReadingAPullRequest(unittest.TestCase):
                 data = [{"filename": n} for n in names] if "/files" in args[-1] else {"body": "no section"}
                 return mock.Mock(returncode=0, stdout=json.dumps(data), stderr="")
             return gh
-        self.assertEqual((0, ["ok review record: nothing the digest would leave unread"]),
+        self.assertEqual((0, [OK]),
                          self.call(files(["records/a.md", "programme"]), "--pr", "o/r#7", "--exit-code"))
         code, lines = self.call(files(["records/a.md", "scripts/a.py"]), "--pr", "o/r#7", "--exit-code")
         self.assertEqual(1, code)

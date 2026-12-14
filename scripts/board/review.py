@@ -1,0 +1,593 @@
+"""The review model: one record of one review, in one module.
+
+Designed in `programme/records/2.5-changes/programme-tooling/372-review-record/`.
+A review record is this model written down: in a pull request body's `## Review
+rounds` section it is a hidden data block, `<!-- review-record {json} -->`, first
+in the section, then a blank line, then the view `render` writes from it. The
+data is the record; the view is for a person to read, and no reader parses it.
+`read` refuses a view that differs from `render` of its data, so a hand edit is
+refused and every change goes through the one writer.
+
+    load(json_text) -> Record     the data, refused with one `RecordError` unless it is exactly the model
+    dump(record) -> str           one line of JSON, sorted keys, no `-->` in it
+    render(record) -> str         the view
+    section(body) -> str | None   the text under `## Review rounds`
+    read(body) -> Record          the block in the section, and its view checked
+    problems(body, files)         what `board-review-record.py` reports; empty when the record is good
+
+Only `version` 1 is read. No I/O happens here.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import asdict, dataclass
+from datetime import date
+from typing import Any, Mapping, Sequence
+
+VERSION = 1
+HEADING = "Review rounds"
+BLOCK_OPEN = "<!-- review-record "
+BLOCK_CLOSE = "-->"
+
+OWES = ("rounds", "none")
+TYPES = ("rule", "procedure", "reference", "design", "record", "template", "agent", "skill", "readme",
+         "runbook", "code")
+KINDS = ("correction", "applied", "new-rule", "new-term", "new-procedure", "code")
+REVIEWERS = ("reader", "truth", "change", "reference")
+RESULTS = ("not reviewed", "reviewed, none", "findings")
+
+_REF = re.compile(r"[\w.-]+/[\w.-]+(?:#[1-9]\d*|@[0-9a-f]{40})")
+_PR_REF = re.compile(r"[\w.-]+/[\w.-]+#[1-9]\d*")
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_FINDING_ID = re.compile(r"R(\d+)-([1-9]\d*)")
+
+
+class RecordError(ValueError):
+    """The record cannot be read, with a plain reason."""
+
+
+# --------------------------------------------------------------------------
+# the model
+# --------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Change:
+    ref: str                  # owner/repo#N, or owner/repo@<40-hex sha> for a commit straight to main
+    owes: str                 # "rounds" or "none"
+    reason: str | None        # non-empty when `owes` is "none", else None
+
+
+@dataclass(frozen=True)
+class Document:
+    path: str
+    change: str               # one of the record's `changes`
+    type: str
+    kind: str
+    words: int
+    lines: int
+    places: int
+    last_review: str          # YYYY-MM-DD or "never"
+    terms_added: int
+
+
+@dataclass(frozen=True)
+class Run:
+    reviewer: str
+    scope: str | None         # a document's path, or None for the whole review
+    tokens: int
+    runs: int
+    estimate: int | None      # 0 to 100; None for the reference reviewer
+
+
+@dataclass(frozen=True)
+class Finding:
+    id: str                   # R<n>-<k>
+    reviewers: tuple[str, ...]  # a set, stored sorted
+    rule: str
+    text: str
+    document: str | None
+    count: int
+    caused_by: str | None     # another finding's id, "owner", or None
+    on_resume: bool
+    missed_in: int | None     # a round number lower than this finding's, or None
+
+
+@dataclass(frozen=True)
+class Round:
+    n: int
+    runs: tuple[Run, ...]
+    findings: tuple[Finding, ...]
+
+
+@dataclass(frozen=True)
+class OwnerFinding:
+    rule: str
+    text: str
+    count: int
+    after_merge: str | None   # a date, or None
+
+
+@dataclass(frozen=True)
+class Owner:
+    result: str               # "not reviewed", "reviewed, none" or "findings"
+    findings: tuple[OwnerFinding, ...]
+
+
+@dataclass(frozen=True)
+class Record:
+    version: int
+    change: Change
+    holder: str | None        # the owner/repo#N holding the review, or None when this change does
+    changes: tuple[str, ...]  # every change the review covers, this one's own ref first
+    documents: tuple[Document, ...]
+    rounds: tuple[Round, ...]
+    owner: Owner | None
+
+
+# --------------------------------------------------------------------------
+# load: strict reading of the data
+# --------------------------------------------------------------------------
+
+def _fail(where: str, why: str):
+    raise RecordError(f"{where}: {why}")
+
+
+def _keys(data: Any, keys: Sequence[str], where: str) -> Mapping[str, Any]:
+    if not isinstance(data, dict):
+        _fail(where, f"must be an object, not {type(data).__name__}")
+    unknown, missing = sorted(set(data) - set(keys)), [k for k in keys if k not in data]
+    if unknown:
+        _fail(where, f"unknown key {', '.join(unknown)}")
+    if missing:
+        _fail(where, f"missing key {', '.join(missing)}")
+    return data
+
+
+def _str(value: Any, where: str, *, null: bool = False, pattern: re.Pattern | None = None,
+         choices: Sequence[str] | None = None) -> str | None:
+    if value is None and null:
+        return None
+    if not isinstance(value, str):
+        _fail(where, f"must be a string{' or null' if null else ''}, not {_show(value)}")
+    if not value.strip():
+        _fail(where, "must not be empty")
+    if choices is not None and value not in choices:
+        _fail(where, f"must be one of {', '.join(choices)}, not {value!r}")
+    if pattern is not None and not pattern.fullmatch(value):
+        _fail(where, f"is not in the form expected, {value!r}")
+    return value
+
+
+def _int(value: Any, where: str, *, low: int, high: int | None = None, null: bool = False) -> int | None:
+    if value is None and null:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        _fail(where, f"must be a whole number{' or null' if null else ''}, not {_show(value)}")
+    if value < low or (high is not None and value > high):
+        _fail(where, f"must be {low} to {high}, not {value}" if high is not None else f"must be at least {low}, not {value}")
+    return value
+
+
+def _bool(value: Any, where: str) -> bool:
+    if not isinstance(value, bool):
+        _fail(where, f"must be true or false, not {_show(value)}")
+    return value
+
+
+def _list(value: Any, where: str) -> list:
+    if not isinstance(value, list):
+        _fail(where, f"must be a list, not {_show(value)}")
+    return value
+
+
+def _date(value: Any, where: str, *, never: bool = False, null: bool = False) -> str | None:
+    if value is None and null:
+        return None
+    if never and value == "never":
+        return value
+    if not isinstance(value, str) or not _DATE.fullmatch(value):
+        _fail(where, f"must be a date YYYY-MM-DD{', or never' if never else ''}{', or null' if null else ''}, "
+                     f"not {_show(value)}")
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        _fail(where, f"is not a real date: {value}")
+    return value
+
+
+def _show(value: Any) -> str:
+    text = json.dumps(value) if isinstance(value, (str, int, float, bool, type(None), list, dict)) else repr(value)
+    return text if len(text) <= 40 else text[:37] + "..."
+
+
+def _no_repeats(_pairs):
+    keys = [k for k, _ in _pairs]
+    repeated = sorted({k for k in keys if keys.count(k) > 1})
+    if repeated:
+        raise RecordError(f"a key is given twice: {', '.join(repeated)}")
+    return dict(_pairs)
+
+
+def load(json_text: str) -> Record:
+    """The record the JSON holds, or one `RecordError` saying why it is not one."""
+    try:
+        data = json.loads(json_text, object_pairs_hook=_no_repeats)
+    except json.JSONDecodeError as exc:
+        raise RecordError(f"the data block is not JSON: {exc.msg} (at character {exc.pos})") from exc
+    if not isinstance(data, dict):
+        _fail("record", "must be an object")
+    if "version" in data and data["version"] != VERSION:
+        _fail("version", f"is {_show(data['version'])}; only version {VERSION} is read")
+    top = _keys(data, ("version", "change", "holder", "changes", "documents", "rounds", "owner"), "record")
+    c = _keys(top["change"], ("ref", "owes", "reason"), "change")
+    change = Change(_str(c["ref"], "change.ref", pattern=_REF), _str(c["owes"], "change.owes", choices=OWES),
+                    _str(c["reason"], "change.reason", null=True))
+    holder = _str(top["holder"], "holder", null=True, pattern=_PR_REF)
+    changes = tuple(_str(r, f"changes[{i}]", pattern=_REF) for i, r in enumerate(_list(top["changes"], "changes")))
+    documents = tuple(_document(d, i) for i, d in enumerate(_list(top["documents"], "documents")))
+    rounds = tuple(_round(r, i) for i, r in enumerate(_list(top["rounds"], "rounds")))
+    owner = None if top["owner"] is None else _owner(top["owner"])
+    record = Record(VERSION, change, holder, changes, documents, rounds, owner)
+    _check(record)
+    return record
+
+
+def _document(data: Any, i: int) -> Document:
+    where = f"documents[{i}]"
+    d = _keys(data, ("path", "change", "type", "kind", "words", "lines", "places", "last_review", "terms_added"), where)
+    return Document(_str(d["path"], f"{where}.path"), _str(d["change"], f"{where}.change", pattern=_REF),
+                    _str(d["type"], f"{where}.type", choices=TYPES), _str(d["kind"], f"{where}.kind", choices=KINDS),
+                    _int(d["words"], f"{where}.words", low=1), _int(d["lines"], f"{where}.lines", low=0),
+                    _int(d["places"], f"{where}.places", low=0),
+                    _date(d["last_review"], f"{where}.last_review", never=True),
+                    _int(d["terms_added"], f"{where}.terms_added", low=0))
+
+
+def _round(data: Any, i: int) -> Round:
+    where = f"rounds[{i}]"
+    d = _keys(data, ("n", "runs", "findings"), where)
+    n = _int(d["n"], f"{where}.n", low=0)
+    runs = tuple(_run(r, f"{where}.runs[{j}]") for j, r in enumerate(_list(d["runs"], f"{where}.runs")))
+    findings = tuple(_finding(f, f"{where}.findings[{j}]") for j, f in enumerate(_list(d["findings"], f"{where}.findings")))
+    return Round(n, runs, findings)
+
+
+def _run(data: Any, where: str) -> Run:
+    d = _keys(data, ("reviewer", "scope", "tokens", "runs", "estimate"), where)
+    return Run(_str(d["reviewer"], f"{where}.reviewer", choices=REVIEWERS), _str(d["scope"], f"{where}.scope", null=True),
+               _int(d["tokens"], f"{where}.tokens", low=1), _int(d["runs"], f"{where}.runs", low=1),
+               _int(d["estimate"], f"{where}.estimate", low=0, high=100, null=True))
+
+
+def _finding(data: Any, where: str) -> Finding:
+    d = _keys(data, ("id", "reviewers", "rule", "text", "document", "count", "caused_by", "on_resume", "missed_in"), where)
+    reviewers = tuple(_str(r, f"{where}.reviewers[{j}]", choices=REVIEWERS)
+                      for j, r in enumerate(_list(d["reviewers"], f"{where}.reviewers")))
+    return Finding(_str(d["id"], f"{where}.id", pattern=_FINDING_ID), reviewers, _str(d["rule"], f"{where}.rule"),
+                   _str(d["text"], f"{where}.text"), _str(d["document"], f"{where}.document", null=True),
+                   _int(d["count"], f"{where}.count", low=1), _str(d["caused_by"], f"{where}.caused_by", null=True),
+                   _bool(d["on_resume"], f"{where}.on_resume"), _int(d["missed_in"], f"{where}.missed_in", low=0, null=True))
+
+
+def _owner(data: Any) -> Owner:
+    d = _keys(data, ("result", "findings"), "owner")
+    findings = []
+    for j, f in enumerate(_list(d["findings"], "owner.findings")):
+        where = f"owner.findings[{j}]"
+        f = _keys(f, ("rule", "text", "count", "after_merge"), where)
+        findings.append(OwnerFinding(_str(f["rule"], f"{where}.rule"), _str(f["text"], f"{where}.text"),
+                                     _int(f["count"], f"{where}.count", low=1),
+                                     _date(f["after_merge"], f"{where}.after_merge", null=True)))
+    return Owner(_str(d["result"], "owner.result", choices=RESULTS), tuple(findings))
+
+
+# --------------------------------------------------------------------------
+# the rules between the fields
+# --------------------------------------------------------------------------
+
+def _check(r: Record) -> None:
+    ref = r.change.ref
+    if (r.change.owes == "none") != (r.change.reason is not None):
+        _fail("change.reason", "must be given when `owes` is none, and null otherwise")
+    if r.holder is not None:
+        if r.holder == ref:
+            _fail("holder", "is this change's own ref")
+        if r.change.owes == "none":
+            _fail("holder", "a change owing none has no review to be recorded on another")
+        if r.changes or r.documents or r.rounds or r.owner is not None:
+            _fail("holder", "a record held by another change has no changes, documents, rounds or owner of its own")
+        return
+    if not r.changes or r.changes[0] != ref:
+        _fail("changes", "must list this change's own ref first")
+    if len(set(r.changes)) != len(r.changes):
+        _fail("changes", "names a change twice")
+    if r.change.owes == "none":
+        if r.changes != (ref,) or r.documents or r.rounds or r.owner is not None:
+            _fail("change", "a change owing none has only its own ref in changes, and no documents, rounds or owner")
+        return
+    if r.owner is None:
+        _fail("owner", "a review held by this change needs the owner's result")
+    if not r.documents:
+        _fail("documents", "a review of rounds needs at least one document")
+    if not r.rounds:
+        _fail("rounds", "a review of rounds needs at least one round")
+    paths = [d.path for d in r.documents]
+    if len(set(paths)) != len(paths):
+        _fail("documents", "names a path twice")
+    for d in r.documents:
+        if d.change not in r.changes:
+            _fail(f"documents {d.path}", f"belongs to {d.change}, which is not one of the changes")
+    _check_rounds(r, set(paths))
+    _check_owner(r.owner)
+
+
+def _check_rounds(r: Record, paths: set[str]) -> None:
+    previous, ids, order = -1, {}, {}
+    for rnd in r.rounds:
+        where = f"round {rnd.n}"
+        if rnd.n <= previous:
+            _fail("rounds", f"must be in order of n with none twice, and round {rnd.n} is not")
+        previous = rnd.n
+        if not rnd.runs:
+            _fail(where, "has no run")
+        seen = set()
+        for run in rnd.runs:
+            if run.scope is not None and run.scope not in paths:
+                _fail(where, f"a run's scope {run.scope} is not one of the documents")
+            if (run.reviewer, run.scope) in seen:
+                _fail(where, f"{run.reviewer} has two runs for the same scope; a run is written once")
+            seen.add((run.reviewer, run.scope))
+            if rnd.n == 0 and run.reviewer != "reference":
+                _fail(where, f"round 0 is the reference reviewer's, not {run.reviewer}'s")
+            if run.reviewer == "reference" and run.estimate is not None:
+                _fail(where, "the reference reviewer's run has no estimate")
+            if run.reviewer != "reference" and run.estimate is None:
+                _fail(where, f"{run.reviewer}'s run needs an estimate")
+        ran = {run.reviewer for run in rnd.runs}
+        for f in rnd.findings:
+            m = _FINDING_ID.fullmatch(f.id)
+            if int(m.group(1)) != rnd.n:
+                _fail(f.id, f"is in round {rnd.n}")
+            if f.id in ids:
+                _fail(f.id, "is used twice")
+            ids[f.id], order[f.id] = rnd.n, f
+            if not f.reviewers or list(f.reviewers) != sorted(set(f.reviewers)):
+                _fail(f.id, "reviewers must be a non-empty set, written sorted")
+            if rnd.n == 0 and set(f.reviewers) != {"reference"}:
+                _fail(f.id, "round 0 has only the reference reviewer's findings")
+            for who in f.reviewers:
+                if who not in ran:
+                    _fail(f.id, f"{who} has no run in round {rnd.n}")
+            if f.document is not None and f.document not in paths:
+                _fail(f.id, f"document {f.document} is not one of the documents")
+            if f.missed_in is not None and f.missed_in >= rnd.n:
+                _fail(f.id, f"missed_in must be a round before {rnd.n}")
+    for f in order.values():
+        _check_cause(f, ids, order)
+
+
+def _check_cause(f: Finding, ids: Mapping[str, int], order: Mapping[str, Finding]) -> None:
+    seen, cur = {f.id}, f
+    while cur.caused_by not in (None, "owner"):
+        target = cur.caused_by
+        if target not in ids:
+            _fail(cur.id, f"caused_by names {target}, which is no finding")
+        if target in seen:
+            _fail(cur.id, "caused_by leads back to itself")
+        if ids[target] > ids[cur.id]:
+            _fail(cur.id, f"caused_by names {target}, from a later round")
+        seen.add(target)
+        cur = order[target]
+
+
+def _check_owner(o: Owner) -> None:
+    if (o.result == "findings") != bool(o.findings):
+        _fail("owner", "findings are given when, and only when, the result is `findings`")
+
+
+# --------------------------------------------------------------------------
+# dump
+# --------------------------------------------------------------------------
+
+def dump(record: Record) -> str:
+    """The record as one line of JSON with sorted keys, refused (`RecordError`) if it
+    is no valid record. `-->` (and `--!>`) in a string is written `--\\u003e`, and `<!--`
+    `\\u003c!--`, the same string in JSON, so an HTML comment holding the line cannot end
+    early and the block's own opening is the only one."""
+    _check(record)
+    text = json.dumps(asdict(record), sort_keys=True, separators=(",", ":"))
+    return re.sub(r"--(!?)>", r"--\1\\u003e", text).replace("<!--", "\\u003c!--")
+
+
+# --------------------------------------------------------------------------
+# render: the view
+# --------------------------------------------------------------------------
+
+def _plain(text: str) -> str:
+    """Text for the view: on one line, with nothing in it the data block's syntax."""
+    text = " ".join(text.split())
+    for old, new in (("<!--", "< !--"), ("-->", "-- >"), ("{", "("), ("}", ")")):
+        text = text.replace(old, new)
+    return text
+
+
+def _k(tokens: int) -> str:
+    text = f"{tokens / 1000:.1f}"
+    return (text[:-2] if text.endswith(".0") else text) + "k"
+
+
+def _cost(runs: Sequence[Run]) -> str:
+    parts = []
+    for run in runs:
+        part = f"{run.reviewer} {_k(run.tokens)}"
+        if run.estimate is not None:
+            part += f", {run.estimate}%"
+        if run.runs > 1:
+            part += f", {run.runs} runs"
+        parts.append(part)
+    return "; ".join(parts)
+
+
+def _finding_line(f: Finding, rnd: int, by_id: Mapping[str, tuple[int, Finding]]) -> str:
+    line = f"- R{rnd} {f.reviewers[0]} — {_plain(f.rule)} — {_plain(f.text)}"
+    if len(f.reviewers) > 1:
+        line += f" (also {', '.join(f.reviewers[1:])})"
+    if f.count > 1:
+        line += f" (count {f.count})"
+    if f.caused_by == "owner":
+        line += " (from a fix to owner)"
+    elif f.caused_by is not None:
+        n, cause = by_id[f.caused_by]
+        line += f" (from a fix to R{n} {', '.join(cause.reviewers)})"
+    if f.on_resume:
+        line += " (on resume)"
+    if f.missed_in is not None:
+        line += f" (missed in R{f.missed_in})"
+    return line
+
+
+def _doc_line(d: Document, several_changes: bool) -> str:
+    line = (f"- doc: {_plain(d.path)}; type {d.type}; words {d.words}; change {d.kind}; lines {d.lines}; "
+            f"places {d.places}; last review {d.last_review}; terms added {d.terms_added}")
+    return line + (f"; in {d.change}" if several_changes else "")
+
+
+def render(record: Record) -> str:
+    """The view of the record, plain text, the same text for the same data. It holds
+    no data block syntax: `{`, `}` and `<!--` in the data are written otherwise."""
+    if record.holder is not None:
+        return f"Recorded on {record.holder}"
+    if record.change.owes == "none":
+        return f"None owed: {_plain(record.change.reason or '')}"
+    by_id = {f.id: (rnd.n, f) for rnd in record.rounds for f in rnd.findings}
+
+    def lines(scope: str | None) -> list[str]:
+        """Each round's lines for the whole review (scope None) or for one document."""
+        out = []
+        for rnd in record.rounds:
+            runs = [r for r in rnd.runs if r.scope == scope]
+            found = [f for f in rnd.findings if f.document == scope]
+            if not runs and not found:
+                continue
+            out += [_finding_line(f, rnd.n, by_id) for f in found]
+            if runs and not (rnd.findings if scope is None else found):
+                out.append(f"- R{rnd.n} none")
+            if runs:
+                out.append(f"- R{rnd.n} cost: {_cost(runs)}")
+        return out
+
+    out = lines(None)
+    several = len(record.documents) > 1
+    for d in record.documents:
+        if several:
+            out += ["", f"#### {_plain(d.path)}"]
+        out += [_doc_line(d, len(record.changes) > 1), *lines(d.path)]
+    owner = record.owner
+    if several:
+        out.append("")
+    if owner.result != "findings":
+        out.append(f"- owner — {owner.result}")
+    for f in owner.findings:
+        line = f"- owner — {_plain(f.rule)} — {_plain(f.text)}"
+        if f.count > 1:
+            line += f" (count {f.count})"
+        if f.after_merge is not None:
+            line += f" (after merge, {f.after_merge})"
+        out.append(line)
+    return "\n".join(out)
+
+
+# --------------------------------------------------------------------------
+# reading a pull request body
+# --------------------------------------------------------------------------
+
+_HEADING = re.compile(r"^(#{1,2})\s+(.*?)\s*$")
+_FENCE = re.compile(r"^\s*(```|~~~)")
+
+
+def section(body: str | None) -> str | None:
+    """The text under the `## Review rounds` heading, up to the next heading of level
+    1 or 2 outside a code fence, or None where the body has no such heading. Line
+    endings are `\\n`."""
+    lines = (body or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    inside, out, fenced = False, [], False
+    for line in lines:
+        if _FENCE.match(line):
+            fenced = not fenced
+        m = None if fenced else _HEADING.match(line)
+        if inside:
+            if m:
+                break
+            out.append(line)
+        elif m and len(m.group(1)) == 2 and m.group(2).lower() == HEADING.lower():
+            inside = True
+    return "\n".join(out).strip() if inside else None
+
+
+def _without_footers(text: str) -> str:
+    from .digest import without_footers   # the footers a body ends with are the digest's to name
+    return without_footers(text)
+
+
+def read(body: str | None) -> Record:
+    """The record in the body's `## Review rounds` section: its one data block, loaded,
+    with the visible text after it the same as `render` of the data. Refused with a
+    `RecordError` where there is no section, no block or two, text before the block,
+    data that is not the model, or a view that differs."""
+    text = section(body)
+    if text is None:
+        raise RecordError("there is no Review rounds section")
+    text = _without_footers(text)
+    if not text:
+        raise RecordError("the Review rounds section is empty")
+    opens = text.count("<!-- review-record")
+    if opens == 0:
+        raise RecordError("the section has no review-record data block (`<!-- review-record {...} -->`), "
+                          "so it is not a record the digest can read; the helper writes one")
+    if opens > 1:
+        raise RecordError(f"the section has {opens} review-record data blocks; it takes one")
+    start = text.index("<!-- review-record")
+    if text[:start].strip():
+        raise RecordError("the section has text before its data block; the block comes first")
+    if not text.startswith(BLOCK_OPEN, start):
+        raise RecordError("the data block is not written `<!-- review-record {json} -->`")
+    end = text.find(BLOCK_CLOSE, start)
+    if end < 0:
+        raise RecordError("the data block has no closing `-->`")
+    record = load(text[start + len(BLOCK_OPEN):end])
+    visible = text[end + len(BLOCK_CLOSE):].strip("\n").rstrip()
+    if visible != render(record):
+        raise RecordError("the text after the data block is not what the data renders as, so it was edited by hand; "
+                          "change the record with the helper, which writes both")
+    return record
+
+
+def compose(record: Record) -> str:
+    """The section's text for the record: the data block, a blank line, the view."""
+    return f"{BLOCK_OPEN}{dump(record)} {BLOCK_CLOSE}\n\n{render(record)}"
+
+
+def problems(body: str | None, files: Sequence[str] | None = None) -> list[str]:
+    """What the body leaves the record unreadable by, one sentence each; empty when it
+    is good. A body with no section, or an empty one, is judged by the files it changes
+    where they are known: where all of them owe no rounds (`digest.owes_no_rounds`) it
+    is no finding. A section is judged only by `read`."""
+    from . import digest, profile
+    text = section(body)
+    if text is None or not _without_footers(text):
+        if files is None:
+            return ["there is no Review rounds section, or it is empty"]
+        if digest.owes_no_rounds(files):
+            return []
+        config = profile.programme_file()
+        prefixes, submodule = config.strings("review_record.owes_none_prefixes"), config.string("programme.submodule")
+        owing = [f for f in files if not digest._owes_none_file(f, prefixes, submodule)][:3]
+        return ["there is no Review rounds section, or it is empty"
+                + (f", and these changed files owe a record: {', '.join(owing)}" if owing else "")]
+    try:
+        read(body)
+    except RecordError as exc:
+        return [str(exc)]
+    return []
