@@ -37,11 +37,11 @@ Each heading titles its package's section of
 `GameSession::apply` (Game model) is the one method that changes a game. The
 Game service's submit function saves and logs the change, and
 `events::publish_to_watchers` (Event stream) publishes it to that game's `watch`
-channel only, which holds the latest state. Every caller builds a `GameCommand`
-and hands it to the Game service's submit functions, which alone call `apply`:
-the handlers (Game service), the Roster, the Invitations, the Scheduler's
-timeouts and reminders, the admin routes (Admin endpoints) and the account
-service (Accounts) for a rename. The engine proxy goes; the in-process bot is a
+channel only, which holds the latest state. Every caller (the handlers
+(Game service), the Roster, the Invitations, the Scheduler's timeouts and
+reminders, the admin routes (Admin endpoints) and the account service
+(Accounts) for a rename) builds a `GameCommand` and hands it to the Game
+service's submit functions, which alone call `apply`. The engine proxy goes; the in-process bot is a
 client of the game, hears it is on turn from the Event stream and submits
 through the [in-process glue](71-06-engine.md#the-model) to the Game service,
 which calls `apply` for it. The server builds each `GameView`; the `game-wire`
@@ -209,7 +209,7 @@ workspace extends model.dsl {
             tags "removed" "wp:268"
         }
 
-        // publish writes the game's state, with its cause, to that game's
+        // publish_to_watchers writes the game's state, with its cause, to that game's
         // watch (71-06-engine.md, "How the Event stream uses watch"), so the old label
         // "publishes GameEventDto to" is replaced on these five by the
         // one relationship below.

@@ -255,8 +255,7 @@ does not compile, and a unit test reads the table against NOTE-1's.
 Always and Never have no row. The module gets a row in 4.4.1 when WP C builds
 it. RET-3's question to the creator is shown in the games list and not sent
 ([4.2.4](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.2.4-persistence.md)),
-so it needs no marker. Columns in
-[`71-08-storage.md`](71-08-storage.md#database).
+so it needs no marker.
 
 **Waits on**: WP A. Its tests: [`71-test-wp-c.md`](71-test-wp-c.md).
 

@@ -314,7 +314,7 @@ last old blob has gone.
 | `game_participants` | drop `display_name`, `kind`, `engine_id` and the built `id` ([*The seat*](71-04-seats.md#the-seat)). The primary key becomes (`game_id`, `seat_id`), where `seat_id` is the seat's `SeatId`; `seat_number` stays as the turn order without its unique constraint, because a swap changes two numbers at once. A seat's state, invitation and hide are in the snapshot. Keep `outcome`, `bingo_count`, `score` — stats read them without loading a snapshot |
 | `game_invitations` | `seat_number` becomes `seat_id`, which a swap and the start leave alone; its existing `invited_player_id` is the addressee: the player who may accept, set at send when the address is one an account has verified, or later when a link is claimed or the address is verified; null while the link is still the credential, so a set addressee also means the link is spent (see [*Who may accept*](71-04-seats.md#who-may-accept)).[^d72] An index on the invited address over open rows with no addressee serves the pass on verification. It stays the record of who was asked and what they said, which DEL-2 reads |
 | `player_ratings`, `rating_history` | the key becomes `(player_id, edition)` and `subject_kind` goes, in one migration with the rest of Core.[^d58] An edition is the game's `variant` (`games.variant`, 4.2), so a game is rated in the edition it was played in, bot against bot included. The rating step sums an account's per-seat changes into one update, and a seat's change against another of its own seats cancels, so a bot that holds several seats in one game needs no special case and a game it plays only against itself nets zero (`settle_ratings`, `stats.rs`). A bot's rows move to the ID of its account, and every existing row becomes English (International)'s; other editions start at 1500. `rating_history.game_id` becomes nullable, which the set-null rule below needs |
-| `game_events` | new: `game_id`, `seq`, `version`, `kind` (the event's tag), `actor_id`, `payload_json` (the serialised `GameEventDto`, or `{"kind": …}` for `PlayerReleased`, the one event the wire has no DTO for), `created_at`; primary key (`game_id`, `seq`), where `seq` is a per-game sequence the log owns, so `Hide` and `ReminderSent` log a row without moving `version`, and undo still finds the version of each row. `actor_id` holds a `players.id`, the literal `administrator` for an administrator's `SystemMessage` (no account, and IDs are UUIDs, so the two cannot collide), or null for the server's own change. It has no foreign key; DEL-2 keeps every `actor_id` naming an existing account, because an account a log row names cannot be deleted. Appended once per `Applied` that carries an event, never updated or deleted except with its game (RET-1).[^d61] |
+| `game_events` | new: `game_id`, `seq`, `version`, `kind` (the event's tag), `actor_id`, `payload_json` (the serialised `GameEventDto`, or `{"kind": …}` for `PlayerReleased`, the one event the wire has no DTO for), `created_at`; primary key (`game_id`, `seq`), where `seq` is a per-game sequence the log owns, so `Hide` and `ReminderSent` log a row without moving `version`, and undo still finds the version of each row. `actor_id` holds a `players.id`, the literal `administrator` for an administrator's force-end (`AdminForceEnd`; no account, and IDs are UUIDs, so the two cannot collide), or null for any other `SystemMessage`, such as `AccountDeleted`. It has no foreign key; DEL-2 keeps every `actor_id` naming an existing account, because an account a log row names cannot be deleted. Appended once per `Applied` that carries an event, never updated or deleted except with its game (RET-1).[^d61] |
 | `players` | gains `stats_private integer not null default 0`: whether the player's stats and rating history are hidden from others (RATE-5) |
 | `push_subscriptions` | new, for Web Push (WP C): `id`, `player_id`, `endpoint text not null unique`, `p256dh text not null`, `auth text not null`, `created_at`. One row per device a player has allowed; a send answered 404 or 410 deletes it |
 | `notification_preferences` | new: `player_id`, `event_kind text not null`, `enabled integer not null`; primary key (`player_id`, `event_kind`). A missing row means the event kind's default, so a new kind needs no migration |
@@ -344,11 +344,10 @@ separate from `version` is in
 [*So that this is the last deletion*](#so-that-this-is-the-last-deletion).
 
 **State stays in `snapshot_json`, and a column exists only where a query needs
-it** ([*Worth keeping*](#worth-keeping)); the rule decides only what is a
-column. Every schema change the project needs ships in 1.0.0 (D64;
-design authority, 2026-12-14), so what 0009 does not build of the
-[*Database*](#database) table goes in additive migrations on WP A's branch,
-after 0009 and before the 1.0.0 release:
+it** ([*Worth keeping*](#worth-keeping)). Every schema change the project needs
+ships in 1.0.0 ([D64 in 71-delivery](71-delivery.md)), so what 0009 leaves of
+the table above goes in additive migrations on WP A's branch, after 0009 and
+before the 1.0.0 release:
 
 - `games.last_activity_at`, with the code that sets it
   ([*`last_activity_at`*](#last_activity_at));
@@ -376,7 +375,7 @@ same transaction as the snapshot. The games list's latest-move reading
 | Module | What happens to it |
 | --- | --- |
 | `game_state.rs` | `ParticipantState` → `Seat`; gains `apply` and `view_for`; loses every other mutator. Its private fields are what enforce the single writer |
-| `app/games.rs` (1,030 lines) | the action handlers become thin: parse, build a `GameMessage`, call `apply`, publish. `run_engine_turns` and `MAX_ENGINE_TURNS_PER_TRIGGER` go, and so do `suggest_move` and its route, until #585 builds hints (G7) |
+| `app/games.rs` (1,030 lines) | the action handlers become thin: parse, build a `GameMessage` and submit it through the Game service. `run_engine_turns` and `MAX_ENGINE_TURNS_PER_TRIGGER` go, and so do `suggest_move` and its route, until #585 builds hints (G7) |
 | `app/roster.rs` (391) | seat add/remove/swap, and the creator's force-resign (GAME-6), become `GameMessage`s |
 | `app/invitations.rs` (442) | send/accept/decline become `GameMessage`s; the table write stays, the seat write moves into `apply` |
 | `app/events.rs` (105) | gains `publish_to_watchers`, which only publishes (the submit function's save persists and logs it), and `updates_for`, the one redacted subscription, that a socket and the in-process glue both use; the channels and their rules are in [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |

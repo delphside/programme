@@ -273,7 +273,7 @@ the game's `variant` as stored in `rating_history.edition`:
 - `PlayerStatsDto` gains `edition`: the edition of its single `rating`, the one
   last rated.
 
-Each rating point names its edition. The route returns every edition's points,
+The route returns every edition's points,
 oldest first, and a client groups or picks. Both changes are additive on api
 3.0.
 
