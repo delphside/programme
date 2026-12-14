@@ -215,15 +215,17 @@ safe under either answer.
 asked before #268 *#71 WP A: Core Game Lifecycle* ships, together with the bot
 rules 4.1.0 gains
 ([*The reference documents*](71-10-documents-changed.md#the-reference-documents));
-nothing is built until he answers. Recommended: registration and a rename refuse:
+nothing is built until he answers. Recommended: registration and a rename
+refuse:
 
 - every character of Unicode general category Cc;
 - every character of category Cf, except U+200D ZERO WIDTH JOINER and the tag
   characters U+E0020 to U+E007F, which emoji sequences need.
 
-That refuses bidirectional controls and the format characters the bot-name test
-drops as default-ignorable, so none can hide inside or after a `(bot)`
-([*A bot account's `players` row*](#open-questions-about-the-shapes)). If he
+That refuses the controls the bot-name test leaves in place, such as a
+bidirectional override that makes reversed text display as `(bot)`
+([*A bot account's `players` row*](#open-questions-about-the-shapes)). The two
+exceptions are safe because the test drops them as default-ignorable. If he
 agrees, the pre-deploy read, `server --list-bot-names`, also lists existing
 names holding them.
 
