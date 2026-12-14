@@ -557,7 +557,7 @@ EOF
   local meta; meta="$(host_state_dir rehearsal rehearsal)/deploys"
   assert_equal "$(jq -c .source "$meta/1/meta.json")" '{"branches":["claude/x"],"work_packages":["#684"]}'
   assert_regex "$(d status rehearsal | grep '^current:')" "^current: deploy 1 commit $SHA1 version 0.10.2 smoke passed [^ ]+ \\(branch claude/x, work package #684\\)$"
-  # deploy 2, from a controller before G15: its request carries no source
+  # deploy 2, as a payload from before G15 leaves it: its meta.json has no source
   git -C "$W/work" checkout -q main
   second_deploy
   jq -c 'del(.source)' "$meta/2/meta.json" > "$meta/2/meta.new" && mv "$meta/2/meta.new" "$meta/2/meta.json"

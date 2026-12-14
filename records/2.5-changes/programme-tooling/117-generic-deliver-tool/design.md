@@ -1916,9 +1916,9 @@ exit 75, naming what it waited for, with nothing changed.
 Every deploy records where its build came from: the branches and the work
 packages it delivers (#117's G15). It matters most for a build that is not a
 release, which `list` otherwise names only by its commit. `turpin deploy` works
-the source out once, after the gates and before it first calls the host, since
-the branch may later be deleted, rebased or moved on, and sends it in the
-request as `source`. The host keeps it in the deploy's `meta.json`
+the source out once, after the controller's gates and before it first calls
+the host, since the branch may later be deleted, rebased or moved on, and sends
+it in the request as `source`. The host keeps it in the deploy's `meta.json`
 ([§11](#11-on-the-host)), and `status` and `list` read it from the host alone,
 so it follows a deploy through a rollback.
 
@@ -1945,7 +1945,9 @@ where:
   the deploy.
 
 A deploy whose payload predates G15 writes no `source` key, and its lines name
-only the commit.
+only the commit. `status` and `list` read a missing or `null` `source`, or a
+missing or `null` list in it, as naming nothing; any other `source` that is not
+an object of lists of names makes the host's status unreadable.
 
 `list` and `status` give the source as `branch B` (`branches B1, B2`) and
 `work package #N` (`work packages #N1, #N2`), each list where it is not empty:
