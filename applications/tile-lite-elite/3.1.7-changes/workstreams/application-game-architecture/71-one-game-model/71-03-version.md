@@ -492,14 +492,13 @@ not a description.
 | a seat added, withdrawn or swapped | ✓ | — |
 | a seat hidden, a reminder sent | — | — |
 
-**`turn` counts placements, passes and exchanges only** (design authority,
-2026-12-14):
+**`turn` moves forward only for a placement, a pass or an exchange** (design
+authority, 2026-12-14):
 
-- it is 0 when the game starts, and the start leaves it there;
+- it is 0 when the game starts;
 - the placement or pass that ends the game moves it, as any other does;
-- a resignation, force-resign or timeout moves only `version`, even when it
-  hands the turn on, because the seat on turn is state of its own and is never
-  derived from `turn`.
+- a resignation, force-resign or timeout that hands the turn on leaves it
+  alone, because the seat on turn is state of its own.
 
 ## Three categories of change
 

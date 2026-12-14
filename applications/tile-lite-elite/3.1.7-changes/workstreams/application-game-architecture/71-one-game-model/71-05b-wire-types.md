@@ -332,8 +332,9 @@ refuses:
 - **A deleted game is `GameNotFound`**, 404, and a live socket on it closes
   with 4404.
 - **An administrator's delete of a game in play is `GameInPlay`**, 400,
-  business (ADM-2; design authority, 2026-12-14): `DELETE
-  /admin/games/{game_id}` deletes a `Waiting`, `Finished` or `Aborted` game
-  and changes nothing for an `Active` one, which is force-ended first.
+  business (ADM-2; design authority, 2026-12-14):
+  `DELETE /admin/games/{game_id}` deletes a `Waiting`, `Finished` or `Aborted`
+  game and changes nothing for an `Active` one, which the administrator
+  force-ends first.
 
 This supersedes D65 (#465).

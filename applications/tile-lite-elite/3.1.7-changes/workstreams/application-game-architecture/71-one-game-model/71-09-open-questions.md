@@ -76,16 +76,16 @@ how:
 - `GameSession::mentioned_players` gives that set, which is narrower than
   DEL-2's check: DEL-2 also reads an invitation whose seat has gone and the
   log's actors;
-- the fan-out takes its candidates from DEL-2's query,
-  `game_ids_mentioning_player`, which holds every such game, loaded or not;
-- it sends to each through a submit function that loads a game the server
-  does not hold
+- the fan-out visits every game the server holds, through `submit_if_handle`
   ([*One version, moved in one place*](71-03-version.md#one-version-moved-in-one-place)),
-  so that a client holding an older version of an unloaded game sees the
-  version rise when it opens it again;
-- the submit function's closure, run under the game's lock, checks
-  `mentioned_players` and sends nothing to a candidate that does not name the
-  account, because `UpdateUserDetails` itself has nothing to check;
+  which reaches every game, because the server loads every game at its start
+  and drops one only when it is deleted; once
+  delphside/tile-lite-elite#408 *#291 WP D Del 5 of 6: Game storage in memory
+  and database* lets it drop a game that still exists, the fan-out reaches
+  those games too;
+- `submit_if_handle`'s closure, run under the game's lock, sends only to a
+  game whose `mentioned_players` still holds the account, because
+  `UpdateUserDetails` itself has nothing to check;
 - a rename to the same name sends nothing.
 
 **It carries nothing to apply**, and that is the point rather than a wrinkle.
