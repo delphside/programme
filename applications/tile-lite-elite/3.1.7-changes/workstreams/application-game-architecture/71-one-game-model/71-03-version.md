@@ -254,10 +254,15 @@ pub enum SystemMessage {
     AdminForceEnd,
     ReminderSent { seat: u8 },
     InvitationPassed { seat: SeatId, to: PlayerId },  // on a followed link or a verified address
-    AccountDeleted { player: PlayerId },          // an admin deleted the account: its seats are unclaimed
+    AccountDeleted { player: PlayerId },          // a sweep after DEL-2
     UpdateUserDetails { player: PlayerId },       // on a rename
 }
 ```
+
+**`AccountDeleted` is a defensive sweep.** DEL-2 refuses to delete an account
+any game names, so after a deletion it normally finds nothing. It releases any
+seat that still names the account, logging `PlayerReleased` for each, and
+otherwise applies nothing.
 
 **The `GameLink` supplies a message's sender.** It knows who sends it: a
 signed-in session, or a listed bot's identity in-process. So a sender cannot be
@@ -308,7 +313,8 @@ game too** (#105; owner, 2026-11-16). The `SeatWithdrawn` sent by the seat's
 player sets that seat's hide in the same change, so the game leaves their list
 at once; one sent by the creator does not, and the player may hide it later by
 `Hide`. A creator who withdraws from their own seat keeps the game on their
-list, because they still manage it as its creator.
+list, because they still manage it as its creator (the creator exception,
+design authority, 2026-12-14).
 
 **A creator's game leaves their list only by a hide once it is over, or when the
 game is deleted.** That hide marks the game, and the seat where it names one.
@@ -323,19 +329,18 @@ carried in `Applied.info`. The message route's `authorise` still runs first, so
 one from anyone but the creator is refused before it.
 
 **A seat message, a keep or a start on a game that is not `Waiting` is answered
-according to the game's state**, a keep or a start on an aborted game with
-`GameAborted` because the game never started (design authority, 2026-12-14):
+according to the game's state** (design authority, 2026-12-14):
 
 | Message | Game state | Answer |
 | --- | --- | --- |
 | keep or start | `Aborted` | 400 `GameAborted` |
 | accept, decline or claim | `Aborted` | 400 `GameAborted` |
-| add, withdraw or swap | `Active`, `Finished` or `Aborted` | 400 `SeatChangeAfterStart` |
-| accept, decline or claim | `Active` or `Finished` | 400 `SeatChangeAfterStart` |
+| add, withdraw or swap | `Active`, `Finished` or `Aborted` | 400 `GameNotWaiting` (`SeatChangeAfterStart`) |
+| accept, decline or claim | `Active` or `Finished` | 400 `GameNotWaiting` (`SeatChangeAfterStart`) |
 | keep or start | `Active` or `Finished` | 200 with `GameAlreadyStarted` |
 
 The wire code `GameNotWaiting` stays as `SeatChangeAfterStart`'s; the built
-`ApplyError::GameNotWaiting`, which answered the aborted start, goes.
+`ApplyError::GameNotWaiting`, which answered a start on an aborted game, goes.
 
 **A rejected message changes nothing.** The handler validates against the game
 as it stands and applies only a message that will succeed, so a refused
@@ -473,7 +478,7 @@ not a description.
 | an invitation passed, accepted, declined | ✓ | — |
 | a keep asked for before the start | ✓ | — |
 | a rename (`UpdateUserDetails`) | ✓ | — |
-| a deleted account's seats released (`AccountDeleted`) | ✓ | — |
+| a deleted account's seats released (`AccountDeleted`, logging `PlayerReleased`) | ✓ | — |
 | a resignation, force-resign, timeout | ✓ | — |
 | a start, an abort, an admin force-end | ✓ | — |
 | undo, redo | ✓ | ✓ back / ✓ forward |
@@ -587,9 +592,10 @@ checked where it is known:
 
 For those three rows `apply` refuses:
 
-- an accept by anyone but the seat's addressee, and an accept of an emailed
-  seat whose link nobody has claimed, which has no addressee
-  (`ApplyError::NotYourInvitation`);
+- an accept of a seat that has an addressee, by anyone else, and an accept of
+  an emailed seat whose link nobody has claimed, which has no addressee
+  (`ApplyError::NotYourInvitation`); an `Open` seat accepts any signed-in
+  player;
 - a decline by anyone but the seat's addressee, so a seat with no addressee
   cannot be declined (`ApplyError::NotYourInvitation`);
 - a chat message from a caller who holds no seat that may chat

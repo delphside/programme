@@ -157,9 +157,7 @@ accept, decline or claim. On an `Aborted` game an accept, decline or claim is
 refused with `ApplyError::GameAborted`, so the player is told why
 ([71-04](71-04-seats.md#who-may-accept)).
 
-A keep or a start on an `Aborted` game is refused with `ApplyError::GameAborted`
-too, and after the start a keep or a second `Start` changes nothing and is
-answered `GameAlreadyStarted`. The table of answers is in
+The answers to a keep or a start are in the table in
 [71-03](71-03-version.md#one-version-moved-in-one-place).
 
 **Finished and Aborted freeze the seats** rather than giving them states of

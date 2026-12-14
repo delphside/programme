@@ -11,14 +11,15 @@ an event appends one row to `game_events`
 ([its columns](71-08-storage.md#database)), written by a submit function's
 `save` and never rewritten, and `game_moves` becomes what is read from it. The
 row holds the same serialised event that goes over the wire, so there is one
-serialisation rather than a second format to keep in step. Current state stays
-authoritative and behaviour never reads the log; undo (WP E) is its first
-reader. Because nothing is rewritten, `created_at` is when a change happened.
-That alone does not give RET-3 a true last activity, because a chat and a hide
-are logged too, and #460 found they should not count. So `games` carries
-`last_activity_at`, set by the one handler for the events that count and left
-alone by the rest; which events count is RET-3's. A keep (`KeepRequested`) sets
-it, as RET-3's "keep" requires.
+serialisation rather than a second format to keep in step, except
+`PlayerReleased`, which has no wire form ([71-08](71-08-storage.md#database)).
+Current state stays authoritative and behaviour never reads the log; undo (WP E)
+is its first reader. Because nothing is rewritten, `created_at` is when a change
+happened. That alone does not give RET-3 a true last activity, because a chat
+and a hide are logged too, and #460 found they should not count. So `games`
+carries `last_activity_at`, set by the one handler for the events that count and
+left alone by the rest; which events count is RET-3's. A keep (`KeepRequested`)
+sets it, as RET-3's "keep" requires.
 
 **The freshness counter is `version`**, on `GameSession`, moved by any change —
 a resignation, an abort and a timeout each take one, and none is a move. Records
@@ -230,10 +231,10 @@ D57 (#443 *Whether the staged-tile fix (#157) belongs to #71*) settles it for
 Abort; a clear on a status change would bring back the push model the design
 retires.
 
-**A bot account's `players` row.** Answered (owner, 2026-11-16, for the
-first two; Claude, as the design authority, for the third). The migration
-creates one account per engine with rating rows
-([*Migration*](71-08-storage.md#migration)):
+**A bot account's `players` row.** Answered (owner, 2026-11-16, for the first
+two; Claude, as the design authority, for the third; look-alikes, case folding
+and the test's order: design authority, 2026-12-14). The migration creates one
+account per engine with rating rows ([*Migration*](71-08-storage.md#migration)):
 
 - **`email` and `password_hash` become nullable.** The rule is Rust's, not a
   database check: an account is a human, with an address and a hash, or a
@@ -243,9 +244,10 @@ creates one account per engine with rating rows
 - **A bot's `display_name` is one no player can register**: it ends in `(bot)`
   once the name is reduced, in this order, by:
   1. NFKC normalisation;
-  2. reducing it to its confusable skeleton, as defined by
+  2. Unicode default case folding;
+  3. reducing it to its confusable skeleton, as defined by
      [UTS #39](https://www.unicode.org/reports/tr39/);
-  3. removing all whitespace, including any the skeleton produced.
+  4. removing all whitespace, including any the skeleton produced.
 
   So a look-alike (a Greek omicron, full-width brackets, a no-break space, no
   space) is refused, no engine's name can clash with a player's, now or for a
@@ -258,7 +260,7 @@ creates one account per engine with rating rows
     migration before it commits, naming the account;
   - before the 1.0.0 deploy, the release runbook of
     [#268 *#71 WP A: Core Game Lifecycle*](https://github.com/delphside/tile-lite-elite/issues/268)
-    runs the Rust function over every production name, not the SQL test.
+    runs the Rust function over every production name.
 
   A real player whose name a check matches is renamed only on the owner's
   decision.

@@ -70,37 +70,33 @@ says.
 ([the Event stream](71-06-engine.md#how-the-event-stream-uses-watch)), and the
 Game service's submit function to act. `submit` calls the same Game service
 function a route handler calls after its sign-in check, passing the bot's
-account ID as the caller. The service still checks that the caller holds the
-seat and that it is on turn, and calls `apply`.
+account ID as the caller. The glue checks that the caller holds the seat
+(`require_own_engine_seat`, `bots.rs`) before it submits; the service then
+checks that it is on turn, and calls `apply`.
 
-A seat added while the server runs starts from its own trigger, a creator adding
-the bot's seat:
+A bot task for a seat starts from its own trigger: a saved change to a game
+under way, which calls `ensure_bot` for each engine seat that has no task
+running (`game_service.rs`):
 
 ```mermaid
 sequenceDiagram
-  title A seat added while running
+  title A bot task started by a change
   participant C as Creator's client
   participant GS as Game service
   participant A as apply
   participant P as publish_to_watchers
-  participant SW as Seat-list watch
-  participant NW as That game's watch
   participant BT as Bot task
   participant NB as New Bot#lt;InProcessLink#gt;
 
-  C->>GS: add the bot's seat (through the route handler)
+  C->>GS: a message that changes the game (through the route handler)
   GS->>A: apply the message
   A-->>GS: Applied
+  GS->>GS: a submit function saves and logs it
   GS->>P: publish
-  P->>SW: write the bot account's full list of seats
   P-->>GS: published
-  SW--)BT: the seat list
-  Note over BT: runs updates_for, which sees a seat in a new game
-  BT->>NB: create the object for the new seat
-  BT->>NW: join the channel
-  BT->>GS: read the game
-  GS-->>BT: the game
-  Note over BT: builds the view with view_for for the bot's account, no cause
+  GS->>BT: ensure_bot, for an engine seat with no task running
+  BT->>NB: create the object for the seat
+  Note over BT: runs updates_for over the seat's game; its first yield is the game's view, no cause
   BT--)NB: the state, for that seat
 ```
 
@@ -119,11 +115,10 @@ The server runs the bots its settings list.
   a level the engine refuses is caught before the bot plays.
 - An `InProcessLink` is built with the listed identity and passes it on every
   message, so no session record exists.
-- Each listed bot's task runs `updates_for` once, over every seated game. It
-  makes and drops `Bot` objects by the loops in
-  [the model](71-06-engine.md#the-model), each with a link scoped to its seat's
-  game, including for a seat added while the server runs. One bot may hold
-  several seats in one game, as a bot showdown (a game between bots) requires.
+- Each bot seat's task runs `updates_for` over its own game, with a link scoped
+  to its seat, and makes its `Bot` object by the loops in
+  [the model](71-06-engine.md#the-model). One bot may hold several seats in one
+  game, as a bot showdown (a game between bots) requires.
 - All of a bot's objects share its identity and run under `engine_limit`
   ([the blocking pool](71-06-engine.md#how-the-engine-uses-the-blocking-pool)).
 - The list is the programme owner's, who is accountable for the bots on it.

@@ -39,15 +39,20 @@ submit function of the Game service saves and logs the change, and
 `events::publish_to_watchers` (Event stream) publishes it to that game's `watch`
 channel only, which holds the latest state. Every caller builds a
 `GameCommand` and hands it to the Game service's submit functions, which alone
-call `apply`: the handlers (Game service), the Roster, the Invitations, the
-Scheduler's timeouts and reminders, the admin routes (Admin endpoints) for a
-force-end or an account deletion, and the account service (Accounts) for a
-rename. The engine proxy goes; the in-process
-bot is a client of the game, hears it is on turn from the Event stream and
-submits through the [in-process glue](71-06-engine.md#the-model) to the Game
-service, which calls `apply` for it. The server builds each `GameView`; the
-`game-wire` crate (Game wire) converts it to and from the DTOs, which stay in
-`crates/api`.
+call `apply`:
+
+- the handlers (Game service), which carry the seat messages through the message
+  route;
+- the Invitations;
+- the Scheduler's timeouts and reminders;
+- the admin routes (Admin endpoints) for a force-end or an account deletion;
+- the account service (Accounts) for a rename.
+
+The engine proxy goes; the in-process bot is a client of the game, hears it is
+on turn from the Event stream and submits through the
+[in-process glue](71-06-engine.md#the-model) to the Game service, which calls
+`apply` for it. The server builds each `GameView`; the `game-wire` crate (Game
+wire) converts it to and from the DTOs, which stay in `crates/api`.
 
 ### WP C, #270 Additional Game Lifecycle
 
@@ -86,11 +91,11 @@ workspace extends model.dsl {
             tags "changed" "wp:268"
             description "Pushes the game's latest state, with its cause, to its players over a watch channel per game."
         }
-        // 71-08-storage.md, "Modules" (app/roster.rs): seat changes
-        // become messages. Its relationships change, its description stays
-        // true.
+        // 71-08-storage.md, "Modules" (app/roster.rs): the module goes; seat
+        // changes are messages that come through the message route into the
+        // Game service.
         !element tle.server.roster {
-            tags "changed" "wp:268"
+            tags "removed" "wp:268"
         }
         // 71-08-storage.md, "Modules" (app/invitations.rs): invitation
         // changes become messages; the table write stays.
@@ -238,16 +243,13 @@ workspace extends model.dsl {
         tle.server.games -> tle.server.session "sends each action as a GameMessage to apply" {
             tags "new" "wp:268"
         }
-        tle.server.roster -> tle.server.games "submits seat messages through" {
-            tags "new" "wp:268"
-        }
         tle.server.invitations -> tle.server.games "submits invitation messages through" {
             tags "new" "wp:268"
         }
         tle.server.scheduler -> tle.server.games "submits due messages through" {
             tags "new" "wp:268"
         }
-        tle.server.adminApi -> tle.server.games "submits force-end messages through" {
+        tle.server.adminApi -> tle.server.games "submits force-end and account-deletion messages through" {
             tags "new" "wp:268"
         }
         tle.server.games -> tle.server.store "deletes expired sessions, records the database size" {
@@ -297,9 +299,6 @@ workspace extends model.dsl {
         tle.server.games -> tle.server.session "clears its unsaved flag, or replaces it with the stored row" {
             tags "new" "wp:268"
         }
-        tle.server.roster -> tle.server.store "updates invitation rows" {
-            tags "new" "wp:268"
-        }
         tle.server.invitations -> tle.server.store "writes invitation rows" {
             tags "new" "wp:268"
         }
@@ -312,9 +311,6 @@ workspace extends model.dsl {
         // GameSession::view_for and passes it to game-wire, which never sees
         // GameSession.
         tle.server.games -> tle.server.wire "converts each GameView to a GameStateDto and reads each MoveCandidateDto with" {
-            tags "new" "wp:268"
-        }
-        tle.server.roster -> tle.server.wire "converts each GameView to a GameStateDto with" {
             tags "new" "wp:268"
         }
         tle.server.invitations -> tle.server.wire "converts each GameView to a GameStateDto with" {
