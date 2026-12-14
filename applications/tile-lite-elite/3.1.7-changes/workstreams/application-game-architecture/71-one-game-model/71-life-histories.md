@@ -34,7 +34,7 @@ the life of any entity here and is left out.
 | Seat-list watch | runtime | account | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | Subscription | runtime | call of `updates_for` | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | WebSocket task | runtime | open socket | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
-| Bot task | runtime | seat a listed bot holds | [The model](71-06-engine.md#the-model) |
+| Bot task | runtime | bot seat of a game under way; holds one `Bot<InProcessLink>` | [The model](71-06-engine.md#the-model) |
 | Bot object | runtime | bot task | `Bot<InProcessLink>`, with its `EnginePlayer`, [The model](71-06-engine.md#the-model) |
 | Search permit | runtime | search or hint running | `engine_limit`, [How the engine uses the blocking pool](71-06-engine.md#how-the-engine-uses-the-blocking-pool) (D62) |
 
@@ -115,8 +115,8 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | E1 | C, as each game is first used (#408) | C, as each game is loaded (`open_feed`) | — | C, per bot seat of a game under way: that game's view | — | C, per engine seat of a game under way (`resume`); a bad list stops start-up (G4) | C, per bot task; none for a game already over (G2) | — |
 | E2 | D | D | D | D | D | D | D | D, the search lost; E1 replays the turn |
-| E3 | C | C, as the game is inserted (`open_feed`) | U, each subscribed account whose seats it adds, addressees included (G3) | — | — | — | — | — |
-| E4 | U | U, if it exists | U, the seat's player's or addressee's, if it has one and is subscribed (G3) | U, joins the game if it is new to the account | U, sends a frame | — | — | — |
+| E3 | C | C, as the game is inserted (`open_feed`) | U, each subscribed account whose seats it adds, addressees included (G3) | U, joins the game for each subscribed account it seats | — | — | — | — |
+| E4 | U | U | U, the seat's player's or addressee's, if it has one and is subscribed (G3) | U, joins the game if it is new to the account | U, sends a frame | — | — | — |
 | E5 | U | U | U, the addressee's, if subscribed: a pass names one where there was none (G3) | U | U | — | — | — |
 | E6 | U | U | U, the claimant's for an open seat; — on accepting (G3) | U | U | — | — | — |
 | E7 | U | U | — (the seat stays until E10) | U | U | — | — | — |
@@ -128,16 +128,16 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 | E13 | U | U | — | U | U | — | — | — |
 | E14 | U | U | — | U | U | — | — | — |
 | E15 | U | U | — | U | U | — | — (never on turn again; ends with the game, G2) | — |
-| E16 | U | U | — (finishing keeps the seats) | U | U | — | D, on the first view that shows it over (G2) | — |
-| E17 | U | U | — | U | U | — | D, on the first view that shows it over (G2) | — |
+| E16 | U | U | — (finishing keeps the seats) | U | U | D, with its object | D, on the first view that shows it over (G2) | — |
+| E17 | U | U | — | U | U | D, with its object | D, on the first view that shows it over (G2) | — |
 | E18 | U | U | — | U | U | — | — | — |
 | E19 | U | — (nothing published) | — | — | — | — | — | — |
 | E20 | U | — (nothing published) | — | — | — | — | — | — |
-| E21 | D | D, its receivers closed | U, each account its seats name, players and addressees alike | U, yields `GameRemoved`, leaves | U, sends `GameRemoved`, then D | — | D | — |
+| E21 | D | D, its receivers closed | U, each account its seats name, players and addressees alike | U, yields `GameRemoved`, leaves | U, sends `GameRemoved`, then D | D, with its object | D | — |
 | E22 | — | — | — | — | — | — | — (re-validated on arrival, [the engine](71-06-engine.md#what-follows-from-the-engine-being-a-client)) | — |
 | E23 | U, `unsaved` cleared by the reload | — (nothing published) | — | — | — | — | U, when the bot sent it: it submits once more after `Retry-After` (G6) | — |
-| E24 | R | C, if it is the first | — | C, one game: its view, then each change | C | — | — | — |
-| E25 | — | D, if it was the last | — | D | D | — | — | — |
+| E24 | R | — (exists) | — | C, one game: its view, then each change | C | — | — | — |
+| E25 | — | U, back to idle if it was the last | — | D | D | — | — | — |
 | E26 | — | — | — | U, skips to the newest state, `because` dropped | U, sends the newest | — | U, from its subscription | — |
 | E27 | — | — | — | — | — | — | U, submits or stays on turn | C before the search, D when the engine returns |
 | E28 | — | — | — (DEL-2: no game names it, so its list is empty; the watch goes with its last subscriber) | — | — | — (refused while the account is listed, G4) | — | — |
@@ -209,10 +209,9 @@ stateDiagram-v2
 
 ### Game watch
 
-A game's channel exists while the game is in the server's map: `open_feed`
-makes it when the game is loaded or inserted, and `close_feed` ends it when the
-game is deleted. The last subscriber leaving sets the published state back to
-`Idle` (`Drop for GameUpdates`).
+A game's channel lasts as long as the game is in the server's map;
+[How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch)
+says how.
 
 ```mermaid
 stateDiagram-v2
@@ -227,7 +226,7 @@ stateDiagram-v2
 
 | state | game loaded or inserted | publish | last subscriber leaves | game deleted |
 | --- | --- | --- | --- | --- |
-| absent | → idle | impossible | impossible | — |
+| absent | → idle | — (nothing to write) | impossible | — |
 | idle | — | → published | — (nothing held) | → absent, receivers closed |
 | published | — | — (the value replaced, if newer) | → idle | → absent, receivers closed |
 
@@ -375,13 +374,9 @@ hints wait for #585, which adds the `rated` flag and the command a hint
 applies. E12 is then no event of WP A's
 ([the hint](71-09-open-questions.md#open-questions-about-the-shapes)).
 
-Two answers are worth reading once:
-
-- **E8, a withdrawn bot seat** keeps its object until the start drops it. The
-  object never acts, because a `Withdrawn` seat is never on turn.
-- **E2 then E1** loses a search in progress, and nothing else: the game is
-  stored, and the first yields of E1's subscriptions give each bot the view of
-  every game it sits in, so a game on its turn is played.
+One answer is worth reading once: **E2 then E1** loses a search in progress,
+and nothing else. The game is stored, and E1 starts one task for each engine
+seat of a game under way, so a game on its turn is played.
 
 ## What follows from it
 

@@ -260,9 +260,9 @@ pub enum SystemMessage {
 ```
 
 **`AccountDeleted` is a defensive sweep.** DEL-2 refuses to delete an account
-any game names, so after a deletion it normally finds nothing. It releases any
-seat that still names the account, logging `PlayerReleased` for each, and
-otherwise applies nothing.
+any game names. It releases any seat that still names the account, and the
+creator field if it names the account, logging one `PlayerReleased` for each
+game it changes; in a game that names the account nowhere it applies nothing.
 
 **The `GameLink` supplies a message's sender.** It knows who sends it: a
 signed-in session, or a listed bot's identity in-process. So a sender cannot be
@@ -281,9 +281,9 @@ refuse.
 There is still one handler: it matches `Player` or `System`, then the message.
 
 **Creating a game is not a message**, because there is no game yet to send it
-to. The Game service builds it with `GameSession::new`, at version 1, and the
-Game service's `create` saves it and logs `Created` as its first row, as for any
-`Applied`; no game channel exists yet to publish to.
+to. The Game service builds it with `GameSession::new`, at version 1, and
+`create` saves it and logs `Created` as its first row, as for any `Applied`; no
+game channel exists yet to publish to.
 
 `Start` deals the racks and drops the spent seats in one step. Undo and redo
 join the enum with #272. Anything that changes what a client of the game could
@@ -309,16 +309,17 @@ as activity for RET-3. Each still logs its event (`SeatHidden`,
 (G5 in [the life histories](71-life-histories.md#gaps-the-matrix-found)).
 
 **A player who is not the creator, withdrawing from their own seat, hides the
-game too** (#105; owner, 2026-11-16). The `SeatWithdrawn` sent by the seat's
-player sets that seat's hide in the same change, so the game leaves their list
-at once; one sent by the creator does not, and the player may hide it later by
-`Hide`. A creator who withdraws from their own seat keeps the game on their
-list, because they still manage it as its creator (the creator exception,
-design authority, 2026-12-14).
+game too** (#105 *withdrawing should immediately hide the game*; owner,
+2026-11-16). The `SeatWithdrawn` sent by the seat's player sets that seat's hide
+in the same change, so the game leaves their list at once; one sent by the
+creator does not, and the player may hide it later by `Hide`. A creator who
+withdraws from their own seat keeps the game on their list, because they still
+manage it as its creator (the creator exception, design authority, 2026-12-14).
 
 **A creator's game leaves their list only by a hide once it is over, or when the
 game is deleted.** That hide marks the game, and the seat where it names one.
-Before the end, a creator's hide of their seat hides only that seat.
+Before the end, a creator's hide sets that seat's hide and leaves the game on
+their list.
 
 **A keep after the start, and a second `Start`, succeed and change nothing**
 (owner, 2026-11-16, for the keep; design authority, 2026-12-13, for a second
@@ -329,7 +330,8 @@ carried in `Applied.info`. The message route's `authorise` still runs first, so
 one from anyone but the creator is refused before it.
 
 **A seat message, a keep or a start on a game that is not `Waiting` is answered
-according to the game's state** (design authority, 2026-12-14):
+according to the game's state** (owner, 2026-11-16, for accept, decline and
+claim; design authority, 2026-12-13 and 2026-12-14, for the rest):
 
 | Message | Game state | Answer |
 | --- | --- | --- |
@@ -339,7 +341,7 @@ according to the game's state** (design authority, 2026-12-14):
 | accept, decline or claim | `Active` or `Finished` | 400 `GameNotWaiting` (`SeatChangeAfterStart`) |
 | keep or start | `Active` or `Finished` | 200 with `GameAlreadyStarted` |
 
-The wire code `GameNotWaiting` stays as `SeatChangeAfterStart`'s; the built
+`SeatChangeAfterStart` keeps the wire code `GameNotWaiting`; the built
 `ApplyError::GameNotWaiting`, which answered a start on an aborted game, goes.
 
 **A rejected message changes nothing.** The handler validates against the game
@@ -607,16 +609,15 @@ decline ([*Who may accept*](71-04-seats.md#who-may-accept); INV-2, INV-5). The
 claim is a `POST` ([*The routes*](71-05-wire.md#the-routes)).
 
 `apply` also uses the sender to decide a withdrawal's and a creator hide's
-effect. The command's `sender` is the log row's `actor_id`; a
-`SystemMessage` has none, and its `actor_id` is set as
-[71-08](71-08-storage.md#database) says. A submit function's `save` writes the
-row, and `events::publish_to_watchers` only publishes. A message to a game that
-has been deleted is answered as one to a game that does not exist.
+effect. The command's `sender` is the log row's `actor_id`; a `SystemMessage`
+has none, and its `actor_id` is set as [71-08](71-08-storage.md#database) says.
+A message to a game that has been deleted is answered as one to a game that does
+not exist.
 
 **A bot's turn is noticed from the game's channel, not from `Applied`.** Every
 change publishes the new state, which names the seat on turn, so a bot comes on
 turn after a timeout, a force-resign or a seat leaving just as it does after a
-move, and no caller of `apply` hands it anything
+move; `apply` hands it nothing, and the Game service starts its task
 ([the engine is a client](71-06-engine.md#the-engine-is-a-client)).
 
 ## The one handler
