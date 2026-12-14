@@ -298,10 +298,10 @@ workspace extends model.dsl {
 
         // 71-03-version.md, "The one handler" (what a failed save leaves)
         // and 71-08-storage.md, "Database" (game_events).
-        tle.server.events -> tle.server.store "saves each applied change and appends it to the game log" {
+        tle.server.games -> tle.server.store "saves each applied change and appends it to the game log" {
             tags "new" "wp:268"
         }
-        tle.server.events -> tle.server.session "clears its unsaved flag, or replaces it with the stored row" {
+        tle.server.games -> tle.server.session "clears its unsaved flag, or replaces it with the stored row" {
             tags "new" "wp:268"
         }
         tle.server.roster -> tle.server.store "updates invitation rows" {
