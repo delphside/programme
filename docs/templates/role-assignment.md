@@ -1,8 +1,8 @@
 <!-- markdownlint-disable-file MD041 -->
 <!--
-Who holds each role: [1.7](../1.7-roles-and-responsibilities.md) defines the
-roles. A thread holds a design authority as 1.7 *Permanent and on-call
-authorities* says. Copy it to `records/2.2-roles.md` or
+Who holds each role:
+[1.7](https://github.com/delphside/programme/blob/main/docs/1.7-roles-and-responsibilities.md)
+defines the roles. Copy it to `records/2.2-roles.md` or
 `applications/<application>/3.n.5-roles.md`, and delete this comment.
 
 `<application>` is the application's folder name, and `n` is its index in
@@ -17,8 +17,10 @@ records/2.1.
 # 2.2 Programme role holders, or 3.n.5 *Application* role holders
 
 *Who holds the roles for the programme, or for one application, where 2.2
-does not hold them. [1.7](../1.7-roles-and-responsibilities.md) defines the
-roles; the form is the [role-assignment template](role-assignment.md).*
+does not hold them.
+[1.7](https://github.com/delphside/programme/blob/main/docs/1.7-roles-and-responsibilities.md)
+defines the roles; the form is the
+[role-assignment template](https://github.com/delphside/programme/blob/main/docs/templates/role-assignment.md).*
 
 ## Who holds each role here
 
@@ -35,7 +37,7 @@ roles; the form is the [role-assignment template](role-assignment.md).*
 
 The design authority threads and what each holds design authority for:
 
-| Design authority thread | Design authority for | Kind | Runs |
+| Thread | Design authority for | Kind | Runs |
 | --- | --- | --- | --- |
 | *name* | *workstreams from the workstream register, or none* | *permanent, for a project's life or on call* | *cloud or local* |
 

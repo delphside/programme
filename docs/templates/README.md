@@ -14,6 +14,8 @@ A template says **what must be included**; the worked examples beside it show
 
 - **A comment block (`<!-- … -->`) is guidance**: it names the owning document
   and the steps, and is deleted once the template is filled in.
+- **A link is a full GitHub URL**, because the filled copy lives elsewhere and a
+  relative link would break there (owner, 2026-12-14).
 - **Italic text is a placeholder**, replaced with the application's or the
   change's own.
 - **A letter or a word in code font standing for a value is a placeholder
@@ -27,7 +29,7 @@ A template says **what must be included**; the worked examples beside it show
 | --- | --- |
 | [test-design-specification.md](test-design-specification.md) | [1.9](../1.9-testing-standards.md#how-a-test-design-specification-is-built), *How a test design specification is built* |
 | [post-deployment-review.md](post-deployment-review.md) | [1.2](../1.2-change-lifecycle.md#the-parents-lifecycle-is-shorter), *The parent's lifecycle is shorter*: lessons learnt |
-| [capacity-plan.md](capacity-plan.md) | [1.2](../1.2-change-lifecycle.md#which-document-goes-where), *Which document goes where*: reports |
+| [capacity-plan.md](capacity-plan.md) | [1.4](../1.4-programme-activities.md#the-capacity-plan), *The capacity plan*; where it goes is [1.2](../1.2-change-lifecycle.md#which-document-goes-where), *Which document goes where*: reports |
 | [agent-handover.md](agent-handover.md) | [1.1](../1.1-programme-tooling.md#claudes-tooling), *Claude's tooling* |
 | [triage-comment.md](triage-comment.md) | [1.2](../1.2-change-lifecycle.md#what-triage-asks), *What triage asks* |
 | [workstream-register.md](workstream-register.md) | [1.3](../1.3-workstreams.md#the-generic-assets-and-an-applications-instances), *The generic assets, and an application's instances*; the rule is [*Generic workstreams*](../1.3-workstreams.md#generic-workstreams) and [*What makes something a workstream*](../1.3-workstreams.md#what-makes-something-a-workstream) |
