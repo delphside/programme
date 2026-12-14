@@ -17,13 +17,13 @@ empty one says it was not written rather than that there was nothing.
 
 `--write` also checks, after it has written, for an open pull request of the
 programme's repository (`programme.repository`) that changes or names, on its
-`Claims:` line (`board/claims.py`), the report it wrote: its notes are not in the
-report until it merges. It prints one `WARN` line to stderr for each, and a
-hint: once it has merged, pull `main` into the live checkout, then delete the
-report and run `--write` again, which is allowed while it is still in review.
-A pull request that cannot be read is said on stderr too, never passed over in
-silence. It is a check that reports: the report is written and the exit status
-is 0 either way. Without `--write` it reads no pull requests for this.
+`Claims:` line (`board/claims.py`), the report it wrote. That
+pull request's notes are not in the written file until it merges. The check
+prints one `WARN` line to stderr for each such pull request, and a hint to
+re-run in the safe order, which docs/1.11 *Notes between digests* gives. A
+pull request list it cannot read is said on stderr too. The check reports and
+does not refuse: the file is written and the exit status is 0 either way.
+Without `--write` it reads no pull requests for this.
 
 The registers (records/2.7) are read from, and the digests written to, the live
 checkout (`PROGRAMME_DIR`), both through `records.py`.
@@ -62,8 +62,8 @@ def claiming(report: str) -> list[str]:
              "its notes are not in this report until it merges"
              for pull, _ in against([report], pulls)]
     if lines:
-        lines.append(f"board-digest: WARN once they have merged, pull main into the live checkout, "
-                     f"then delete {report} and run --write again")
+        lines.append(f"board-digest: WARN once they have merged, git restore {report}, "
+                     "pull main into the live checkout and run --write again (docs/1.11)")
     return lines
 
 

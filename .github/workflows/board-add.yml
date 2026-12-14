@@ -4,9 +4,11 @@
 # the plan, so this reads every repository instead and a new one needs nothing
 # set up. `scripts/board/board-add.py` says what it adds and why.
 #
-# It runs hourly, but GitHub starts a schedule about every eight hours, so each
-# daily `board-flow` run also starts it (`workflow_dispatch`): that run's token
-# cannot write the board, and this workflow stays the one place items are added.
+# It is scheduled hourly, but GitHub starts a scheduled run only about every
+# eight hours, so each complete daily `board-flow` run also starts it
+# (`workflow_dispatch`): that run's token cannot write the board, and this
+# workflow stays the one place items are added. docs/1.1's `board-add.yml` row
+# gives the reason.
 #
 # **It needs `BOARD_TOKEN`**, as Tile Lite Elite's `pr-state.yml` does: the
 # automatic token cannot write a Projects v2 board. Here it must also read the
