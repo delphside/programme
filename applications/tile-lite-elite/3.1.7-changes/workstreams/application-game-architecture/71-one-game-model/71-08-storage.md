@@ -218,7 +218,8 @@ so every copy is checked as it happens. In this order:
    keep their names when their tables are renamed and would clash with the new
    ones.
 2. Rename to `*_old`, before any new table exists, every table that
-   [Database](#database) changes or that gains a foreign key: `players`,
+   [Database](#database) changes or that gains a foreign key, except `games`
+   (step 3): `players`,
    `game_participants`, `game_invitations`, `game_moves`, `game_messages`,
    `game_events`, `sessions`, `password_reset_tokens`, `player_ratings` and
    `rating_history`. Once a new table points at `players`, a rename would
@@ -310,7 +311,7 @@ last old blob has gone.
 
 | Table | Change |
 | --- | --- |
-| `games` | no column of its own in the rebuild: `version`, `turn`, `last_scoring_turn` and the creator's hide are fields of `snapshot_json`, which changes shape and gains `schema_version` (#302, [*So that this is the last deletion*](#so-that-this-is-the-last-deletion)). `last_activity_at` is added after 0009 ([below](#last_activity_at)) |
+| `games` | no column of its own in the rebuild: `version`, `turn`, `last_scoring_turn` and the creator's hide are fields of `snapshot_json`, which changes shape and gains `schema_version` (#302, [*So that this is the last deletion*](#so-that-this-is-the-last-deletion)). `last_activity_at` is added after 0009 ([*`last_activity_at`*](#last_activity_at)) |
 | `game_participants` | drop `display_name`, `kind`, `engine_id` and the built `id` ([*The seat*](71-04-seats.md#the-seat)). The primary key becomes (`game_id`, `seat_id`), where `seat_id` is the seat's `SeatId`; `seat_number` stays as the turn order without its unique constraint, because a swap changes two numbers at once. A seat's state, invitation and hide are in the snapshot. Keep `outcome`, `bingo_count`, `score` — stats read them without loading a snapshot |
 | `game_invitations` | `seat_number` becomes `seat_id`, which a swap and the start leave alone; its existing `invited_player_id` is the addressee: the player who may accept, set at send when the address is one an account has verified, or later when a link is claimed or the address is verified; null while the link is still the credential, so a set addressee also means the link is spent (see [*Who may accept*](71-04-seats.md#who-may-accept)).[^d72] An index on the invited address over open rows with no addressee serves the pass on verification. It stays the record of who was asked and what they said, which DEL-2 reads |
 | `player_ratings`, `rating_history` | the key becomes `(player_id, edition)` and `subject_kind` goes, in one migration with the rest of Core.[^d58] An edition is the game's `variant` (`games.variant`, 4.2), so a game is rated in the edition it was played in, bot against bot included. The rating step sums an account's per-seat changes into one update, and a seat's change against another of its own seats cancels, so a bot that holds several seats in one game needs no special case and a game it plays only against itself nets zero (`settle_ratings`, `stats.rs`). A bot's rows move to the ID of its account, and every existing row becomes English (International)'s; other editions start at 1500. `rating_history.game_id` becomes nullable, which the set-null rule below needs |
@@ -351,7 +352,7 @@ design authority, 2026-12-14), so what 0009 does not build of the
 after 0009 and before the 1.0.0 release:
 
 - `games.last_activity_at`, with the code that sets it
-  ([below](#last_activity_at));
+  ([*`last_activity_at`*](#last_activity_at));
 - `players.stats_private`, `push_subscriptions` and `notification_preferences`,
   with their foreign-key rows, added with no reader yet, for #270 to #272;
 - the invited-address index on `game_invitations`, likewise.
@@ -361,8 +362,7 @@ after 0009 and before the 1.0.0 release:
 ### `last_activity_at`
 
 `games.last_activity_at` is `integer not null default 0`, added with the code
-that sets it and backfilled with `update games set last_activity_at =
-created_at`. RET-3's countdown selects the
+that sets it and backfilled from `created_at`. RET-3's countdown selects the
 waiting games whose last activity is older than its limit without loading a
 snapshot, which is the test for a column. The one handler sets it for the
 changes that
