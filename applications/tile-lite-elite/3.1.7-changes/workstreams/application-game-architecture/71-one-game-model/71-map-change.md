@@ -35,16 +35,17 @@ Each heading titles its package's section of
 ### WP A, #268 Core Game Lifecycle
 
 `GameSession::apply` (Game model) is the one method that changes a game. The
-Game service's submit function saves and logs the change, and `events::publish`
-(Event stream) publishes it to that game's `watch` channel only, which holds the
-latest state. Every caller sends `apply` a `GameCommand`: the handlers (Game
-service), the Roster, the Invitations, the Scheduler's timeouts and reminders,
-the admin routes (Admin endpoints) and the account service (Accounts) for a
-rename. The engine proxy goes; the in-process bot is a client of the game, hears
-it is on turn from the Event stream and submits through the
-[in-process glue](71-06-engine.md#the-model) to the Game service, which calls
-`apply` for it. The server builds each `GameView`; the `game-wire` crate (Game
-wire) converts it to and from the DTOs, which stay in `crates/api`.
+Game service's submit function saves and logs the change, and
+`events::publish_to_watchers` (Event stream) publishes it to that game's `watch`
+channel only, which holds the latest state. Every caller builds a `GameCommand`
+and hands it to the Game service's submit functions, which alone call `apply`:
+the handlers (Game service), the Roster, the Invitations, the Scheduler's
+timeouts and reminders, the admin routes (Admin endpoints) and the account
+service (Accounts) for a rename. The engine proxy goes; the in-process bot is a
+client of the game, hears it is on turn from the Event stream and submits
+through the [in-process glue](71-06-engine.md#the-model) to the Game service,
+which calls `apply` for it. The server builds each `GameView`; the `game-wire`
+crate (Game wire) converts it to and from the DTOs, which stay in `crates/api`.
 
 ### WP C, #270 Additional Game Lifecycle
 
@@ -76,8 +77,9 @@ workspace extends model.dsl {
             tags "changed" "wp:268"
             description "GameSession: one game's authoritative state, and apply, the one method that changes it."
         }
-        // 71-08-storage.md, "Modules" (app/events.rs): publish sends the
-        // saved change, on the game's own channel (71-06-engine.md, "How the Event stream uses watch").
+        // 71-08-storage.md, "Modules" (app/events.rs): publish_to_watchers
+        // sends the saved change, on the game's own channel (71-06-engine.md,
+        // "How the Event stream uses watch").
         !element tle.server.events {
             tags "changed" "wp:268"
             description "Pushes the game's latest state, with its cause, to its players over a watch channel per game."
@@ -210,7 +212,7 @@ workspace extends model.dsl {
         // publish writes the game's state, with its cause, to that game's
         // watch (71-06-engine.md, "How the Event stream uses watch"), so the old label
         // "publishes GameEventDto to" is replaced on these five by the
-        // relationships below.
+        // one relationship below.
         !relationships "tle.server.games -> tle.server.events" {
             tags "removed" "wp:268"
         }
@@ -228,40 +230,32 @@ workspace extends model.dsl {
         }
 
         // The replacements, 71-03-version.md, "One version, moved in one place".
+        // Every caller but the Game service itself goes through its submit
+        // functions, so each of the others relates to the Game service, which
+        // applies, saves and publishes.
         tle.server.games -> tle.server.session "sends each action as a GameMessage to apply" {
             tags "new" "wp:268"
         }
-        tle.server.roster -> tle.server.session "sends seat messages to apply" {
+        tle.server.roster -> tle.server.games "submits seat messages through" {
             tags "new" "wp:268"
         }
-        tle.server.invitations -> tle.server.session "sends invitation messages to apply" {
+        tle.server.invitations -> tle.server.games "submits invitation messages through" {
             tags "new" "wp:268"
         }
-        tle.server.scheduler -> tle.server.session "sends due messages to apply" {
+        tle.server.scheduler -> tle.server.games "submits due messages through" {
             tags "new" "wp:268"
         }
-        tle.server.adminApi -> tle.server.session "sends force-end messages to apply" {
+        tle.server.adminApi -> tle.server.games "submits force-end messages through" {
             tags "new" "wp:268"
         }
         tle.server.games -> tle.server.store "deletes expired sessions, records the database size" {
             tags "new" "wp:268"
         }
 
-        // The replacements for the five above, 71-06-engine.md, "How the
-        // Event stream uses watch".
+        // The replacement for the five above, 71-06-engine.md, "How the
+        // Event stream uses watch": only the Game service publishes, so the
+        // other four have no relationship to the Event stream.
         tle.server.games -> tle.server.events "publishes the game's state, with its cause, and deletes old games through" {
-            tags "new" "wp:268"
-        }
-        tle.server.roster -> tle.server.events "publishes the game's state, with its cause, to" {
-            tags "new" "wp:268"
-        }
-        tle.server.invitations -> tle.server.events "publishes the game's state, with its cause, to" {
-            tags "new" "wp:268"
-        }
-        tle.server.scheduler -> tle.server.events "publishes the game's state, with its cause, to" {
-            tags "new" "wp:268"
-        }
-        tle.server.adminApi -> tle.server.events "publishes the game's state, with its cause, to" {
             tags "new" "wp:268"
         }
 
@@ -289,10 +283,7 @@ workspace extends model.dsl {
 
         // 71-09-open-questions.md, "Open questions" (a change to user details is a
         // SystemMessage).
-        tle.server.auth -> tle.server.session "sends UpdateUserDetails to each game the player is in" {
-            tags "new" "wp:268"
-        }
-        tle.server.auth -> tle.server.events "publishes the changed state, with its cause, to" {
+        tle.server.auth -> tle.server.games "submits UpdateUserDetails, for each game the player is in, through" {
             tags "new" "wp:268"
         }
 

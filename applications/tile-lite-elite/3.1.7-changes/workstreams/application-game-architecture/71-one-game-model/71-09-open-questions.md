@@ -194,9 +194,9 @@ in WP A, is the owner's (2026-11-16).
 the design authority): the caller, as
 [*The one handler*](71-03-version.md#the-one-handler) has it: `apply` mutates in
 memory and returns `Applied`; the submit function's `save` persists it and
-`events::publish` publishes it. That keeps `GameSession` free of the database,
-and makes `apply` a pure function of state and message — which is what makes it
-testable without a pool. The cost is that a caller can forget to save or
+`events::publish_to_watchers` publishes it. That keeps `GameSession` free of the
+database, and makes `apply` a pure function of state and message — which is what
+makes it testable without a pool. The cost is that a caller can forget to save or
 publish. Enforceable by making `Applied` `#[must_use]`, which is weaker than the
 type-level guarantee the server side otherwise gets.
 
@@ -232,20 +232,24 @@ creates one account per engine with rating rows
   row that breaks it is an error, and a password sign-in to a bot account
   always fails.
 - **A bot's `display_name` is one no player can register**: it ends in `(bot)`
-  once the name is reduced to Unicode's confusable skeleton ([UTS
-  #39](https://www.unicode.org/reports/tr39/)), after NFKC normalisation, with
-  all whitespace removed. So a look-alike (a Greek omicron, full-width brackets,
-  a no-break space, no space) is refused, no engine's name can clash with a
-  player's, now or for a bot added later, and players can see who is a bot. One
-  function, `is_bot_display_name`, makes the test wherever the rule is checked;
-  folding for uniqueness is separate and stays as it is. The checks are:
+  once the name is reduced, in this order, by:
+  1. NFKC normalisation;
+  2. removing all whitespace;
+  3. reducing it to its confusable skeleton, as defined by
+     [UTS #39](https://www.unicode.org/reports/tr39/).
+
+  So a look-alike (a Greek omicron, full-width brackets, a no-break space, no
+  space) is refused, no engine's name can clash with a player's, now or for a
+  bot added later, and players can see who is a bot. One function,
+  `is_bot_display_name`, makes the test wherever the rule is checked; folding
+  for uniqueness is separate and stays as it is. The checks are:
   - registration and rename refuse a name the function matches;
   - the migration's SQL check is a suffix test, because SQL cannot compute a
     skeleton, and a player whose name the suffix test matches stops the
     migration before it commits, naming the account;
-  - before the 1.0.0 deploy the read of production's names runs the Rust
-    function over every one, not the SQL test, and the rehearsal run on
-    production's copy finds any the read missed.
+  - before the 1.0.0 deploy the release runbook's read of production's names,
+    which Claude runs as a read, runs the Rust function over every one, not
+    the SQL test.
 
   A real player whose name a check matches is renamed only on the owner's
   decision.

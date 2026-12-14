@@ -222,7 +222,7 @@ pub struct AcceptedDto {
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]   // as Reason is: "GAME_ALREADY_STARTED"
 #[non_exhaustive]
 pub enum InfoReason {
-    GameAlreadyStarted,               // a keep or a second start after the start did nothing
+    GameAlreadyStarted,               // a keep after the start, or a second start, did nothing
     #[serde(other)]
     Unknown,                          // a newer server's; never sent
 }
@@ -273,9 +273,9 @@ the game's `variant` as stored in `rating_history.edition`:
 - `PlayerStatsDto` gains `edition`: the edition of its single `rating`, the one
   last rated.
 
-**Rating history is labelled.** The route returns every edition's points,
-oldest first, and a client groups or picks; a filter parameter, if ever needed,
-is additive. Both changes are additive on api 3.0.
+Each rating point names its edition. The route returns every edition's points,
+oldest first, and a client groups or picks. Both changes are additive on api
+3.0.
 
 ## The envelope
 
