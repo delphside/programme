@@ -3,8 +3,9 @@
 import json
 import unittest
 
+from board import owes
 from board.review import (Change, Document, Finding, Owner, OwnerFinding, Record, RecordError, Round, Run, compose,
-                          dump, load, problems, read, render, section)
+                          dump, holds_section, load, note_ref, old_form, problems, read, render, section)
 
 PR, OTHER = "delphside/programme#378", "delphside/tile-lite-elite#700"
 SHA = "delphside/programme@" + "a" * 40
@@ -159,6 +160,16 @@ class LoadRefuses(unittest.TestCase):
         data["version"] = 2
         self.assertIn("version", refused(data))
 
+    def test_a_version_that_is_equal_to_1_but_is_not_the_whole_number_1(self):
+        for version in (True, 1.0, "1"):
+            with self.subTest(version):
+                data = data_of(record())
+                data["version"] = version
+                self.assertIn("version", refused(data))
+        for version in (True, 1.0):
+            body = body_with(record()).replace('"version":1', f'"version":{json.dumps(version)}')
+            self.assertEqual(1, len(problems(body)), version)
+
     def test_unknown_missing_and_mistyped_keys(self):
         data = data_of(record())
         self.assertIn("unknown key extra", refused({**data, "extra": 1}))
@@ -243,6 +254,18 @@ class SectionAndRead(unittest.TestCase):
         body = "## Review rounds\n\n" + compose(rec) + "\n\n---\n\nhttps://claude.ai/code/session_abc\n"
         self.assertEqual(rec, read(body))
 
+    def test_a_footer_like_line_inside_the_view_is_a_hand_edit_and_is_refused(self):
+        rec = record()
+        view = render(rec).split("\n")
+        for line in ("---", "https://claude.ai/code/session_abc", "🤖 Generated with [Claude Code](https://claude.com/claude-code)"):
+            with self.subTest(line):
+                edited = "\n".join([view[0], line, *view[1:]])
+                body = "## Review rounds\n\n" + block_of(rec) + "\n\n" + edited + "\n"
+                self.assertEqual(1, len(problems(body)))
+                self.assertIn("edited by hand", problems(body)[0])
+        self.assertEqual("a\nb", owes.without_trailing_footers("a\nb\n\n---\n\nhttps://claude.ai/code/session_x\n"))
+        self.assertEqual("a\n---\nb", owes.without_trailing_footers("a\n---\nb"))
+
     def test_windows_line_endings_read(self):
         rec = record()
         self.assertEqual(rec, read(body_with(rec).replace("\n", "\r\n")))
@@ -267,6 +290,35 @@ class SectionAndRead(unittest.TestCase):
     def test_problems_names_the_cause(self):
         self.assertIn("edited by hand", problems(body_with(record()).replace("- R1 reader", "- R1 truth"))[0])
         self.assertIn("no review-record data block", problems("## Review rounds\n\n- R1 none\n")[0])
+
+    def test_a_record_for_another_change_is_refused_where_the_change_is_given(self):
+        body = body_with(record())
+        self.assertEqual([], problems(body, None, PR))
+        self.assertEqual([], problems(body, None, PR.upper()))
+        found = problems(body, None, "delphside/programme#379")
+        self.assertEqual(1, len(found))
+        self.assertIn(PR, found[0])
+        self.assertIn("delphside/programme#379", found[0])
+        self.assertEqual([], problems(body), "without a ref it is judged as before")
+        self.assertEqual(1, len(problems("text", None, PR)), "no section is still a finding")
+
+    def test_the_one_test_for_an_empty_section_and_for_an_old_form_one(self):
+        rec = record()
+        self.assertFalse(holds_section("no section"))
+        self.assertFalse(holds_section("## Review rounds\n\n---\n"))
+        self.assertTrue(holds_section("## Review rounds\n\n- R1 reader — a — b\n"))
+        self.assertEqual("- R1 reader — a — b", old_form("## Review rounds\n\n- R1 reader — a — b\n\n---\n"))
+        self.assertIsNone(old_form("## Review rounds\n\n---\n"))
+        self.assertIsNone(old_form(body_with(rec)))
+        self.assertIsNone(old_form(body_with(rec).replace("- R1 reader", "- R1 truth")), "a record, hand-edited, is no old form")
+        self.assertIsNone(old_form("## Review rounds\n\n<!-- review-record {nope} -->\n"))
+
+    def test_a_note_bullet_is_one_form(self):
+        self.assertEqual(SHA, note_ref(f"- {SHA}"))
+        self.assertEqual(PR, note_ref(f"- {PR}  "))
+        for line in (f"  - {PR}", f"- {PR} x", "- delphside/programme#0", "- x", "-  " + PR):
+            with self.subTest(line):
+                self.assertIsNone(note_ref(line))
 
     def test_problems_for_no_section_is_judged_by_the_files(self):
         self.assertEqual(["there is no Review rounds section, or it is empty"], problems("text"))

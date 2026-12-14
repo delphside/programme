@@ -2,9 +2,18 @@
 """review-convert.py — the one-off conversion of old-form review records to the model's form.
 
 ONE-OFF: delphside/programme#372 *Review record: one structured form, written by a helper*
-cuts over on a Monday, once that week's digest is written. The same day this script rewrites
-the `## Review rounds` section of each open pull request in the repositories the digest
-reads, and it is then removed (docs/1.11, `CI-3`'s record fixes closing with it).
+cuts over on a Monday, once that week's digest is written (the design's *Migration*):
+
+    1. the Friday before, `review-convert.py --open`, without `--write`, lists every open pull
+       request's record as convertible or not, with reasons;
+    2. the Monday, once the digest is written and the delivery merged, `review-convert.py --open
+       --write` rewrites each convertible record, a pull request recorded on a holder in the same
+       run after its holder;
+    3. the same day, each record it left untouched is written anew by its thread with the helper,
+       `board-review-record.py round ... --replace-old` (or `none-owed`, `recorded-on`), from the
+       reviewers' reports where they still exist, or else from reports and judgments rebuilt from
+       the old record's lines; the helper prints the old section as it replaces it;
+    4. this script and its tests are removed once no open pull request holds an old record.
 
     review-convert.py --pr OWNER/REPO#N [--write]   convert one pull request
     review-convert.py --open [--write]              convert every open pull request
@@ -13,14 +22,17 @@ Without `--write` it prints each new section and changes nothing; with it, the b
 replaced through `sources.rest_patch`, every byte outside the section kept. An old record the
 old parser cannot fully read (an unread round line, a cost line or `doc:` field it cannot read,
 a finding no model field holds) is reported with its reasons and left untouched, never
-half-converted. A record that is already in the model's form is left alone.
+half-converted. A record that is already in the model's form is left alone, so a run again
+converts only what is left. Each pull request's write is its own pivot, and the run stops at the
+first write that fails.
 
 It holds a private copy of the digest's old parser, moved here from `digest.py` at 45368b1
 (`git show 45368b1:scripts/board/digest.py`), so the digest keeps none. What it builds is
 `review.Record`, written by `review.splice_section`.
 
 Exit status: 0 done (a record reported and left untouched is no failure); 2 GitHub refused a
-read or a write; 64 a bad flag; 70 unexpected.
+read or a write, or there is no such pull request; 64 a bad flag; 70 unexpected (`profile.run`);
+75 GitHub did not answer in time, and a retry may work.
 """
 
 from __future__ import annotations
@@ -37,7 +49,7 @@ from typing import Sequence
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from board import owes, profile, review  # noqa: E402
-from board.cli import PR_REF, Parser  # noqa: E402
+from board.cli import EX_TEMPFAIL, PR_REF, Parser  # noqa: E402
 from board.owes import without_footers  # noqa: E402
 from board.owes import owes_no_rounds, owes_none_file as _owes_none_file  # noqa: E402,F401
 from board.sources import Unavailable, rest_get, rest_list, rest_patch  # noqa: E402
@@ -1102,17 +1114,20 @@ def main(argv=None) -> int:
                 return 2
             bodies = {**open_bodies(), args.pr: data.get("body") or ""}
             outcomes = [o for o in convert_all(bodies) if o.ref == args.pr]
-        for outcome in outcomes:
+        # a pull request recorded on a holder is written after its holder, whose new body it then finds
+        for outcome in sorted(outcomes, key=lambda o: o.status == "converted" and o.record.holder is not None):
             if (args.write and outcome.status == "converted" and outcome.record.holder in bodies
                     and review.problems(bodies[outcome.record.holder])):
                 outcome = Outcome(outcome.ref, "untouched", reasons=[
                     f"it is Recorded on {outcome.record.holder}, still in the old form: convert that one first"])
             report(outcome, args.write, bodies)
+            if args.write and outcome.status == "converted":
+                bodies[outcome.ref] = outcome.body
     except Unavailable as exc:
         print(f"review-convert.py: {exc}", file=sys.stderr)
-        return 2
+        return EX_TEMPFAIL if exc.transient else 2
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(profile.run(main, sys.argv[1:]))

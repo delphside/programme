@@ -11,8 +11,13 @@ With no command it is `check`, exactly as it was. Each write command takes `--pr
 or `--note PATH --commit OWNER/REPO@SHA` for a commit straight to `main` (its record is under the
 note's top-level `- OWNER/REPO@SHA` bullet, indented two spaces, the bullet added at the end where
 absent); `-h` after a command says the rest. A write reads the body by REST, replaces or adds
-the `## Review rounds` section, keeps every other byte, and writes it back by REST. It refuses,
-writing nothing and exiting 2, with a reason, and exits 75 where a retry may work. `round`:
+the `## Review rounds` section, keeps every other byte, and writes it back by REST. Each takes
+`--replace-old`: where the section holds text that is no record (an old-form one: it has no data
+block), the command replaces it, printing the old text on stderr first; without the flag it refuses,
+and a section with a data block, however broken, is never replaced. A write refuses, writing nothing,
+and exits 1 for a business reason (a round already recorded, a judgment naming no finding, a result
+that cannot be set), 2 for a technical one (a file, git or GitHub refusing) and 75 where a retry may
+work; it exits 3 where an error follows its pivot (below). `round`:
 
     round --round N --reports FILE... --judgments FILE [--repo-root OWNER/REPO=PATH ...] [--base REV] [--head REV]
 
@@ -25,13 +30,18 @@ writing nothing and exiting 2, with a reason, and exits 75 where a retry may wor
   `missed_in`. Only the findings listed are recorded. A reviewer may give several reports (one per document, say): a `from` id is then `<report file name>#<id>`, a plain id is refused, and each run names its report. `words`, `lines`
   and `places` are measured: the file at `--head` (default `HEAD`), and `git diff -U0 BASE...HEAD`,
   in the current directory for this change's documents and in the `--repo-root` checkout for
-  another repository's (where `--base` and `--head` are the defaults); `--base` defaults to the
-  merge base with `origin/main`. Existing documents are measured again.
+  another change's, whether in another repository or in this one (where `--base` and `--head` are
+  the defaults, and the change's own checkout must be given: this one is only for its own change);
+  `--base` defaults to the merge base with `origin/main`. For a commit straight to `main`
+  (`--commit OWNER/REPO@SHA`) the defaults are `SHA^` and `SHA`. Existing documents are measured
+  again.
 
     owner (--not-reviewed | --none | --finding RULE TEXT [--count N]) [--after-merge YYYY-MM-DD]
     owner --pr OWNER/REPO#N --finding RULE TEXT [--count N] --after-merge YYYY-MM-DD --note PATH
                                             also writes the record under the note's `- OWNER/REPO#N`
                                             bullet, after the pull request is written
+                                            (a finding already recorded, with the same rule, text
+                                            and date, is not added again, and the command says so)
     recorded-on --holder OWNER/REPO#N       also adds this change to the holder's changes, written first
     none-owed --reason TEXT
 
@@ -44,6 +54,7 @@ The check:
     board-review-record.py --files-from PATH ...        # the paths the pull request changes, one per
                                                         # line (blank lines ignored); with --pr and
                                                         # no --files-from they are read through REST
+    board-review-record.py --ref OWNER/REPO#N ...       # also refuse a record written for another change
     board-review-record.py --exit-code ...              # exit 1 when it finds anything
 
 Reads the section through the review model (`board/review.py`), which takes one
@@ -74,7 +85,12 @@ a gate with --exit-code, as `.github/workflows/review-record.yml` does
     70  unexpected error (`profile.run`)
     75  could not judge, and a retry may work: GitHub did not answer in time
 
-It changes nothing, so it has no pivot.
+The check changes nothing, so it has no pivot. A write command's pivot is the write that makes the
+change live: the pull request's body, or the note where there is no pull request; `recorded-on`
+writes the holder first, and puts it back if this change's write then fails. Only `owner --pr ...
+--note` has a step after its pivot, the note; if that fails the pull request is already written, the
+command exits 3 saying so, and running the same command again is safe: the finding is not added a
+second time and the note is written.
 """
 
 from __future__ import annotations
@@ -90,7 +106,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from board import profile  # noqa: E402
-from board.cli import EX_TEMPFAIL, PR_REF, REPO, Parser  # noqa: E402
+from board.cli import EX_BUSINESS, EX_ERRORS, EX_PERMANENT, EX_TEMPFAIL, PR_REF, REPO, Parser  # noqa: E402
 from board import review  # noqa: E402
 from board.sources import Unavailable, pull_files, rest_get, rest_patch, run_detached  # noqa: E402
 
@@ -131,17 +147,20 @@ def check(argv: list[str]) -> int:
     ap.add_argument("--files-from", metavar="PATH",
                     help="a file of the paths the pull request changes, one per line; with --pr and "
                          "without it they are read through REST, and with neither they are unknown")
+    ap.add_argument("--ref", metavar="OWNER/REPO#N",
+                    help="the pull request the body belongs to: refuse a record written for another change")
     ap.add_argument("--exit-code", action="store_true", help="exit 1 when it finds anything")
     args = ap.parse_args(argv)
-    if args.pr is not None and not PR_REF.fullmatch(args.pr):
-        ap.error(f"--pr takes OWNER/REPO#N, not {args.pr!r}")
+    for flag, value in (("--pr", args.pr), ("--ref", args.ref)):
+        if value is not None and not PR_REF.fullmatch(value):
+            ap.error(f"{flag} takes OWNER/REPO#N, not {value!r}")
     try:
         files = _files(args.pr, args.files_from)
         body = _body(args.pr)
     except Unavailable as exc:
         print(f"board-review-record.py: cannot judge: {exc}", file=sys.stderr)
         return EX_TEMPFAIL if exc.transient else 2
-    problems = review.problems(body, files)
+    problems = review.problems(body, files, args.ref)
     for problem in problems:
         print(f"WARN review record: {problem}")
     if not problems:
@@ -154,14 +173,24 @@ def check(argv: list[str]) -> int:
 # --------------------------------------------------------------------------
 
 class Refusal(Exception):
-    """A write refused for a reason the user can act on."""
+    """A write refused for a business reason the user can act on: exit 1."""
+    status = EX_BUSINESS
+
+
+class Failure(Refusal):
+    """A write that could not go on for a technical, permanent reason (a file or git failing): exit 2."""
+    status = EX_PERMANENT
+
+
+class AfterPivot(Exception):
+    """An error after the write that made the change live: exit 3, saying what was written."""
 
 
 class Place:
     """Where a record is kept: a pull request's body, or a commit's bullet in a note file."""
 
-    def __init__(self, pr: str | None, note: str | None, commit: str | None):
-        self.pr, self.note, self.commit = pr, note, commit
+    def __init__(self, pr: str | None, note: str | None, commit: str | None, replace_old: bool = False):
+        self.pr, self.note, self.commit, self.replace_old = pr, note, commit, replace_old
         self.ref = pr if pr is not None else commit
 
     def get(self) -> str:
@@ -178,6 +207,14 @@ class Place:
             raise Unavailable(f"cannot read the note {self.note}: {exc}") from exc
 
     def record(self, raw: str):
+        """The record held, or None where there is none; with `replace_old`, an old-form section is
+        printed on stderr and taken as none."""
+        if self.replace_old:
+            old = review.old_form(raw) if self.pr is not None else review.old_form_note(raw, self.commit)
+            if old is not None:
+                print(f"board-review-record.py: replacing the old-form section of {self.ref}, which read:\n{old}",
+                      file=sys.stderr)
+                return None
         return review.current(raw) if self.pr is not None else review.current_note(raw, self.commit)
 
     def put(self, raw: str, record) -> str:
@@ -204,9 +241,9 @@ def _git(cwd: Path, *args: str) -> bytes:
     try:
         run = run_detached(["git", "-C", str(cwd), *args], capture_output=True, timeout=GIT_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise Refusal(f"git could not run in {cwd}: {exc}") from exc
+        raise Failure(f"git could not run in {cwd}: {exc}") from exc
     if run.returncode != 0:
-        raise Refusal(f"git {' '.join(args[:2])} failed in {cwd}: {run.stderr.decode('utf-8', 'replace').strip()[:200]}")
+        raise Failure(f"git {' '.join(args[:2])} failed in {cwd}: {run.stderr.decode('utf-8', 'replace').strip()[:200]}")
     return run.stdout
 
 
@@ -236,14 +273,13 @@ def _roots(items: list[str]) -> dict[str, Path]:
 
 
 def _checkout(change: str, mine: str, roots: dict[str, Path]) -> tuple[Path, bool]:
-    """The checkout of a document's change, and whether it is this change's own."""
-    repo = re.split(r"[#@]", change)[0]
+    """The checkout of a document's change, and whether it is this change's own: this directory
+    holds this change only, so any other change's, in this repository or another, needs `--repo-root`."""
     if change == mine:
         return Path("."), True
+    repo = re.split(r"[#@]", change)[0]
     if repo in roots:
         return roots[repo], False
-    if repo == re.split(r"[#@]", mine)[0]:
-        return Path("."), True
     raise Refusal(f"a document belongs to {change}, whose checkout is not given: add --repo-root {repo}=PATH")
 
 
@@ -251,18 +287,19 @@ def _read_json(path: str, what: str):
     try:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError) as exc:
-        raise Refusal(f"cannot read {what} {path}: {exc}") from exc
+        raise Failure(f"cannot read {what} {path}: {exc}") from exc
     except json.JSONDecodeError as exc:
-        raise Refusal(f"{what} {path} is not JSON: {exc.msg} (at character {exc.pos})") from exc
+        raise Failure(f"{what} {path} is not JSON: {exc.msg} (at character {exc.pos})") from exc
 
 
 def _round(place: Place, raw: str, record, args) -> object:
+    review.check_open_to_rounds(record, place.ref)
     reports = []
     for path in args.reports:
         try:
             text = Path(path).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
-            raise Refusal(f"cannot read the report {path}: {exc}") from exc
+            raise Failure(f"cannot read the report {path}: {exc}") from exc
         try:
             reports.append(replace(review.parse_report(text), name=Path(path).name))
         except review.RecordError as exc:
@@ -270,28 +307,37 @@ def _round(place: Place, raw: str, record, args) -> object:
     judgments = review.parse_judgments(_read_json(args.judgments, "the judgments"))
     roots = _roots(args.repo_root)
     measures = {}
+    # a commit straight to main is measured as that commit, whatever HEAD and origin/main now are
+    sha = place.commit.split("@")[1] if place.commit else None
+    base = args.base or (f"{sha}^" if sha else None)
+    head = args.head or (sha or "HEAD")
     for path, change in review.measure_targets(record, judgments):
         cwd, mine = _checkout(change, place.ref, roots)
-        measures[path] = measure(cwd, path, args.base if mine else None, args.head if mine else "HEAD")
+        measures[path] = measure(cwd, path, base if mine else None, head if mine else "HEAD")
     return review.add_round(record, place.ref, args.round, reports, judgments, measures)
 
 
 def _holder_write(holder: str, record_for) -> tuple[Place, str, str]:
-    """The holder's place, its body, and the body with `record_for(its record)` in its section."""
+    """The holder's place, its body, and the body with `record_for(its record)` in its section.
+    An old-form section on the holder is never replaced: it is another change's."""
     place = Place(holder, None, None)
     raw = place.get()
     return place, raw, place.put(raw, record_for(place.record(raw)))
 
 
 def write(command: str, args) -> int:
-    place = Place(args.pr, args.note, args.commit)
+    place = Place(args.pr, args.note, args.commit, args.replace_old)
     raw = place.get()
     record = place.record(raw)
+    already = False
     if command == "round":
         new_record = _round(place, raw, record, args)
     elif command == "owner":
         if args.finding:
             new_record = review.add_owner_finding(record, args.finding[0], args.finding[1], args.count, args.after_merge)
+            already = new_record is record
+            if already:
+                print(f"{place.ref} already holds this finding (same rule, text and date), so it is not added again")
         else:
             new_record = review.set_owner(record, "not reviewed" if args.not_reviewed else "reviewed, none")
     elif command == "none-owed":
@@ -314,12 +360,20 @@ def write(command: str, args) -> int:
                           "restore its body by hand", file=sys.stderr)
             raise
     elif args.pr is not None and args.note is not None:
-        # an owner finding after a merge in an earlier week: the pull request first, then the digest's note
+        # an owner finding after a merge in an earlier week: the pull request (the pivot), then the
+        # digest's note. The finding is added once, so the same command run again is safe.
         note = Place(None, args.note, args.pr)
         note_raw = note.get()
         note_new = note.put(note_raw, new_record)
-        place.write(new)
-        note.write(note_new)
+        if not already:
+            place.write(new)
+        try:
+            note.write(note_new)
+        except Unavailable as exc:
+            raise AfterPivot(f"{place.ref} is written, but the note {args.note} is not ({exc}); run the same "
+                             "command again, which is safe: the finding is not added twice") from exc
+    elif already:
+        return 0
     else:
         place.write(new)
     print(f"wrote review record: {command} on {place.ref}")
@@ -332,14 +386,16 @@ def _write_parser(command: str) -> Parser:
     ap.add_argument("--pr", metavar="OWNER/REPO#N", help="the pull request whose body holds the record")
     ap.add_argument("--note", metavar="PATH", help="the note file holding a commit's record (with --commit)")
     ap.add_argument("--commit", metavar="OWNER/REPO@SHA", help="the commit straight to main (with --note)")
+    ap.add_argument("--replace-old", action="store_true",
+                    help="replace a section that is no record (an old-form one), printing it on stderr first")
     if command == "round":
         ap.add_argument("--round", type=int, required=True, metavar="N", help="the round's number, 0 for the reference reviewer")
         ap.add_argument("--reports", nargs="+", required=True, metavar="FILE", help="each reviewer's report, one for each")
         ap.add_argument("--judgments", required=True, metavar="FILE", help="Claude's judgments, JSON")
         ap.add_argument("--repo-root", action="append", default=[], metavar="OWNER/REPO=PATH",
                         help="the checkout of another repository, for its documents' sizes")
-        ap.add_argument("--base", metavar="REV", help="default: the merge base with origin/main")
-        ap.add_argument("--head", default="HEAD", metavar="REV")
+        ap.add_argument("--base", metavar="REV", help="default: the merge base with origin/main, or SHA^ with --commit")
+        ap.add_argument("--head", metavar="REV", help="default: HEAD, or SHA with --commit")
     elif command == "owner":
         group = ap.add_mutually_exclusive_group(required=True)
         group.add_argument("--not-reviewed", action="store_true")
@@ -377,13 +433,19 @@ def main(argv: list[str]) -> int:
             ap.error("--count goes with --finding")
         if args.after_merge is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.after_merge):
             ap.error("--after-merge takes YYYY-MM-DD")
-    if command == "recorded-on" and not review._PR_REF.fullmatch(args.holder):
+    if command == "recorded-on" and not PR_REF.fullmatch(args.holder):
         ap.error(f"--holder takes OWNER/REPO#N, not {args.holder!r}")
     try:
         return write(command, args)
-    except (review.RecordError, Refusal) as exc:
+    except review.RecordError as exc:
         print(f"board-review-record.py {command}: refused, nothing written: {exc}", file=sys.stderr)
-        return 2
+        return EX_BUSINESS
+    except Refusal as exc:
+        print(f"board-review-record.py {command}: refused, nothing written: {exc}", file=sys.stderr)
+        return exc.status
+    except AfterPivot as exc:
+        print(f"board-review-record.py {command}: {exc}", file=sys.stderr)
+        return EX_ERRORS
     except Unavailable as exc:
         print(f"board-review-record.py {command}: not written: {exc}", file=sys.stderr)
         return EX_TEMPFAIL if exc.transient else 2

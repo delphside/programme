@@ -9,13 +9,16 @@ import argparse
 import re
 import sys
 
+EX_BUSINESS = 1
+EX_PERMANENT = 2
+EX_ERRORS = 3
 EX_USAGE = 64
 EX_DATAERR = 65
 EX_TEMPFAIL = 75
 
 REPO = r"[\w.-]+/[\w.-]+"
-# `OWNER/REPO#N`: groups owner, name, number.
-PR_REF = re.compile(r"([\w.-]+)/([\w.-]+)#(\d+)")
+# `OWNER/REPO#N`: groups owner, name, number; a number is never 0.
+PR_REF = re.compile(r"([\w.-]+)/([\w.-]+)#([1-9]\d*)")
 
 
 class Parser(argparse.ArgumentParser):

@@ -39,6 +39,7 @@ from datetime import date
 from typing import Any, Mapping, Sequence
 
 from . import owes
+from .cli import PR_REF, REPO
 
 VERSION = 1
 HEADING = "Review rounds"
@@ -52,8 +53,9 @@ KINDS = ("correction", "applied", "new-rule", "new-term", "new-procedure", "code
 REVIEWERS = ("reader", "truth", "change", "reference")
 RESULTS = ("not reviewed", "reviewed, none", "findings")
 
-_REF = re.compile(r"[\w.-]+/[\w.-]+(?:#[1-9]\d*|@[0-9a-f]{40})")
-_PR_REF = re.compile(r"[\w.-]+/[\w.-]+#[1-9]\d*")
+_REF = re.compile(rf"{REPO}(?:#[1-9]\d*|@[0-9a-f]{{40}})")
+# A note's top-level bullet that holds a record: `- OWNER/REPO@SHA` or `- OWNER/REPO#N`.
+_NOTE_BULLET = re.compile(rf"- ({_REF.pattern})\s*")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _FINDING_ID = re.compile(r"R(\d+)-([1-9]\d*)")
 
@@ -232,13 +234,13 @@ def load(json_text: str) -> Record:
         raise RecordError(f"the data block is not JSON: {exc.msg} (at character {exc.pos})") from exc
     if not isinstance(data, dict):
         _fail("record", "must be an object")
-    if "version" in data and data["version"] != VERSION:
+    if "version" in data and (type(data["version"]) is not int or data["version"] != VERSION):
         _fail("version", f"is {_show(data['version'])}; only version {VERSION} is read")
     top = _keys(data, ("version", "change", "holder", "changes", "documents", "rounds", "owner"), "record")
     c = _keys(top["change"], ("ref", "owes", "reason"), "change")
     change = Change(_str(c["ref"], "change.ref", pattern=_REF), _str(c["owes"], "change.owes", choices=OWES),
                     _str(c["reason"], "change.reason", null=True))
-    holder = _str(top["holder"], "holder", null=True, pattern=_PR_REF)
+    holder = _str(top["holder"], "holder", null=True, pattern=PR_REF)
     changes = tuple(_str(r, f"changes[{i}]", pattern=_REF) for i, r in enumerate(_list(top["changes"], "changes")))
     documents = tuple(_document(d, i) for i, d in enumerate(_list(top["documents"], "documents")))
     rounds = tuple(_round(r, i) for i, r in enumerate(_list(top["rounds"], "rounds")))
@@ -540,8 +542,11 @@ def section(body: str | None) -> str | None:
     return "\n".join(out).strip() if inside else None
 
 
-def _without_footers(text: str) -> str:
-    return owes.without_footers(text)
+def holds_section(body: str | None) -> bool:
+    """Whether the body has a `## Review rounds` section with something in it besides the
+    footer lines a body ends with: the one test for an empty section."""
+    text = section(body)
+    return text is not None and bool(owes.without_footers(text))
 
 
 def read(body: str | None) -> Record:
@@ -552,13 +557,14 @@ def read(body: str | None) -> Record:
     text = section(body)
     if text is None:
         raise RecordError("there is no Review rounds section")
-    text = _without_footers(text)
+    text = owes.without_trailing_footers(text)
     if not text:
         raise RecordError("the Review rounds section is empty")
     opens = text.count("<!-- review-record")
     if opens == 0:
         raise RecordError("the section has no review-record data block (`<!-- review-record {...} -->`), "
-                          "so it is not a record the digest can read; the helper writes one")
+                          "so it is not a record the digest can read; a helper write command takes "
+                          "--replace-old to replace an old-form section with one")
     if opens > 1:
         raise RecordError(f"the section has {opens} review-record data blocks; it takes one")
     start = text.index("<!-- review-record")
@@ -582,27 +588,27 @@ def compose(record: Record) -> str:
     return f"{BLOCK_OPEN}{dump(record)} {BLOCK_CLOSE}\n\n{render(record)}"
 
 
-def problems(body: str | None, files: Sequence[str] | None = None) -> list[str]:
+def problems(body: str | None, files: Sequence[str] | None = None, ref: str | None = None) -> list[str]:
     """What the body leaves the record unreadable by, one sentence each; empty when it
     is good. A body with no section, or an empty one, is judged by the files it changes
     where they are known: where all of them owe no rounds (`owes.owes_no_rounds`) it
-    is no finding. A section is judged only by `read`."""
-    from . import profile
-    text = section(body)
-    if text is None or not _without_footers(text):
+    is no finding. A section is judged only by `read`, and, where `ref` (the pull request
+    the body belongs to, `OWNER/REPO#N`) is given, by whether the record is that change's."""
+    if not holds_section(body):
         if files is None:
             return ["there is no Review rounds section, or it is empty"]
         if owes.owes_no_rounds(files):
             return []
-        config = profile.programme_file()
-        prefixes, submodule = config.strings("review_record.owes_none_prefixes"), config.string("programme.submodule")
-        owing = [f for f in files if not owes.owes_none_file(f, prefixes, submodule)][:3]
+        owing = owes.owing(files)[:3]
         return ["there is no Review rounds section, or it is empty"
                 + (f", and these changed files owe a record: {', '.join(owing)}" if owing else "")]
     try:
-        read(body)
+        record = read(body)
     except RecordError as exc:
         return [str(exc)]
+    if ref is not None and record.change.ref.casefold() != ref.casefold():
+        return [f"the record is for {record.change.ref}, not for this change, {ref}; "
+                "a record is written for the change it is on"]
     return []
 
 
@@ -793,6 +799,12 @@ def _starting(record: Record | None, change: str) -> Record:
     return Record(VERSION, Change(change, "rounds", None), None, (change,), (), (), Owner("not reviewed", ()))
 
 
+def check_open_to_rounds(record: Record | None, change: str) -> None:
+    """Refuse, before anything is measured, where `change` cannot take a round: its review is
+    recorded on another change, or it is not this change's record."""
+    _starting(record, change)
+
+
 def add_round(record: Record | None, change: str, n: int, reports: Sequence[Report], judgments: Judgments,
               measures: Mapping[str, tuple[int, int, int]]) -> Record:
     """The record with Round `n` added from the reports and the judgments, `measures` giving
@@ -905,8 +917,12 @@ def set_owner(record: Record | None, result: str) -> Record:
 
 
 def add_owner_finding(record: Record | None, rule: str, text: str, count: int, after_merge: str | None) -> Record:
+    """The record with the owner's finding added, or the record itself where a finding with the
+    same rule, text and `after_merge` is already there, so the same command run again adds nothing."""
     held = _held(record, "add the owner's finding to")
     finding = OwnerFinding(rule, text, count, after_merge)
+    if any((f.rule, f.text, f.after_merge) == (rule, text, after_merge) for f in held.owner.findings):
+        return held
     return finalize(replace(held, owner=Owner("findings", (*held.owner.findings, finding))))
 
 
@@ -935,10 +951,6 @@ def add_change(holder: Record | None, change: str) -> Record:
 # the helper's write commands: where the record sits
 # --------------------------------------------------------------------------
 
-def _is_footer(line: str) -> bool:
-    return bool(line.strip()) and not _without_footers(line)
-
-
 def _split_keep(text: str) -> list[str]:
     return re.split(r"(?<=\n)", text)[:-1] if text.endswith("\n") else re.split(r"(?<=\n)", text)
 
@@ -960,13 +972,21 @@ def _section_span(lines: Sequence[str]) -> tuple[int, int] | None:
     return None if start is None else (start, len(lines))
 
 
+def old_form(body: str | None) -> str | None:
+    """The text of the body's section where it is not empty and holds no data block, so it is an
+    old-form section and no record; else None. A section with a data block, however broken, is a
+    record and is never old-form."""
+    if not holds_section(body):
+        return None
+    text = owes.without_trailing_footers(section(body))
+    return None if "<!-- review-record" in text else text
+
+
 def current(body: str | None) -> Record | None:
     """The record the body holds, or None where it has no section or an empty one. A section that
-    is there and is no record is refused (`RecordError`), so no writer overwrites what it cannot read."""
-    text = section(body)
-    if text is None or not _without_footers(text):
-        return None
-    return read(body)
+    is there and is no record is refused (`RecordError`), so no writer overwrites what it cannot read;
+    a writer asked to replace an old-form one (`old_form`) does not ask."""
+    return read(body) if holds_section(body) else None
 
 
 def _with_ending(text: str, ending: str) -> str:
@@ -993,7 +1013,7 @@ def splice_section(body: str | None, record: Record) -> str:
             line = raw.rstrip("\r\n")
             if line.strip().startswith("```"):
                 fenced = not fenced
-            if not fenced and _is_footer(line):
+            if not fenced and owes.is_footer(line):
                 footers.append(line)
         block = "\n" + composed + "\n" + ("".join("\n" + f for f in footers) + "\n" if footers else "")
         block = _with_ending(block, ending) + (ending if end < len(lines) else "")
@@ -1010,11 +1030,29 @@ def too_long(body: str) -> bool:
     return len(body) > MAX_BODY
 
 
+def note_ref(line: str) -> str | None:
+    """The ref of a note's top-level bullet that holds a record, `- OWNER/REPO@SHA` for a commit
+    straight to `main` or `- OWNER/REPO#N` for a pull request's owner findings after its merge,
+    else None."""
+    m = _NOTE_BULLET.fullmatch(line)
+    return m.group(1) if m else None
+
+
+def _note_text(text: str, ref: str) -> str | None:
+    """The record's text under the `- REF` bullet of a note, dedented, or None where there is none."""
+    found = _note_span(text, ref)
+    if found is None:
+        return None
+    lines, start, end = found
+    inner = "\n".join(line[2:] if line.startswith("  ") else line for line in lines[start:end]).strip()
+    return inner or None
+
+
 def _note_span(text: str, ref: str) -> tuple[list[str], int, int] | None:
     """The lines of a note, and the line numbers after the `- REF` bullet's line to the last
     non-blank line of its entry (exclusive), or None where the note has no such bullet."""
     lines = text.replace("\r\n", "\n").split("\n")
-    at = [i for i, line in enumerate(lines) if line.rstrip() == f"- {ref}"]
+    at = [i for i, line in enumerate(lines) if note_ref(line) == ref]
     if not at:
         return None
     if len(at) > 1:
@@ -1028,17 +1066,17 @@ def _note_span(text: str, ref: str) -> tuple[list[str], int, int] | None:
     return lines, at[0] + 1, end
 
 
+def old_form_note(text: str, ref: str) -> str | None:
+    """`old_form` for the entry under a note's `- REF` bullet."""
+    inner = _note_text(text, ref)
+    return None if inner is None else old_form(f"## {HEADING}\n\n{inner}\n")
+
+
 def current_note(text: str, ref: str) -> Record | None:
     """The record under the `- REF` bullet of a note (its lines indented two spaces), or None where
     the bullet is absent or has nothing under it."""
-    found = _note_span(text, ref)
-    if found is None:
-        return None
-    lines, start, end = found
-    inner = "\n".join(line[2:] if line.startswith("  ") else line for line in lines[start:end]).strip()
-    if not inner:
-        return None
-    return read(f"## {HEADING}\n\n{inner}\n")
+    inner = _note_text(text, ref)
+    return None if inner is None else current(f"## {HEADING}\n\n{inner}\n")
 
 
 def splice_note(text: str, ref: str, record: Record) -> str:

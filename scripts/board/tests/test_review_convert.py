@@ -323,6 +323,36 @@ class TheCommand(Cases):
         self.expect("not written", 0, s.patch.call_count)
         self.assertIn("convert that one first", done.out)
 
+    def test_a_pull_request_recorded_on_a_holder_that_converts_in_the_same_run_converts_in_that_run(self):
+        # the dependent is listed first: the programme's pull requests are read before the other repository's
+        dependent = "delphside/programme#300"
+        with Stubs({dependent: body(f"Recorded on {self.OTHER}"), self.OTHER: self.GOOD}) as s:
+            done = s.run("--open", "--write")
+        self.expect("both written, the holder first", (0, ["repos/delphside/tile-lite-elite/pulls/9",
+                                                         "repos/delphside/programme/pulls/300"]),
+                    (done.code, [c.args[0] for c in s.patch.call_args_list]))
+        self.assertNotIn("convert that one first", done.out)
+        written = {c.args[0]: c.args[1]["body"] for c in s.patch.call_args_list}
+        self.expect("the dependent holds the holder's ref", self.OTHER,
+                    review.read(written["repos/delphside/programme/pulls/300"]).holder)
+
+    def test_a_blip_exits_75_and_a_refusal_2_and_a_crash_70_through_profile_run(self):
+        import runpy
+        from board.sources import Unavailable
+
+        def run_as_main(error):
+            with mock.patch("board.sources.rest_list", side_effect=error), \
+                    mock.patch("board.profile.repository_name", return_value="delphside/programme"), \
+                    mock.patch("board.profile.watched_repositories", return_value=()), \
+                    mock.patch.object(sys, "argv", ["review-convert.py", "--open"]), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as caught:
+                    runpy.run_path(str(SCRIPT), run_name="__main__")
+            return caught.exception.code
+        self.expect("a transient failure", 75, run_as_main(Unavailable("HTTP 502", transient=True)))
+        self.expect("a refusal", 2, run_as_main(Unavailable("HTTP 403")))
+        self.expect("an unexpected error", 70, run_as_main(RuntimeError("boom")))
+
     def test_no_such_pull_request_exits_2(self):
         with Stubs({}) as s:
             done = s.run("--pr", REF)
@@ -330,6 +360,11 @@ class TheCommand(Cases):
 
     def test_the_script_says_it_is_one_off(self):
         self.assertIn("ONE-OFF", SCRIPT.read_text().split('"""')[1])
+
+    def test_the_docstring_gives_the_designs_migration_steps(self):
+        doc = SCRIPT.read_text().split('"""')[1]
+        for fragment in ("the Friday before", "--open\n       --write", "--replace-old", "removed once no open pull request holds"):
+            self.assertIn(fragment, doc)
 
 
 class TheW47ToW50RecordsConvertedOnce(Cases):

@@ -350,14 +350,10 @@ def below(text: str) -> str:
     return "\n".join(out)
 
 
-def _record(pr) -> str:
-    return owes.without_footers(review.section(pr.body) or "")
-
-
 def without_section(pull_requests) -> list:
     """The merged pull requests `unrecorded` asks about: no *Review rounds*
     section or an empty one, and not a bot's."""
-    return [pr for pr in pull_requests if not pr.bot and not _record(pr)]
+    return [pr for pr in pull_requests if not pr.bot and not review.holds_section(pr.body)]
 
 
 @dataclass(frozen=True)
@@ -375,7 +371,7 @@ def review_rounds(pull_requests) -> list[Reviewed]:
     adds nothing, and a section that is no record is `unparsed`."""
     out = []
     for pr in pull_requests:
-        if not _record(pr):
+        if not review.holds_section(pr.body):
             continue
         try:
             record = review.read(pr.body)
@@ -396,15 +392,15 @@ def unrecorded(pull_requests, files: dict | None = None) -> list[tuple[str, int,
             if not owes.owes_no_rounds((files or {}).get((pr.repository, pr.number)))]
 
 
-def unparsed(pull_requests) -> list[tuple[str, int, str]]:
+def unparsed(pull_requests) -> list[tuple[str, int, str, str]]:
     """Merged pull requests whose *Review rounds* has text that is no record `review.py` reads
-    (another `version`, no data block, a view edited by hand), each with the first reason
-    `review.problems` gives, so they are not counted as having found none."""
+    (another `version`, no data block, a view edited by hand): (repository, number, title, the
+    first reason `review.problems` gives), so they are not counted as having found none."""
     out = []
     for pr in pull_requests:
-        if not pr.bot and _record(pr):
+        if not pr.bot and review.holds_section(pr.body):
             if reasons := review.problems(pr.body):
-                out.append((pr.repository, pr.number, reasons[0]))
+                out.append((pr.repository, pr.number, pr.title, reasons[0]))
     return out
 
 
@@ -414,9 +410,6 @@ PAIR = ("reader", "truth")
 # The line a new draft's *Notes* opens with; it is not a note.
 PLACEHOLDER = "Anything noticed during the week, for the review."
 
-# A note's bullet that holds a review record: `- OWNER/REPO@SHA` for a commit straight to `main`,
-# `- OWNER/REPO#N` for a pull request's owner findings after its merge.
-_NOTE_REF = re.compile(r"- ([\w.-]+/[\w.-]+(?:#[1-9]\d*|@[0-9a-f]{40}))\s*")
 
 
 def note_records(notes: str) -> list[str]:
@@ -539,20 +532,21 @@ def short_ref(ref: str) -> str:
 
 @dataclass(frozen=True)
 class Row:
-    """One row of the digest's table of reviewed documents: the Document's inputs, and what its
-    review made: the highest round with a run scoped to it or to the whole review, the findings
-    and those from a fix made on it, and the tokens of the runs scoped to it."""
+    """One row of the digest's table of reviewed documents (docs/1.11): the Document's inputs, and
+    what its review made: the highest round with a finding or a run whose `document` or `scope` is
+    its path (None where none names it, shown `?`), the findings and those from a fix made on it,
+    and the tokens of the runs scoped to it (None where no run has its scope, shown `—`)."""
     document: review.Document
-    rounds: int
+    rounds: int | None
     findings: int
     from_fix: int
-    tokens: int
+    tokens: int | None
 
     def cells(self) -> list[str]:
         d = self.document
         return [short_ref(d.change), d.path, d.type, d.kind, str(d.words), str(d.lines), str(d.places),
-                d.last_review, str(d.terms_added), str(self.rounds), str(self.findings), str(self.from_fix),
-                _k(self.tokens)]
+                d.last_review, str(d.terms_added), "?" if self.rounds is None else str(self.rounds),
+                str(self.findings), str(self.from_fix), "—" if self.tokens is None else _k(self.tokens)]
 
 
 def document_rows(record: review.Record) -> list[Row]:
@@ -561,11 +555,12 @@ def document_rows(record: review.Record) -> list[Row]:
         return []
     rows = []
     for d in record.documents:
-        mine = [(rnd, run) for rnd in record.rounds for run in rnd.runs if run.scope in (d.path, None)]
-        made = [f for rnd in record.rounds for f in rnd.findings if f.document == d.path]
-        rows.append(Row(d, max((rnd.n for rnd, _ in mine), default=0), sum(f.count for f in made),
-                        sum(f.count for f in made if f.caused_by is not None),
-                        sum(run.tokens for rnd in record.rounds for run in rnd.runs if run.scope == d.path)))
+        scoped = [(rnd.n, run) for rnd in record.rounds for run in rnd.runs if run.scope == d.path]
+        made = [(rnd.n, f) for rnd in record.rounds for f in rnd.findings if f.document == d.path]
+        named = [n for n, _ in scoped] + [n for n, _ in made]
+        rows.append(Row(d, max(named, default=None), sum(f.count for _, f in made),
+                        sum(f.count for _, f in made if f.caused_by is not None),
+                        sum(run.tokens for _, run in scoped) if scoped else None))
     return rows
 
 
@@ -585,8 +580,8 @@ def note_reviews(notes: str, merged: Sequence[str] = ()) -> NoteRecords:
     out = NoteRecords()
     seen = []
     for line in (notes or "").splitlines():
-        if (m := _NOTE_REF.fullmatch(line)) and m.group(1) not in seen:
-            seen.append(m.group(1))
+        if (ref := review.note_ref(line)) and ref not in seen:
+            seen.append(ref)
     for ref in seen:
         if "@" not in ref and ref in merged:
             continue
@@ -704,7 +699,7 @@ def with_conclusions(notes: str) -> str:
     if not any(record.startswith("- ") for record in records):
         return f"{notes}\n\n{CONCLUDE}"
     # A bullet that only names a change, `- OWNER/REPO@SHA`, holds a review record, not a note.
-    return "\n".join(f"{record}\n  - {CONCLUDE}" if record.startswith("- ") and not _NOTE_REF.fullmatch(record.splitlines()[0])
+    return "\n".join(f"{record}\n  - {CONCLUDE}" if record.startswith("- ") and not review.note_ref(record.splitlines()[0])
                      else record for record in records)
 
 
@@ -953,6 +948,11 @@ def render(d: Digest, judgements: list[str] | None = None, notes: str = "") -> s
         out.append("")
         total.add(reviewed.record)
         rows += document_rows(reviewed.record)
+    for repository, number, title, reason in d.unparsed:
+        out.append(f"#### {repository}#{number} {title}")
+        out.append("")
+        out.append(f"The record was not read, so it is counted as nothing: {reason}.")
+        out.append("")
     if d.unread_repositories:
         out.append("*Not read:* the review records of " + ", ".join(d.unread_repositories)
                    + ", so this week's counts are not complete.")
@@ -972,7 +972,7 @@ def render(d: Digest, judgements: list[str] | None = None, notes: str = "") -> s
     # A change committed straight to main records its rounds in the notes, and the owner's findings
     # after a merge in an earlier week are under that pull request's bullet.
     held = note_reviews(notes, d.merged_refs)
-    unreadable = [(f"{r}#{n}", reason) for r, n, reason in d.unparsed] + held.unparsed
+    unreadable = [(f"{r}#{n}", reason) for r, n, _, reason in d.unparsed] + held.unparsed
     if unreadable:
         out.append("Unparsed, so counted as nothing: "
                    + "; ".join(f"{where} ({reason})" for where, reason in unreadable) + ".")

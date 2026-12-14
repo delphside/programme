@@ -167,6 +167,30 @@ class TheCommand(unittest.TestCase):
     def test_a_bad_flag_or_pr_is_a_usage_error(self):
         self.assertEqual(64, run(COMMAND, "--nonsense").returncode)
         self.assertEqual(64, run(COMMAND, "--pr", "17").returncode)
+        self.assertEqual(64, run(COMMAND, "--ref", "17").returncode)
+
+    def test_a_pull_request_number_is_never_0_for_the_check_and_for_the_writes(self):
+        self.assertEqual(64, run(COMMAND, "--pr", "o/r#0").returncode)
+        self.assertEqual(64, run(COMMAND, "--ref", "o/r#0").returncode)
+        self.assertEqual(64, run(COMMAND, "none-owed", "--pr", "o/r#0", "--reason", "x").returncode)
+        self.assertEqual(64, run(COMMAND, "recorded-on", "--pr", "o/r#1", "--holder", "o/r#0").returncode)
+
+    def test_ref_refuses_a_record_written_for_another_change(self):
+        for flags, code in ((("--ref", "delphside/programme#378"), 0), (("--ref", "delphside/programme#379"), 1), ((), 0)):
+            done = run(COMMAND, "--exit-code", *flags, stdin=GOOD)
+            self.assertEqual(code, done.returncode, (flags, done.stdout))
+            if code:
+                self.assertIn("WARN review record: the record is for delphside/programme#378", done.stdout)
+            else:
+                self.assertEqual(OK + "\n", done.stdout)
+
+    def test_the_workflow_gives_the_check_the_pull_request_it_runs_for(self):
+        import yaml
+        top = Path(__file__).resolve().parents[3]
+        text = (top / ".github" / "workflows" / "review-record.yml").read_text()
+        step = next(st for st in yaml.safe_load(text)["jobs"]["check"]["steps"] if st.get("name") == "Check the record")
+        self.assertIn('--ref "${{ github.repository }}#${{ github.event.pull_request.number }}"', step["run"])
+        self.assertNotIn("parser", text)
 
 
 def _command():

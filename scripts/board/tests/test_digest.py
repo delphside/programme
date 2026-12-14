@@ -478,18 +478,27 @@ class TheDigestReadsRecordsOnlyThroughTheModel(Cases):
         self.expect("not a review", [], review_rounds(prs))
         found = unparsed(prs)
         self.expect("unparsed with the first reason", ([("delphside/programme", 5)], True),
-                    ([(r, n) for r, n, _ in found], "only version 1 is read" in found[0][2]))
+                    ([(r, n) for r, n, _, _ in found], "only version 1 is read" in found[0][3]))
         text = week(*prs)
         line = next(line for line in text.splitlines() if line.startswith("Unparsed"))
         self.expect("on the line opening Unparsed", True,
                     "delphside/programme#5 (" in line and "only version 1 is read" in line)
         self.expect("and not counted", False, "**This week:**" in text)
 
+    def test_a_pull_request_whose_record_was_not_read_has_its_own_heading_saying_so(self):
+        # docs/1.11: "the summary under the pull request's own heading says the record was not read"
+        v2 = body_with(record()).replace('"version":1', '"version":2')
+        text = week(MergedPullRequest("delphside/programme", 5, "a change of mine", v2))
+        lines = text.splitlines()
+        at = lines.index("#### delphside/programme#5 a change of mine")
+        self.assertIn("record was not read", lines[at + 2])
+        self.assertIn("only version 1 is read", lines[at + 2])
+
     def test_a_section_that_is_no_record_is_unparsed_with_its_reason_and_one_with_none_is_unrecorded(self):
         prs = [pr(1, "- R1 reader — x — y"), pr(2, "None owed: a record"), pr(3, "---"),
                MergedPullRequest("delphside/programme", 4, "none", "Before: x"),
                pr(5, "- R1 reader — x — y", bot=True)]
-        self.expect("unparsed: the old forms, not a bot's", [1, 2], [n for _, n, _ in unparsed(prs)])
+        self.expect("unparsed: the old forms, not a bot's", [1, 2], [n for _, n, _, _ in unparsed(prs)])
         self.expect("unrecorded: no section or an empty one, not a bot's", [3, 4], [n for _, n, _ in unrecorded(prs)])
         self.expect("rounds", [], review_rounds(prs))
 
@@ -522,9 +531,22 @@ class TheTableGivesCI12sInputsPerDocumentAndOutputsPerRound(Cases):
         self.expect("one each", ["docs/a.md", "docs/b.md"], [r.document.path for r in rows])
         self.expect("a", ["delphside/programme#378", "docs/a.md", "rule", "applied", "100", "5", "2", "never", "1",
                           "1", "1", "0", "100k"], rows[0].cells())
-        self.expect("b: the highest round with a run scoped to it or to the whole review, its findings, those from a fix",
+        self.expect("b: the highest round with a run or a finding naming it, its findings, those from a fix",
                     ["delphside/programme#378", "docs/b.md", "code", "code", "40", "9", "3", "2026-11-01", "0",
                      "2", "3", "2", "20k"], rows[1].cells())
+
+    def test_rounds_come_only_from_runs_and_findings_that_name_the_document_and_show_a_question_mark_where_none_does(self):
+        # docs/1.11 *What the digest reviews each week*: a run whose scope is null is the whole review's,
+        # in no row's rounds or tokens.
+        rec = record(documents=(doc("src/c.py", type="code", kind="code"), doc("docs/d.md"), doc("docs/e.md")),
+                     rounds=(review.Round(1, (run("change", None, 30000, 1, 85), run("reader", "docs/d.md", 5000)),
+                                          (finding("R1-1", ("change",), None),)),
+                             review.Round(3, (run("change", None, 9000, 1, 85),),
+                                          (finding("R3-1", ("reader",), "docs/e.md"),))))
+        c, d, e = document_rows(rec)
+        self.expect("no run or finding names the code file: a question mark, and no tokens", ("?", "—"), (c.cells()[9], c.cells()[12]))
+        self.expect("a run names it: its round and tokens", ("1", "5k"), (d.cells()[9], d.cells()[12]))
+        self.expect("a finding names it, no run does: its round, and no tokens", ("3", "—"), (e.cells()[9], e.cells()[12]))
 
     def test_the_table_is_in_the_digest(self):
         text = reviewed(self.make())
@@ -532,6 +554,15 @@ class TheTableGivesCI12sInputsPerDocumentAndOutputsPerRound(Cases):
                       "| rounds | material findings | from a fix | tokens |", text)
         self.assertIn("| delphside/programme#378 | docs/a.md | rule | applied | 100 | 5 | 2 | never | 1 | 1 | 1 | 0 | 100k |", text)
         self.assertIn("| delphside/programme#378 | docs/b.md | code | code | 40 | 9 | 3 | 2026-11-01 | 0 | 2 | 3 | 2 | 20k |", text)
+
+    def test_a_count_weights_on_resume_and_missed_in_as_it_weights_the_rest(self):
+        rec = record(rounds=(
+            review.Round(1, (run(),), (finding("R1-1", ("reader",)),)),
+            review.Round(2, (run(),), (finding("R2-1", ("reader",), count=3, on_resume=True, missed_in=1),
+                                       finding("R2-2", ("reader",), count=2)))))
+        c = counts(rec)
+        self.expect("findings, on resume and missed in each count 3 for a finding of count 3", (6, 3, 3),
+                    (c.findings, c.on_resume, c.missed))
 
     def test_outputs_per_round(self):
         c = counts(self.make())
