@@ -124,7 +124,7 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell, and
 | E7 | U | U | — (the seat stays until E10) | U | U | — | — | — |
 | E8 | U | U | — (the seat stays until E10) | U | U | — | — | — |
 | E9 | U | U | — (a swap alters no `SeatRef`, G1) | U | U | — | — | — |
-| E10 | U | U | U, the accounts of dropped seats (G3) | C, per bot seat (`ensure_bot`); (#10) U, leaves each game where the start dropped the account's seat | U | C, per bot seat (`ensure_bot`) | C, per bot seat, after the renumbering (G1) | — |
+| E10 | U | U | U, the accounts of dropped seats (G3) | C, per bot seat (`ensure_bot`); (#10) U, leaves the game for each subscribed account whose last seat in it the start drops | U | C, per bot seat (`ensure_bot`) | C, per bot seat, after the renumbering (G1) | — |
 | E11 | U | U | — | U | U | — | U; acts if on turn | — |
 | E12 | — | — | — | — | — | — | — | — (not in WP A, G7; a hint, once built, takes a permit) |
 | E13 | U | U | — | U | U | — | — | — |
@@ -148,8 +148,8 @@ The Seat-list watch column follows G3's answer, which is in
 [the Event stream](71-06-engine.md#how-the-event-stream-uses-watch). The watch
 arrives with the socket that carries it (#10 *Bot client harness*), not in
 WP A, so each cell in that column is the design's end state. So is each
-Subscription cell marked (#10): it describes a subscription over every seated
-game.
+Subscription cell, or part of one, marked (#10): it describes a subscription
+over every seated game.
 
 Every change that moves the version also sets and clears the Game entry's
 `unsaved` flag under its lock; that is the Game entry's U in E4 to E18, E12
