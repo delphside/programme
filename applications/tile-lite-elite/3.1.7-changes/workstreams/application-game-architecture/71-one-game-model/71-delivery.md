@@ -16,7 +16,7 @@ exactly that.[^d56] The other packages decide their own deliveries.
 too wide to sit on `main` unshipped: once there, a smaller unrelated project
 could only release from a branch of its own. So `main` stays releasable for
 everybody else, and `main` is merged into `release/1.0.0` after every release
-([4.3.3 §1.8](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#18-keep-a-release-branch-current)),
+([4.3.13 §1.8](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.13-branches.md#18-keep-a-release-branch-current)),
 so the project does not drift. 1.0.0 ships as soon as Core and Core Client UI
 are proven, and `main` then fast-forwards to it.
 
