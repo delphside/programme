@@ -77,8 +77,9 @@ how:
   DEL-2's check: DEL-2 also reads an invitation whose seat has gone and the
   log's actors;
 - the fan-out visits every game the server holds, which is every game, as the
-  server loads each at its start and drops one only when it is deleted, and
-  sends through `submit_if_handle`
+  server loads every stored game when it starts, adds each new one when it is
+  created and drops one only when it is deleted; it sends through
+  `submit_if_handle`
   ([*One version, moved in one place*](71-03-version.md#one-version-moved-in-one-place));
 - `submit_if_handle`'s closure, run under the game's lock, sends only to a game
   whose `mentioned_players` holds the account, because `UpdateUserDetails`

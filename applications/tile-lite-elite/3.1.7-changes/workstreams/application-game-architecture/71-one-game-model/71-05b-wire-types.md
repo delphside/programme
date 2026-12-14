@@ -316,8 +316,8 @@ typed by docs/1.10's error scheme, delivered by
 [#606](https://github.com/delphside/tile-lite-elite/issues/606) before 1.0.0,
 and adopted here. Its fields, its `Reason` enum in `crates/api` and its
 headers are in [#402's design](https://github.com/delphside/programme/blob/main/applications/tile-lite-elite/3.1.7-changes/workstreams/operations/402-server-error-handling/402-design.md), *The model*, *The body* and *Coordination
-with #71*. This design calls that body `ErrorDto` and adds only what Core
-refuses:
+with #71*. This design calls that body `ErrorDto` and adds only what Core and
+the game routes refuse:
 
 - **Each `ApplyError` maps to its `Reason`**, which several variants share
   (every `SeatChangeAfterStart` is `GameNotWaiting`). `IllegalMove`'s
@@ -331,8 +331,10 @@ refuses:
   `Retry-After` ([the interface layer](71-05-wire.md#the-interface-layer)).
 - **A deleted game is `GameNotFound`**, 404, and a live socket on it closes
   with 4404.
-- **An administrator's delete of an `Active` game is `GameInPlay`**, 400,
-  business (design authority, 2026-12-14): it changes nothing, as ADM-2 in
+- **An administrator's delete of an `Active` game is `GameInPlay`**
+  (design authority, 2026-12-14), whose status and type go in 4.4.3's
+  reasons ([*Documents changed*](71-10-documents-changed.md)): it changes
+  nothing, as ADM-2 in
   [4.1.0](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.1.0-rules.md#administration)
   requires.
 
