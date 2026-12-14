@@ -201,7 +201,9 @@ Source: [headings](https://developers.google.com/style/headings)
 - One level-1 heading per page, unique across the set; do not repeat the exact
   page title in a section heading.
 - Do not skip levels, leave a heading empty (a heading directly followed by
-  another with no text between) or use a heading for its look.
+  another with no text between) or use a heading for its look. A heading
+  directly over its first subheading: 1.5 differs, see
+  [1.5 *A heading over its first subheading*](../docs/1.5-writing-documents.md#a-heading-over-its-first-subheading).
 - No numbers to show sequence, no links, and little punctuation or code in a
   heading; limit abbreviations. Numbers: 1.5 differs, see
   [1.5 *Numbered sections*](../docs/1.5-writing-documents.md#numbered-sections).
@@ -333,8 +335,8 @@ and [inclusive-documentation](https://developers.google.com/style/inclusive-docu
 - Headings follow the hierarchy; every image has alt text (empty if purely
   decorative) and no new information is only in an image or in colour. Use text,
   not an image of text or code.
-- A heading is not skipped or left empty; a table is introduced in the text
-  before it and has no merged cells.
+- A heading is not skipped or left empty (1.5 differs, as in *Headings*); a
+  table is introduced in the text before it and has no merged cells.
 - Never force line breaks inside a sentence. A Markdown source line wrapped at
   80 characters renders as one paragraph; where a newline renders as a break, as
   in an issue or pull request body, see
