@@ -169,8 +169,12 @@ gains what this settles:
   in it, having withdrawn, declined, resigned, timed out or been force-resigned,
   or once the game is over; by its creator only once it is over (owner,
   2026-11-16)
-- aborting cancels every pending invitation, and nothing about a seat can be
+- aborting, by the creator or by an administrator's force-end before the
+  start, cancels every pending invitation, and nothing about a seat can be
   invited, accepted or claimed once the game has started
+- a seat by name that names a bot's account is refused (design authority,
+  2026-12-14, interim; whether a listed bot is seated instead is the owner's
+  question, owed before #268 *#71 WP A: Core Game Lifecycle* ships)
 - GAME-1's "whatever state" means Waiting or Active: an abort of a game already
   over is refused, and the ratings it settled stand (owner, 2026-11-16)
 - GAME-12's "players seated": an invited addressee and a player who is or was
