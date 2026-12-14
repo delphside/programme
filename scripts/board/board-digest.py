@@ -18,8 +18,9 @@ empty one says it was not written rather than that there was nothing.
 `--write` also checks, after it has written, for an open pull request of the
 programme's repository (`programme.repository`) that changes or names, on its
 `Claims:` line (`board/claims.py`), the report it wrote: its notes are not in the
-report until it merges. It prints one `WARNING` line to stderr for each, and a
-hint that the report can be deleted and regenerated while it is still in review.
+report until it merges. It prints one `WARN` line to stderr for each, and a
+hint: once it has merged, pull `main` into the live checkout, then delete the
+report and run `--write` again, which is allowed while it is still in review.
 A pull request that cannot be read is said on stderr too, never passed over in
 silence. It is a check that reports: the report is written and the exit status
 is 0 either way. Without `--write` it reads no pull requests for this.
@@ -55,14 +56,14 @@ def claiming(report: str) -> list[str]:
     try:
         pulls = open_pulls(repository)
     except Unavailable as exc:
-        return [f"board-digest: could not check for open pull requests in {repository} claiming "
+        return [f"board-digest: WARN could not check for open pull requests in {repository} claiming "
                 f"{report}, so its notes may not be in this report: {exc}"]
-    lines = [f"board-digest: WARNING {pull.ref} {pull.title} names or changes {report}: "
+    lines = [f"board-digest: WARN {pull.ref} {pull.title} names or changes {report}: "
              "its notes are not in this report until it merges"
              for pull, _ in against([report], pulls)]
     if lines:
-        lines.append(f"board-digest: delete {report} and run --write again once they have merged; "
-                     "a report still in review may be regenerated")
+        lines.append(f"board-digest: WARN once they have merged, pull main into the live checkout, "
+                     f"then delete {report} and run --write again")
     return lines
 
 

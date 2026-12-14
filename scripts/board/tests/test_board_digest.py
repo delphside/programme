@@ -76,7 +76,7 @@ class WritingTheReport(Cases):
     """`--write` warns of an open pull request of the programme's repository that
     names or changes the report it writes, and writes it all the same."""
 
-    def run_write(self, pulls):
+    def run_write(self, pulls, existing=None, argv=("--write",)):
         """Run `--write` in a temporary live checkout with `pulls` open (or the
         exception to raise instead). Returns the exit status, stderr and the
         report's path."""
@@ -85,6 +85,9 @@ class WritingTheReport(Cases):
         self.addCleanup(tmp.cleanup)
         live = Path(tmp.name)
         reports = live / "records/2.4-weekly-digest"
+        if existing is not None:
+            reports.mkdir(parents=True)
+            (reports / f"{report_code(date.today())}.md").write_text(existing)
         registers = mock.Mock()
         registers.read_text.return_value = ""
         programme = mock.Mock()
@@ -113,8 +116,8 @@ class WritingTheReport(Cases):
              mock.patch.object(bd, "open_pull_requests", return_value=()), \
              mock.patch.object(bd, "open_pulls", side_effect=listing), \
              contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
-            code = bd.main(["--write"])
-        self.expect("the programme's repository is the one asked", ["o/programme"], asked)
+            code = bd.main(list(argv))
+        self.asked = asked
         return code, err.getvalue(), reports / f"{report_code(date.today())}.md"
 
     @property
@@ -123,20 +126,21 @@ class WritingTheReport(Cases):
 
     def test_a_pull_request_claiming_the_report_warns_and_it_is_still_written(self):
         code, err, path = self.run_write([Pull("o/programme", 7, "notes", (), (self.report,))])
+        self.expect("the programme's repository is the one asked", ["o/programme"], self.asked)
         self.expect("exit", 0, code)
         self.assertTrue(path.exists(), "the report is written")
-        self.assertIn(f"WARNING o/programme#7 notes names or changes {self.report}: its notes are not in this "
+        self.assertIn(f"WARN o/programme#7 notes names or changes {self.report}: its notes are not in this "
                       "report until it merges", err)
         self.assertIn("delete", err)
 
     def test_a_pull_request_changing_the_report_warns(self):
         code, err, _ = self.run_write([Pull("o/programme", 8, "edit", (self.report,), ())])
         self.expect("exit", 0, code)
-        self.assertIn("WARNING o/programme#8", err)
+        self.assertIn("WARN o/programme#8", err)
 
     def test_a_claim_of_the_directory_warns(self):
         _, err, _ = self.run_write([Pull("o/programme", 9, "dir", (), ("records/2.4-weekly-digest/",))])
-        self.assertIn("WARNING o/programme#9", err)
+        self.assertIn("WARN o/programme#9", err)
 
     def test_an_unrelated_pull_request_gives_no_warning(self):
         code, err, path = self.run_write([Pull("o/programme", 3, "other", ("docs/1.1.md",), ("scripts/",)),
@@ -145,12 +149,24 @@ class WritingTheReport(Cases):
         self.expect("nothing said", "", err)
         self.assertTrue(path.exists())
 
+    def test_without_write_no_pull_request_is_read(self):
+        code, err, path = self.run_write([], argv=[])
+        self.expect("exit", 0, code)
+        self.expect("no read", [], self.asked)
+        self.assertFalse(path.exists())
+
+    def test_a_written_report_is_refused_before_any_pull_request_is_read(self):
+        code, err, _ = self.run_write([], existing="# a written report\n")
+        self.expect("exit", 1, code)
+        self.expect("no read", [], self.asked)
+        self.assertNotIn("WARN o/", err)
+
     def test_pull_requests_that_cannot_be_read_are_said_and_it_is_still_written(self):
         code, err, path = self.run_write(sources.Unavailable("gh failed"))
         self.expect("exit", 0, code)
         self.assertTrue(path.exists())
         self.assertIn("could not check for open pull requests in o/programme claiming", err)
-        self.assertNotIn("WARNING", err)
+        self.assertNotIn("WARN o/", err)
 
 
 if __name__ == "__main__":
