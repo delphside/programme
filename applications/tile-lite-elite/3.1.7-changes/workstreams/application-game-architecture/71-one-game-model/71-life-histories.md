@@ -302,16 +302,17 @@ first view that shows its game over, and the glue remembers it so that it
 makes none for that seat again; at start-up the first view ends an object
 made for a finished game ([the model](71-06-engine.md#the-model)).
 
-**G3.** [The Event stream](71-06-engine.md#how-the-event-stream-uses-watch) gives every account a seat-list
-watch, written by `publish` and by deleting a game, and drops a seat when it is
-removed or its game deleted. It does not say whether an `Invited` seat is in its
-addressee's list, nor which accounts a change writes. Proposed: a seat is in an
-account's list while that account is its player, or for an `Invited` seat its
-addressee, in any state, so E5 adds the seat to the addressee's list; `publish`
-writes the list of each account whose set of `SeatRef`s the change altered. This
-also changes [the Event stream](71-06-engine.md#how-the-event-stream-uses-watch) on one point: a watch
-exists while it has a subscriber and is built from the stored seats when the
-first subscribes, rather than for every account.
+**G3.** [The Event stream](71-06-engine.md#how-the-event-stream-uses-watch)
+gives every account a seat-list watch, written by `publish_to_watchers` and by
+deleting a game, and drops a seat when it is removed or its game deleted. It
+does not say whether an `Invited` seat is in its addressee's list, nor which
+accounts a change writes. Proposed: a seat is in an account's list while that
+account is its player, or for an `Invited` seat its addressee, in any state, so
+E5 adds the seat to the addressee's list; `publish_to_watchers` writes the list
+of each account whose set of `SeatRef`s the change altered. This also changes
+[the Event stream](71-06-engine.md#how-the-event-stream-uses-watch) on one
+point: a watch exists while it has a subscriber and is built from the stored
+seats when the first subscribes, rather than for every account.
 
 Answered (Claude, 2026-11-16, as the design authority): as proposed, with G1's
 seat id, so a swap and the start's renumbering write no list

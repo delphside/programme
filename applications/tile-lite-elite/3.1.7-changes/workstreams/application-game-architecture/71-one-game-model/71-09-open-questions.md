@@ -241,15 +241,15 @@ creates one account per engine with rating rows
   So a look-alike (a Greek omicron, full-width brackets, a no-break space, no
   space) is refused, no engine's name can clash with a player's, now or for a
   bot added later, and players can see who is a bot. One function,
-  `is_bot_display_name`, makes the test wherever the rule is checked; folding
+  `is_bot_display_name`, makes the test wherever Rust checks the rule; folding
   for uniqueness is separate and stays as it is. The checks are:
   - registration and rename refuse a name the function matches;
   - the migration's SQL check is a suffix test, because SQL cannot compute a
     skeleton, and a player whose name the suffix test matches stops the
     migration before it commits, naming the account;
-  - before the 1.0.0 deploy the release runbook's read of production's names,
-    which Claude runs as a read, runs the Rust function over every one, not
-    the SQL test.
+  - before the 1.0.0 deploy, the release runbook of
+    [#268 *#71 WP A: Core Game Lifecycle*](https://github.com/delphside/tile-lite-elite/issues/268)
+    runs the Rust function over every production name, not the SQL test.
 
   A real player whose name a check matches is renamed only on the owner's
   decision.

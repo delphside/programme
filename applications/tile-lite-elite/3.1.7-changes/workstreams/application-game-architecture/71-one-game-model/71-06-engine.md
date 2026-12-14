@@ -96,9 +96,9 @@ is that of [the interface layer](71-05-wire.md#the-interface-layer).
    - `InProcessLink` hands them over as Rust values, through `updates_for` and
      the Game service's submit function.
 4. **Server**: the Transport API, the Game service, `apply` and the Event
-   stream. `publish` sends each change to its game's channel, and `updates_for`
-   subscribes to the channels in its scope and redacts for one viewer, under
-   both transports.
+   stream. `publish_to_watchers` sends each change to its game's channel, and
+   `updates_for` subscribes to the channels in its scope and redacts for one
+   viewer, under both transports.
 
 *The glue* is the in-process code that joins layer 3 to layer 4: one task for
 each bot the server's settings list (a *listed bot*), which holds one
@@ -215,8 +215,8 @@ rely on it.
 function that redacts for a recipient, under both transports. The Event stream
 is a registry from game ID to that game's `watch` channel (`app/events.rs`),
 which holds only the latest state. `updates_for` creates a game's channel on its
-first subscriber and drops it with its last. `publish` writes the full,
-unredacted state to its game's channel only, so an event reaches the sockets of
+first subscriber and drops it with its last. `publish_to_watchers` writes the
+full, unredacted state to its game's channel only, so an event reaches the sockets of
 its game and no others, and the cost of a change grows with that game's
 receivers only. **An account subscribed to every seated game also has a `watch` of its list of
 seats**, a `Vec<SeatRef>` ([the interface layer](71-05-wire.md#the-interface-layer)).
@@ -224,8 +224,8 @@ A seat is in an account's list while the account is its player, or, for an
 `Invited` seat, its addressee, whatever the seat's state, until the start drops
 it or its game is deleted. The watch exists while it has a subscriber: the
 first builds it from the stored seats, and it is dropped with the last.
-`publish` writes the list of each account whose set of `SeatRef`s the change
-altered: a game created, a seat added, an invitation passed to its addressee
+`publish_to_watchers` writes the list of each account whose set of `SeatRef`s
+the change altered: a game created, a seat added, an invitation passed to its addressee
 (it had none before), an open seat taken, or seats dropped at the start. A withdrawn or
 declined seat stays in the list until the start drops it. A swap or the start's renumbering alters no `SeatRef`, because a
 `SeatRef` names the seat's `id` ([*The seat*](71-04-seats.md#the-seat)).
@@ -302,8 +302,8 @@ sequenceDiagram
   Note over B,BT: dropping an object that has ended is harmless, so the<br>two arrive in either order
 ```
 
-**`publish` writes once, and each subscriber is its own task.** `publish` writes
-the new state to the game's `watch`. Every subscriber is its own task compiled
+**`publish_to_watchers` writes once, and each subscriber is its own task.** It
+writes the new state to the game's `watch`. Every subscriber is its own task compiled
 for one concrete type, so the server treats a WebSocket and a bot alike: a
 WebSocket task converts the state to a frame and writes its socket, and a bot's
 task gives the state to its objects, each of which gives it to its engine. Each
@@ -359,9 +359,8 @@ change is what bounds it, and what happens when it fails.
   an engine not trusted to honour the signal.
 - **A search that fails stays the bot's problem.** An engine error, a panic
   (the `JoinError`) or a search past its budget leaves the seat on turn, as a
-  silent human's would, until the move time limit retires it, including a
-  search that overran its budget. The failure is logged, and never returned to
-  the human whose move set it off.
+  silent human's would, until the move time limit retires it. The failure is
+  logged, and never returned to the human whose move set it off.
 
 ```mermaid
 sequenceDiagram
