@@ -345,16 +345,17 @@ know is an error naming the version, not a missing-field error. Why it is
 separate from `version` is in
 [*So that this is the last deletion*](#so-that-this-is-the-last-deletion).
 
-**State stays in `snapshot_json`, and a column arrives only with the query that
-needs it** ([*Columns for what a query needs*](#worth-keeping)). Every new
-column, table and index in [*Database*](#database) arrives with the code that
-reads it, in a migration after 0009, as 0009's header says: `games.version` and
-its siblings, the seat's `state`, `invitation_id` and `hidden_by_player`,
-`players.stats_private`, `push_subscriptions`, `notification_preferences`, the
-invited-address index and their foreign-key rows. The rebuild builds the foreign
-keys, the rating rekey, the bots' accounts and `game_events`. A `games` column
-is added when the code that reads it is, by an additive migration (design
-authority, 2026-12-14).
+**State stays in `snapshot_json`, and a column, table or index arrives with
+the code that reads it** ([*Columns for what a query needs*](#worth-keeping)),
+by an additive migration after 0009 (design authority, 2026-12-14). The
+[*Database*](#database) table still adds after 0009:
+
+- `players.stats_private`, `push_subscriptions` and `notification_preferences`,
+  with their foreign-key rows;
+- the invited-address index on `game_invitations`;
+- [`games.last_activity_at`](#last_activity_at).
+
+0009 builds the rest of [*Database*](#database).
 
 ### `last_activity_at`
 

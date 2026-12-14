@@ -232,7 +232,7 @@ pub enum GameMessage {
     Start,
     SeatsSwapped { a: SeatId, b: SeatId },
     ChatPosted { body: String },          // no sender: the caller's account sends it
-    Hide { seat: Option<SeatId> },        // when allowed: The message's table; None: the creator's hide of the ended game, seated or not
+    Hide { seat: Option<SeatId> },        // when allowed: The message's table; None: the creator's hide without a seat; a seated creator may also hide with their seat
 }
 
 /// In `server-game` only, so no client can build one.
@@ -291,7 +291,7 @@ at once; one sent by the creator does not, and the player may hide it later as
 above. A creator who withdraws from their own seat keeps the game on their
 list, because they still manage it as its creator.
 
-**A creator's game leaves their list only by a hide once it is over.**
+**A creator's game leaves their list only by a hide once it is over, or when the game is deleted.**
 That hide, with their seat or with none, marks the game as well as the seat.
 Before the end, a hide of a seat hides only that seat.
 
@@ -406,7 +406,7 @@ pub struct GameSession {
     pub turn: i64,                        // was `turn_number`; game state, walks back under undo
     pub version: i64,                     // every change, of any kind. Never decreases
     pub last_scoring_turn: i64,           // replaces `consecutive_scoreless_turns`
-    removed_by_creator: bool,                // a creator's hide of the ended game, with a seat or none (U5.2); a seat's player hides on the seat
+    removed_by_creator: bool,             // a creator's hide of the ended game, with a seat or none (U5.2); a seat's player hides on the seat
     unsaved: bool,                        // set and cleared under the lock (The one handler)
     deleted: bool,                        // set by the deleter under the lock
 }
@@ -482,7 +482,7 @@ pub struct Applied {
     pub version: i64,          // the version this change produced; unchanged when nothing changed
     pub event: Option<GameEvent>,  // what happened, structured — for the log and the client; None when nothing changed
     pub finished: Option<Finish>,  // the caller settles stats, and ratings for Played, on the edge
-    pub info: Option<InfoReason>,  // set for a keep or a second start after the start (nothing changed): GameAlreadyStarted
+    pub info: Option<InfoReason>,  // set for a keep on a game no longer `Waiting`, or a second start (nothing changed): GameAlreadyStarted
 }
 
 pub enum Finish {
@@ -504,7 +504,7 @@ pub enum ApplyError {
     GameNotActive,
     GameOver,                  // an abort or force-end of a game already Finished or Aborted (GAME-1, GAME-11)
     GameNotWaiting,            // a start of an aborted game
-    SeatChangeAfterStart(SeatChange),  // a seat message (add, withdraw, swap, accept, decline, claim) after the start
+    SeatChangeAfterStart(SeatChange),  // a seat message after the start; `SeatChange` names its kind: Add, Withdraw, Reorder (a swap) or Invitation (accept, decline, claim)
     GameAborted,               // an accept, decline or claim on an aborted game: the player is told why
     InvitationNotAvailable,    // a link claimed after its seat found an addressee (INV-2)
     IllegalMove(rules_shared::MoveError),
@@ -514,21 +514,23 @@ pub enum ApplyError {
 
 **The enum lists the kinds of refusal; the sketch shows the main ones**, and
 the built enum adds others, such as `UnknownSeatId`, `GameNotOver` and
-`NotYourInvitation` (`apply.rs`). A refusal that needs a variant of its
-own, such as an unknown seat or a hide before the game is over, adds one, and
-each variant keeps the sentence and `Reason` its refusal has in
-[4.4.3](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.3-api-schema.md).
+`NotYourInvitation` (`apply.rs`). A refusal that needs a variant of its own
+adds one, and each keeps its
+[4.4.3](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.3-api-schema.md)
+sentence and reason.
 
-**The caller's role is checked before `apply`; `apply` checks what only the
-game's state can tell.** `apply` is a function of the game and the command, and
-a `GameMessage` names no sender: the command's `sender` is what `apply`
-records, and it is not what authorises the message. The Game service's submit
-function, which every route handler and the in-process glue call with the
-caller's account, checks the caller's role against this table and refuses
-otherwise with `SubmitError::Refused` and its `ErrorDto` code. `apply` then
-checks what only the game's state can tell, such as that the sender is the
-seat's addressee (`ApplyError::NotYourInvitation`), and uses the sender to
-decide a withdrawal's and a creator hide's effect:
+**The caller's role is checked before `apply`, for all but three messages.**
+`apply` is a function of the game and the command, and a `GameMessage` names no
+sender: the command's `sender` is what `apply` records, and it is not what
+authorises the message. The Game service's submit function, which every route
+handler and the in-process glue call with the caller's account, runs
+`authorise` (`messages.rs`) on the caller's role against this table and
+refuses otherwise with `SubmitError::Problem`, a 403 `ErrorDto` (`NotGameCreator`,
+`NotYourSeat`). `SubmitError::Refused` carries only `apply`'s `ApplyError`s.
+Three rows, `InvitationAccepted`, `InvitationDeclined` and `ChatPosted`, are
+decided in `apply`, under the lock, because only the game's state tells whether
+the caller is the seat's addressee (so one caller wins a race for a seat) or
+holds a seat that may chat:
 
 | Message | Who may send it |
 | --- | --- |
@@ -545,8 +547,11 @@ own message, and accepts nothing; only then may its new addressee accept or
 decline ([*Who may accept*](71-04-seats.md#who-may-accept); INV-2, INV-5). The
 claim is a `POST` ([*The routes*](71-05-wire.md#the-routes)).
 
-It then
-calls `apply`, and passes the caller to `events::publish` with the `Applied`,
+The submit
+function then calls `apply`, which checks what only the game's state can tell,
+such as that the sender is the seat's addressee (`ApplyError::NotYourInvitation`),
+and uses the sender to decide a withdrawal's and a creator hide's effect. It
+passes the caller to `events::publish` with the `Applied`,
 which writes it to the log row's `actor_id`. A message to a game that has been
 deleted is answered as one to a game that does not exist.
 
