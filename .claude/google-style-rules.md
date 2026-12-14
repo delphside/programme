@@ -1,4 +1,4 @@
-# Google style rules for the reader reviewer
+# Google style rules for `document-reviewer-reader`
 
 The rules of the Google developer documentation style guide that
 `document-reviewer-reader` applies where
@@ -226,8 +226,8 @@ Source: [lists](https://developers.google.com/style/lists)
 - Start each item with a capital letter. End it with a full stop, except an
   item of one word, with no verb, entirely in code font or entirely a link or
   title. Where punctuation would be inconsistent, rewrite the items in parallel
-  form or punctuate them all. Lower case and semicolons: 1.5 differs, as in the
-  preceding bullet.
+  form or punctuate them all. Lower case and semicolons: 1.5 differs, see
+  [1.5 *Lists in lower case, with semicolons*](../docs/1.5-writing-documents.md#lists-in-lower-case-with-semicolons).
 - Give an explanation to every item or to none; a description list does it for
   all. Run-in headings end with a full stop (the description starts with a
   capital) or a colon (the description starts in lower case); no dash.
@@ -260,9 +260,8 @@ Source: [tables](https://developers.google.com/style/tables)
 
 Source: [text-formatting](https://developers.google.com/style/text-formatting)
 
-- Bold is for UI elements and run-in headings only; 1.5's
-  [*Bold run-in labels*](../docs/1.5-writing-documents.md#bold-run-in-labels)
-  sets the form of a run-in heading. A bold lead sentence: 1.5 differs, see
+- Bold is for UI elements and run-in headings only. A bold lead sentence: 1.5
+  differs, see
   [1.5 *Bold lead sentence*](../docs/1.5-writing-documents.md#bold-lead-sentence).
 - Use italics sparingly: for a term being defined or introduced, a word used as
   a word, the title of a book or other full-length work, and emphasis if the
@@ -337,8 +336,8 @@ and [inclusive-documentation](https://developers.google.com/style/inclusive-docu
 - A heading is not skipped or left empty; a table is introduced in the text
   before it and has no merged cells.
 - Never force line breaks inside a sentence. A Markdown source line wrapped at
-  80 characters renders as one paragraph, so it is no forced break; where it
-  would render as one, see
+  80 characters renders as one paragraph; where a newline renders as a break, as
+  in an issue or pull request body, see
   [1.5 *Wrap prose at 80 characters*](../docs/1.5-writing-documents.md#wrap-prose-at-80-characters).
 - Avoid unnecessarily gendered words (*person-hours*, not *man-hours*),
   figurative language and metaphors, ableist words (*crazy*, *insane*,
