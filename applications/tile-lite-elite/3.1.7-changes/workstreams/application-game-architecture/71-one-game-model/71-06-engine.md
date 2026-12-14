@@ -216,22 +216,23 @@ function that redacts for a recipient, under both transports. The Event stream
 is a registry from game ID to that game's `watch` channel (`app/events.rs`),
 which holds only the latest state. `updates_for` creates a game's channel on its
 first subscriber and drops it with its last. `publish_to_watchers` writes the
-full, unredacted state to its game's channel only, so an event reaches the sockets of
-its game and no others, and the cost of a change grows with that game's
-receivers only. **An account subscribed to every seated game also has a `watch` of its list of
-seats**, a `Vec<SeatRef>` ([the interface layer](71-05-wire.md#the-interface-layer)).
-A seat is in an account's list while the account is its player, or, for an
-`Invited` seat, its addressee, whatever the seat's state, until the start drops
-it or its game is deleted. The watch exists while it has a subscriber: the
-first builds it from the stored seats, and it is dropped with the last.
-`publish_to_watchers` writes the list of each account whose set of `SeatRef`s
-the change altered: a game created, a seat added, an invitation passed to its addressee
-(it had none before), an open seat taken, or seats dropped at the start. A withdrawn or
-declined seat stays in the list until the start drops it. A swap or the start's renumbering alters no `SeatRef`, because a
-`SeatRef` names the seat's `id` ([*The seat*](71-04-seats.md#the-seat)).
-Deleting a game writes the list of each account its seats name, players and
-addressees alike. The scope decides
-what a subscriber receives:
+full, unredacted state to its game's channel only, so an event reaches the
+sockets of its game and no others, and the cost of a change grows with that
+game's receivers only. **An account subscribed to every seated game also has a
+`watch` of its list of seats**, a `Vec<SeatRef>`
+([the interface layer](71-05-wire.md#the-interface-layer)). A seat is in an
+account's list while the account is its player, or, for an `Invited` seat, its
+addressee, whatever the seat's state, until the start drops it or its game is
+deleted. The watch exists while it has a subscriber: the first builds it from
+the stored seats, and it is dropped with the last. `publish_to_watchers` writes
+the list of each account whose set of `SeatRef`s the change altered: a game
+created, a seat added, an invitation passed to its addressee (it had none
+before), an open seat taken, or seats dropped at the start. A withdrawn or
+declined seat stays in the list until the start drops it. A swap or the start's
+renumbering alters no `SeatRef`, because a `SeatRef` names the seat's `id`
+([*The seat*](71-04-seats.md#the-seat)). Deleting a game writes the list of each
+account its seats name, players and addressees alike. The scope decides what a
+subscriber receives:
 
 | Scope | Who subscribes | Receives |
 | --- | --- | --- |
@@ -303,12 +304,13 @@ sequenceDiagram
 ```
 
 **`publish_to_watchers` writes once, and each subscriber is its own task.** It
-writes the new state to the game's `watch`. Every subscriber is its own task compiled
-for one concrete type, so the server treats a WebSocket and a bot alike: a
-WebSocket task converts the state to a frame and writes its socket, and a bot's
-task gives the state to its objects, each of which gives it to its engine. Each
-WebSocket task runs `updates_for` for its socket. The glue runs one task for
-each listed bot, which runs `updates_for` once over every seated game.[^watch]
+writes the new state to the game's `watch`. Every subscriber is its own task
+compiled for one concrete type, so the server treats a WebSocket and a bot
+alike: a WebSocket task converts the state to a frame and writes its socket, and
+a bot's task gives the state to its objects, each of which gives it to its
+engine. Each WebSocket task runs `updates_for` for its socket. The glue runs one
+task for each listed bot, which runs `updates_for` once over every seated
+game.[^watch]
 
 ## The blocking pool and the semaphore
 
