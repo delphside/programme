@@ -180,7 +180,7 @@ gains what this settles:
   [*A bot account's `players` row*](71-09-open-questions.md#open-questions-about-the-shapes),
   is a bot's: registration and a rename refuse one (owner, 2026-11-16;
   look-alikes, design authority, 2026-12-14; the owner's agreement to the
-  look-alike rule is owed at step 13)
+  look-alike rule is owed before #268 *#71 WP A: Core Game Lifecycle* ships)
 - RET-3's keep matters only before the start; after it, a keep does nothing
   and the creator is told the game has already started, not given an error
   (owner, 2026-11-16)
@@ -188,7 +188,8 @@ gains what this settles:
   address is invited like any other (owner, 2026-11-16)
 - a player who is not the creator, withdrawing from their own seat, hides the
   game from their list (#105 *withdrawing should immediately hide the game*;
-  owner, 2026-11-16; the creator exception, design authority, 2026-12-14, the
-  owner's agreement to the exception owed)
+  owner, 2026-11-16; the creator exception, design authority, 2026-12-14; the
+  owner's agreement to the exception is owed before #268 *#71 WP A: Core Game
+  Lifecycle* ships)
 
 Undo's rules wait for the undo work itself.

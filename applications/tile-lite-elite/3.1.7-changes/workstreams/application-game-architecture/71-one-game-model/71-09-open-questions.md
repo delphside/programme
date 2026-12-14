@@ -194,8 +194,9 @@ in WP A, is the owner's (2026-11-16).
 automatically accept* does for naming yourself, and refuse an unlisted bot.
 
 **May a player whose seat was declined or withdrawn open the game?** Waits on
-the owner's decision (asked 2026-12-14). Recommended: keep the 403, because
-their list shows a summary and a hide.
+the owner's decision (asked 2026-12-14). Recommended: keep the 403 that
+`GET /games/{game_id}` gives a player with no qualifying seat, because their
+list shows a summary and a hide.
 
 ## Open questions about the shapes
 
@@ -232,8 +233,8 @@ Abort; a clear on a status change would bring back the push model the design
 retires.
 
 **A bot account's `players` row.** Answered (owner, 2026-11-16, for the first
-two; Claude, as the design authority, for the third; look-alikes, case folding
-and the test's order: design authority, 2026-12-14). The migration creates one
+two; Claude, as the design authority, for the third; look-alikes and the test's
+final form: design authority, 2026-12-14). The migration creates one
 account per engine with rating rows ([*Migration*](71-08-storage.md#migration)):
 
 - **`email` and `password_hash` become nullable.** The rule is Rust's, not a
@@ -254,10 +255,9 @@ account per engine with rating rows ([*Migration*](71-08-storage.md#migration)):
   lower-case ones, and the digit 0 maps to O either way (design authority,
   2026-12-14).
 
-  A `players` row is classified by its credentials: no address and no hash is a
-  bot, both is a person, and anything else is an error. The name rule applies
-  only to input (registration and rename) and to the pre-deploy read, so an
-  existing person's name never makes their row unreadable.
+  `g` applies only to registration, rename and the pre-deploy read, so an
+  existing person's name never makes their row unreadable; the migration's SQL
+  check is the one exception, run once at the rebuild.
 
   So a look-alike (a Greek omicron, full-width brackets, a no-break space, no
   space) is refused, no engine's name can clash with a player's, now or for a
@@ -273,9 +273,6 @@ account per engine with rating rows ([*Migration*](71-08-storage.md#migration)):
     person the rule matches, as the release runbook of
     [#268 *#71 WP A: Core Game Lifecycle*](https://github.com/delphside/tile-lite-elite/issues/268)
     says, and each is renamed on the owner's say before the deploy goes ahead.
-
-  A real player whose name a check matches is renamed only on the owner's
-  decision.
 - **The listed bot finds the migrated account by its name.** The migration
   names each engine's account `<engine> (bot)`, and `TILE_LITE_ELITE_BOTS`
   names accounts by display name, so the first start finds the account and its

@@ -34,7 +34,7 @@ the life of any entity here and is left out.
 | Seat-list watch | runtime | account | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | Subscription | runtime | call of `updates_for` | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | WebSocket task | runtime | open socket | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
-| Bot task | runtime | bot seat of a game under way; holds one `Bot<InProcessLink>` | [The model](71-06-engine.md#the-model) |
+| Bot task | runtime | bot seat of a game under way | [The model](71-06-engine.md#the-model) |
 | Bot object | runtime | bot task | `Bot<InProcessLink>`, with its `EnginePlayer`, [The model](71-06-engine.md#the-model) |
 | Search permit | runtime | search or hint running | `engine_limit`, [How the engine uses the blocking pool](71-06-engine.md#how-the-engine-uses-the-blocking-pool) (D62) |
 
@@ -80,7 +80,7 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 
 | | Game | Seat | Invitation | Log row | Rating |
 | --- | --- | --- | --- | --- | --- |
-| E1 | R, as each is first used (#408 *Game storage in memory and database*) | — | — | — | — |
+| E1 | R, as each is first used (#408 *#291 WP D Del 5 of 6: Game storage in memory and database*) | — | — | — | — |
 | E2 | — | — | — | — | — |
 | E3 | C, version 1 | C, each | C, each invited seat | C | — |
 | E4 | U | C | C, an invited seat | C | — |
@@ -98,7 +98,7 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 | E16 | U `Finished` | — (frozen) | — | C | U, settled; a bot playing only against itself nets zero |
 | E17 | U: an abort, or a force-end before the start, `Aborted`; a force-end after it `Finished`, no rating change | — (frozen) | U, pending ones cancelled | C | — |
 | E18 | U, version and `last_activity_at` | — | — | C | — |
-| E19 | U, saved, version unchanged; `removed_by_creator` for the creator's hide once the game is over, seated or not; before the end a seated creator's hide sets only the seat's flag | U `hidden_by_player`, for a seat's player | — | C, keyed by `seq` (G5) | — |
+| E19 | U, saved, version unchanged; `removed_by_creator` for the creator's hide once the game is over, seated or not; before the end, a creator's hide of a seat they have left sets only that seat's hide | U `hidden_by_player`, for a seat's player | — | C, keyed by `seq` (G5) | — |
 | E20 | U, saved, version unchanged | U `reminder_sent_turn` | — | C, keyed by `seq` (G5) | — |
 | E21 | D | D | D | D | U, `game_id` set null; the history stays |
 | E22 | — | — | — | — | — |
@@ -111,9 +111,9 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 
 ### Runtime entities
 
-| | Game entry | Game watch | Seat-list watch | Subscription | WebSocket task | Bot task | Bot object | Search permit |
+| | Game entry | Game watch | Seat-list watch (#10) | Subscription | WebSocket task | Bot task | Bot object | Search permit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| E1 | C, as each game is first used (#408 *Game storage in memory and database*) | C, as each game is loaded (`open_feed`) | — | C, per bot seat of a game under way: that game's view | — | C, per engine seat of a game under way (`resume`); a bad list stops start-up (G4) | C, per bot task; none for a game already over (G2) | — |
+| E1 | C, as each game is first used (#408 *#291 WP D Del 5 of 6: Game storage in memory and database*) | C, as each game is loaded (`open_feed`) | — | C, per bot seat of a game under way: that game's view | — | C, per bot seat of a game under way (`resume`); a bad list stops start-up (G4) | C, per bot task; none for a game already over (G2) | — |
 | E2 | D | D | D | D | D | D | D | D, the search lost; E1 replays the turn |
 | E3 | C | C, as the game is inserted (`open_feed`) | U, each subscribed account whose seats it adds, addressees included (G3) | U, joins the game for each subscribed account it seats | — | — | — | — |
 | E4 | U | U | U, the seat's player's or addressee's, if it has one and is subscribed (G3) | U, joins the game if it is new to the account | U, sends a frame | — | — | — |
@@ -122,7 +122,7 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 | E7 | U | U | — (the seat stays until E10) | U | U | — | — | — |
 | E8 | U | U | — (the seat stays until E10) | U | U | — | — | — |
 | E9 | U | U | — (a swap alters no `SeatRef`, G1) | U | U | — | — | — |
-| E10 | U | U | U, the accounts of dropped seats (G3) | U, leaves a game the account no longer sits in | U | C, per engine seat (`ensure_bot`) | C, per engine seat, after the renumbering (G1) | — |
+| E10 | U | U | U, the accounts of dropped seats (G3) | U, leaves a game the account no longer sits in | U | C, per bot seat (`ensure_bot`) | C, per bot seat, after the renumbering (G1) | — |
 | E11 | U | U | — | U | U | — | U; acts if on turn | — |
 | E12 | — | — | — | — | — | — | — | — (not in WP A, G7; a hint, once built, takes a permit) |
 | E13 | U | U | — | U | U | — | — | — |
@@ -143,7 +143,9 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 | E28 | — | — | — (DEL-2: no game names it, so its list is empty; the watch goes with its last subscriber) | — | — | — (refused while the account is listed, G4) | — | — |
 
 The Seat-list watch column follows G3's answer, which is in
-[the Event stream](71-06-engine.md#how-the-event-stream-uses-watch).
+[the Event stream](71-06-engine.md#how-the-event-stream-uses-watch). The watch
+arrives with the socket that carries it (#10 *Bot client harness*), not in
+WP A, so each cell in that column is the design's end state.
 
 Every change that moves the version also sets and clears the Game entry's
 `unsaved` flag under its lock; that is the Game entry's U in E4 to E18, E12
@@ -227,7 +229,7 @@ stateDiagram-v2
 | State | Game loaded or inserted | Publish | Last subscriber leaves | Game deleted |
 | --- | --- | --- | --- | --- |
 | absent | → idle | — (nothing to write) | impossible | — |
-| idle | — | → published, if anybody is subscribed | — (nothing held) | → absent, receivers closed |
+| idle | — | → published; the Game service publishes only while anybody is subscribed (`game_is_watched`) | — (nothing held) | → absent, receivers closed |
 | published | — | — (the value replaced, if newer) | → idle | → absent, receivers closed |
 
 ### Seat-list watch
@@ -307,11 +309,13 @@ and makes none for such a game's seats in `Seats`.
 
 Answered (Claude, 2026-11-16, as the design authority): the object ends on the
 first view that shows its game over, and its task ends with it; at start-up
-`resume` makes a task only for the engine seats of a game under way
-([the model](71-06-engine.md#the-model)).
+`resume` makes a task only for the bot seats of a game under way
+([the model](71-06-engine.md#the-model)); one task per bot seat and `resume`:
+design authority, 2026-12-14.
 
 **G3.** [The Event stream](71-06-engine.md#how-the-event-stream-uses-watch)
-gives every account a seat-list watch, written by `publish_to_watchers` and by
+gives every account a seat-list watch, written by `publish` (now
+`publish_to_watchers`) and by
 deleting a game, and drops a seat when it is removed or its game deleted. It
 does not say whether an `Invited` seat is in its addressee's list, nor which
 accounts a change writes. Proposed: a seat is in an account's list while that
@@ -324,7 +328,8 @@ seats when the first subscribes, rather than for every account.
 
 Answered (Claude, 2026-11-16, as the design authority): as proposed, with G1's
 seat id, so a swap and the start's renumbering write no list
-([the Event stream](71-06-engine.md#how-the-event-stream-uses-watch)).
+([the Event stream](71-06-engine.md#how-the-event-stream-uses-watch)). The
+watch itself arrives with #10 (#10 *Bot client harness*).
 
 **G4.** Two questions:
 

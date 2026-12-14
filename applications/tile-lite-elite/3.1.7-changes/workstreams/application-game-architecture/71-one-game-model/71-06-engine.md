@@ -72,7 +72,7 @@ engine out possible and where it runs. This file follows
 
 ## The model
 
-An engine seat is told it is its turn and returns a move when ready, driven by
+A bot seat is told it is its turn and returns a move when ready, driven by
 its game's channel. The engine is a client of the Game service, a component of
 the
 [design map](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.2.0-design-map.md),
@@ -101,7 +101,7 @@ is that of [the interface layer](71-05-wire.md#the-interface-layer).
    viewer, under both transports.
 
 *The glue* is the in-process code that joins layer 3 to layer 4: one task for
-each bot seat of a game under way (`Active`; a seat held by a *listed bot*, a
+each bot seat (a seat of a game under way, `Active`, held by a *listed bot*, a
 bot the server's settings list), started by `ensure_bot` (`bots.rs`); the task
 holds one `Bot<InProcessLink>` for that seat (a *bot object*). Every
 subscriber, a WebSocket or a bot seat, is its own task. The two loops are:
@@ -138,7 +138,7 @@ until it is deleted, up to seven days later
 ([RET-1](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.1.0-rules.md#retention)),
 so the object, and the engine player it holds, ends on the first view that shows
 the game over, rather than with the seat. At start-up `resume` makes a task only
-for the engine seats of a game under way.
+for the bot seats of a game under way.
 
 **A move that was not saved is sent once more.** A failed save answers 503 with
 `Retry-After`, reloads the game and publishes nothing
@@ -218,21 +218,26 @@ is a registry from game ID to that game's `watch` channel (`app/events.rs`),
 which holds only the latest state. A game's channel exists while the game is in
 the server's map: `open_feed` makes it when the game is loaded or inserted, and
 `close_feed` ends it when the game is deleted. The last subscriber leaving sets
-the channel's value back to `Idle` (`Drop for GameUpdates`).
+the channel's value back to `Idle` (`Drop for GameUpdates`). The Game service
+publishes only while anybody is subscribed (`game_is_watched`), and
 `publish_to_watchers` writes the full, unredacted state to its game's channel
 only, so an event reaches the sockets of its game and no others, and the cost of
 a change grows with that game's receivers only. **An account subscribed to every
 seated game also has a `watch` of its list of seats**, a `Vec<SeatRef>`
-([the interface layer](71-05-wire.md#the-interface-layer)). A seat is in an
-account's list while the account is its player, or, for an `Invited` seat, its
-addressee, whatever the seat's state, until the start drops it or its game is
-deleted. The watch exists while it has a subscriber: the first builds it from
-the stored seats, and it is dropped with the last. `publish_to_watchers` writes
-the list of each account whose set of `SeatRef`s the change altered: a game
-created, a seat added, an invitation passed to its addressee (it had none
-before), an open seat taken, or seats dropped at the start. A withdrawn or
-declined seat stays in the list until the start drops it. A swap or the start's
-renumbering alters no `SeatRef`, because a `SeatRef` names the seat's `id`
+([the interface layer](71-05-wire.md#the-interface-layer)). In WP A no seat-list
+watch is built and `updates_for` has only the one-game scope below; the watch,
+and the scope covering every game an account sits in, arrive with the socket
+that carries them (#10 *Bot client harness*), and what follows is that watch as
+the design has it. A seat is in an account's list while the account is its
+player, or, for an `Invited` seat, its addressee, whatever the seat's state,
+until the start drops it or its game is deleted. The watch exists while it has a
+subscriber: the first builds it from the stored seats, and it is dropped with
+the last. The Event stream writes the list of each account whose set of
+`SeatRef`s the change altered, once #10 adds it: a game created, a seat added,
+an invitation passed to its addressee (it had none before), an open seat taken,
+or seats dropped at the start. A withdrawn or declined seat stays in the list
+until the start drops it. A swap or the start's renumbering alters no `SeatRef`,
+because a `SeatRef` names the seat's `id`
 ([*The seat*](71-04-seats.md#the-seat)). Deleting a game writes the list of each
 account its seats name, players and addressees alike. The scope decides what a
 subscriber receives:
@@ -285,6 +290,7 @@ Deleting a game goes through the Event stream:
 sequenceDiagram
   title Deleting a game
   participant D as Capacity sweep or admin_delete_game
+  participant DG as delete_game (app.rs)
   participant ES as Event stream
   participant GW as Game watch
   participant SW as Seat-list watches
@@ -292,8 +298,9 @@ sequenceDiagram
   participant BT as Bot task (the glue)
   participant B as Bot object
 
-  D->>ES: delete the game
-  Note over ES: takes the game's lock, sets deleted, removes it from the map
+  D->>DG: delete the game
+  Note over DG: deletes its rows, takes the game's lock, sets deleted,<br/>removes it from the map
+  DG->>ES: close_feed
   ES->>GW: drop the sender
   ES->>SW: write the new seat list of each account its seats name
   GW--)U: the channel closes
@@ -423,8 +430,7 @@ now does for a bot that never answers.
   force-resign or a seat leaving each hand the turn on, and each is published,
   so the bot hears of it from its game's channel whichever it was. The Game
   service starts a seat's bot task (`ensure_bot`, `bots.rs`, called from
-  `game_service.rs`) after it saves a change to a game under way; the bot still
-  hears its turn only from its game's channel.
+  `game_service.rs`) after it saves a change to a game under way.
 - **The submitted move is re-validated on arrival**, because the game may have
   moved while the engine was thinking: aborted, or its seat retired. A human
   gets that check today; a bot searching off the lock needs the same one. That

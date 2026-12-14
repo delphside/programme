@@ -74,8 +74,9 @@ account ID as the caller. In the submit function's prepare step (`submit_with`),
 under the game's lock, `require_own_engine_seat` (`bots.rs`) checks that the
 caller holds the seat; the turn check is `apply`'s.
 
-A bot task starts when a saved change to a game under way finds an engine seat
-with no task (`ensure_bot`, `bots.rs`, called from `game_service.rs`):
+A bot task starts when a saved change to a game under way finds a bot seat with
+no task
+([`ensure_bot`](71-06-engine.md#what-follows-from-the-engine-being-a-client)):
 
 ```mermaid
 sequenceDiagram
@@ -93,7 +94,7 @@ sequenceDiagram
   GS->>GS: a submit function saves and logs it
   GS->>P: publish
   P-->>GS: published
-  GS->>BT: ensure_bot, for an engine seat with no task running
+  GS->>BT: ensure_bot, for a bot seat with no task running
   BT->>NB: create the object for the seat
   Note over BT: runs updates_for over the seat's game; its first yield is the game's view, no cause
   BT--)NB: the state, for that seat
