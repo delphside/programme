@@ -493,8 +493,8 @@ not a description.
 | a seat hidden, a reminder sent | — | — |
 
 **`turn` is 0 when the game starts, and the move that ends the game moves it
-as any other does** (design authority, 2026-12-14). A resignation, force-resign
-or timeout leaves it alone, because the seat on turn is state of its own.
+as any other does** (design authority, 2026-12-14). Every other ending
+leaves it alone, because the seat on turn is state of its own.
 
 ## Three categories of change
 
