@@ -375,7 +375,7 @@ same transaction as the snapshot. The games list's latest-move reading
 | --- | --- |
 | `game_state.rs` | `ParticipantState` → `Seat`; gains `apply` and `view_for`; loses every other mutator. Its private fields are what enforce the single writer |
 | `app/games.rs` (1,030 lines) | the action handlers become thin: parse, build a `GameMessage` and submit it through the Game service. `run_engine_turns` and `MAX_ENGINE_TURNS_PER_TRIGGER` go, and so do `suggest_move` and its route, until #585 builds hints (G7) |
-| `app/roster.rs` (391) | seat add/remove/swap, and the creator's force-resign (GAME-6), become `GameMessage`s |
+| `app/roster.rs` (391) | goes: seat add/remove/swap, and the creator's force-resign (GAME-6), are `GameMessage`s that come through the message route (`app/messages.rs`) into the Game service |
 | `app/invitations.rs` (442) | send/accept/decline become `GameMessage`s; the table write stays, the seat write moves into `apply` |
 | `app/events.rs` (105) | gains `publish_to_watchers`, which only publishes (the submit function's save persists and logs it), and `updates_for`, the one redacted subscription, that a socket and the in-process glue both use; the channels and their rules are in [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | `app/sweeps_game.rs` (301), `app/scheduler_jobs.rs` (297) | timeouts and reminders go through `apply` rather than writing rows, which is what makes them visible to clients. A scheduler job is a caller like any other |

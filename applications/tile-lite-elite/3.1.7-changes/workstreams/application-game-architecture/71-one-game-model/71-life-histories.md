@@ -34,8 +34,8 @@ the life of any entity here and is left out.
 | Seat-list watch | runtime | account | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | Subscription | runtime | call of `updates_for` | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | WebSocket task | runtime | open socket | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
-| Bot task | runtime | listed bot | [The model](71-06-engine.md#the-model) |
-| Bot object | runtime | seat a listed bot holds | `Bot<InProcessLink>`, with its `EnginePlayer`, [The model](71-06-engine.md#the-model) |
+| Bot task | runtime | seat a listed bot holds | [The model](71-06-engine.md#the-model) |
+| Bot object | runtime | bot task | `Bot<InProcessLink>`, with its `EnginePlayer`, [The model](71-06-engine.md#the-model) |
 | Search permit | runtime | search or hint running | `engine_limit`, [How the engine uses the blocking pool](71-06-engine.md#how-the-engine-uses-the-blocking-pool) (D62) |
 
 ## The events
@@ -113,16 +113,16 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 
 | | Game entry | Game watch | Seat-list watch | Subscription | WebSocket task | Bot task | Bot object | Search permit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| E1 | C, as each game is first used (#408) | C, as each bot subscription joins | C, per listed bot, from the stored seats (G3) | C, per listed bot: `Seats`, then each game's view | — | C, per listed bot; a bad list stops start-up (G4) | C, per seat in the first `Seats`; D on the first view of a game already over (G2) | — |
+| E1 | C, as each game is first used (#408) | C, as each game is loaded (`open_feed`) | — | C, per bot seat of a game under way: that game's view | — | C, per engine seat of a game under way (`resume`); a bad list stops start-up (G4) | C, per bot task; none for a game already over (G2) | — |
 | E2 | D | D | D | D | D | D | D | D, the search lost; E1 replays the turn |
-| E3 | C | C, if a listed bot is seated: its subscription joins | U, each subscribed account whose seats it adds, addressees included (G3) | U, a seated bot's joins the game | — | U, routes the list | C, per bot seat, as in E4 | — |
-| E4 | U | U, if it exists | U, the seat's player's or addressee's, if it has one and is subscribed (G3) | U, joins the game if it is new to the account | U, sends a frame | U, routes the list | C, for a bot's seat | — |
+| E3 | C | C, as the game is inserted (`open_feed`) | U, each subscribed account whose seats it adds, addressees included (G3) | — | — | — | — | — |
+| E4 | U | U, if it exists | U, the seat's player's or addressee's, if it has one and is subscribed (G3) | U, joins the game if it is new to the account | U, sends a frame | — | — | — |
 | E5 | U | U | U, the addressee's, if subscribed: a pass names one where there was none (G3) | U | U | — | — | — |
 | E6 | U | U | U, the claimant's for an open seat; — on accepting (G3) | U | U | — | — | — |
 | E7 | U | U | — (the seat stays until E10) | U | U | — | — | — |
-| E8 | U | U | — (the seat stays until E10) | U | U | — | — (idles until E10) | — |
-| E9 | U | U | — (a swap alters no `SeatRef`, G1) | U | U | — | — (it holds the seat's id, G1) | — |
-| E10 | U | U | U, the accounts of dropped seats (G3) | U, leaves a game the account no longer sits in | U | — | D dropped; renumbered ones kept (G1) | — |
+| E8 | U | U | — (the seat stays until E10) | U | U | — | — | — |
+| E9 | U | U | — (a swap alters no `SeatRef`, G1) | U | U | — | — | — |
+| E10 | U | U | U, the accounts of dropped seats (G3) | U, leaves a game the account no longer sits in | U | C, per engine seat (`ensure_bot`) | C, per engine seat, after the renumbering (G1) | — |
 | E11 | U | U | — | U | U | — | U; acts if on turn | — |
 | E12 | — | — | — | — | — | — | — | — (not in WP A, G7; a hint, once built, takes a permit) |
 | E13 | U | U | — | U | U | — | — | — |
@@ -164,18 +164,18 @@ state as it is, and *impossible* is a pair the design rules out.
 ```mermaid
 stateDiagram-v2
     direction LR
-    [*] --> Waiting: made from Seats (E1, E4, renumbering)
+    [*] --> Waiting: made by its bot task (E1, E10)
     Waiting --> Searching: a view with this seat on turn, game Active
     Searching --> Submitted: the engine returns a move
     Searching --> Waiting: failure or search time limit, seat left on turn
     Submitted --> Submitted: not saved, sent once more (G6)
     Submitted --> Waiting: applied, refused, or not saved twice (G6)
-    Waiting --> [*]: game over (G2), GameRemoved, or Seats loses it
-    Searching --> [*]: game over (G2), GameRemoved, or Seats loses it
-    Submitted --> [*]: game over (G2), GameRemoved, or Seats loses it
+    Waiting --> [*]: game over (G2), or GameRemoved
+    Searching --> [*]: game over (G2), or GameRemoved
+    Submitted --> [*]: game over (G2), or GameRemoved
 ```
 
-| state | on turn, Active | not on turn | engine returns a move | failure or search time limit | applied or refused | not saved (503) | game over | `Seats` loses it, or `GameRemoved` |
+| state | on turn, Active | not on turn | engine returns a move | failure or search time limit | applied or refused | not saved (503) | game over | `GameRemoved` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Waiting | → Searching | — | impossible | impossible | impossible | impossible | → ended (G2) | → ended |
 | Searching | — (the search goes on) | — (the search goes on) | → Submitted | → Waiting | impossible | impossible | → ended, the search abandoned (G2) | → ended, the search abandoned |
@@ -209,18 +209,27 @@ stateDiagram-v2
 
 ### Game watch
 
+A game's channel exists while the game is in the server's map: `open_feed`
+makes it when the game is loaded or inserted, and `close_feed` ends it when the
+game is deleted. The last subscriber leaving sets the published state back to
+`Idle` (`Drop for GameUpdates`).
+
 ```mermaid
 stateDiagram-v2
     direction LR
-    [*] --> Open: first subscriber
-    Open --> Open: publish replaces the value
-    Open --> [*]: last subscriber leaves, or the game is deleted
+    [*] --> Idle: game loaded or inserted
+    Idle --> Published: a change is published
+    Published --> Published: publish replaces the value
+    Published --> Idle: last subscriber leaves
+    Idle --> [*]: game deleted
+    Published --> [*]: game deleted
 ```
 
-| state | first subscriber | publish | last subscriber leaves | game deleted |
+| state | game loaded or inserted | publish | last subscriber leaves | game deleted |
 | --- | --- | --- | --- | --- |
-| absent | → open | — (nothing to write) | impossible | — |
-| open | — | — (the value replaced) | → absent | → absent, receivers closed |
+| absent | → idle | impossible | impossible | — |
+| idle | — | → published | — (nothing held) | → absent, receivers closed |
+| published | — | — (the value replaced, if newer) | → idle | → absent, receivers closed |
 
 ### Seat-list watch
 
@@ -298,9 +307,9 @@ glue drops a seat's object when a view shows its game `Finished` or `Aborted`,
 and makes none for such a game's seats in `Seats`.
 
 Answered (Claude, 2026-11-16, as the design authority): the object ends on the
-first view that shows its game over, and the glue remembers it so that it
-makes none for that seat again; at start-up the first view ends an object
-made for a finished game ([the model](71-06-engine.md#the-model)).
+first view that shows its game over, and its task ends with it; at start-up
+`resume` makes no task for a game that is not under way
+([the model](71-06-engine.md#the-model)).
 
 **G3.** [The Event stream](71-06-engine.md#how-the-event-stream-uses-watch)
 gives every account a seat-list watch, written by `publish_to_watchers` and by

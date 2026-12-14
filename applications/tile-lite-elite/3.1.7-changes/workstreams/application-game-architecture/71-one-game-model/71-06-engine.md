@@ -101,9 +101,10 @@ is that of [the interface layer](71-05-wire.md#the-interface-layer).
    viewer, under both transports.
 
 *The glue* is the in-process code that joins layer 3 to layer 4: one task for
-each bot the server's settings list (a *listed bot*), which holds one
-`Bot<InProcessLink>` for each seat that bot holds (a *bot object*). Every
-subscriber, a WebSocket or a bot, is its own task. The two loops are:
+each seat held by a bot the server's settings list (a *listed bot*), started by
+`ensure_bot` (`bots.rs`), which holds one `Bot<InProcessLink>` for that seat (a
+*bot object*). Every subscriber, a WebSocket or a bot seat, is its own task. The
+two loops are:
 
 ```text
 Bot object, on each update from its link:   // the link holds the identity,
@@ -123,23 +124,19 @@ Bot object, on each update from its link:   // the link holds the identity,
     GameUpdate::GameRemoved(_):
         the link ends, and so does the object
 
-Bot task (the glue), on each update from updates_for over every seated game:
-    GameUpdate::Seats(list):
-        make a Bot object for each SeatRef the list gains
-        drop the object of each SeatRef the list loses
-    GameUpdate::Game { .. } and GameUpdate::GameRemoved(_):
-        give it to the objects of that game
-    an object that has ended:
-        remember its SeatRef, and make no object for it again
-        until the list loses it
+Bot task (the glue), one per bot seat, made by ensure_bot:
+    find the listed bot that holds the seat, and its engine
+    open an InProcessLink, which runs updates_for over the seat's own game
+    make the Bot object for the seat, and run it
+    the task ends when its object ends, or when the link cannot be opened
 ```
 
 **A bot object ends with its game.** A finished or aborted game keeps its seats
 until it is deleted, up to seven days later
 ([RET-1](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.1.0-rules.md#retention)),
-so the object, and the engine player it holds, ends on the first view that
-shows the game over, rather than with the seat. At start-up the first view of
-a finished game ends the object made for it from `Seats`.
+so the object, and the engine player it holds, ends on the first view that shows
+the game over, rather than with the seat. At start-up `resume` makes a task only
+for the engine seats of a game under way.
 
 **A move that was not saved is sent once more.** A failed save answers 503 with
 `Retry-After`, reloads the game and publishes nothing
@@ -165,7 +162,7 @@ sequenceDiagram
   participant P as publish_to_watchers
   participant GW as Game watch
   participant WT as WebSocket task (one per socket)
-  participant BT as Bot task (one per listed bot)
+  participant BT as Bot task (one per bot seat)
   participant B as Bot#lt;InProcessLink#gt;, one per seat
 
   C->>R: submit the move over HTTPS
@@ -201,7 +198,7 @@ rely on it.
 
 ### How the engine uses Tokio
 
-Each WebSocket and each listed bot's glue is its own task. A search leaves the
+Each WebSocket and each bot seat's glue is its own task. A search leaves the
 worker through [the blocking pool](#the-blocking-pool-and-the-semaphore), and
 holds no per-game lock while it runs.
 
@@ -216,12 +213,14 @@ rely on it.
 **`on_event` hears through `updates_for(scope, &ViewerAccess)`**, the one
 function that redacts for a recipient, under both transports. The Event stream
 is a registry from game ID to that game's `watch` channel (`app/events.rs`),
-which holds only the latest state. `updates_for` creates a game's channel on its
-first subscriber and drops it with its last. `publish_to_watchers` writes the
-full, unredacted state to its game's channel only, so an event reaches the
-sockets of its game and no others, and the cost of a change grows with that
-game's receivers only. **An account subscribed to every seated game also has a
-`watch` of its list of seats**, a `Vec<SeatRef>`
+which holds only the latest state. A game's channel exists while the game is in
+the server's map: `open_feed` makes it when the game is loaded or inserted, and
+`close_feed` ends it when the game is deleted. The last subscriber to leave
+drops the published state, which `Drop for GameUpdates` sets back to `Idle`.
+`publish_to_watchers` writes the full, unredacted state to its game's channel
+only, so an event reaches the sockets of its game and no others, and the cost of
+a change grows with that game's receivers only. **An account subscribed to every
+seated game also has a `watch` of its list of seats**, a `Vec<SeatRef>`
 ([the interface layer](71-05-wire.md#the-interface-layer)). A seat is in an
 account's list while the account is its player, or, for an `Invited` seat, its
 addressee, whatever the seat's state, until the start drops it or its game is
@@ -238,8 +237,8 @@ subscriber receives:
 
 | Scope | Who subscribes | Receives |
 | --- | --- | --- |
-| one game | the WebSocket handler, as today | that game's channel |
-| every seated game | the glue, once for each listed bot; an external harness, once a socket carries the list ([71-05b](71-05b-wire-types.md#the-envelope)) | the channel of each game it holds a seat in, and the account's seat list |
+| one game | the WebSocket handler, as today; the glue, once for each bot seat | that game's channel |
+| every seated game | an external harness, once a socket carries the list ([71-05b](71-05b-wire-types.md#the-envelope)) | the channel of each game it holds a seat in, and the account's seat list |
 
 **A subscription starts with the current state.** The first yields cover
 start-up and, for a WebSocket, reconnection, so a game already on the bot's turn
@@ -247,16 +246,14 @@ is played:
 
 - A scope of one game yields that game's current `GameView`.
 - A scope of every seated game yields the account's current `Seats`, then the
-  current view of each game in it. The glue makes its bot objects from the
-  `Seats`, then gives each its game's view.
+  current view of each game in it.
 - These first views carry no `because`. Each change after them follows, built
   with `view_for` for this recipient.
 - `updates_for` joins a game's channel before it reads the game, so no change
   falls between, and it joins the channel of a game when the list gains its
   first seat, so a seat added later brings that game into scope.
-- The socket converts each `GameView` to a frame with `game_to_dto`; the glue
-  gives each view, as it is, to the bot object of each seat the bot holds in
-  that game.
+- The socket converts each `GameView` to a frame with `game_to_dto`; the glue's
+  link gives each view, as it is, to the bot object of its seat.
 
 **The state supersedes; the `because` of a skipped state is dropped by design.**
 A `watch` value is the state with its `because`
@@ -309,10 +306,10 @@ sequenceDiagram
 writes the new state to the game's `watch`. Every subscriber is its own task
 compiled for one concrete type, so the server treats a WebSocket and a bot
 alike: a WebSocket task converts the state to a frame and writes its socket, and
-a bot's task gives the state to its objects, each of which gives it to its
-engine. Each WebSocket task runs `updates_for` for its socket. The glue runs one
-task for each listed bot, which runs `updates_for` once over every seated
-game.[^watch]
+a bot seat's task gives the state to its object, which gives it to its engine.
+Each WebSocket task runs `updates_for` for its socket. The glue runs one task
+for each bot seat (`ensure_bot`, `bots.rs`), each running `updates_for` over its
+own game.[^watch]
 
 ## The blocking pool and the semaphore
 
