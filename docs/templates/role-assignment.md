@@ -1,8 +1,8 @@
 <!-- markdownlint-disable-file MD041 -->
 <!--
 Who holds each role: [1.7](../1.7-roles-and-responsibilities.md) defines the
-roles. An *owner thread* is defined in 1.7 *Permanent and on-call
-authorities*. Copy it to `records/2.2-roles.md` or
+roles. A thread holds a design authority as 1.7 *Permanent and on-call
+authorities* says. Copy it to `records/2.2-roles.md` or
 `applications/<application>/3.n.5-roles.md`, and delete this comment.
 
 `<application>` is the application's folder name, and `n` is its index in
@@ -25,7 +25,7 @@ roles; the form is the [role-assignment template](role-assignment.md).*
 | Role | Held by |
 | --- | --- |
 | owner | *a person* |
-| design authority | *the owner threads, each for its workstreams* |
+| design authority | *the design authority threads, each for its workstreams* |
 | technical lead | *who, per project or work package* |
 | demand manager | *who* |
 | release manager, environments manager | *who* |
@@ -33,9 +33,9 @@ roles; the form is the [role-assignment template](role-assignment.md).*
 | librarian | *who* |
 | security | *policy: who; an application's controls: who* |
 
-The owner threads and what each holds design authority for:
+The design authority threads and what each holds design authority for:
 
-| Owner thread | Design authority for | Kind | Runs |
+| Design authority thread | Design authority for | Kind | Runs |
 | --- | --- | --- | --- |
 | *name* | *workstreams from the workstream register, or none* | *permanent, for a project's life or on call* | *cloud or local* |
 
