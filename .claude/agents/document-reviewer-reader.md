@@ -33,8 +33,8 @@ is unanswered, however clean the document reads.
 1. `docs/1.5-writing-documents.md`, whole. It is the house style.
 2. `.claude/google-style-rules.md` (`programme/.claude/google-style-rules.md`
    in an application's checkout), whole: the rules of Google's guide that you
-   apply where 1.5 is silent, each marked where 1.5 overrules it. For a topic
-   whose page is not in the file's table of pages, read the live
+   apply where 1.5 is silent, each marked where 1.5 overrules it. For a rule
+   the file lacks, read its page of the live
    [Google developer documentation style guide](https://developers.google.com/style)
    with WebFetch. A rule in neither the file nor the live guide is a gap to
    report, never one to apply from memory.

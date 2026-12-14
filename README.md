@@ -24,7 +24,7 @@ application's own tooling differs from the programme's.
 | [`.githooks/`](.githooks/) | the git hooks `commit-msg`, `pre-commit` and `post-merge`, which an application that runs them reaches through `shim.sh` in its own `.githooks/`, and `in-submodule/`, which refuses a commit inside the submodule |
 | [`.claude/skills/`](.claude/skills/) and [`.claude/agents/`](.claude/agents/) | the skills and agents every application uses |
 | [`.claude/agents-common.md`](.claude/agents-common.md) | what every agent reads first |
-| [`.claude/google-style-rules.md`](.claude/google-style-rules.md) | the Google style guide's rules the reader reviewer applies, with the guide's attribution |
+| [`.claude/google-style-rules.md`](.claude/google-style-rules.md) | the Google style guide's rules `document-reviewer-reader` applies, with the guide's attribution |
 | [`.claude/hooks/`](.claude/hooks/) | the Claude Code hooks an application runs ([1.1](docs/1.1-programme-tooling.md) says how), and `application-root.sh`, which they source |
 | [`.claude/cloud-environment-setup.sh`](.claude/cloud-environment-setup.sh) | the setup script of the cloud environment |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | this repository's CI: the board model's tests, the scripts' tests and the documents gate |
