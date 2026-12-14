@@ -202,7 +202,8 @@ Source: [headings](https://developers.google.com/style/headings)
 - Do not skip levels, leave a heading empty (a heading directly followed by
   another with no text between) or use a heading for its look.
 - No numbers to show sequence, no links, and little punctuation or code in a
-  heading; limit abbreviations.
+  heading; limit abbreviations. Numbers: 1.5 differs, see
+  [1.5 *Numbered sections*](../docs/1.5-writing-documents.md#numbered-sections).
 - Introduce a group of subsections with "the following sections", not "this
   section" or "these sections".
 
