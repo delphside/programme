@@ -86,9 +86,11 @@ headings:
   misled, as by an untrue claim; *minor* is any other breach of a 1.5
   principle or deviation, such as a copy that is still true. *Pre-existing*
   marks a finding in text the diff leaves unchanged.
-- **Rechecking**: review the whole change in every round. Do not raise a point
-  the handover's *Already checked* lists as settled, unless Claude has marked
-  it *recheck*; answer it **already checked**.
+- **Rechecking**: review the whole change in rounds 1 and 2, and from round 3
+  only the fixes and the text around them. Where the handover gives a section
+  of a design, review that section. Do not raise a point the handover's
+  *Already checked* lists as settled, unless Claude has marked it *recheck*;
+  answer it **already checked**.
 - **Completeness**: give your estimate of the share of faults you found and
   what you checked least well. Claude takes it as one input, never as the
   reason to stop the rounds.

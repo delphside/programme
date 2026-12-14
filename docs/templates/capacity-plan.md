@@ -4,8 +4,8 @@ Copy to the application's capacity plans,
 `3.n.3-capacity-plan/<OWNER>_CP_<yyyy>_<mm>.md` (`<OWNER>` is the application's
 code in records/2.1, and `<yyyy>_<mm>` the plan's year and month), and fill it
 in. Where the plan goes, its name and when it may change are docs/1.2, *Which
-document goes where*. The application's own answers (who measures it, where the
-numbers come from, its resources and the commands that read them) are in a
+document goes where*. The application's own answers (who measures it, where
+the numbers come from, its resources and the commands that read them) are in a
 README beside its plans.
 
 The rules the plan follows are in
@@ -51,8 +51,6 @@ built.*
 ## History, and where it is heading
 
 <!--
-One column per period, most recent last.
-
 Add the period's rows to the `measurements.csv` beside the plans, then run,
 from the application's checkout:
 
@@ -90,29 +88,12 @@ placeholders:
 | *chart of one metric* | *chart of another metric* |
 
 <!--
-Then say what it means, which the table cannot:
-
-- which rows are moving, and whether the movement is use or accumulation;
-- for anything moving, when it reaches its ceiling at this rate: a month, or
-  *not within the horizon*. `capacity-chart.py` prints, per metric, a number of
-  periods for a rising metric that crosses its ceiling; *already at or past its
-  ceiling* for a rising metric already there; *not within the horizon* for a
-  metric that is not rising or does not cross within its search; and *no
-  ceiling to meet* where none is set. Say plainly when a resource already sits
-  at its ceiling, whatever the script prints;
-- whether any extrapolation here is worth acting on yet, and if not, what
-  would change that.
+Then say what it means, which the table cannot, as 1.4 sets out.
 -->
 
 *Which rows are moving, when each reaches its ceiling and whether to act.*
 
 ## Transaction thresholds and throttle limits
-
-<!--
-Until the application's thresholds are derived, say which issue will derive
-them (Tile Lite Elite's is delphside/tile-lite-elite#405
-*WP C Del 4 of 6: Thresholds and limits*).
--->
 
 | Step | This month |
 | --- | --- |
