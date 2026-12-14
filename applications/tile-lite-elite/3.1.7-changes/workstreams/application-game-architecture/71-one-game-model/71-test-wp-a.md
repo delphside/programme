@@ -114,8 +114,8 @@ verified addresses, and INV-4 is #439's.
 
 ## Tests left to the bot client harness
 
-The seat-list watch and the subscription over every seated game arrive with
-#10 *Bot client harness*
+The seat-list watch and the subscription over every seated game
+arrive with #10 *Bot client harness*
 ([71-06](71-06-engine.md#how-the-event-stream-uses-watch)), and their tests are
 in [#10's test approach](https://github.com/delphside/tile-lite-elite/issues/10),
 under *Component tests — the seat-list watch*.
