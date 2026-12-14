@@ -159,7 +159,7 @@ docs/1.6 records the app it works through.
   testing and rehearsal (where the application has them) pass at its branch
   tip, and ships then or later. A release branch is for a release that must
   stabilise while `main` moves on, not for one delivery. An emergency is cut
-  from the last released tag, never from `main`.
+  from the release currently deployed to production, never from `main`.
 - **Otherwise the route decides the branch** (docs/1.2 §2.2):
   - Application Tooling takes one;
   - Docs and Programme Tooling goes straight to `main`, which is what
