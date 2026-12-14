@@ -43,7 +43,7 @@ from the providers.
 | — pre-deploy snapshots | | [`turpin-N.tgz`](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.4-production-environment.md#the-state-folder) and [`pre-*`](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.1-configuration.md#environment-variables) (`SNAPSHOT_KEEP`), each with its own ceiling | |
 | — Docker images | | | |
 | — `/usr`, `/var` and `/home` | | | |
-| — `/var/log/syslog*`, the journal's plain-file copy ([Tile Lite Elite's 4.3.4](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.4-production-environment.md#journald-not-the-container)) | | logrotate's, in the 4.3.4 section linked in this row | |
+| — `/var/log/syslog*`, the journal's plain-file copy ([Tile Lite Elite's 4.3.14](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.14-logging-monitoring-and-alerting.md#journald-not-the-container)) | | logrotate's, in the 4.3.14 section linked in this row | |
 | **journal** | | the journal caps in [Infrastructure's 3.3.2](../../infrastructure/3.3.2-artefacts.md#the-hosts) | |
 | **CPU** | | | |
 | **image pull at deploy** | | `pull_timeout` | |
