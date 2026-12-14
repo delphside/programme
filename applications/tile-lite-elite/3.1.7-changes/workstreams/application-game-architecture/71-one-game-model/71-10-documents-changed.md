@@ -152,8 +152,8 @@ And
 gains what this settles:
 
 - user details — name, email, rating — are always a lookup, never copied into
-  game data, and changing them bumps and republishes every game that player is
-  in
+  game data, and changing them bumps and republishes every game that names
+  that player
 - a seat invited by name must name a registered account, checked when the seat
   is added, which is also when its invitation is sent
 - declining and withdrawing are final for that seat, and starting the game
