@@ -72,7 +72,7 @@ Check your handover's *Done when* or, where a change maker made the change, the
 
 ## How to report
 
-The report has three headings:
+The report has these parts, in order:
 
 - **Checks**: every check under *What to check*, answered as the common file
   says.

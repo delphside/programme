@@ -161,10 +161,15 @@ cut-over. The steps:
 3. The same day, each unconvertible open pull request's record is written
    anew with the helper, by its thread, from its reviewers' reports where
    they still exist, or else from reports and judgments files rebuilt from
-   the old record's lines; until then its check fails and it cannot merge.
+   the old record's lines; the helper's `--replace-old` flag replaces the
+   old-form section, printing it first, and never replaces a record. Until
+   then its check fails and it cannot merge.
 4. Each application's programme pin moves, so its `review-record.yml` copy
    runs the new check, and its pull request template drops its *Review
-   rounds* section.
+   rounds* section. With their template changes, the copies gain the check's
+   `--ref` flag naming the pull request, so that the check refuses a record
+   whose change is another pull request's; the programme's workflow passes it
+   from the start.
 5. `review-convert.py` and its tests are removed once no open pull request
    holds an old record.
 

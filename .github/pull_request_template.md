@@ -30,8 +30,10 @@ edits one; keep it current.
 *Review rounds* is the review record, which
 `board-review-record.py` writes
 ([1.1](https://github.com/delphside/programme/blob/main/docs/1.1-programme-tooling.md#the-review-record)):
-add the section with the helper and never by hand. A change whose files all
-owe no rounds may leave it out.
+add the section with the helper and never by hand. Whether a pull request may
+leave it out is
+[1.1](https://github.com/delphside/programme/blob/main/docs/1.1-programme-tooling.md#how-a-review-runs)'s
+*what owes none*.
 
 The board tooling reads these, so keep them as written
 ([1.6](https://github.com/delphside/programme/blob/main/docs/1.6-github-project-board.md#what-the-tooling-reads-and-would-break-on)
