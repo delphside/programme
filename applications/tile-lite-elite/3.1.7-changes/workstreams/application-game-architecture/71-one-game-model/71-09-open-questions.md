@@ -7,7 +7,7 @@ follows [`71-08-storage.md`](71-08-storage.md) and is followed by
 ## Open questions
 
 **Core writes the log; undo reads it later.**[^d61] Every `Applied` appends one
-row to `game_events (game_id, seq, version, event, actor_id, created_at)`, written by
+row to `game_events` ([its columns](71-08-storage.md#database)), written by
 `publish` and never rewritten, and `game_moves` becomes what is read from it.
 The row holds the same serialised event that goes over the wire, so there is one
 serialisation rather than a second format to keep in step. Current state stays
@@ -230,13 +230,19 @@ creates one account per engine with rating rows
   bot, with neither, so a bot with an address cannot be represented. Reading a
   row that breaks it is an error, and a password sign-in to a bot account
   always fails.
-- **A bot's `display_name` is one no player can register**: it ends in a
-  space and `(bot)`, compared in the folded form, trailing spaces trimmed, which
-  registration and a rename refuse. So no engine's name can clash with a
-  player's, now or for a bot added later, and players can see who is a bot. A
-  player who already has such a name stops the migration before it commits,
-  naming the account; the rehearsal run on production's copy finds it first,
-  and renaming a real player would then come to the owner.
+- **A bot's `display_name` is one no player can register**: it ends in `(bot)`
+  once the name is reduced to its confusable skeleton (UTS #39, after NFKC)
+  with all whitespace removed. So a look-alike (a Greek omicron, full-width
+  brackets, a no-break space, no space) is refused at registration and at a
+  rename, no engine's name can clash with a player's, now or for a bot added
+  later, and players can see who is a bot. One function, `is_bot_display_name`,
+  makes the test wherever the rule is checked; folding for uniqueness is
+  separate and does not change. The migration's SQL check is a suffix test,
+  because SQL cannot compute a skeleton. A player who already has a name that
+  fails it stops the migration before it commits, naming the account; before
+  the 1.0.0 deploy the read of production's names runs the Rust function over
+  every one, not the SQL test, and the rehearsal run on production's copy
+  finds the rest. Renaming a real player would come to the owner.
 - **The listed bot finds the migrated account by its name.** The migration
   names each engine's account `<engine> (bot)`, and `TILE_LITE_ELITE_BOTS`
   names accounts by display name, so the first start finds the account and its
