@@ -8,9 +8,10 @@ document goes where*. The application's own answers (who measures it, where the
 numbers come from, its resources and the commands that read them) are in a
 README beside its plans.
 
-The rules the plan follows are in docs/1.4, *The register*, under
-`capacity-plan`. Guidance is in comments like this one, and is deleted as you
-go. Italic text is a placeholder. Everything else is kept.
+The rules the plan follows are in
+[1.4, *The capacity plan*](https://github.com/delphside/programme/blob/main/docs/1.4-programme-activities.md#the-capacity-plan).
+Guidance is in comments like this one, and is deleted as you go.
+Italic text is a placeholder. Everything else is kept.
 -->
 
 # Capacity plan, *Month Year*
@@ -34,10 +35,6 @@ so.*
 
 ## Which number moves first
 
-<!--
-What to name here is in docs/1.4, *The register*, under `capacity-plan`.
--->
-
 *The resource, the mechanism and the issue that owns any bound still to be
 built.*
 
@@ -49,17 +46,12 @@ built.*
 
 ## What is not known, and is the next thing worth measuring
 
-<!--
-The gaps, including any resource with no ceiling set.
--->
-
 *The gaps, and what to measure next.*
 
 ## History, and where it is heading
 
 <!--
-One column per period, most recent last: keep the metric column and the last
-12 period columns.
+One column per period, most recent last.
 
 Add the period's rows to the `measurements.csv` beside the plans, then run,
 from the application's checkout:
@@ -74,8 +66,7 @@ from the application's checkout:
 ### What the forecast says, and how much to believe it
 
 <!--
-Paste the summary table. Read the `forecast` column first; what each word
-means for the plan is in docs/1.4.
+Paste the summary table. Read the `forecast` column first.
 -->
 
 *Paste the summary table here.*
@@ -121,15 +112,6 @@ Then say what it means, which the table cannot:
 Until the application's thresholds are derived, say which issue will derive
 them (Tile Lite Elite's is delphside/tile-lite-elite#405
 *WP C Del 4 of 6: Thresholds and limits*).
-
-What the table's steps mean:
-
-- the utilisation threshold is the share of the ceiling the owner allows load
-  to use, set for normal running and for degraded running;
-- the workload threshold is that ceiling inverted into transactions per second;
-- the service level is how often the owner accepts refusing organic traffic,
-  and picks the peak that is sized for;
-- the spike allowance is the owner's burst above that peak, and for how long.
 -->
 
 | Step | This month |
