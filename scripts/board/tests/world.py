@@ -168,13 +168,14 @@ class World:
         if args[1] != "api":
             return self.done(1, err="unexpected gh command")
         self.timeouts.append(kw.get("timeout"))
-        if "-X" in args:
-            return self.write(args, kw)
-        path = args[2]
-        self.read_paths.append(path)
+        path = args[args.index("-X") + 2] if "-X" in args else args[2]
+        if "-X" not in args:
+            self.read_paths.append(path)
         for fragment, seconds in self.hang.items():
             if fragment in path and seconds > (kw.get("timeout") or 1e9):
                 raise subprocess.TimeoutExpired(args, kw.get("timeout"))
+        if "-X" in args:
+            return self.write(args, kw)
         for fragment, err in self.fail_reads.items():
             if fragment in path:
                 return self.done(1, err=err)

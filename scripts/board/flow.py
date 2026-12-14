@@ -110,13 +110,12 @@ MERGED = "merged, not moved"
 LEDGER_LOST = "no readable ledger"
 NEAR_LIMIT = "pinned body near GitHub's limit"
 BOARD_ADD_NOT_STARTED = "board-add not started"
-# The workflow a full run starts, so every open item reaches the board at least
-# daily although GitHub runs its hourly schedule about every eight hours (CI-14).
-# The sweep cannot add a board item itself: its token is refused the Projects v2
-# endpoints, so `board-add.py` stays the one place items are added.
+# The workflow a full run starts (why: `.github/workflows/board-add.yml`).
 BOARD_ADD_WORKFLOW = "board-add.yml"
 # GitHub caps an issue body at 65,536 characters; the sweep stays under this.
 BODY_LIMIT = 65_000
+# What the run itself reports, not an item: `_fit` never leaves these out.
+RUN_NOTICES = (LEDGER_LOST, NEAR_LIMIT, BOARD_ADD_NOT_STARTED)
 ATTENTION_ORDER = (LOST, INVALID_HOLD, NO_WORKSTREAM, UNKNOWN_STATE, UNKNOWN_TYPE,
                    MALFORMED_CLAIM, MERGED, NOT_VISIBLE, LEDGER_LOST, NEAR_LIMIT,
                    BOARD_ADD_NOT_STARTED)
@@ -1135,9 +1134,10 @@ def render(sweep: Sweep, room: int | None = None) -> str:
 def _fit(lines: list[str], room: int) -> list[str]:
     """`lines` without the last items that do not fit `room`, with a line saying
     how many were left out. Stalled items go before findings, the last first;
-    the finding that the body is near its limit is never left out."""
-    marker = f": {NEAR_LIMIT}: "
-    items = [i for i, text in enumerate(lines) if text.startswith("- ") and marker not in text]
+    a run notice (`RUN_NOTICES`) is never left out."""
+    markers = [f": {kind}: " for kind in RUN_NOTICES]
+    items = [i for i, text in enumerate(lines)
+             if text.startswith("- ") and not any(m in text for m in markers)]
     attention_at = next((i for i, text in enumerate(lines) if text == "## Needs a look"),
                         len(lines))
     droppable = ([i for i in items if i < attention_at][::-1]
@@ -1217,9 +1217,8 @@ EXIT_CLEAN, EXIT_STALLED, EXIT_FAILED = 0, 1, 2
 
 
 def _start_board_add(sweep: Sweep, board, dry_run: bool, say) -> None:
-    """Start `board-add.yml` in the programme repository, so an item the hourly
-    schedule has not reached is added today. A dispatch that is refused or times
-    out is a notice, never a failure of the sweep."""
+    """Start `board-add.yml` in the programme repository. A start that is refused
+    or times out is a notice, never a failure of the sweep."""
     repo = programme_repository()
     if dry_run:
         say(f"would start {BOARD_ADD_WORKFLOW} in {repo}")
@@ -1229,8 +1228,8 @@ def _start_board_add(sweep: Sweep, board, dry_run: bool, say) -> None:
     except Unavailable as exc:
         sweep.notices.append(Attention(
             BOARD_ADD_NOT_STARTED, ROLE_OWNER,
-            f"{BOARD_ADD_WORKFLOW} was not started in {repo}, so an item the hourly "
-            f"schedule has not reached may wait: {exc}"))
+            f"{BOARD_ADD_WORKFLOW} was not started: {exc}; the board may lack "
+            f"items raised since its last run"))
     else:
         say(f"started {BOARD_ADD_WORKFLOW} in {repo}")
 
@@ -1251,9 +1250,9 @@ def run(now: datetime, dry_run: bool = False, board=sources,
     was, and the run exits 0, or 2 where a read or a write failed, or 64 where
     `item` is not `owner/repo#N`.
 
-    A full run that read everything starts `board-add.yml` in the programme
-    repository before it renders the list (a refused start is a notice under
-    *Needs a look*; a dry run says it would). A run that fails, and `item`, start
+    A full run starts `board-add.yml` in the programme repository before it
+    renders the list (a refused start is a notice under *Needs a look*; a dry run
+    says it would). A run whose reads or item writes failed, and `item`, start
     nothing."""
     complain = complain or (lambda text: print(text, file=sys.stderr))
     only = None
