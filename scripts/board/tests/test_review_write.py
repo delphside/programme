@@ -17,6 +17,7 @@ from pathlib import Path
 from unittest import mock
 
 from board import review
+from board.digest import Counts
 
 from . import profiles
 from .gitrepo import History
@@ -633,6 +634,88 @@ class TheNoteForACommit(Fixture):
         self.run_cmd(*args)
         self.assertEqual(0, self.run_cmd("owner", "--none", "--note", str(path), "--commit", COMMIT)[0])
         self.assertEqual("reviewed, none", review.current_note(path.read_text(), COMMIT).owner.result)
+
+
+class TheNoteForAnOwnerFindingAfterAMerge(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.first_round()
+        self.path = self.dir / "note.md"
+        self.path.write_text("# Week 51\n\nSome text.\n")
+
+    def finding(self, *extra, date="2026-12-08"):
+        return self.run_cmd("owner", "--pr", PR, "--finding", "1.5", "late", "--after-merge", date,
+                            "--note", str(self.path), *extra)
+
+    def test_the_pull_request_is_written_and_the_record_goes_under_its_bullet(self):
+        code, _, err = self.finding("--count", "2")
+        self.assertEqual((0, ""), (code, err))
+        text = self.path.read_text()
+        self.assertTrue(text.startswith("# Week 51\n\nSome text.\n\n- " + PR + "\n  <!-- review-record "), text)
+        self.assertEqual(self.record(), review.current_note(text, PR))
+        self.assertEqual(review.Owner("findings", (review.OwnerFinding("1.5", "late", 2, "2026-12-08"),)),
+                         self.record().owner)
+        for line in text.splitlines()[text.splitlines().index("- " + PR) + 1:]:
+            self.assertTrue(line == "" or line.startswith("  "), line)
+        self.checks()
+
+    def test_a_second_finding_replaces_the_bullet_and_keeps_the_rest_of_the_note(self):
+        self.path.write_text("- " + PR + "\n  stale\n\nclosing words\n")
+        self.assertEqual(0, self.finding()[0])
+        self.assertEqual(0, self.run_cmd("owner", "--pr", PR, "--finding", "1.2", "again", "--after-merge",
+                                         "2026-12-09", "--note", str(self.path))[0])
+        text = self.path.read_text()
+        self.assertEqual(1, text.count("- " + PR + "\n"))
+        self.assertNotIn("stale", text)
+        self.assertTrue(text.endswith("\nclosing words\n"), text)
+        self.assertEqual(2, len(review.current_note(text, PR).owner.findings))
+
+    def test_a_missing_note_is_made(self):
+        path = self.dir / "new.md"
+        self.assertEqual(0, self.run_cmd("owner", "--pr", PR, "--finding", "r", "t", "--after-merge", "2026-12-08",
+                                         "--note", str(path))[0])
+        self.assertTrue(path.read_text().startswith("- " + PR + "\n  <!-- review-record "))
+
+    def test_a_refused_or_failed_pull_request_write_leaves_the_note_untouched(self):
+        before = self.path.read_text()
+        for fail, code in ((self.world.refuse_writes, 2), (self.world.fail_writes, 75)):
+            with self.subTest(code):
+                self.world.refuse_writes.clear()
+                self.world.fail_writes.clear()
+                if code == 2:
+                    fail.add("pulls/7")
+                else:
+                    fail["pulls/7"] = "HTTP 502: bad gateway"
+                self.assertEqual(code, self.finding()[0])
+                self.assertEqual(before, self.path.read_text())
+
+    def test_the_note_goes_with_a_pull_request_only_for_a_finding_after_a_merge(self):
+        n = str(self.path)
+        for argv in (["owner", "--none", "--pr", PR, "--note", n],
+                     ["owner", "--not-reviewed", "--pr", PR, "--note", n],
+                     ["owner", "--finding", "r", "t", "--pr", PR, "--note", n],
+                     ["none-owed", "--pr", PR, "--reason", "r", "--note", n],
+                     ["recorded-on", "--pr", PR, "--holder", f"{REPO}#8", "--note", n],
+                     self.round_args(1) + ["--note", n],
+                     ["owner", "--finding", "r", "t", "--after-merge", "2026-12-08", "--pr", PR, "--note", n,
+                      "--commit", COMMIT]):
+            with self.subTest(argv[:3]):
+                before = self.body()
+                self.assertEqual(64, self.run_cmd(*argv)[0])
+                self.assertEqual(before, self.body())
+                self.assertEqual("# Week 51\n\nSome text.\n", self.path.read_text())
+
+    def test_the_digest_counts_the_bullet_the_command_wrote(self):
+        from board.digest import note_reviews
+        self.assertEqual(0, self.finding("--count", "3")[0])
+        got = note_reviews(self.path.read_text())
+        self.assertEqual([PR], [ref for ref, _ in got.later])
+        self.assertEqual([], got.unparsed)
+        record = got.later[0][1]
+        inside = Counts().add(record, ("2026-12-07", "2026-12-14"))
+        self.assertEqual((3, 0), (inside.owner, inside.tokens))
+        self.assertEqual(0, Counts().add(record, ("2026-12-14", "2026-12-20")).owner)
+        self.assertEqual([], note_reviews(self.path.read_text(), [PR]).later)
 
 
 class TheCheckIsUnchanged(Fixture):

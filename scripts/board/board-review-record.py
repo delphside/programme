@@ -29,6 +29,9 @@ writing nothing and exiting 2, with a reason, and exits 75 where a retry may wor
   merge base with `origin/main`. Existing documents are measured again.
 
     owner (--not-reviewed | --none | --finding RULE TEXT [--count N]) [--after-merge YYYY-MM-DD]
+    owner --pr OWNER/REPO#N --finding RULE TEXT [--count N] --after-merge YYYY-MM-DD --note PATH
+                                            also writes the record under the note's `- OWNER/REPO#N`
+                                            bullet, after the pull request is written
     recorded-on --holder OWNER/REPO#N       also adds this change to the holder's changes, written first
     none-owed --reason TEXT
 
@@ -310,6 +313,13 @@ def write(command: str, args) -> int:
                     print(f"board-review-record.py: {args.holder} now lists {place.ref} and could not be put back; "
                           "restore its body by hand", file=sys.stderr)
             raise
+    elif args.pr is not None and args.note is not None:
+        # an owner finding after a merge in an earlier week: the pull request first, then the digest's note
+        note = Place(None, args.note, args.pr)
+        note_raw = note.get()
+        note_new = note.put(note_raw, new_record)
+        place.write(new)
+        note.write(note_new)
     else:
         place.write(new)
     print(f"wrote review record: {command} on {place.ref}")
@@ -354,7 +364,11 @@ def main(argv: list[str]) -> int:
         ap.error(f"--pr takes OWNER/REPO#N, not {args.pr!r}")
     if args.commit is not None and not COMMIT_REF.fullmatch(args.commit):
         ap.error(f"--commit takes OWNER/REPO@SHA with the whole 40-character SHA, not {args.commit!r}")
-    if (args.pr is None) == (args.note is None and args.commit is None) or (args.pr is None and (args.note is None or args.commit is None)):
+    if args.pr is not None and args.note is not None:
+        if args.commit is not None or command != "owner" or not args.finding or args.after_merge is None:
+            ap.error("--note goes with --pr only for owner --finding ... --after-merge ...; "
+                     "otherwise it goes with --commit OWNER/REPO@SHA, without --pr")
+    elif (args.pr is None) == (args.note is None and args.commit is None) or (args.pr is None and (args.note is None or args.commit is None)):
         ap.error("give --pr OWNER/REPO#N, or --note PATH with --commit OWNER/REPO@SHA")
     if command == "owner":
         if args.after_merge is not None and not args.finding:
