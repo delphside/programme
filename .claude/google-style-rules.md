@@ -80,7 +80,8 @@ Source: [person](https://developers.google.com/style/person)
 
 ## Tone
 
-Source: [tone](https://developers.google.com/style/tone)
+Sources: [tone](https://developers.google.com/style/tone) and
+[highlights](https://developers.google.com/style/highlights)
 
 - Be conversational, friendly and respectful, without slang or frivolity; the
   reader may be in a hurry, so information comes first.
@@ -220,13 +221,13 @@ Source: [lists](https://developers.google.com/style/lists)
   finish. It ends with a colon, or a full stop where other material follows.
   A list needs none if the heading before it gives the context. A lead-in the
   items finish: 1.5 differs, see
-  [1.5 *Lists that finish their lead-in*](../docs/1.5-writing-documents.md#lists-that-finish-their-lead-in).
+  [1.5 *Lists in lower case, with semicolons*](../docs/1.5-writing-documents.md#lists-in-lower-case-with-semicolons).
 - Keep every item in the same grammatical form.
-- Start each item with a capital letter and end it with a full stop, except an
+- Start each item with a capital letter. End it with a full stop, except an
   item of one word, with no verb, entirely in code font or entirely a link or
   title. Where punctuation would be inconsistent, rewrite the items in parallel
-  form or punctuate them all. Items that finish their lead-in: 1.5 differs, as
-  in the preceding bullet.
+  form or punctuate them all. Lower case and semicolons: 1.5 differs, as in the
+  preceding bullet.
 - Give an explanation to every item or to none; a description list does it for
   all. Run-in headings end with a full stop (the description starts with a
   capital) or a colon (the description starts in lower case); no dash.
@@ -259,10 +260,10 @@ Source: [tables](https://developers.google.com/style/tables)
 
 Source: [text-formatting](https://developers.google.com/style/text-formatting)
 
-- Bold is for UI elements and run-in headings only: 1.5 differs, see
-  [1.5 *Bold lead sentence*](../docs/1.5-writing-documents.md#bold-lead-sentence)
-  and
-  [*Bold run-in labels*](../docs/1.5-writing-documents.md#bold-run-in-labels).
+- Bold is for UI elements and run-in headings only; 1.5's
+  [*Bold run-in labels*](../docs/1.5-writing-documents.md#bold-run-in-labels)
+  sets the form of a run-in heading. A bold lead sentence: 1.5 differs, see
+  [1.5 *Bold lead sentence*](../docs/1.5-writing-documents.md#bold-lead-sentence).
 - Use italics sparingly: for a term being defined or introduced, a word used as
   a word, the title of a book or other full-length work, and emphasis if the
   words cannot carry it. Emphasis is never bold or underline. What 1.5 adds
@@ -329,13 +330,15 @@ and [inclusive-documentation](https://developers.google.com/style/inclusive-docu
   possible, and exclamation marks, question marks and semicolons, which
   some screen readers do not read. Semicolons ending list items: 1.5 differs,
   see
-  [1.5 *Lists that finish their lead-in*](../docs/1.5-writing-documents.md#lists-that-finish-their-lead-in).
+  [1.5 *Lists in lower case, with semicolons*](../docs/1.5-writing-documents.md#lists-in-lower-case-with-semicolons).
 - Headings follow the hierarchy; every image has alt text (empty if purely
   decorative) and no new information is only in an image or in colour. Use text,
   not an image of text or code.
 - A heading is not skipped or left empty; a table is introduced in the text
   before it and has no merged cells.
-- Never force line breaks inside a sentence: 1.5 differs, see
+- Never force line breaks inside a sentence. A Markdown source line wrapped at
+  80 characters renders as one paragraph, so it is no forced break; where it
+  would render as one, see
   [1.5 *Wrap prose at 80 characters*](../docs/1.5-writing-documents.md#wrap-prose-at-80-characters).
 - Avoid unnecessarily gendered words (*person-hours*, not *man-hours*),
   figurative language and metaphors, ableist words (*crazy*, *insane*,
@@ -369,7 +372,7 @@ Source: [word-list](https://developers.google.com/style/word-list)
   as instability or high latency" or "problems, including …". If used, keep
   the full stop.
 - **please**: not in ordinary instructions and never *please note*. Use it only
-  to ask a favour or forgiveness, such as the reader's inconvenience.
+  to ask permission or forgiveness, such as the reader's inconvenience.
 - **simply, simple**: try deleting it; what is simple for you may not be for
   the reader. *Just* is the better word where one approach really is simpler.
 - **easy, easily**: try deleting it, for the same reason.
