@@ -177,8 +177,9 @@ gains what this settles:
   playing, resigned and timed out included, may chat; one who declined or
   withdrew may not (owner, 2026-11-16)
 - a display name that ends in `(bot)` or looks like one, by the test in
-  [*A bot account's `players` row*](71-09-open-questions.md), is a bot's:
-  registration and a rename refuse one (owner, 2026-11-16)
+  [*A bot account's `players` row*](71-09-open-questions.md#open-questions-about-the-shapes),
+  is a bot's: registration and a rename refuse one (owner, 2026-11-16;
+  look-alikes, design authority, 2026-12-14)
 - RET-3's keep matters only before the start; after it, a keep does nothing
   and the creator is told the game has already started, not given an error
   (owner, 2026-11-16)
