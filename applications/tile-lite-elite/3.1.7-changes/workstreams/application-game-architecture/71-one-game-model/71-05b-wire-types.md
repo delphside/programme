@@ -135,7 +135,7 @@ pub enum GameEventDto {
     SeatAdded     { seat: u32 },
     SeatsSwapped  { a: u32, b: u32 },
     KeepRequested,
-    SeatHidden    { seat: Option<u32> },  // by id: a withdrawn seat may hide before the start; None: the creator's hide, seated or not
+    SeatHidden    { seat: Option<u32> },  // by id: a withdrawn seat may hide before the start; None: the creator's hide without a seat; a seated creator may also hide with their seat
     ReminderSent  { seat: u8 },
     Started, Aborted, Finished { winner: Option<u8> },
     UserDetailsUpdated { player: String },
@@ -300,7 +300,8 @@ pub struct SeatRefDto { pub game_id: String, pub seat: u32 }  // the seat's ID
 ([the interface layer](71-05-wire.md#the-interface-layer)) to a
 `ServerMessageDto` one to one: `Game` to `State`, `Seats` to `Seats`,
 `GameRemoved` to `GameRemoved`. A refused submission is an HTTP error
-(`ErrorDto`, next), so the envelope has no variant for it. Issue #10 decides the
+(`ErrorDto`, next), so the envelope has no variant for it. Issue #10
+*Bot client harness* decides the
 socket that carries an account's seat list for an external harness: one per
 account or a separate route.
 

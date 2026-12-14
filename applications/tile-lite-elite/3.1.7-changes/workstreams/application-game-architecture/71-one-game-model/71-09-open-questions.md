@@ -231,21 +231,21 @@ creates one account per engine with rating rows
   row that breaks it is an error, and a password sign-in to a bot account
   always fails.
 - **A bot's `display_name` is one no player can register**: it ends in `(bot)`
-  once the name is reduced to Unicode's confusable skeleton (UTS #39,
-  <https://www.unicode.org/reports/tr39/>), after NFKC normalisation, with all
+  once the name is reduced to Unicode's confusable skeleton ([UTS #39](https://www.unicode.org/reports/tr39/)), after NFKC normalisation, with all
   whitespace removed. So a look-alike (a Greek omicron, full-width brackets, a
   no-break space, no space) is refused, no engine's name can clash with a
   player's, now or for a bot added later, and players can see who is a bot. One
   function, `is_bot_display_name`, makes the test wherever the rule is checked;
-  folding for uniqueness is separate and stays as it is. Renaming a real
-  player would come to the owner. The checks are:
+  folding for uniqueness is separate and stays as it is. The checks are:
   - registration and rename refuse a name the function matches;
   - the migration's SQL check is a suffix test, because SQL cannot compute a
     skeleton, and a player whose name the suffix test matches stops the
     migration before it commits, naming the account;
   - before the 1.0.0 deploy the read of production's names runs the Rust
     function over every one, not the SQL test, and the rehearsal run on
-    production's copy finds the rest.
+    production's copy finds any the read missed.
+
+  A real player whose name a check matches is renamed only on the owner's decision.
 - **The listed bot finds the migrated account by its name.** The migration
   names each engine's account `<engine> (bot)`, and `TILE_LITE_ELITE_BOTS`
   names accounts by display name, so the first start finds the account and its
