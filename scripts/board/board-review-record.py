@@ -55,7 +55,7 @@ differs from what the data renders as, so a hand edit is refused. The older line
 forms, `None owed`, `Recorded on` and the round lines, are refused too, as a
 section with no data block. A pull request with no section, or an empty one, is
 judged as before: it passes where every changed file owes no review rounds
-(`digest.owes_no_rounds`, from the programme file's `review_record`) and is a
+(`owes.owes_no_rounds`, from the programme file's `review_record`) and is a
 finding otherwise, naming up to three changed files that owe a record; with the
 files not given, a missing section is a finding.
 

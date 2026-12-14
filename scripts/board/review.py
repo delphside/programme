@@ -38,6 +38,8 @@ from dataclasses import asdict, dataclass, replace
 from datetime import date
 from typing import Any, Mapping, Sequence
 
+from . import owes
+
 VERSION = 1
 HEADING = "Review rounds"
 BLOCK_OPEN = "<!-- review-record "
@@ -539,8 +541,7 @@ def section(body: str | None) -> str | None:
 
 
 def _without_footers(text: str) -> str:
-    from .digest import without_footers   # the footers a body ends with are the digest's to name
-    return without_footers(text)
+    return owes.without_footers(text)
 
 
 def read(body: str | None) -> Record:
@@ -584,18 +585,18 @@ def compose(record: Record) -> str:
 def problems(body: str | None, files: Sequence[str] | None = None) -> list[str]:
     """What the body leaves the record unreadable by, one sentence each; empty when it
     is good. A body with no section, or an empty one, is judged by the files it changes
-    where they are known: where all of them owe no rounds (`digest.owes_no_rounds`) it
+    where they are known: where all of them owe no rounds (`owes.owes_no_rounds`) it
     is no finding. A section is judged only by `read`."""
-    from . import digest, profile
+    from . import profile
     text = section(body)
     if text is None or not _without_footers(text):
         if files is None:
             return ["there is no Review rounds section, or it is empty"]
-        if digest.owes_no_rounds(files):
+        if owes.owes_no_rounds(files):
             return []
         config = profile.programme_file()
         prefixes, submodule = config.strings("review_record.owes_none_prefixes"), config.string("programme.submodule")
-        owing = [f for f in files if not digest._owes_none_file(f, prefixes, submodule)][:3]
+        owing = [f for f in files if not owes.owes_none_file(f, prefixes, submodule)][:3]
         return ["there is no Review rounds section, or it is empty"
                 + (f", and these changed files owe a record: {', '.join(owing)}" if owing else "")]
     try:
@@ -974,7 +975,7 @@ def _with_ending(text: str, ending: str) -> str:
 
 def splice_section(body: str | None, record: Record) -> str:
     """The body with its `## Review rounds` section replaced by the record's, or added at the end,
-    every other byte kept. The footer lines a section ends with (`digest.without_footers`) are kept,
+    every other byte kept. The footer lines a section ends with (`owes.without_footers`) are kept,
     after the record. The body is read back and must give the record."""
     body = body or ""
     lines = _split_keep(body)

@@ -24,6 +24,7 @@ from board.model import PR_STATE, RawIssue, RawSubIssue
 from board.sources import Refused, Unavailable
 
 from .cases import Cases
+from .test_review import body_with, record
 
 REAL_RUN = subprocess.run
 OWNER_REPO = "fakeorg/widget"
@@ -564,7 +565,7 @@ class EveryWatchedRepository(Cases):
                     ({("fakeorg/dark-portal", 6): ("x",)}, (("fakeorg/programme", 5),)), (removed, unread))
 
     def test_build_leaves_a_private_repositorys_pull_requests_out_of_the_review_record(self):
-        body = "## Review rounds\n\n- R1 reader — a — b"
+        body = body_with(record(), before="")
         prs = (sources.MergedPullRequest("fakeorg/widget", 1, "own", body),
                sources.MergedPullRequest("fakeorg/programme", 2, "other", body),
                sources.MergedPullRequest("fakeorg/service-desk", 3, "SECRET", body, private=True))
@@ -572,7 +573,7 @@ class EveryWatchedRepository(Cases):
             d = build(sources.Snapshot((), 0, 0, 0, True), None, since="2026-10-19", merged_prs=prs)
         self.expect("elsewhere is every pull request outside the application", [2, 3],
                     [p.number for p in d.elsewhere])
-        self.expect("the record holds the public ones", [1, 2], [n for _, n, _, _ in d.reviews])
+        self.expect("the record holds the public ones", [1, 2], [r.number for r in d.reviews])
         text = render(d)
         self.expect("and nothing of the private one", False, "SECRET" in text)
         self.expect("the private one is counted", True, "1 merged pull request(s) in private repositories" in text)
