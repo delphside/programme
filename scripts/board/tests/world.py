@@ -9,6 +9,7 @@ test. It stands in for `subprocess.run` as the `gh` command does, so the real
   dependency links, comments, milestones, pull requests (reviews, commits) and
   merged pull requests;
 * refuses every GraphQL call, as a cloud session's proxy does, and counts them;
+* accepts a workflow dispatch and logs it with the rest;
 * logs every write with its target and value, and applies it, so a second run
   sees what the first wrote;
 * can be told to fail a read, refuse a write with 403, or hang a call;
@@ -26,6 +27,7 @@ from typing import Any
 NOW = datetime(2026, 11, 15, 12, 0, tzinfo=timezone.utc)
 REAL_RUN = subprocess.run
 ORG = "fakeorg"
+DEFAULT_BRANCH = "trunk"
 PROGRAMME = f"{ORG}/programme"
 REPOS = (PROGRAMME, f"{ORG}/dark-portal", f"{ORG}/infrastructure",
          f"{ORG}/service-desk", f"{ORG}/tile-lite-elite")
@@ -149,6 +151,10 @@ class World:
         return [w for w in self.log if w[0] == "PATCH" and isinstance(w[2], dict)
                 and "body" in w[2]]
 
+    def dispatches(self) -> list[tuple[str, str, Any]]:
+        """The workflow dispatches made, as logged."""
+        return [w for w in self.log if w[1].endswith("/dispatches")]
+
     def pinned_body(self) -> str:
         return self.issues[(PROGRAMME, 900)]["body"]
 
@@ -186,6 +192,8 @@ class World:
             return {}
         repo = f"{parts[1]}/{parts[2]}"
         rest = parts[3:]
+        if rest == []:
+            return {"full_name": repo, "default_branch": DEFAULT_BRANCH}
         if rest == ["issues"]:
             data = [self.render_issue(repo, i) for (r, _), i in sorted(self.issues.items())
                     if r == repo]
@@ -269,6 +277,8 @@ class World:
         self.log.append((method, path, payload))
         parts = path.split("/")
         repo, rest = f"{parts[1]}/{parts[2]}", parts[3:]
+        if method == "POST" and rest[:2] == ["actions", "workflows"] and rest[-1] == "dispatches":
+            return self.done(0, "")
         issue = self.issues.get((repo, int(rest[1]))) if rest[:1] == ["issues"] else None
         if issue is None:
             return self.done(1, err="HTTP 404")

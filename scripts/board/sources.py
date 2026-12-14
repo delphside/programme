@@ -1628,6 +1628,19 @@ def _rest_write(method: str, path: str, **fields) -> None:
         raise Unavailable(f"GitHub refused {method} {path}: {run.stderr.strip()[:300]}", transient=_blip(stderr=run.stderr))
 
 
+def dispatch_workflow(repo: str, workflow_file: str) -> None:
+    """Start `workflow_file` (a name under `.github/workflows/`) in `repo` on the
+    repository's default branch, which is read first. A repository-scoped REST
+    write, so a cloud session's token may make it. Raises `Unavailable` where the
+    read or the dispatch is refused or times out."""
+    found = rest_get(f"repos/{repo}")
+    branch = found.get("default_branch") if isinstance(found, dict) else None
+    if not branch:
+        raise Unavailable(f"GitHub gave no default branch for {repo}")
+    _rest_write("POST", f"repos/{repo}/actions/workflows/{workflow_file}/dispatches",
+                ref=branch)
+
+
 def _repo_path(tail: str) -> str:
     owner, name = _repository()
     return f"repos/{owner}/{name}/{tail}"

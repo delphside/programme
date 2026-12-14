@@ -25,7 +25,7 @@ from board.model import FLOW, HOLDERS, ROLES
 
 from .cases import Cases
 from .profiles import FIXTURES
-from .world import BY_ID, NOW, REPOS, World, ago
+from .world import BY_ID, DEFAULT_BRANCH, NOW, REPOS, World, ago
 
 PRG, DP, INF, SD, TLE = REPOS
 D = timedelta
@@ -1073,14 +1073,57 @@ class Failure(Flow):
         self.expect("not said", False, "rewrote " in run.out)
 
     def test_immediate_rerun_writes_only_the_pinned_issue(self):
-        """S31, I8: a rerun with nothing changed writes one body and nothing else."""
+        """S31, I8: a rerun with nothing changed writes one body and nothing else
+        but the dispatch of `board-add.yml`."""
         self.w.add_issue(DP, 1, None)
         self.proj(2, "Development", D(hours=1))
         self.go()
         self.w.log.clear()
         self.go()
-        self.expect("one write", 1, len(self.w.log))
-        self.expect("the body", True, self.w.body_writes() == self.w.log)
+        writes = [w for w in self.w.log if w not in self.w.dispatches()]
+        self.expect("one write", 1, len(writes))
+        self.expect("the body", True, self.w.body_writes() == writes)
+        self.expect("and the dispatch", 1, len(self.w.dispatches()))
+
+
+class StartsBoardAdd(Flow):
+    """A full run starts `board-add.yml` in the programme repository (CI-14), so
+    every open item reaches the board at least daily."""
+
+    PATH = f"repos/{PRG}/actions/workflows/board-add.yml/dispatches"
+
+    def test_a_full_run_dispatches_once_to_the_programme_on_its_default_branch(self):
+        self.w.add_issue(DP, 1, None)
+        run = self.go()
+        self.expect("one dispatch", [("POST", self.PATH, {"ref": DEFAULT_BRANCH})],
+                    self.w.dispatches())
+        self.expect("says so", True, f"started board-add.yml in {PRG}" in run.out)
+
+    def test_a_dry_run_dispatches_nothing_and_says_it_would(self):
+        run = self.go(dry_run=True)
+        self.expect("none", [], self.w.dispatches())
+        self.expect("says so", True, f"would start board-add.yml in {PRG}" in run.out)
+
+    def test_one_item_dispatches_nothing(self):
+        self.w.add_issue(DP, 1, None)
+        run = flow.run(NOW, item=f"{DP}#1", say=lambda t: None, complain=lambda t: None)
+        self.expect("exit 0", 0, run)
+        self.expect("none", [], self.w.dispatches())
+
+    def test_a_refused_dispatch_is_a_notice_and_the_list_is_still_written(self):
+        self.w.add_issue(DP, 1, None)
+        self.w.refuse_writes.add("/dispatches")
+        run = self.go()
+        self.expect("exit 1", 1, run.code)
+        body = self.w.pinned_body()
+        self.expect("the notice is in the body", True, flow.BOARD_ADD_NOT_STARTED in body)
+        self.expect("the list is rewritten", True, "Last complete run" in body)
+        self.expect("not in the run's failures", False, "did not finish" in run.err)
+
+    def test_a_run_that_could_not_finish_dispatches_nothing(self):
+        del self.w.issues[(PRG, 900)]
+        self.go()
+        self.expect("none", [], self.w.dispatches())
 
 
 # --------------------------------------------------------------------------

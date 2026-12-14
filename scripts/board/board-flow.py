@@ -2,7 +2,7 @@
 """board-flow.py — the daily sweep: who holds each open item, and what has stalled.
 
     programme/scripts/board/board-flow.py             # sweep, write, publish the stalled list
-    programme/scripts/board/board-flow.py --dry-run   # say what it would write; write nothing
+    programme/scripts/board/board-flow.py --dry-run   # say what it would write or start; write nothing
     programme/scripts/board/board-flow.py --item OWNER/REPO#N   # judge and write one item at once
 
 Reads every open issue and pull request in the programme's repositories over
@@ -24,10 +24,15 @@ REST (so it runs from a cloud session), judges each against the flow table
   * rewrites the body of the pinned stalled-list issue (titled by
     `flow.STALLED_LIST_TITLE`, in the programme repository), says it did, and
     prints the same list by role. The body ends with the ledger, which 1.6
-    *What is held in GitHub* describes.
+    *What is held in GitHub* describes;
+  * starts the programme repository's `board-add.yml` workflow (a REST dispatch
+    on its default branch), so every open item reaches the board at least daily
+    although GitHub runs that workflow's hourly schedule about every eight
+    hours. The sweep's token cannot add a board item itself. A start that is
+    refused is listed under "needs a look" and does not fail the run.
 
 `--item` judges and writes one item and records its ledger entry, leaving the
-stalled list as the last complete run wrote it. It exits 0, or 2 where a read or
+stalled list as the last complete run wrote it, and starts nothing. It exits 0, or 2 where a read or
 a write failed, or 64 where the item is not `OWNER/REPO#N`.
 
 It refuses, naming it, when the pinned issue is missing. The ledger is all it

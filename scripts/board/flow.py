@@ -109,10 +109,17 @@ MALFORMED_CLAIM = "malformed claim"
 MERGED = "merged, not moved"
 LEDGER_LOST = "no readable ledger"
 NEAR_LIMIT = "pinned body near GitHub's limit"
+BOARD_ADD_NOT_STARTED = "board-add not started"
+# The workflow a full run starts, so every open item reaches the board at least
+# daily although GitHub runs its hourly schedule about every eight hours (CI-14).
+# The sweep cannot add a board item itself: its token is refused the Projects v2
+# endpoints, so `board-add.py` stays the one place items are added.
+BOARD_ADD_WORKFLOW = "board-add.yml"
 # GitHub caps an issue body at 65,536 characters; the sweep stays under this.
 BODY_LIMIT = 65_000
 ATTENTION_ORDER = (LOST, INVALID_HOLD, NO_WORKSTREAM, UNKNOWN_STATE, UNKNOWN_TYPE,
-                   MALFORMED_CLAIM, MERGED, NOT_VISIBLE, LEDGER_LOST, NEAR_LIMIT)
+                   MALFORMED_CLAIM, MERGED, NOT_VISIBLE, LEDGER_LOST, NEAR_LIMIT,
+                   BOARD_ADD_NOT_STARTED)
 
 
 def parse_time(text: str | None) -> datetime | None:
@@ -1209,6 +1216,25 @@ def _finish_item(sweep: Sweep, board, dry_run: bool, say: Callable[[str], None],
 EXIT_CLEAN, EXIT_STALLED, EXIT_FAILED = 0, 1, 2
 
 
+def _start_board_add(sweep: Sweep, board, dry_run: bool, say) -> None:
+    """Start `board-add.yml` in the programme repository, so an item the hourly
+    schedule has not reached is added today. A dispatch that is refused or times
+    out is a notice, never a failure of the sweep."""
+    repo = programme_repository()
+    if dry_run:
+        say(f"would start {BOARD_ADD_WORKFLOW} in {repo}")
+        return
+    try:
+        board.dispatch_workflow(repo, BOARD_ADD_WORKFLOW)
+    except Unavailable as exc:
+        sweep.notices.append(Attention(
+            BOARD_ADD_NOT_STARTED, ROLE_OWNER,
+            f"{BOARD_ADD_WORKFLOW} was not started in {repo}, so an item the hourly "
+            f"schedule has not reached may wait: {exc}"))
+    else:
+        say(f"started {BOARD_ADD_WORKFLOW} in {repo}")
+
+
 ITEM = re.compile(r"^([\w.-]+/[\w.-]+)#([1-9]\d*)$")
 
 
@@ -1223,7 +1249,12 @@ def run(now: datetime, dry_run: bool = False, board=sources,
     ledger entry recorded: a thread that has recorded the owner's answer clears
     `Turn` and `Waiting on` at once (#303, T2). The stalled list is left as it
     was, and the run exits 0, or 2 where a read or a write failed, or 64 where
-    `item` is not `owner/repo#N`."""
+    `item` is not `owner/repo#N`.
+
+    A full run that read everything starts `board-add.yml` in the programme
+    repository before it renders the list (a refused start is a notice under
+    *Needs a look*; a dry run says it would). A run that fails, and `item`, start
+    nothing."""
     complain = complain or (lambda text: print(text, file=sys.stderr))
     only = None
     if item is not None:
@@ -1272,6 +1303,7 @@ def run(now: datetime, dry_run: bool = False, board=sources,
         say(render(sweep))
         return EXIT_FAILED
 
+    _start_board_add(sweep, board, dry_run, say)
     ledger = render_ledger(sweep.ledger)
     text = render(sweep)
     if len(text) + 1 + len(ledger) > BODY_LIMIT:
