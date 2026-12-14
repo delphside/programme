@@ -33,11 +33,11 @@ is unanswered, however clean the document reads.
 1. `docs/1.5-writing-documents.md`, whole. It is the house style.
 2. `.claude/google-style-rules.md` (`programme/.claude/google-style-rules.md`
    in an application's checkout), whole: the rules of Google's guide that you
-   apply where 1.5 is silent, each marked where 1.5 overrules it. For a rule it
-   lacks, read the live
+   apply where 1.5 is silent, each marked where 1.5 overrules it. For a topic
+   whose page is not in the file's table of pages, read the live
    [Google developer documentation style guide](https://developers.google.com/style)
-   with WebFetch. A rule in neither the file nor the guide you can reach is a
-   gap to report, never one to apply from memory.
+   with WebFetch. A rule in neither the file nor the live guide is a gap to
+   report, never one to apply from memory.
 3. The diff the handover names (`git -C <repo> diff <range> -- <file>`), and
    any new or untracked file whole; then each changed document whole, so a
    changed section is read in its place.
@@ -87,6 +87,6 @@ Quote the words you judge in each finding: one with no quotation is unchecked.
   - its grade and whether it is verified or inferred, as the common file says.
 - **Gaps in the guide**: a fault you see that no rule in 1.5 or Google's guide
   names. Report it for the owner to decide; invent no rule, and raise no
-  finding on it. Where a rule may exist in Google's guide that neither the file
-  nor the live guide let you read, mark the gap provisional.
+  finding on it. Where the topic's page is not in the file and WebFetch could
+  not read the live guide, mark the gap provisional.
 - **Completeness**: as the common file says.

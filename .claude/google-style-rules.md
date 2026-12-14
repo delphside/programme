@@ -2,12 +2,12 @@
 
 The rules of the Google developer documentation style guide that
 `document-reviewer-reader` applies where
-[1.5](../docs/1.5-writing-documents.md) is silent, kept here so the reviewer
-needs no network. **1.5 wins wherever the two differ**: a rule that 1.5
-overrules is marked *1.5 differs* and is never applied as Google states it. A
-rule this file lacks is read from the
-[live guide](https://developers.google.com/style), and one found in neither is
-reported as a gap.
+[1.5](../docs/1.5-writing-documents.md) is silent, condensed from the pages
+the reviewer uses most, so a review needs the network only for a rule this file
+lacks. **1.5 wins wherever the two differ**: a rule that 1.5 overrules is
+marked *1.5 differs* and is never applied as Google states it. How the reviewer
+uses this file and the live guide is in its
+[agent file](agents/document-reviewer-reader.md#read-first).
 
 ## Attribution
 
@@ -71,7 +71,9 @@ Source: [person](https://developers.google.com/style/person)
   user of the software the reader is building. An instruction is imperative,
   with the *you* implied.
 - Use the third person for what the software or an end user does.
-- Name the reader once, early, and keep to that reader.
+- Name the reader once, early, and keep to that reader: 1.5 differs, see
+  [1.5 *Roles by name*](../docs/1.5-writing-documents.md#roles-by-name), as
+  several roles read one document.
 - *We* for the organisation as author: 1.5 differs, see
   [1.5 *Avoid we*](../docs/1.5-writing-documents.md#avoid-we) and
   [*Roles by name*](../docs/1.5-writing-documents.md#roles-by-name).
@@ -88,6 +90,9 @@ Source: [tone](https://developers.google.com/style/tone)
   time*.
 - Avoid *simply*, *it's easy* and *quickly* in a procedure.
 - Vary sentence openings, and avoid choppy or long-winded sentences.
+- Contractions, which Google uses, and dashes: 1.5 differs, see
+  [1.5 *Contractions*](../docs/1.5-writing-documents.md#contractions) and
+  [*Dashes*](../docs/1.5-writing-documents.md#dashes).
 
 ## Clause order
 
@@ -112,7 +117,7 @@ Source: [abbreviations](https://developers.google.com/style/abbreviations)
   language (DML)".
 - A single use needs no abbreviation. In a heading, abbreviate and spell out in
   the first paragraph after it.
-- Do not use *i.e.* or *e.g.* (see the word list below), internet slang or
+- Do not use *i.e.* or *e.g.* (see *Word list*), internet slang or
   abbreviations as verbs ("use SSH to log in", not "ssh into"). Spell out
   symbols that stand for words: "10 times faster", not "10x faster".
 - A short form spoken as a word (*app*, *demo*) is not an abbreviation and
@@ -143,7 +148,8 @@ Source: [link-text](https://developers.google.com/style/link-text)
 
 - Link selectively: define a term or give a couple of steps in place rather
   than send the reader away, and do not repeat a link to one destination on a
-  page unless it is a section link or the page is very long.
+  page unless it is a section link, the page is very long or the page has
+  several entry points.
 - Link text is a short, unique phrase, or the exact page title, that makes
   sense out of context, with the important words first. Not "click here", "this
   document" or a bare URL.
@@ -169,7 +175,8 @@ Source: [capitalization](https://developers.google.com/style/capitalization)
   names, code and abbreviations that are always capitalised.
 - Titles, headings, captions, image labels, list items and table cells are in
   sentence case, with no full stop at the end of a title or heading. A
-  reference to another document's heading is in sentence case too. 1.5 states
+  reference to the heading of a document that follows the guide is in sentence
+  case too; one that does not keeps its own capitals. 1.5 states
   the heading rule itself, with its exceptions: see
   [1.5 *Sentence case, and names as the system shows them*](../docs/1.5-writing-documents.md#sentence-case-and-names-as-the-system-shows-them).
 - After a colon, start in lower case unless the text is a proper noun, a
@@ -178,8 +185,6 @@ Source: [capitalization](https://developers.google.com/style/capitalization)
   element.
 - Do not name a casing style (*camel case*, *snake case*); describe it and give
   an example.
-- American capitalisation conventions: 1.5 differs, see
-  [1.5 *British spelling*](../docs/1.5-writing-documents.md#british-spelling).
 
 ## Headings and titles
 
@@ -188,7 +193,9 @@ Source: [headings](https://developers.google.com/style/headings)
 - A heading for a task starts with a bare infinitive ("Create an instance"); a
   heading for a concept is a noun phrase ("Migration to Google Cloud"). Avoid an
   *-ing* word first ("Transfer data sets", not "Transferring data sets"),
-  except established nouns such as *Billing*.
+  except established nouns such as *Billing*. A heading that states its rule:
+  1.5 differs, see
+  [1.5 *Headings name their topic*](../docs/1.5-writing-documents.md#headings-name-their-topic).
 - Mark a section only some readers need with an *Optional:* prefix.
 - One level-1 heading per page, unique across the set; do not repeat the exact
   page title in a section heading.
@@ -219,10 +226,9 @@ Source: [lists](https://developers.google.com/style/lists)
 - Give an explanation to every item or to none; a description list does it for
   all. Run-in headings end with a full stop (the description starts with a
   capital) or a colon (the description starts in lower case); no dash.
-- In a paragraph, separate list items with serial commas and avoid ending
-  with *etc.* or *and so on*; introduce the list so it reads as not
-  exhaustive.
-- The serial comma: 1.5 differs, see
+- In a paragraph, avoid ending a list with *etc.* or *and so on*; introduce
+  the list so it reads as not exhaustive. Google separates the items with a
+  serial comma: 1.5 differs, see
   [1.5 *Serial comma*](../docs/1.5-writing-documents.md#serial-comma).
 - A bold run-in label: see
   [1.5 *Bold run-in labels*](../docs/1.5-writing-documents.md#bold-run-in-labels),
@@ -243,9 +249,6 @@ Source: [tables](https://developers.google.com/style/tables)
   headings only in the first row and first column.
 - Do not merge cells. Sort rows logically, or alphabetically. Split a long or
   complicated table.
-- Refer to a table by its number, not by a link. Captions are needed only
-  where several tables sit close together: "Table 1. Description", sentence
-  case, no final full stop.
 - Never convey new information by an image or symbol alone.
 
 ## Text formatting
@@ -300,10 +303,7 @@ Source: [code-in-text](https://developers.google.com/style/code-in-text)
 
 Source: [highlights](https://developers.google.com/style/highlights)
 
-- The source text gives only the headline: "Use unambiguous date formatting."
-  It states no format in the pages read, so nothing further is applied from
-  Google.
-- The house format: 1.5 differs, see
+- Use an unambiguous date format. The format is
   [1.5 *Dates*](../docs/1.5-writing-documents.md#dates).
 
 ## Accessibility and inclusive language
@@ -320,7 +320,7 @@ and [inclusive-documentation](https://developers.google.com/style/inclusive-docu
 - Link text means something out of context; refer to links with *see*.
 - Keep sentences short (under 26 words), put the key point first and avoid
   double negatives ("You can continue without a path", not "A missing path
-  won't prevent you from continuing").
+  does not prevent you from continuing").
 - Define abbreviations at first use. Avoid all capitals and camel case where
   possible, and exclamation marks, question marks and semicolons, which
   some screen readers do not read.
@@ -336,8 +336,10 @@ and [inclusive-documentation](https://developers.google.com/style/inclusive-docu
   *dumb*, *sanity check*, *cripple*), and socially charged terms
   (*blacklist*); write around an established term, naming it once in
   parentheses.
-- Do not call people without disabilities *normal* or *healthy*. Prefer
-  *people with disabilities*, and avoid *suffering from* and *wheelchair-bound*.
+- Do not call people without disabilities *normal* or *healthy*, and avoid
+  *suffering from* and *wheelchair-bound*. Choose between person-first
+  (*people with disabilities*) and identity-first language by the community's
+  own preference.
 - Use precise, objective words: not *simple*, *easy*, *quick*, *careful*,
   *thorough* or *proper*, which assume the reader's experience.
 - Choose examples with diverse names and places, and avoid US-only references.
@@ -368,15 +370,17 @@ Source: [word-list](https://developers.google.com/style/word-list)
 - **just**: avoid, usually a filler that deletes without loss. Where the
   meaning needs it, use *only*, *instead* or *previously*.
 - **currently**: avoid, since the present is implied and it hints that the
-  product may change. Yes: "Windows isn't supported."
-- **will**: avoid, and *would* with it; see Present tense above.
+  product may change. Yes: "Windows is not supported."
+- **will**: avoid, and *would* with it; see *Present tense*.
 - **should**: generally avoid, as it is ambiguous by definition; the guide's
   page on word choice for recommendations and requirements has the
-  alternatives (not read for this file). 1.5 also rules it out for facts: see
+  alternatives. 1.5 also rules it out for facts: see
   [1.5 *Say what is, not what should be*](../docs/1.5-writing-documents.md#say-what-is-not-what-should-be).
 - **may, might, can**: *can* for permission, ability, an optional action or a
   possible outcome; *might* for possibility or an uncertain outcome; *may* only
-  for official policy or legal matters.
+  for official policy or legal matters. A *may* that grants a permission: 1.5
+  differs, see
+  [1.5 *Say what is, not what should be*](../docs/1.5-writing-documents.md#say-what-is-not-what-should-be).
 - **via**: do not use. Say what is meant.
 - **utilize**: do not use for *use*; it is fine only for the amount of a
   resource in use ("CPU utilization").
