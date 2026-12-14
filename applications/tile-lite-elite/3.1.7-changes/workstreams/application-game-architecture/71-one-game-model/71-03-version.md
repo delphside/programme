@@ -284,8 +284,8 @@ be shown is a variant, and a variant is the only way in.
 
 `apply` applies the change and advances the version, and it is the only writer
 to a game. The Game service's submit function then saves the game and logs the
-event, and the Event stream publishes it, in the steps under *A change has
-happened only once it is in the database* below.
+event, and the Event stream publishes it, in the numbered steps of this section
+(*A change has happened only once it is in the database*).
 
 **Version rises by exactly 1 per command that changes what a client is shown.**
 A command that changes nothing moves no version, writes no log row and publishes
@@ -310,8 +310,8 @@ list, because they still manage it as its creator.
 game is deleted.** That hide, with their seat or with none, marks the game as
 well as the seat. Before the end, a hide of a seat hides only that seat.
 
-**A keep after the start, and a second `Start`, are not errors** (owner,
-2026-11-16). Each succeeds and changes nothing
+**A keep after the start, and a second `Start`, succeed and change nothing**
+(owner, 2026-11-16)
 ([*One version, moved in one place*](#one-version-moved-in-one-place)). The Game
 service answers each with the game's state (200 over HTTP) and the informing
 reason `GameAlreadyStarted`, an `InfoReason`
@@ -323,8 +323,9 @@ but the creator is refused before it.
 2026-12-14): the answer is 400 `GameAborted`, as for an accept, decline or claim
 on an aborted game, because the game never started. Only a keep or a start after
 the game started, that is on an `Active` or a `Finished` game, answers
-`GameAlreadyStarted`. `ApplyError::GameNotWaiting` goes; `GameAborted` covers
-it.
+`GameAlreadyStarted`. The built `ApplyError::GameNotWaiting`, which answered
+the aborted start, goes; `SeatChangeAfterStart` still refuses a seat change on
+an `Active` or `Finished` game.
 
 **A rejected message changes nothing.** The handler validates against the game
 as it stands and applies only a message that will succeed, so a refused
@@ -557,7 +558,19 @@ sends a `SystemMessage`, which only `server-game` can build, so it has no sender
 to check against this table. Three rows, `InvitationAccepted`,
 `InvitationDeclined` and `ChatPosted`, are decided in `apply` instead, because
 only the game's state tells whether the caller is the seat's addressee (so one
-caller wins a race for a seat) or holds a seat that may chat. `apply` refuses:
+caller wins a race for a seat) or holds a seat that may chat:
+
+| Message | Who may send it |
+| --- | --- |
+| `Place`, `Pass`, `Exchange`, `Resign` | the seat's player |
+| `Hide` | the seat's player once they are no longer playing in it: the seat `Withdrawn`, `Declined` or `Departed`, or the game `Finished` or `Aborted`; with no seat, the creator once the game is `Finished` or `Aborted` (owner, 2026-11-16; U5.2, DEL-5) |
+| `ForceResign`, `Abort`, `SeatAdded`, `SeatsSwapped`, `Start`, `KeepRequested` | the creator (GAME-6, RET-3) |
+| `SeatWithdrawn` | the creator, or the seat's player (GAME-9) |
+| `InvitationAccepted` | the seat's addressee; on an `Open` seat, any signed-in player (GAME-10) |
+| `InvitationDeclined` | the seat's addressee only |
+| `ChatPosted` | the creator, or the player of a seat `Invited` (its addressee), `Claimed`, `Playing` or `Departed`; not of a seat `Declined` or `Withdrawn` unless they hold another seat that qualifies (GAME-12; owner, 2026-11-16) |
+
+For those three rows `apply` refuses:
 
 - an accept by anyone but the seat's addressee, and an accept of an emailed
   seat whose link nobody has claimed, which has no addressee
