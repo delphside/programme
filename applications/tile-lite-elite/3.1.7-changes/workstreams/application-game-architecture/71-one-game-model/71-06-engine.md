@@ -162,7 +162,7 @@ sequenceDiagram
   participant R as Route handler
   participant GS as Game service
   participant A as apply
-  participant P as publish
+  participant P as publish_to_watchers
   participant GW as Game watch
   participant WT as WebSocket task (one per socket)
   participant BT as Bot task (one per listed bot)
@@ -172,6 +172,7 @@ sequenceDiagram
   R->>GS: call the Game service
   GS->>A: apply the message
   A-->>GS: Applied
+  GS->>GS: a submit function saves and logs it
   GS->>P: publish
   P->>GW: write the state with its cause
   P-->>GS: published
@@ -187,6 +188,7 @@ sequenceDiagram
   B->>GS: submit through the link
   GS->>A: apply the bot's message
   A-->>GS: Applied
+  GS->>GS: a submit function saves and logs it
   GS->>P: publish
   P->>GW: write the state with its cause, and the delivery repeats
 ```

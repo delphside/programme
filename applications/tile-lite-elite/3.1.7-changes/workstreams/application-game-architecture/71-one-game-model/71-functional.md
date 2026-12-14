@@ -151,13 +151,16 @@ two are one arrow rather than two facts that have to agree.
 `Departed` only after it. A seat cannot be invited into a game in progress:
 adding a player mid-game is not a small extension of this model but a
 different one, and the diagram is where that shows up. So the handler refuses
-any seat message — inviting, accepting, claiming — once the game has left
-`Waiting`, with `ApplyError::SeatChangeAfterStart`. The exception is an accept,
-decline, claim, keep or start on an `Aborted` game, refused with
-`ApplyError::GameAborted` so the player is told why
-([71-04](71-04-seats.md#who-may-accept)). A keep or a second `Start` after the
-start changes nothing and is answered `GameAlreadyStarted`
-([71-03](71-03-version.md#one-version-moved-in-one-place)).
+any seat message once the game has left `Waiting`, with
+`ApplyError::SeatChangeAfterStart`: an add, a withdrawal or a swap, and an
+accept, decline or claim. On an `Aborted` game an accept, decline or claim is
+refused with `ApplyError::GameAborted`, so the player is told why
+([71-04](71-04-seats.md#who-may-accept)).
+
+A keep or a start on an `Aborted` game is refused with `ApplyError::GameAborted`
+too, and after the start a keep or a second `Start` changes nothing and is
+answered `GameAlreadyStarted`. The table of answers is in
+[71-03](71-03-version.md#one-version-moved-in-one-place).
 
 **Finished and Aborted freeze the seats** rather than giving them states of
 their own. Which seats are `Playing` and which are `Departed` when the game

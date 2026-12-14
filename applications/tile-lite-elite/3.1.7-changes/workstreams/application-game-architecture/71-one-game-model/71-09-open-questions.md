@@ -8,7 +8,7 @@ follows [`71-08-storage.md`](71-08-storage.md) and is followed by
 
 **Core writes the log; undo reads it later.**[^d61] Every `Applied` that carries
 an event appends one row to `game_events`
-([its columns](71-08-storage.md#database)), written by the submit function's
+([its columns](71-08-storage.md#database)), written by a submit function's
 `save` and never rewritten, and `game_moves` becomes what is read from it. The
 row holds the same serialised event that goes over the wire, so there is one
 serialisation rather than a second format to keep in step. Current state stays
@@ -188,17 +188,26 @@ the seat id to resending a move that was not saved, are in
 with the design file it is written in, and G7, which removes `suggest_move`
 in WP A, is the owner's (2026-11-16).
 
+**May an invitation name a bot's account?** Waits on the owner's decision
+(asked 2026-12-14). Recommended: seat a listed bot, as #106 does for naming
+yourself, and refuse an unlisted bot.
+
+**May a player whose seat was declined or withdrawn open the game?** Waits on
+the owner's decision (asked 2026-12-14). Recommended: keep the 403, because
+their list shows a summary and a hide.
+
 ## Open questions about the shapes
 
 **Does `apply` persist, or does its caller?** Answered (Claude, 2026-11-16, as
 the design authority): the caller, as
-[*The one handler*](71-03-version.md#the-one-handler) has it: `apply` mutates in
-memory and returns `Applied`; the submit function's `save` persists it and
-`events::publish_to_watchers` publishes it. That keeps `GameSession` free of the
-database, and makes `apply` a pure function of state and message — which is what
-makes it testable without a pool. The cost is that a caller can forget to save
-or publish. Enforceable by making `Applied` `#[must_use]`, which is weaker than
-the type-level guarantee the server side otherwise gets.
+[*One version, moved in one place*](71-03-version.md#one-version-moved-in-one-place)
+has it: `apply` mutates in memory and returns `Applied`; a submit function's
+`save` persists it and `events::publish_to_watchers` publishes it. That keeps
+`GameSession` free of the database, and makes `apply` a pure function of state
+and message — which is what makes it testable without a pool. The cost is that
+a caller can forget to save or publish. Enforceable by making `Applied`
+`#[must_use]`, which is weaker than the type-level guarantee the server side
+otherwise gets.
 
 **Can a handler save a game that has been deleted?** A handler holds a clone of
 the game's `Arc`

@@ -34,8 +34,8 @@ Each heading titles its package's section of
 
 ### WP A, #268 Core Game Lifecycle
 
-`GameSession::apply` (Game model) is the one method that changes a game. The
-Game service's submit function saves and logs the change, and
+`GameSession::apply` (Game model) is the one method that changes a game. A
+submit function of the Game service saves and logs the change, and
 `events::publish_to_watchers` (Event stream) publishes it to that game's `watch`
 channel only, which holds the latest state. Every caller builds a
 `GameCommand` and hands it to the Game service's submit functions, which alone
@@ -43,10 +43,10 @@ call `apply`: the handlers (Game service), the Roster, the Invitations, the
 Scheduler's timeouts and reminders, the admin routes (Admin endpoints) and the
 account service (Accounts) for a rename. The engine proxy goes; the in-process
 bot is a client of the game, hears it is on turn from the Event stream and
-submits
-through the [in-process glue](71-06-engine.md#the-model) to the Game service,
-which calls `apply` for it. The server builds each `GameView`; the `game-wire`
-crate (Game wire) converts it to and from the DTOs, which stay in `crates/api`.
+submits through the [in-process glue](71-06-engine.md#the-model) to the Game
+service, which calls `apply` for it. The server builds each `GameView`; the
+`game-wire` crate (Game wire) converts it to and from the DTOs, which stay in
+`crates/api`.
 
 ### WP C, #270 Additional Game Lifecycle
 
@@ -69,7 +69,7 @@ workspace extends model.dsl {
         // thin, so the old description is no longer true.
         !element tle.server.games {
             tags "changed" "wp:268"
-            description "Creates and lists games, and sends each action as a GameMessage to apply."
+            description "Creates and lists games, and submits each action through one sequence that applies, saves, logs and publishes it."
         }
         // 71-03-version.md, "One version, moved in one place", and
         // 71-03-version.md, "The one handler" (the one handler): apply is
@@ -170,7 +170,7 @@ workspace extends model.dsl {
         }
 
         // Replaced: 71-08-storage.md, "Modules". The save moves into
-        // the Game service's submit function; what the caller still writes is
+        // a submit function of the Game service; what the caller still writes is
         // the table rows.
         !relationships "tle.server.roster -> tle.server.store" {
             tags "removed" "wp:268"
@@ -202,7 +202,7 @@ workspace extends model.dsl {
             tags "removed" "wp:268"
         }
 
-        // games -> store: the submit function's save now writes each applied
+        // games -> store: a submit function's save now writes each applied
         // change
         // (71-08-storage.md, "Modules"), and a new game too
         // (71-03-version.md, "One version, moved in one place").
