@@ -300,10 +300,9 @@ pub struct SeatRefDto { pub game_id: String, pub seat: u32 }  // the seat's ID
 ([the interface layer](71-05-wire.md#the-interface-layer)) to a
 `ServerMessageDto` one to one: `Game` to `State`, `Seats` to `Seats`,
 `GameRemoved` to `GameRemoved`. A refused submission is an HTTP error
-(`ErrorDto`, next), so the envelope has no variant for it. Issue #10
-*Bot client harness* decides the
-socket that carries an account's seat list for an external harness: one per
-account or a separate route.
+(`ErrorDto`, next), so the envelope has no variant for it. Issue #10 *Bot
+client harness* decides the socket that carries an account's seat list for an
+external harness: one per account or a separate route.
 
 **Whole state, never a diff.** A diff needs the client to hold the prior version
 and needs the server to know which one it holds; the state is small, and the

@@ -347,15 +347,15 @@ separate from `version` is in
 
 **State stays in `snapshot_json`, and a column, table or index arrives with
 the code that reads it** ([*Columns for what a query needs*](#worth-keeping)),
-by an additive migration after 0009 (design authority, 2026-12-14). The
-[*Database*](#database) table still adds after 0009:
+by an additive migration after 0009 (design authority, 2026-12-14). Still to
+come after 0009, of the [*Database*](#database) table:
 
 - `players.stats_private`, `push_subscriptions` and `notification_preferences`,
   with their foreign-key rows;
 - the invited-address index on `game_invitations`;
 - [`games.last_activity_at`](#last_activity_at).
 
-0009 builds the rest of [*Database*](#database).
+0009 builds the rest.
 
 ### `last_activity_at`
 
