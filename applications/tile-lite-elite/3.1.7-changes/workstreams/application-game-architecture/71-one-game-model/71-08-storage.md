@@ -120,7 +120,8 @@ sqlx's SQLite driver bundles it through `libsqlite3-sys` 0.40.0 in
   log owns. `version` is a column beside it, because `Hide` and `ReminderSent`
   log a row without moving the version. A partial unique index on
   (`game_id`, `version`), over the rows whose `kind` is not `seat_hidden` or
-  `reminder_sent`, makes the database refuse an event written twice. `kind` is a column for that reason.
+  `reminder_sent`, makes the database refuse an event written twice. `kind` is
+  a column for that reason.
 
 ## sqlx
 

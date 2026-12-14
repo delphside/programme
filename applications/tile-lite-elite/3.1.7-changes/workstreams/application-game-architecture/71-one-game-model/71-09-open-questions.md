@@ -6,8 +6,8 @@ follows [`71-08-storage.md`](71-08-storage.md) and is followed by
 
 ## Open questions
 
-**Core writes the log; undo reads it later.**[^d61] Every `Applied` that changes
-the game appends one row to `game_events`
+**Core writes the log; undo reads it later.**[^d61] Every `Applied` that carries
+an event appends one row to `game_events`
 ([its columns](71-08-storage.md#database)), written by the submit function's
 `save` and never rewritten, and `game_moves` becomes what is read from it. The
 row holds the same serialised event that goes over the wire, so there is one
