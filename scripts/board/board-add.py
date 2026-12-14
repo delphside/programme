@@ -8,7 +8,8 @@ the board.
 Every repository the organisation holds is read, archived ones aside, so a new
 repository needs nothing set up (delphside/tile-lite-elite#485 R2). Which
 items need adding, and why only open ones, is `scripts/board/org_sync.py`.
-Run hourly by the programme repository's `board-add.yml`.
+Run hourly by the programme repository's `board-add.yml`, and started by each
+daily `board-flow` run.
 
 Refuses (exit 2) when:
   - the organisation's repositories, or one repository's issues or pull

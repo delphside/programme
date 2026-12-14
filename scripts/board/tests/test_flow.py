@@ -1117,8 +1117,34 @@ class StartsBoardAdd(Flow):
         self.expect("exit 1", 1, run.code)
         body = self.w.pinned_body()
         self.expect("the notice is in the body", True, flow.BOARD_ADD_NOT_STARTED in body)
+        self.expect("under the owner's group of needs a look", True,
+                    f"## Needs a look\n\n### {flow.ROLE_OWNER}\n" in body
+                    and body.index(f"### {flow.ROLE_OWNER}", body.index("## Needs a look"))
+                    < body.index(flow.BOARD_ADD_NOT_STARTED))
         self.expect("the list is rewritten", True, "Last complete run" in body)
         self.expect("not in the run's failures", False, "did not finish" in run.err)
+        self.expect("not said started", False, "started board-add.yml" in run.out)
+
+    def test_a_timed_out_dispatch_is_the_same_notice_and_exits_1(self):
+        self.w.add_issue(DP, 1, None)
+        self.w.hang["/dispatches"] = 1e6
+        run = self.go()
+        self.expect("exit 1, not a crash", 1, run.code)
+        body = self.w.pinned_body()
+        self.expect("the notice", True, flow.BOARD_ADD_NOT_STARTED in body)
+        self.expect("the list is rewritten", True, "Last complete run" in body)
+        self.expect("not said started", False, "started board-add.yml" in run.out)
+
+    def test_the_notice_survives_a_body_cut_to_the_limit(self):
+        for n in range(1, 601):
+            self.w.add_issue(DP, n, "Requirement",
+                             fields={"Requirement State": "Not a state"}, since=D(days=3))
+        self.w.refuse_writes.add("/dispatches")
+        self.go()
+        body = self.w.pinned_body()
+        self.expect("the list is cut", True, "Items left out" in body)
+        self.expect("the limit notice stays", True, flow.NEAR_LIMIT in body)
+        self.expect("the dispatch notice stays", True, flow.BOARD_ADD_NOT_STARTED in body)
 
     def test_a_run_that_could_not_finish_dispatches_nothing(self):
         del self.w.issues[(PRG, 900)]
