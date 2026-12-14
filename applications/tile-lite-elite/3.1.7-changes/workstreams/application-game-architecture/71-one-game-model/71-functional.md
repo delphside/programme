@@ -155,7 +155,7 @@ any seat message — inviting, accepting, claiming — once the game has left
 `Waiting`, with `ApplyError::SeatChangeAfterStart`. The exception is an accept,
 decline or claim on an `Aborted` game, refused with `ApplyError::GameAborted`
 so the player is told why ([71-04](71-04-seats.md#who-may-accept)). A second
-`Start` is not a seat message
+`Start` changes nothing and is answered `GameAlreadyStarted`
 ([71-03](71-03-version.md#one-version-moved-in-one-place)).
 
 **Finished and Aborted freeze the seats** rather than giving them states of
