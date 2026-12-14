@@ -545,6 +545,9 @@ After the start the record is `Finish::ForceEnded`, the `Finished` event and
 its log row. Before the start a force-end aborts the game: its record is the
 `Aborted` event's log row with the administrator in `actor_id`, which tells
 it apart from the creator's own abort, whose row names the creator (GAME-11).
+Either abort cancels every invitation still pending, so no link to the game
+can be claimed and no addressee can accept
+([*The game and its seats*](71-functional.md#the-game-and-its-seats)).
 
 ```rust
 pub enum ApplyError {

@@ -165,6 +165,16 @@ seat by name that names the creator is added as `Claimed`, with no invitation.
 Inviting your own address is not special: it answers and behaves as any other
 address does (INV-6), and the creator accepts it like anyone.
 
+**A seat by name that names a bot's account is refused, for now** (design
+authority, 2026-12-14, interim): a bot never answers an invitation, so the seat
+would wait for ever. `POST /games` and a `SeatAdded` message both answer 400
+`BotNotInvitable`, whether the bot is listed or not, the row being a bot's by
+its credentials ([*A bot account's `players` row*](71-09-open-questions.md#open-questions-about-the-shapes)).
+A seat by email cannot name one, as a bot has no address. Whether a listed bot
+named this way takes its bot seat instead is the owner's question
+([*May an invitation name a bot's account?*](71-09-open-questions.md#open-questions));
+if he agrees, that replaces the refusal for listed bots.
+
 **Every seat has a kind.** A seat is added as one of five kinds (the creator's
 own, a bot, by name, by email or open), and a human seat without one is refused
 outright: *"A human seat needs a claim: named, open, or email."*
