@@ -359,9 +359,9 @@ change is what bounds it, and what happens when it fails.
   an engine not trusted to honour the signal.
 - **A search that fails stays the bot's problem.** An engine error, a panic
   (the `JoinError`) or a search past its budget leaves the seat on turn, as a
-  silent human's would. An overrun waits for the move time limit before the
-  seat is retired, and the limit retires it. It is logged, and
-  never returned to the human whose move set it off.
+  silent human's would, until the move time limit retires it, an overrun
+  included. The failure is logged, and never returned to the human whose move
+  set it off.
 
 ```mermaid
 sequenceDiagram

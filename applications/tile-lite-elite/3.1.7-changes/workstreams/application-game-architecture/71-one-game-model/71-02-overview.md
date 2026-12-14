@@ -241,7 +241,7 @@ the client's to explain (WP D). The VAPID key pair is a server secret, held
 like the others the server already has.
 
 **Schema needs**, which ship in migrations (D64):
-`games.last_activity_at`, WP A's, added after 0009 with the keep that sets it
+`games.last_activity_at`, WP A's, added after 0009 with the code that sets it
 ([71-08](71-08-storage.md#last_activity_at)); `push_subscriptions` and
 `notification_preferences` for Web Push; and `players.stats_private` for RATE-5.
 Which events ping is data in `notification_preferences`, keyed by event kind, so

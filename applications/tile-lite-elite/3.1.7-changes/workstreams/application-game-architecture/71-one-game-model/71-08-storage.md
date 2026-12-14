@@ -206,7 +206,7 @@ edited (`migrations/README.md`, rule 1). The rebuild, 0009, rebuilds the tables
 runs once. Without 0008, the rebuild is 0008 and creates `game_events` new:
 
 - step 1 leaves `game_events` out;
-- step 4 copies nothing from it;
+- step 5 copies nothing from it;
 - the text that follows reads 0001 to 0007 where it says 0008.
 
 **The rebuild is one file, run inside the transaction sqlx gives it**
@@ -217,20 +217,21 @@ one that is dropped. `PRAGMA foreign_keys` stays on, as the connection sets it,
 so every copy is checked as it happens. In this order:
 
 1. Rename to `*_old`, before any new table exists, every table that
-   [Database](#database) changes or that gains a foreign key: `players`, `game_participants`, `game_invitations`, `game_moves`,
-   `game_messages`, `game_events`, `sessions`, `password_reset_tokens`,
-   `player_ratings` and `rating_history`. Once a new table points at
-   `players`, a rename would rewrite that reference too. `engine_profiles`,
-   `database_size_history` and `_sqlx_migrations` stay as they are, with their
-   rows. `games` gains no foreign key and keeps its columns, so it is not
-   renamed: it is emptied in place, and the new children point at it. No
-   migration from 0001 to 0008 creates a trigger or a view, which a
-   rename would also rewrite; the file fails if `sqlite_schema` holds one.
-2. Drop the old tables' named indexes, which keep their names when their
+   [Database](#database) changes or that gains a foreign key: `players`,
+   `game_participants`, `game_invitations`, `game_moves`, `game_messages`,
+   `game_events`, `sessions`, `password_reset_tokens`, `player_ratings` and
+   `rating_history`. Once a new table points at `players`, a rename would
+   rewrite that reference too. `engine_profiles`, `database_size_history` and
+   `_sqlx_migrations` stay as they are, with their rows. No migration from 0001
+   to 0008 creates a trigger or a view, which a rename would also rewrite; the
+   file fails if `sqlite_schema` holds one.
+2. Empty `games` in place. It gains no foreign key and keeps its columns, so it
+   is not renamed, and the new children point at it.
+3. Drop the old tables' named indexes, which keep their names when their
    tables are renamed and would clash with the new ones.
-3. Create the new tables and their indexes, parents first
+4. Create the new tables and their indexes, parents first
    ([Database](#database)).
-4. Copy the rows to keep, parents first, so each foreign key is checked as the
+5. Copy the rows to keep, parents first, so each foreign key is checked as the
    row arrives. `players`, `player_ratings`, `rating_history` and `sessions`
    keep their rows, `players` first. No game is copied, nor any row keyed to a
    game: `game_moves`, `game_messages`, `game_participants` and
@@ -247,9 +248,9 @@ so every copy is checked as it happens. In this order:
    ([71-09](71-09-open-questions.md#open-questions-about-the-shapes)).
    `password_reset_tokens` is rebuilt without its rows: a token is short-lived,
    so a player with one pending requests another.
-5. Drop the `*_old` tables. Nothing points at them, so no `on delete` action
+6. Drop the `*_old` tables. Nothing points at them, so no `on delete` action
    fires.
-6. Run the enforced check, so that a violation fails the migration before the
+7. Run the enforced check, so that a violation fails the migration before the
    commit. `PRAGMA foreign_key_check` only reports, and the table-valued
    `pragma_foreign_key_check` lets a constraint refuse a non-zero count:
 
@@ -330,7 +331,7 @@ foreign_keys = ON` is set on every connection:
 | --- | --- |
 | `game_moves`, `game_messages`, `game_participants`, `game_invitations`, `game_events` → `games` | cascade |
 | `sessions`, `password_reset_tokens`, `game_invitations`, `player_ratings`, `rating_history`, `push_subscriptions`, `notification_preferences` → `players` | cascade |
-| `game_participants.player_id`, and any other reference from game history to a player → `players` | set null — the seat is unclaimed, not deleted |
+| `game_participants.player_id`, and any other reference from game history to a player except `game_events.actor_id` (which has no foreign key) → `players` | set null — the seat is unclaimed, not deleted |
 | `rating_history.game_id` → `games` | set null — the point outlives its game (RET-2, DEL-10) |
 
 The last row is #66's fix: `RatingPointDto.game_id` becomes `Option<String>`, so
@@ -345,20 +346,27 @@ separate from `version` is in
 [*So that this is the last deletion*](#so-that-this-is-the-last-deletion).
 
 **State stays in `snapshot_json`, and a column arrives only with the query that
-needs it** ([*Columns for what a query needs*](#worth-keeping)), so the rebuild
-adds none beyond those above. A `games` column is added when the code that reads
-it is, by an additive migration (design authority, 2026-12-14).
+needs it** ([*Columns for what a query needs*](#worth-keeping)). Every new
+column, table and index in [*Database*](#database) arrives with the code that
+reads it, in a migration after 0009, as 0009's header says: `games.version` and
+its siblings, the seat's `state`, `invitation_id` and `hidden_by_player`,
+`players.stats_private`, `push_subscriptions`, `notification_preferences`, the
+invited-address index and their foreign-key rows. The rebuild builds the foreign
+keys, the rating rekey, the bots' accounts and `game_events`. A `games` column
+is added when the code that reads it is, by an additive migration (design
+authority, 2026-12-14).
 
 ### `last_activity_at`
 
 `games.last_activity_at` is `integer not null default 0`, added by an additive
 migration after 0009 with the code that sets it, and backfilled with
 `update games set last_activity_at = created_at`. RET-3's countdown selects the
-games not started by it without loading a snapshot, which is the test for a
-column. The save writes it in the same transaction as the snapshot. The one
-handler sets it for RET-3's activity only: a seat added, withdrawn, reordered,
-accepted, declined or claimed, or a keep on a `Waiting` game. A chat, a hide, a
-rename or a reminder never does. The games list's latest-move reading
+waiting games whose last activity is older than its limit without loading a
+snapshot, which is the test for a column. The one handler sets it for the
+changes that
+[RET-3](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.1.0-rules.md#retention)
+counts, and a keep counts only on a `Waiting` game. The save writes it in the
+same transaction as the snapshot. The games list's latest-move reading
 (`last_activity_by_game`) is a different thing and is unchanged.
 
 ## Modules
