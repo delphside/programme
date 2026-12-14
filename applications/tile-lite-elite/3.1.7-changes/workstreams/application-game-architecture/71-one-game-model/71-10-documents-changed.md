@@ -173,7 +173,7 @@ gains what this settles:
   start, cancels every pending invitation, and nothing about a seat can be
   invited, accepted or claimed once the game has started
 - a seat by name that names a bot's account is refused (design authority,
-  2026-12-14, interim; whether a listed bot is seated instead is the owner's
+  2026-12-14, interim; whether a listed bot takes its bot seat is the owner's
   question, in [*Open questions*](71-09-open-questions.md#open-questions))
 - GAME-1's "whatever state" means Waiting or Active: an abort of a game already
   over is refused, and the ratings it settled stand (owner, 2026-11-16)
