@@ -190,9 +190,9 @@ in WP A, is the owner's (2026-11-16).
 ## Open questions about the shapes
 
 **Does `apply` persist, or does its caller?** Answered (Claude, 2026-11-16, as
-the design authority): the caller, as [*The one
-handler*](71-03-version.md#the-one-handler) has it: `apply` mutates in memory
-and returns `Applied`; the submit function's `save` persists it and
+the design authority): the caller, as
+[*The one handler*](71-03-version.md#the-one-handler) has it: `apply` mutates in
+memory and returns `Applied`; the submit function's `save` persists it and
 `events::publish` publishes it. That keeps `GameSession` free of the database,
 and makes `apply` a pure function of state and message — which is what makes it
 testable without a pool. The cost is that a caller can forget to publish.

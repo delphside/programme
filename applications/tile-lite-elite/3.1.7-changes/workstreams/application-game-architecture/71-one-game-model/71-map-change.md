@@ -76,11 +76,11 @@ workspace extends model.dsl {
             tags "changed" "wp:268"
             description "GameSession: one game's authoritative state, and apply, the one method that changes it."
         }
-        // 71-08-storage.md, "Modules" (app/events.rs): publish saves,
-        // logs and publishes in one place, on the game's own channel (71-06-engine.md, "How the Event stream uses watch").
+        // 71-08-storage.md, "Modules" (app/events.rs): publish sends the
+        // saved change, on the game's own channel (71-06-engine.md, "How the Event stream uses watch").
         !element tle.server.events {
             tags "changed" "wp:268"
-            description "Saves each applied change, logs it and pushes the game's latest state, with its cause, to its players over a watch channel per game."
+            description "Pushes the game's latest state, with its cause, to its players over a watch channel per game."
         }
         // 71-08-storage.md, "Modules" (app/roster.rs): seat changes
         // become messages. Its relationships change, its description stays

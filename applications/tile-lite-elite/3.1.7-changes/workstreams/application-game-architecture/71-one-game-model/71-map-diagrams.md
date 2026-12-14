@@ -39,7 +39,7 @@ graph TB
         style 15 fill:#fff8c5,stroke:#9a6700,color:#4d2d00
         16["<div style='font-weight: bold'>Invitations</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>Open and emailed invitations<br />to a seat.</div>"]
         style 16 fill:#fff8c5,stroke:#9a6700,color:#4d2d00
-        17["<div style='font-weight: bold'>Event stream</div><div style='font-size: 70%; margin-top: 0px'>[Component: WebSocket]</div><div style='font-size: 80%; margin-top:10px'>Saves each applied change,<br />logs it and pushes the game's<br />latest state, with its cause,<br />to its players over a watch<br />channel per game.</div>"]
+        17["<div style='font-weight: bold'>Event stream</div><div style='font-size: 70%; margin-top: 0px'>[Component: WebSocket]</div><div style='font-size: 80%; margin-top:10px'>Pushes the game's latest state,<br />with its cause, to its players<br />over a watch channel per game.</div>"]
         style 17 fill:#fff8c5,stroke:#9a6700,color:#4d2d00
         20["<div style='font-weight: bold'>Admin endpoints</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>The loopback-only /admin<br />routes.</div>"]
         style 20 fill:#fff8c5,stroke:#9a6700,color:#4d2d00

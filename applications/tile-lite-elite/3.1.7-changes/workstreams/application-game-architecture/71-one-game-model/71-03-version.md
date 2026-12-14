@@ -266,9 +266,9 @@ refuse.
 There is still one handler: it matches `Player` or `System`, then the message.
 
 **Creating a game is not a message**, because there is no game yet to send it
-to. The Game service builds it with `GameSession::new`, at version 1, and
-`create` saves it, logs `Created` as its first row and writes the seat lists, as
-for any `Applied`; no game channel exists yet to publish to.
+to. The Game service builds it with `GameSession::new`, at version 1, and the
+Game service's `create` saves it, logs `Created` as its first row and writes the
+seat lists, as for any `Applied`; no game channel exists yet to publish to.
 
 `Start` deals the racks and drops the spent seats in one step. Undo and redo
 join the enum with #272. Anything that changes what a client of the game could
@@ -301,12 +301,13 @@ game is deleted.** That hide, with their seat or with none, marks the game as
 well as the seat. Before the end, a hide of a seat hides only that seat.
 
 **A keep after the start, and a second `Start`, are not errors** (owner,
-2026-11-16). Each changes nothing, like any command that changes nothing
-(above). The Game service answers each with the game's state (200 over HTTP) and
-the informing reason `GameAlreadyStarted`, an `InfoReason` ([*The answer to a
-message*](71-05b-wire-types.md#the-answer-to-a-message)) carried in
-`Applied.info`. The sender check still runs first, so one from anyone but the
-creator is refused before it.
+2026-11-16). Each changes nothing
+([*Version rises by exactly 1*](#one-version-moved-in-one-place)). The Game
+service answers each with the game's state (200 over HTTP) and the informing
+reason `GameAlreadyStarted`, an `InfoReason`
+([*The answer to a message*](71-05b-wire-types.md#the-answer-to-a-message))
+carried in `Applied.info`. The sender check still runs first, so one from anyone
+but the creator is refused before it.
 
 **A rejected message changes nothing.** The handler validates against the game
 as it stands and applies only a message that will succeed, so a refused
@@ -525,16 +526,16 @@ sentence and reason.
 
 **The caller's role is checked before `apply`, for all but three messages.**
 `apply` is a function of the game and the command, and a `GameMessage` names no
-sender: the command's `sender` is the caller the interface link supplies ([the
-interface layer](71-05-wire.md#the-interface-layer)). The message route runs
-`authorise` (`messages.rs`) against this table, under the game's lock, inside
-the closure it passes to the Game service's submit function, and refuses with a
-403 (`NotGameCreator`, `NotYourSeat`). An in-process bot sends only for its own
-seats, which its glue checks (`require_own_engine_seat`, `bots.rs`). Three rows,
-`InvitationAccepted`, `InvitationDeclined` and `ChatPosted`, are decided in
-`apply` instead, because only the game's state tells whether the caller is the
-seat's addressee (so one caller wins a race for a seat) or holds a seat that may
-chat:
+sender: the command's `sender` is the caller the interface link supplies
+([the interface layer](71-05-wire.md#the-interface-layer)). The message route
+runs `authorise` (`messages.rs`) against this table, under the game's lock,
+inside the closure it passes to the Game service's submit function, and refuses
+with a 403 (`NotGameCreator`, `NotYourSeat`). An in-process bot sends only for
+its own seats, which its glue checks (`require_own_engine_seat`, `bots.rs`).
+Three rows, `InvitationAccepted`, `InvitationDeclined` and `ChatPosted`, are
+decided in `apply` instead, because only the game's state tells whether the
+caller is the seat's addressee (so one caller wins a race for a seat) or holds a
+seat that may chat:
 
 | Message | Who may send it |
 | --- | --- |
