@@ -325,8 +325,9 @@ on an aborted game, because the game never started. Only a keep or a start after
 the game started, that is on an `Active` or a `Finished` game, answers
 `GameAlreadyStarted`. The built `ApplyError::GameNotWaiting`, which answered
 the aborted start, goes; the wire code `GameNotWaiting` stays as
-`SeatChangeAfterStart`'s. `SeatChangeAfterStart` refuses an add, withdrawal or
-swap on any game that has left `Waiting`, `Aborted` included; `GameAborted`
+`SeatChangeAfterStart`'s. `SeatChangeAfterStart` refuses a seat message on any
+game that has left `Waiting`: an add, withdrawal or swap, `Aborted` included,
+and an accept, decline or claim on an `Active` or `Finished` game. `GameAborted`
 answers the accept, decline, claim, keep and start on an aborted game.
 
 **A rejected message changes nothing.** The handler validates against the game
@@ -592,11 +593,11 @@ decline ([*Who may accept*](71-04-seats.md#who-may-accept); INV-2, INV-5). The
 claim is a `POST` ([*The routes*](71-05-wire.md#the-routes)).
 
 `apply` also uses the sender to decide a withdrawal's and a creator hide's
-effect. The command's `sender` is also the log row's `actor_id`; a `SystemMessage` has
-none, and its `actor_id` is set as [71-08](71-08-storage.md#database) says. The
-submit function's `save` writes the row, and `events::publish_to_watchers` only
-publishes. A message to a game that has been deleted is answered as one to
-a game that does not exist.
+effect. The command's `sender` is also the log row's `actor_id`; a
+`SystemMessage` has none, and its `actor_id` is set as
+[71-08](71-08-storage.md#database) says. The submit function's `save` writes the
+row, and `events::publish_to_watchers` only publishes. A message to a game that
+has been deleted is answered as one to a game that does not exist.
 
 **A bot's turn is noticed from the game's channel, not from `Applied`.** Every
 change publishes the new state, which names the seat on turn, so a bot comes on
