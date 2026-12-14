@@ -497,7 +497,8 @@ def _api_version(tree: Path) -> str:
     return found
 
 
-_REFS = re.compile(r"^Refs[ :].*$", re.MULTILINE)      # a `Refs` line, anywhere in the message
+# a `Refs #N` or `Refs: #N` line, anywhere in the message: what follows the keyword
+_REFS = re.compile(r"^Refs:? +((?:[\w.-]+/[\w.-]+)?#\d.*)$", re.MULTILINE)
 # An issue a `Refs` trailer names: `#N`, or `OWNER/REPO#N`.
 _ISSUE = re.compile(r"(?<![\w/.#-])(?:[\w.-]+/[\w.-]+)?#\d+")
 

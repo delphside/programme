@@ -994,10 +994,11 @@ class BuildSource(unittest.TestCase):
     ATTRIBUTION = "\n\nCo-Authored-By: t <t@t.test>\nClaude-Session: https://example.test/s"
 
     def feature(self):
-        """`feature`, off `main`, pushed: its commits' SHAs, which carry `Refs #12`, `Refs: #12` and
-        `Refs delphside/other#3`, each followed by an attribution paragraph, as real commits are."""
+        """`feature`, off `main`, pushed: its commits' SHAs, which carry `Refs #12`, `Refs: #13` and
+        `Refs delphside/other#3`, each followed by an attribution paragraph, as real commits are; the first
+        also has a prose line beginning `Refs`, which names no work package."""
         self.git(self.work, "checkout", "-q", "-b", "feature")
-        shas = [self.commit("one\n\nRefs #12" + self.ATTRIBUTION), self.commit("two\n\nRefs: #12" + self.ATTRIBUTION),
+        shas = [self.commit("one\n\nRefs to an old parser, fixed in #99, are not trailers.\n\nRefs #12" + self.ATTRIBUTION), self.commit("two\n\nRefs: #13" + self.ATTRIBUTION),
                 self.commit("three\n\nRefs delphside/other#3" + self.ATTRIBUTION)]
         self.git(self.work, "push", "-q", "origin", "feature")
         return shas
@@ -1007,12 +1008,12 @@ class BuildSource(unittest.TestCase):
 
     def test_a_branch_tip_names_the_branch_and_its_work_packages(self):
         tip = self.feature()[-1]
-        self.assertEqual({"branches": ["feature"], "work_packages": ["#12", "delphside/other#3"]}, self.source(tip))
+        self.assertEqual({"branches": ["feature"], "work_packages": ["#12", "#13", "delphside/other#3"]}, self.source(tip))
         self.assertEqual([], self.events)
 
     def test_a_commit_below_a_tip_names_the_branch_holding_it(self):
         second = self.feature()[1]
-        self.assertEqual({"branches": ["feature"], "work_packages": ["#12"]}, self.source(second))
+        self.assertEqual({"branches": ["feature"], "work_packages": ["#12", "#13"]}, self.source(second))
 
     def test_a_commit_on_main_names_main_alone_and_no_work_package(self):
         base = self.git(self.work, "rev-parse", "main")
@@ -1040,7 +1041,7 @@ class BuildSource(unittest.TestCase):
     def test_a_failed_fetch_is_logged_and_the_local_view_is_used(self):
         tip = self.feature()[-1]
         self.git(self.work, "remote", "set-url", "origin", str(Path(self.tmp.name) / "gone.git"))
-        self.assertEqual({"branches": ["feature"], "work_packages": ["#12", "delphside/other#3"]}, self.source(tip))
+        self.assertEqual({"branches": ["feature"], "work_packages": ["#12", "#13", "delphside/other#3"]}, self.source(tip))
         self.assertEqual(["fetch"], [f["step"] for kind, f in self.events if kind == "source-failed"])
 
     def test_a_checkout_with_no_origin_main_names_no_work_package(self):
