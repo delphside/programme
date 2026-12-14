@@ -335,8 +335,9 @@ one from anyone but the creator is refused before it.
 
 **A seat message, a keep or a start on a game that is not `Waiting` is answered
 according to the game's state** (owner, 2026-11-16, for accept, decline and
-claim; design authority, 2026-12-13 and 2026-12-14, for the rest but the keep,
-whose attribution is in the paragraph before):
+claim; design authority, 2026-12-13 and 2026-12-14, for the rest but a keep
+after the start, attributed under *A keep after the start, and a second
+`Start`*):
 
 | Message | Game state | Answer |
 | --- | --- | --- |
