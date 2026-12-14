@@ -145,7 +145,7 @@ flowchart TD
   s0((start)) --> p1["Player: removes a game from their list<br/>DEL-5"]
   p1 --> v1{"Server: a seated player no longer playing in it (withdrawn, declined,<br/>resigned, timed out, force-resigned, or the game Finished or Aborted),<br/>or the creator, seated or not, and the game Finished or Aborted?"}
   v1 -- no --> r1["refused, nothing changes"]
-  v1 -- yes --> t1["Server: a non-creator's hide of their seat hides the game for that player alone,<br/>and the creator's hide, once the game is over, marks the game for them<br/>(no transition), while their hide of their seat before the end hides only that seat; every other player's list<br/>is untouched, and the game still refers to the player<br/>DEL-5, DEL-2, Q13"]
+  v1 -- yes --> t1["Server: a non-creator's hide of their seat hides the game for that player alone,<br/>and the creator's hide, once the game is over, marks the game for them<br/>(no transition), while their hide before the end sets that seat's hide and leaves the game on their list; every other player's list<br/>is untouched, and the game still refers to the player<br/>DEL-5, DEL-2, Q13"]
 ```
 
 ## U6 Look after the service

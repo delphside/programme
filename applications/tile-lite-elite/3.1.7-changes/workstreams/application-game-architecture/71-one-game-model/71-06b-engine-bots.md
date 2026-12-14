@@ -70,13 +70,12 @@ says.
 ([the Event stream](71-06-engine.md#how-the-event-stream-uses-watch)), and the
 Game service's submit function to act. `submit` calls the same Game service
 function a route handler calls after its sign-in check, passing the bot's
-account ID as the caller. The glue checks that the caller holds the seat
-(`require_own_engine_seat`, `bots.rs`) before it submits; the service then
-checks that it is on turn, and calls `apply`.
+account ID as the caller. In the submit function's prepare step (`submit_with`),
+under the game's lock, `require_own_engine_seat` (`bots.rs`) checks that the
+caller holds the seat; the turn check is `apply`'s.
 
-A bot task for a seat starts from its own trigger: a saved change to a game
-under way, which calls `ensure_bot` for each engine seat that has no task
-running (`game_service.rs`):
+A bot task starts when a saved change to a game under way finds an engine seat
+with no task (`ensure_bot`, `game_service.rs`):
 
 ```mermaid
 sequenceDiagram

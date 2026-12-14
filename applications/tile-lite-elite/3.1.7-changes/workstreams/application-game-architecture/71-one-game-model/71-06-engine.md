@@ -101,10 +101,10 @@ is that of [the interface layer](71-05-wire.md#the-interface-layer).
    viewer, under both transports.
 
 *The glue* is the in-process code that joins layer 3 to layer 4: one task for
-each seat held by a bot the server's settings list (a *listed bot*), started by
-`ensure_bot` (`bots.rs`), which holds one `Bot<InProcessLink>` for that seat (a
-*bot object*). Every subscriber, a WebSocket or a bot seat, is its own task. The
-two loops are:
+each bot seat of a game under way (a seat held by a *listed bot*, a bot the
+server's settings list), started by `ensure_bot` (`bots.rs`); the task holds one
+`Bot<InProcessLink>` for that seat (a *bot object*). Every subscriber, a
+WebSocket or a bot seat, is its own task. The two loops are:
 
 ```text
 Bot object, on each update from its link:   // the link holds the identity,
@@ -128,7 +128,9 @@ Bot task (the glue), one per bot seat, made by ensure_bot:
     find the listed bot that holds the seat, and its engine
     open an InProcessLink, which runs updates_for over the seat's own game
     make the Bot object for the seat, and run it
-    the task ends when its object ends, or when the link cannot be opened
+    the task ends when its object ends, when the link cannot be opened, when no
+    listed bot or engine plays the seat's variant, or when the engine refuses
+    the bot's level
 ```
 
 **A bot object ends with its game.** A finished or aborted game keeps its seats
@@ -286,7 +288,7 @@ sequenceDiagram
   participant ES as Event stream
   participant GW as Game watch
   participant SW as Seat-list watches
-  participant U as updates_for, one per subscriber (the bot task's included)
+  participant U as updates_for, one per subscriber
   participant BT as Bot task (the glue)
   participant B as Bot object
 
@@ -297,9 +299,7 @@ sequenceDiagram
   GW--)U: the channel closes
   U--)BT: GameRemoved
   BT--)B: GameRemoved, and the link ends
-  SW--)BT: the seat list, without the SeatRef
-  BT->>B: drop the object
-  Note over B,BT: dropping an object that has ended is harmless, so the<br>two arrive in either order
+  Note over B,BT: the bot task ends with its object
 ```
 
 **`publish_to_watchers` writes once, and each subscriber is its own task.** It
@@ -421,8 +421,10 @@ now does for a bot that never answers.
   across one).
 - **Every change can put a bot on turn**, not only a move: a timeout, a
   force-resign or a seat leaving each hand the turn on, and each is published,
-  so the bot hears of it from its game's channel whichever it was. No caller of
-  `apply` spawns a bot task.
+  so the bot hears of it from its game's channel whichever it was. The Game
+  service starts a seat's bot task (`ensure_bot`, `game_service.rs`) after it
+  saves a change to a game under way; the bot still hears its turn only from its
+  game's channel.
 - **The submitted move is re-validated on arrival**, because the game may have
   moved while the engine was thinking: aborted, or its seat retired. A human
   gets that check today; a bot searching off the lock needs the same one. That

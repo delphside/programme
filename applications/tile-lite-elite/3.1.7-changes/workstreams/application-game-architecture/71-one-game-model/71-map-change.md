@@ -175,6 +175,16 @@ workspace extends model.dsl {
             tags "removed" "wp:268"
         }
 
+        // The Roster goes (71-08-storage.md, "Modules"), so its two other
+        // relationships go with it: the route to it, and its ratings lookup,
+        // which the Game service's own relationship to the ratings covers.
+        !relationships "tle.server.api -> tle.server.roster" {
+            tags "removed" "wp:268"
+        }
+        !relationships "tle.server.roster -> tle.server.ratings" {
+            tags "removed" "wp:268"
+        }
+
         // Replaced: 71-08-storage.md, "Modules". The save moves into
         // a submit function of the Game service; what the caller still writes is
         // the table rows.
@@ -241,6 +251,9 @@ workspace extends model.dsl {
         // functions, so each of the others relates to the Game service, which
         // applies, saves and publishes.
         tle.server.games -> tle.server.session "sends each action as a GameMessage to apply" {
+            tags "new" "wp:268"
+        }
+        tle.server.api -> tle.server.games "routes seat requests, as messages, to" {
             tags "new" "wp:268"
         }
         tle.server.invitations -> tle.server.games "submits invitation messages through" {

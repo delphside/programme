@@ -16,10 +16,10 @@ serialisation rather than a second format to keep in step, except
 Current state stays authoritative and behaviour never reads the log; undo (WP E)
 is its first reader. Because nothing is rewritten, `created_at` is when a change
 happened. That alone does not give RET-3 a true last activity, because a chat
-and a hide are logged too, and #460 found they should not count. So `games`
-carries `last_activity_at`, set by the one handler for the events that count and
-left alone by the rest; which events count is RET-3's. A keep (`KeepRequested`)
-sets it, as RET-3's "keep" requires.
+and a hide are logged too, and #460 *Code review fixes* found they should not
+count. So `games` carries `last_activity_at`, set by the one handler for the
+events that count and left alone by the rest; which events count is RET-3's. A
+keep (`KeepRequested`) sets it, as RET-3's "keep" requires.
 
 **The freshness counter is `version`**, on `GameSession`, moved by any change —
 a resignation, an abort and a timeout each take one, and none is a move. Records
@@ -189,9 +189,9 @@ the seat id to resending a move that was not saved, are in
 with the design file it is written in, and G7, which removes `suggest_move`
 in WP A, is the owner's (2026-11-16).
 
-**May an invitation name a bot's account?** Waits on the owner's decision
-(asked 2026-12-14). Recommended: seat a listed bot, as #106 does for naming
-yourself, and refuse an unlisted bot.
+**May an invitation name a bot's account?** Waits on the owner's decision (asked
+2026-12-14). Recommended: seat a listed bot, as #106 *inviting yourself should
+automatically accept* does for naming yourself, and refuse an unlisted bot.
 
 **May a player whose seat was declined or withdrawn open the game?** Waits on
 the owner's decision (asked 2026-12-14). Recommended: keep the 403, because
@@ -241,13 +241,19 @@ account per engine with rating rows ([*Migration*](71-08-storage.md#migration)):
   bot, with neither, so a bot with an address cannot be represented. Reading a
   row that breaks it is an error, and a password sign-in to a bot account
   always fails.
-- **A bot's `display_name` is one no player can register**: it ends in `(bot)`
-  once the name is reduced, in this order, by:
+- **A bot's `display_name` is one no player can register**: one function `f`
+  reduces the name and the literal `(bot)` alike, in this order, by:
   1. NFKC normalisation;
-  2. Unicode default case folding;
+  2. case folding (`to_lowercase`);
   3. reducing it to its confusable skeleton, as defined by
      [UTS #39](https://www.unicode.org/reports/tr39/);
-  4. removing all whitespace, including any the skeleton produced.
+  4. case folding again;
+  5. removing all whitespace, including any the skeleton produced.
+
+  A name is refused when `f(name)` ends with `f("(bot)")` (design authority,
+  2026-12-14). Folding before and after the skeleton catches a capital and a
+  lower-case look-alike, and comparing against `f("(bot)")` cancels whatever the
+  skeleton does to the O.
 
   So a look-alike (a Greek omicron, full-width brackets, a no-break space, no
   space) is refused, no engine's name can clash with a player's, now or for a
@@ -260,7 +266,8 @@ account per engine with rating rows ([*Migration*](71-08-storage.md#migration)):
     migration before it commits, naming the account;
   - before the 1.0.0 deploy, the release runbook of
     [#268 *#71 WP A: Core Game Lifecycle*](https://github.com/delphside/tile-lite-elite/issues/268)
-    runs the Rust function over every production name.
+    runs the Rust function over every production name with
+    `server --list-bot-names` (read-only).
 
   A real player whose name a check matches is renamed only on the owner's
   decision.
