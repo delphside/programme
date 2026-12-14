@@ -496,7 +496,8 @@ not a description.
 authority, 2026-12-14):
 
 - it is 0 when the game starts;
-- the placement or pass that ends the game moves it, as any other does;
+- the placement, pass or exchange that ends the game moves it, as any other
+  does;
 - a resignation, force-resign or timeout that hands the turn on leaves it
   alone, because the seat on turn is state of its own.
 
