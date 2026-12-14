@@ -291,8 +291,8 @@ at once; one sent by the creator does not, and the player may hide it later as
 above. A creator who withdraws from their own seat keeps the game on their
 list, because they still manage it as its creator.
 
-**A creator's game leaves their list only by a hide once it is over, or when the game is deleted.**
-That hide, with their seat or with none, marks the game as well as the seat.
+**A creator's game leaves their list only by a hide once it is over, or when
+the game is deleted.** That hide, with their seat or with none, marks the game as well as the seat.
 Before the end, a hide of a seat hides only that seat.
 
 **A keep after the start, and a second `Start`, are not errors** (owner,
@@ -482,7 +482,7 @@ pub struct Applied {
     pub version: i64,          // the version this change produced; unchanged when nothing changed
     pub event: Option<GameEvent>,  // what happened, structured — for the log and the client; None when nothing changed
     pub finished: Option<Finish>,  // the caller settles stats, and ratings for Played, on the edge
-    pub info: Option<InfoReason>,  // set for a keep on a game no longer `Waiting`, or a second start (nothing changed): GameAlreadyStarted
+    pub info: Option<InfoReason>,  // set for a keep once the game has left `Waiting`, or a second start (nothing changed): GameAlreadyStarted
 }
 
 pub enum Finish {
@@ -521,16 +521,15 @@ sentence and reason.
 
 **The caller's role is checked before `apply`, for all but three messages.**
 `apply` is a function of the game and the command, and a `GameMessage` names no
-sender: the command's `sender` is what `apply` records, and it is not what
-authorises the message. The Game service's submit function, which every route
-handler and the in-process glue call with the caller's account, runs
-`authorise` (`messages.rs`) on the caller's role against this table and
-refuses otherwise with `SubmitError::Problem`, a 403 `ErrorDto` (`NotGameCreator`,
-`NotYourSeat`). `SubmitError::Refused` carries only `apply`'s `ApplyError`s.
+sender: the command's `sender` is the caller its link supplies. The message
+route runs `authorise` (`messages.rs`) against this table, under the game's
+lock, in the step it hands the Game service's submit function, and refuses
+with a 403 (`NotGameCreator`, `NotYourSeat`). An in-process bot sends only for
+its own seats, which its glue checks (`require_own_engine_seat`, `bots.rs`).
 Three rows, `InvitationAccepted`, `InvitationDeclined` and `ChatPosted`, are
-decided in `apply`, under the lock, because only the game's state tells whether
-the caller is the seat's addressee (so one caller wins a race for a seat) or
-holds a seat that may chat:
+decided in `apply` instead, because only the game's state tells whether the
+caller is the seat's addressee (so one caller wins a race for a seat) or holds
+a seat that may chat:
 
 | Message | Who may send it |
 | --- | --- |
@@ -547,11 +546,10 @@ own message, and accepts nothing; only then may its new addressee accept or
 decline ([*Who may accept*](71-04-seats.md#who-may-accept); INV-2, INV-5). The
 claim is a `POST` ([*The routes*](71-05-wire.md#the-routes)).
 
-The submit
-function then calls `apply`, which checks what only the game's state can tell,
-such as that the sender is the seat's addressee (`ApplyError::NotYourInvitation`),
-and uses the sender to decide a withdrawal's and a creator hide's effect. It
-passes the caller to `events::publish` with the `Applied`,
+The submit function then calls `apply`, which refuses an accept or decline
+from anyone but the seat's addressee (`ApplyError::NotYourInvitation`) and
+uses the sender to decide a withdrawal's and a creator hide's effect. The
+submit function passes the caller to `events::publish` with the `Applied`,
 which writes it to the log row's `actor_id`. A message to a game that has been
 deleted is answered as one to a game that does not exist.
 
