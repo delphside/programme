@@ -112,6 +112,7 @@ from dataclasses import replace
 import json
 import re
 import subprocess
+import shlex
 import sys
 from pathlib import Path
 
@@ -383,12 +384,17 @@ def _holder_write(holder: str, record_for) -> tuple[Place, str, str]:
 
 def _rerun(command: str, args, place: Place) -> str:
     """The command that finishes a write left half done, as it was typed."""
-    parts = [f"board-review-record.py {command} --pr {place.ref}"]
+    if place.pr is not None:
+        parts = ["board-review-record.py", command, "--pr", place.ref]
+    else:
+        parts = ["board-review-record.py", command, "--note", place.note, "--commit", place.commit]
     if command == "recorded-on":
-        parts.append(f"--holder {args.holder}")
+        parts += ["--holder", args.holder]
     elif command == "none-owed":
-        parts.append(f"--reason {args.reason!r}")
-    return " ".join(parts)
+        parts += ["--reason", args.reason]
+    if getattr(args, "replace_old", False):
+        parts.append("--replace-old")
+    return shlex.join(parts)
 
 
 def _write_with_holders(command: str, args, place: Place, new: str, holders) -> None:
@@ -481,7 +487,10 @@ def repair(place: Place, raw: str) -> int:
         raise review.RecordError(f"the data cannot be repaired by the helper: {exc}") from exc
     if record is None:
         raise review.RecordError("the data cannot be repaired by the helper: there is no record here")
-    place.write(place.put(raw, record))
+    new = place.put(raw, record)
+    old = review.section(raw) if place.pr is not None else review._note_text(raw, place.commit)
+    print(f"board-review-record.py: replacing the view of {place.ref}; the section read:\n{old}", file=sys.stderr)
+    place.write(new)
     print(f"wrote review record: repair on {place.ref}")
     return 0
 

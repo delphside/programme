@@ -1101,8 +1101,11 @@ class Repairing(Fixture):
 
     def test_a_hand_edited_view_is_written_again_from_the_data(self):
         good, _ = self.edited()
+        edited = self.body()
         code, out, err = self.run_cmd("repair", "--pr", PR)
-        self.assertEqual((0, ""), (code, err))
+        self.assertEqual(0, code, err)
+        self.assertIn("the section read", err, "what it replaces is shown, as --replace-old shows it")
+        self.assertIn(review.section(edited).strip().split("\n")[-1], err)
         self.assertEqual(good, self.body())
         self.checks()
         self.assertEqual(1, len(self.writes()) - 1)    # the round's write and this one
@@ -1144,7 +1147,8 @@ class Repairing(Fixture):
         good = path.read_text()
         path.write_text(good.replace("- R1 reader", "- R1 truth", 1))
         code, _, err = self.run_cmd("repair", "--note", str(path), "--commit", commit)
-        self.assertEqual((0, ""), (code, err))
+        self.assertEqual(0, code, err)
+        self.assertIn("the section read", err)
         self.assertEqual(good, path.read_text())
 
 
@@ -1241,7 +1245,7 @@ class LeavingAHolder(Fixture):
         self.world.write = write
         code, _, err = self.run_cmd("none-owed", "--pr", f"{REPO}#8", "--reason", "a typo")
         self.assertEqual(2, code)
-        self.assertIn(f"board-review-record.py none-owed --pr {REPO}#8", err)
+        self.assertIn(f"board-review-record.py none-owed --pr '{REPO}#8' --reason 'a typo'", err)
         self.assertIn("again", err)
         self.world.write = original
         self.assertEqual(0, self.run_cmd("none-owed", "--pr", f"{REPO}#8", "--reason", "a typo")[0], "the rerun finishes it")
