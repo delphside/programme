@@ -146,12 +146,26 @@ SHA` for a change straight to `main`.
 ## Migration
 
 Decision 4: the delivery lands on a Monday once that week's digest is
-written. The same day:
+written. Most old records cannot be converted (on the W47 to W50 records,
+W47 0 of 29, W48 0 of 27, W49 6 of 24, W50 14 of 38), so an open pull
+request with an old record would be refused by the required check from the
+cut-over. The steps:
 
-1. the one-off converter, using today's parser, rewrites the section of each
-   open pull request in every repository the digest reads, and is then
-   removed;
-2. each application's programme pin moves, so its `review-record.yml` copy
-   runs the new check.
+1. The Friday before: `review-convert.py --open`, without `--write`, lists
+   every open pull request's record as convertible or not, with reasons.
+   Claude messages the thread named in each unconvertible one's issue
+   `Claimed by` field, or the coordinator where none is named, with the
+   date.
+2. The Monday, once the digest is written: the delivery merges; then
+   `review-convert.py --open --write` rewrites each convertible record.
+3. The same day, each unconvertible open pull request's record is written
+   anew with the helper, by its thread, from its reviewers' reports where
+   they still exist, or else from reports and judgments files rebuilt from
+   the old record's lines; until then its check fails and it cannot merge.
+4. Each application's programme pin moves, so its `review-record.yml` copy
+   runs the new check, and its pull request template drops its *Review
+   rounds* section.
+5. `review-convert.py` and its tests are removed once no open pull request
+   holds an old record.
 
 The next digest reads only the new form.
