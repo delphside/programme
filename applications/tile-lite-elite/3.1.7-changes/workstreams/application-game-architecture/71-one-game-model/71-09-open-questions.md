@@ -210,8 +210,9 @@ safe under either answer.
 
 **May a display name hold invisible characters?** The owner's decision, to be
 asked with the bot rules 4.1.0 is to gain
-([71-10](71-10-documents-changed.md)) before #268 *#71 WP A: Core Game Lifecycle* ships;
-nothing is built until he answers. Recommended: registration and a
+([*The reference documents*](71-10-documents-changed.md#the-reference-documents))
+before #268 *#71 WP A: Core Game Lifecycle* ships; nothing is built until he
+answers. Recommended: registration and a
 rename refuse a character of Unicode general category Cc, and of Cf except
 U+200D ZERO WIDTH JOINER and the tag characters U+E0020 to U+E007F, which emoji
 sequences need. That refuses bidirectional controls and the format characters
