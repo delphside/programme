@@ -77,8 +77,8 @@ graph TB
     103-. "<div>new: submits the bot's GameMessage<br />to, as the bot's account</div><div style='font-size: 70%'></div>" .->14
     13-. "<div>new: sends UpdateUserDetails to<br />each game the player is in</div><div style='font-size: 70%'></div>" .->22
     13-. "<div>new: publishes the changed state,<br />with its cause, to</div><div style='font-size: 70%'></div>" .->17
-    17-. "<div>new: saves each applied change and<br />appends it to the game log</div><div style='font-size: 70%'></div>" .->26
-    17-. "<div>new: clears its unsaved flag, or<br />replaces it with the stored<br />row</div><div style='font-size: 70%'></div>" .->22
+    14-. "<div>new: saves each applied change and<br />appends it to the game log</div><div style='font-size: 70%'></div>" .->26
+    14-. "<div>new: clears its unsaved flag, or<br />replaces it with the stored<br />row</div><div style='font-size: 70%'></div>" .->22
     15-. "<div>new: updates invitation rows</div><div style='font-size: 70%'></div>" .->26
     16-. "<div>new: writes invitation rows</div><div style='font-size: 70%'></div>" .->26
     21-. "<div>new: reads player rows</div><div style='font-size: 70%'></div>" .->26

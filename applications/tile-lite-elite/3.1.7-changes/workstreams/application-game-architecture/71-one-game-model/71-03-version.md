@@ -302,7 +302,7 @@ well as the seat. Before the end, a hide of a seat hides only that seat.
 
 **A keep after the start, and a second `Start`, are not errors** (owner,
 2026-11-16). Each changes nothing
-([*Version rises by exactly 1*](#one-version-moved-in-one-place)). The Game
+([*One version, moved in one place*](#one-version-moved-in-one-place)). The Game
 service answers each with the game's state (200 over HTTP) and the informing
 reason `GameAlreadyStarted`, an `InfoReason`
 ([*The answer to a message*](71-05b-wire-types.md#the-answer-to-a-message))
