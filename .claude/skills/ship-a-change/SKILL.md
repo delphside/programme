@@ -127,9 +127,10 @@ says what each command does. Three points the steps turn on:
 
 - Roll back first, where going back can help: it takes seconds and needs no
   build.
-- Cut the branch from the commit production runs, never from `main`: `main`
-  accumulates tested but unshipped image changes, and shipping it carries them
-  beside the fix. After a rollback, the highest release tag is not that commit.
+- Cut the branch from the release currently deployed to production, never from
+  `main`: `main` accumulates tested but unshipped image changes, and shipping it
+  carries them beside the fix. After a rollback, the last released tag is not
+  that release.
 - Merge the fix back into `main`, never by rebase or cherry-pick: rebase
   rewrites `main` and orphans every artefact built from it, and cherry-pick
   leaves production running a commit that is not an ancestor of `main`.
