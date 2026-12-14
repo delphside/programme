@@ -115,14 +115,14 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | E1 | C, as each game is first used (#408 *#291 WP D Del 5 of 6: Game storage in memory and database*) | C, as each game is loaded (`open_feed`) | — | C, per bot seat of a game under way: that game's view | — | C, per bot seat of a game under way (`resume`); a bad list stops start-up (G4) | C, per bot task; none for a game already over (G2) | — |
 | E2 | D | D | D | D | D | D | D | D, the search lost; E1 replays the turn |
-| E3 | C | C, as the game is inserted (`open_feed`) | U, each subscribed account whose seats it adds, addressees included (G3) | U, joins the game for each subscribed account it seats | — | — | — | — |
-| E4 | U | U | U, the seat's player's or addressee's, if it has one and is subscribed (G3) | U, joins the game if it is new to the account | U, sends a frame | — | — | — |
+| E3 | C | C, as the game is inserted (`open_feed`) | U, each subscribed account whose seats it adds, addressees included (G3) | U, joins the game for each subscribed account it seats (#10) | — | — | — | — |
+| E4 | U | U | U, the seat's player's or addressee's, if it has one and is subscribed (G3) | U, joins the game if it is new to the account (#10) | U, sends a frame | — | — | — |
 | E5 | U | U | U, the addressee's, if subscribed: a pass names one where there was none (G3) | U | U | — | — | — |
 | E6 | U | U | U, the claimant's for an open seat; — on accepting (G3) | U | U | — | — | — |
 | E7 | U | U | — (the seat stays until E10) | U | U | — | — | — |
 | E8 | U | U | — (the seat stays until E10) | U | U | — | — | — |
 | E9 | U | U | — (a swap alters no `SeatRef`, G1) | U | U | — | — | — |
-| E10 | U | U | U, the accounts of dropped seats (G3) | U, leaves a game the account no longer sits in | U | C, per bot seat (`ensure_bot`) | C, per bot seat, after the renumbering (G1) | — |
+| E10 | U | U | U, the accounts of dropped seats (G3) | U, leaves a game the account no longer sits in (#10) | U | C, per bot seat (`ensure_bot`) | C, per bot seat, after the renumbering (G1) | — |
 | E11 | U | U | — | U | U | — | U; acts if on turn | — |
 | E12 | — | — | — | — | — | — | — | — (not in WP A, G7; a hint, once built, takes a permit) |
 | E13 | U | U | — | U | U | — | — | — |
@@ -145,7 +145,9 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell.
 The Seat-list watch column follows G3's answer, which is in
 [the Event stream](71-06-engine.md#how-the-event-stream-uses-watch). The watch
 arrives with the socket that carries it (#10 *Bot client harness*), not in
-WP A, so each cell in that column is the design's end state.
+WP A, so each cell in that column is the design's end state. So is each
+Subscription cell marked (#10): it is the every-seated-game scope, which comes
+with that socket.
 
 Every change that moves the version also sets and clears the Game entry's
 `unsaved` flag under its lock; that is the Game entry's U in E4 to E18, E12
@@ -314,9 +316,8 @@ first view that shows its game over, and its task ends with it; at start-up
 design authority, 2026-12-14.
 
 **G3.** [The Event stream](71-06-engine.md#how-the-event-stream-uses-watch)
-gives every account a seat-list watch, written by `publish` (now
-`publish_to_watchers`) and by
-deleting a game, and drops a seat when it is removed or its game deleted. It
+gives every account a seat-list watch, written by `publish` and by deleting a
+game, and drops a seat when it is removed or its game deleted. It
 does not say whether an `Invited` seat is in its addressee's list, nor which
 accounts a change writes. Proposed: a seat is in an account's list while that
 account is its player, or for an `Invited` seat its addressee, in any state, so
@@ -329,7 +330,7 @@ seats when the first subscribes, rather than for every account.
 Answered (Claude, 2026-11-16, as the design authority): as proposed, with G1's
 seat id, so a swap and the start's renumbering write no list
 ([the Event stream](71-06-engine.md#how-the-event-stream-uses-watch)). The
-watch itself arrives with #10 (#10 *Bot client harness*).
+watch itself arrives with #10 *Bot client harness*.
 
 **G4.** Two questions:
 

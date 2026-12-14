@@ -334,8 +334,9 @@ carried in `Applied.info`. The message route's `authorise` still runs first, so
 one from anyone but the creator is refused before it.
 
 **A seat message, a keep or a start on a game that is not `Waiting` is answered
-according to the game's state** (owner, 2026-11-16, for accept, decline and
-claim; design authority, 2026-12-13 and 2026-12-14, for the rest):
+according to the game's state** (owner, 2026-11-16, for accept, decline, claim
+and a keep after the start; design authority, 2026-12-13 and 2026-12-14, for
+the rest):
 
 | Message | Game state | Answer |
 | --- | --- | --- |

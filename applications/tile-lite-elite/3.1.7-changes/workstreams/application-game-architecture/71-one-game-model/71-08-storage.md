@@ -195,8 +195,8 @@ games matter less, because nobody is mid-move, but they are visible the same
 way.
 
 **Additive changes may come first** (design authority, 2026-12-13). A migration
-that only adds, such as `game_events` or a new column with a default, may land
-ahead of the rebuild as 0008. It declares no foreign key, so that the rebuild's
+that only adds, such as `game_events` or a new column with a default, lands
+ahead of the rebuild: 0008 adds `game_events`. It declares no foreign key, so that the rebuild's
 renames stay safe, and the code deletes its rows by hand until then, as
 `delete_game` does for every table today. Once applied anywhere it is never
 edited (`migrations/README.md`, rule 1). The rebuild, 0009, rebuilds the tables
