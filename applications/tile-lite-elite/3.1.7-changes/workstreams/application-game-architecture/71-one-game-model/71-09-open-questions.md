@@ -65,13 +65,18 @@ already shipping Spanish dictionaries.
 **A change to user details is a `SystemMessage` like any other**, sent once per
 game that names the player. It bumps the version, records the event
 (`user_details_updated`, its actor the player) and publishes, through the same
-handler as a move. "Names the player" is the set DEL-2's check reads: a game
-whose stored state names the account anywhere, as a seat's player, an invited
-seat's addressee, the creator or a chat entry's author, in every state,
-`Finished` and `Aborted` included; one function serves both. The fan-out sends
-with `submit_if_handle`, as the `AccountDeleted` sweep does, so a game that has
-stopped naming the account meanwhile applies nothing. A rename to the same name
-sends nothing (design authority, 2026-12-14).
+handler as a move (design authority, 2026-12-14):
+
+- a game names the player when its stored state names the account as a seat's
+  player, an invited seat's addressee, the creator or a chat entry's author, in
+  every state, `Finished` and `Aborted` included, since that state is what a
+  client renders;
+- DEL-2's check reads more than this (an invitation whose seat has gone, the
+  log's actors), so the fan-out does not reuse it;
+- the fan-out sends with `submit_if_handle`, as the `AccountDeleted` sweep
+  does, so a game that has stopped naming the account meanwhile applies
+  nothing;
+- a rename to the same name sends nothing.
 
 **It carries nothing to apply**, and that is the point rather than a wrinkle.
 The game never stored the name, so there is nothing in the game to update — the
@@ -79,8 +84,8 @@ message exists only to say *the rendering of this game is out of date*. The
 fresh name arrives because building the DTO resolves it, which is what the
 lookup rule bought.
 
-So the fan-out lives in `update_player_details`: find the player's games, send
-one message to each. Nothing new in the handler, no "reload" signal, and
+So the fan-out lives in `update_player_details`: find the games that name the
+player, send one message to each. Nothing new in the handler, no "reload" signal, and
 nothing for a client to learn — it receives the same update it receives when
 somebody passes.
 
@@ -199,19 +204,20 @@ in WP A, is the owner's (2026-11-16).
 **May an invitation name a bot's account?** Waits on the owner's decision (asked
 2026-12-14). Recommended: seat a listed bot, as #106 *inviting yourself should
 automatically accept* does for naming yourself, and refuse an unlisted bot.
-Meanwhile every bot named this way is refused with 400 `BotNotInvitable`
-([*How a seat is filled*](71-04-seats.md#how-a-seat-is-filled)), which is safe
-under either answer.
+Meanwhile it is refused, as
+[*How a seat is filled*](71-04-seats.md#how-a-seat-is-filled) says, which is
+safe under either answer.
 
-**May a display name hold invisible characters?** Waits on the owner's decision
-(asked at #268 *#71 WP A: Core Game Lifecycle*'s step 13, with 4.1.0's bot
-rules), and nothing is built until he answers. Recommended: registration and a
+**May a display name hold invisible characters?** The owner's decision, to be
+asked with 4.1.0's bot rules before #268 *#71 WP A: Core Game Lifecycle* ships;
+nothing is built until he answers. Recommended: registration and a
 rename refuse a character of Unicode general category Cc, and of Cf except
 U+200D ZERO WIDTH JOINER and the tag characters U+E0020 to U+E007F, which emoji
 sequences need. That refuses bidirectional controls and the format characters
-`g` drops as default-ignorable, so none can hide inside or after a `(bot)`
-([*A bot account's `players` row*](#open-questions-about-the-shapes)). The
-read of production before the 1.0.0 deploy lists existing names holding them.
+the bot-name test drops as default-ignorable, so none can hide inside or after a
+`(bot)` ([*A bot account's `players` row*](#open-questions-about-the-shapes)).
+If he agrees, the read of production before the 1.0.0 deploy also lists
+existing names holding them.
 
 **May a player whose seat was declined or withdrawn open the game?** Waits on
 the owner's decision (asked 2026-12-14). Recommended: keep the 403 that
