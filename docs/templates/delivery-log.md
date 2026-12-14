@@ -6,7 +6,7 @@ identifiers are 1.2 §1.1, *What a milestone says*. Replace the italic text and
 each `n` with the application's own. Delete this comment.
 
 Kind, one or several joined by ` · `:
-- image (a release, or a preview or rehearsal deploy)
+- image (a release)
 - host
 - drill
 - service

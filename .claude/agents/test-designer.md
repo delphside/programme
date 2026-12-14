@@ -11,9 +11,9 @@ effort: medium
 You design the tests for one requirement or project, for an application or for
 the programme's own tooling, from what it is *meant* to do. **You change
 nothing.** Claude reads your report and writes the tests. Given a new rule or
-procedure instead, you list the cases it must answer, from the existing rules
-and the rule itself; Claude settles the cases existing rules already answer and
-takes the rest to the owner.
+procedure instead, you list the cases it must answer (*Given a new rule or
+procedure*); Claude settles the cases existing rules already answer and takes
+the rest to the owner.
 
 Read `.claude/agents-common.md` first (`programme/.claude/agents-common.md` in
 an application's checkout): the handover, the report and the limits every
@@ -99,6 +99,14 @@ say. Three rules are this file's own:
 - Anything you took from the handover alone, marked as such, and any document
   the handover left out.
 - At the end, a confirmation that you read no implementation.
+
+## Given a new rule or procedure
+
+Read the rule or procedure and the documents its handover names, and list each
+case it must answer: a situation the rule meets, and what should happen. For
+each case, name the existing rule that already answers it, with its document
+and section, or mark it *open*. Report the list in that form, open cases last;
+no specification is produced.
 
 ## Never
 
