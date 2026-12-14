@@ -196,8 +196,8 @@ the design authority): the caller, as
 memory and returns `Applied`; the submit function's `save` persists it and
 `events::publish_to_watchers` publishes it. That keeps `GameSession` free of the
 database, and makes `apply` a pure function of state and message — which is what
-makes it testable without a pool. The cost is that a caller can forget to save or
-publish. Enforceable by making `Applied` `#[must_use]`, which is weaker than the
+makes it testable without a pool. The cost is that a caller can forget to save
+or publish. Enforceable by making `Applied` `#[must_use]`, which is weaker than the
 type-level guarantee the server side otherwise gets.
 
 **Can a handler save a game that has been deleted?** A handler holds a clone of
@@ -234,9 +234,9 @@ creates one account per engine with rating rows
 - **A bot's `display_name` is one no player can register**: it ends in `(bot)`
   once the name is reduced, in this order, by:
   1. NFKC normalisation;
-  2. removing all whitespace;
-  3. reducing it to its confusable skeleton, as defined by
-     [UTS #39](https://www.unicode.org/reports/tr39/).
+  2. reducing it to its confusable skeleton, as defined by
+     [UTS #39](https://www.unicode.org/reports/tr39/);
+  3. removing all whitespace, including any the skeleton produced.
 
   So a look-alike (a Greek omicron, full-width brackets, a no-break space, no
   space) is refused, no engine's name can clash with a player's, now or for a

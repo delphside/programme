@@ -60,23 +60,18 @@ graph TB
     end
 
     14-. "<div>new: sends each action as a<br />GameMessage to apply</div><div style='font-size: 70%'></div>" .->22
-    15-. "<div>new: sends seat messages to apply</div><div style='font-size: 70%'></div>" .->22
-    16-. "<div>new: sends invitation messages to<br />apply</div><div style='font-size: 70%'></div>" .->22
-    21-. "<div>new: sends due messages to apply</div><div style='font-size: 70%'></div>" .->22
-    20-. "<div>new: sends force-end messages to<br />apply</div><div style='font-size: 70%'></div>" .->22
+    15-. "<div>new: submits seat messages through</div><div style='font-size: 70%'></div>" .->14
+    16-. "<div>new: submits invitation messages<br />through</div><div style='font-size: 70%'></div>" .->14
+    21-. "<div>new: submits due messages through</div><div style='font-size: 70%'></div>" .->14
+    20-. "<div>new: submits force-end messages<br />through</div><div style='font-size: 70%'></div>" .->14
     14-. "<div>new: deletes expired sessions,<br />records the database size</div><div style='font-size: 70%'></div>" .->26
     14-. "<div>new: publishes the game's state,<br />with its cause, and deletes<br />old games through</div><div style='font-size: 70%'></div>" .->17
-    15-. "<div>new: publishes the game's state,<br />with its cause, to</div><div style='font-size: 70%'></div>" .->17
-    16-. "<div>new: publishes the game's state,<br />with its cause, to</div><div style='font-size: 70%'></div>" .->17
-    21-. "<div>new: publishes the game's state,<br />with its cause, to</div><div style='font-size: 70%'></div>" .->17
-    20-. "<div>new: publishes the game's state,<br />with its cause, to</div><div style='font-size: 70%'></div>" .->17
     102-. "<div>new: hears of each change through,<br />and submits its move through</div><div style='font-size: 70%'></div>" .->103
     102-. "<div>new: searches with, holding no<br />lock</div><div style='font-size: 70%'></div>" .->24
     102-. "<div>new: uses GameView, GameLink, Bot<br />and take_turn from</div><div style='font-size: 70%'></div>" .->104
     103-. "<div>new: hears of its games' changes<br />and new seats through<br />updates_for, which the<br />WebSocket also uses, from</div><div style='font-size: 70%'></div>" .->17
     103-. "<div>new: submits the bot's GameMessage<br />to, as the bot's account</div><div style='font-size: 70%'></div>" .->14
-    13-. "<div>new: sends UpdateUserDetails to<br />each game the player is in</div><div style='font-size: 70%'></div>" .->22
-    13-. "<div>new: publishes the changed state,<br />with its cause, to</div><div style='font-size: 70%'></div>" .->17
+    13-. "<div>new: submits UpdateUserDetails, for<br />each game the player is in,<br />through</div><div style='font-size: 70%'></div>" .->14
     14-. "<div>new: saves each applied change and<br />appends it to the game log</div><div style='font-size: 70%'></div>" .->26
     14-. "<div>new: clears its unsaved flag, or<br />replaces it with the stored<br />row</div><div style='font-size: 70%'></div>" .->22
     15-. "<div>new: updates invitation rows</div><div style='font-size: 70%'></div>" .->26
