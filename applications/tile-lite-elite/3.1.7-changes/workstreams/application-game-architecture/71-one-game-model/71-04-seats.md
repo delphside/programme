@@ -166,8 +166,8 @@ Inviting your own address is not special: it answers and behaves as any other
 address does (INV-6), and the creator accepts it like anyone.
 
 **A seat by name that names a bot's account is refused, for now** (design
-authority, 2026-12-14): a bot never answers an invitation, so the seat would
-wait for ever.
+authority, 2026-12-14): a bot leaves every invitation unanswered, so the
+seat would wait for ever.
 
 - `POST /games` and a `SeatAdded` message both answer 400 `BotNotInvitable`.
 - Every bot is refused, whether or not the server runs it from its list
@@ -178,7 +178,8 @@ wait for ever.
 - Whether a listed bot named this way takes its bot seat instead is the owner's
   question
   ([*May an invitation name a bot's account?*](71-09-open-questions.md#open-questions));
-  if he agrees, that replaces the refusal for listed bots.
+  if he agrees to seat a listed bot, that replaces the refusal for listed
+  bots.
 
 **Every seat has a kind.** A seat is added as one of five kinds (the creator's
 own, a bot, by name, by email or open), and a human seat without one is refused
