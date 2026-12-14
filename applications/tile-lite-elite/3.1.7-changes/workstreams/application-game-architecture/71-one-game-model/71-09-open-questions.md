@@ -84,9 +84,9 @@ how:
 - `submit_if_handle`'s closure, run under the game's lock, sends only to a game
   whose `mentioned_players` holds the account, because `UpdateUserDetails`
   itself has nothing to check;
-- delphside/tile-lite-elite#408 *#291 WP D Del 5 of 6: Game storage in memory
-  and database*, which lets the server drop a game that still exists, makes
-  the fan-out reach those games too;
+- once delphside/tile-lite-elite#408 *#291 WP D Del 5 of 6: Game storage in
+  memory and database* lets the server drop a game that still exists, #408
+  makes the fan-out reach such a game too;
 - a rename to the same name sends nothing.
 
 **It carries nothing to apply**, and that is the point rather than a wrinkle.
@@ -96,8 +96,8 @@ fresh name arrives because building the DTO resolves it, which is what the
 lookup rule bought.
 
 So the fan-out lives in `update_player_details`: visit every game, and send
-one message to each that names the player. Nothing new in the handler, no "reload"
-signal, and nothing for a client to learn — it receives the same update it
+one message to each that names the player. Nothing new in the handler, no
+"reload" signal, and nothing for a client to learn — it receives the same update it
 receives when somebody passes.
 
 It also leaves the log honest. A version bump with no event behind it would be
