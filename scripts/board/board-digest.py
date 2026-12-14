@@ -20,9 +20,9 @@ programme's repository (`programme.repository`) that changes or names, on its
 `Claims:` line (`board/claims.py`), the report it wrote. That
 pull request's notes are not in the written file until it merges. The check
 prints one `WARN` line to stderr for each such pull request, and a hint to
-re-run in the safe order, which docs/1.11 *Notes between digests* gives. A
-pull request list it cannot read is said on stderr too. The check reports and
-does not refuse: the file is written and the exit status is 0 either way.
+re-run in the safe order, which docs/1.11 *Notes between digests* gives.
+It says so on stderr when it cannot read the pull requests. The check only
+reports: the file is written and the exit status is 0 either way.
 Without `--write` it reads no pull requests for this.
 
 The registers (records/2.7) are read from, and the digests written to, the live
