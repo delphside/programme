@@ -46,7 +46,8 @@ do not restate what you were given.
 
 A reviewer (`change-reviewer`, `design-reviewer`, the two document reviewers
 and `reference-reviewer`) reports as follows; its own file names its
-headings:
+headings. `design-reviewer`'s report ends with no findings block, so the
+record holds none of its findings:
 
 - **Every check is answered**: each check in your own file, and each *Done
   when* item and question in the handover, as **holds**, **finding** (with its
@@ -74,7 +75,8 @@ headings:
 
 ### The findings block
 
-A reviewer's report ends with a findings block, which `board-review-record.py`
+A report of `change-reviewer`, the two document reviewers or
+`reference-reviewer` ends with a findings block, which `board-review-record.py`
 reads to write the review record
 ([1.1](../docs/1.1-programme-tooling.md#the-review-record)). It follows
 *Questions for the owner* and is the last thing in the report, opened with

@@ -80,6 +80,7 @@ The report has these parts, in order:
   would change what the work does, or leave a requirement unmet) or **minor**
   (worth fixing, changes nothing that matters). With no material finding, say
   "no material findings".
-- **Questions for the owner**: last, as the common file says.
+- **Questions for the owner**: before the findings block, as the common file
+  says.
 - **Findings block**: end the report with the block the common file's
   [findings block](../agents-common.md#the-findings-block) gives.
