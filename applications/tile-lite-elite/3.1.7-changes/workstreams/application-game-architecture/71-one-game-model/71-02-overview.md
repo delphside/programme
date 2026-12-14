@@ -240,10 +240,10 @@ On iPhone it works only once the site is added to the home screen, which is
 the client's to explain (WP D). The VAPID key pair is a server secret, held
 like the others the server already has.
 
-**Schema needs**, which ship in migrations (D64):
-`games.last_activity_at`, WP A's, added after 0009 with the code that sets it
-([71-08](71-08-storage.md#last_activity_at)); `push_subscriptions` and
-`notification_preferences` for Web Push; and `players.stats_private` for RATE-5.
+**Schema needs**: none of its own. The columns and tables it reads are added by
+WP A's later migrations, which [71-08](71-08-storage.md#database) lists
+(D64).
+
 Which events ping is data in `notification_preferences`, keyed by event kind, so
 choosing or adding one changes no schema. **Which events ping, and whether a
 player may change it, is NOTE-1's table** (4.1.0; owner, 2026-10-17), each cell
