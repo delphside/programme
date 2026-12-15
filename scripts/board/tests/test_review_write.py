@@ -1064,6 +1064,29 @@ class TheMeasuringIsFromThePullRequest(Fixture):
         self.assertEqual((0, ""), (code, err))
         self.assertEqual((6, 3, 1), (self.x().words, self.x().lines, self.x().places))
 
+    def test_a_base_flag_without_head_names_the_base_for_this_change(self):
+        head = self.repo.git("rev-parse", "HEAD").strip()
+        code, _, err = self.run_cmd(*self.round_args(), "--base", head)
+        self.assertEqual(0, code, err)
+        self.assertEqual({"docs/a.md": 0, "docs/b.md": 0}, {d.path: d.lines for d in self.record().documents},
+                         "measured from the --base given, not the pull request's base")
+
+    def test_a_head_the_checkout_lacks_is_fetched_from_origin_and_measured(self):
+        clone = self.dir / "clone"
+        subprocess.run(["git", "clone", "-q", "--no-local", str(self.repo.path), str(clone)], check=True,
+                       capture_output=True)
+        (self.repo.path / "docs" / "a.md").write_text(A_NEW + "a later line\n")
+        self.repo.git("add", "-A")
+        self.repo.commit("later")
+        self.at_head()
+        head = self.repo.git("rev-parse", "HEAD").strip()
+        lacks = subprocess.run(["git", "-C", str(clone), "cat-file", "-e", head], capture_output=True)
+        self.assertNotEqual(0, lacks.returncode, "the clone lacks the pull request's head")
+        want = self.want()
+        code, _, err = self.run_cmd(*self.round_args(), cwd=clone)
+        self.assertEqual((0, ""), (code, err))
+        self.assertEqual(want, self.got())
+
     def test_the_head_flag_still_names_the_commit_for_this_change(self):
         self.repo.git("checkout", "-q", "--detach", "HEAD~1")
         code, _, err = self.run_cmd(*self.round_args(1, (READER, TRUTH, CHANGE, REFERENCE), None, "--head", "main"))
