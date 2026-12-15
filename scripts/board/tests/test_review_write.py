@@ -1043,10 +1043,10 @@ class TheMeasuringIsFromThePullRequest(Fixture):
         self.assertEqual((0, ""), self.run_cmd(*self.round_args())[::2])
         self.assertEqual(want, self.got())
 
-    def test_a_head_the_checkout_does_not_have_is_refused_naming_it_and_writes_nothing(self):
+    def test_a_head_the_checkout_cannot_fetch_is_a_failure_naming_it_and_writes_nothing(self):
         self.world.pulls[(REPO, 7)]["head"]["sha"] = "f" * 40
         code, _, err = self.run_cmd(*self.round_args())
-        self.assertEqual(1, code, err)
+        self.assertEqual(2, code, err)
         self.assertIn("has no commit ffffffffffff", err)
         self.assertEqual([], self.writes())
 
@@ -1088,9 +1088,45 @@ class TheMeasuringIsFromThePullRequest(Fixture):
         self.assertEqual(want, self.got())
 
     def test_the_head_flag_still_names_the_commit_for_this_change(self):
-        self.repo.git("checkout", "-q", "--detach", "HEAD~1")
-        code, _, err = self.run_cmd(*self.round_args(1, (READER, TRUTH, CHANGE, REFERENCE), None, "--head", "main"))
-        self.assertNotIn("has no commit", err)
+        pr_head = self.repo.git("rev-parse", "HEAD").strip()
+        (self.repo.path / "docs" / "a.md").write_text(A_NEW + "a later line\n")
+        self.repo.git("add", "-A")
+        self.repo.commit("later")
+        want = self.want()
+        code, _, err = self.run_cmd(*self.round_args(1, (READER, TRUTH, CHANGE, REFERENCE), None, "--head", "HEAD"))
+        self.assertEqual((0, ""), (code, err))
+        self.assertEqual(want, self.got(), "measured at the commit --head names")
+        self.repo.git("checkout", "-q", "--detach", pr_head)
+        self.assertNotEqual(want, self.want(), "the pull request's own head measures differently")
+
+    def test_a_base_flag_names_the_base_for_this_change_only(self):
+        other, change, judgments = self.other_change()
+        here = self.repo.git("rev-parse", "HEAD").strip()
+        code, _, err = self.run_cmd(*self.round_args(2, (READER,), judgments), "--repo-root",
+                                    f"{OTHER_REPO}={other.path}", "--base", here)
+        self.assertEqual((0, ""), (code, err))
+        self.assertEqual((6, 3, 1), (self.x().words, self.x().lines, self.x().places))
+
+    def test_a_base_the_checkout_lacks_is_fetched_from_origin_and_measured(self):
+        clone = self.dir / "clone"
+        subprocess.run(["git", "clone", "-q", "--no-local", str(self.repo.path), str(clone)], check=True,
+                       capture_output=True)
+        fork = self.repo.git("rev-parse", "HEAD").strip()
+        (self.repo.path / "docs" / "b.md").write_text(B_NEW + "a base line\n")
+        self.repo.git("add", "-A")
+        self.repo.commit("a base the clone lacks")
+        self.repo.git("branch", "base-side")
+        base = self.repo.git("rev-parse", "HEAD").strip()
+        self.repo.git("checkout", "-q", "--detach", fork)
+        (self.repo.path / "docs" / "a.md").write_text(A_NEW + "a head line\n")
+        self.repo.git("add", "-A")
+        self.repo.commit("a head the clone lacks")
+        self.world.pulls[(REPO, 7)]["base"]["sha"] = base
+        self.world.pulls[(REPO, 7)]["head"]["sha"] = self.repo.git("rev-parse", "HEAD").strip()
+        code, _, err = self.run_cmd(*self.round_args(), cwd=clone)
+        self.assertEqual((0, ""), (code, err))
+        a_md = {d.path: d for d in self.record().documents}["docs/a.md"]
+        self.assertEqual((1, 1), (a_md.lines, a_md.places), "measured from the fork, not the base")
 
     def test_the_documents_of_a_merged_change_keep_their_earlier_sizes(self):
         want = self.want()

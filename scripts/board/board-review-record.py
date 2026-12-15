@@ -340,7 +340,7 @@ def _span(cwd: Path, pr: str, data: dict) -> tuple[str, str]:
     """The (base, head) of the pull request `pr`, from its own JSON and not from the checkout's
     `origin/main` or `HEAD`: head is `head.sha`, base the merge base of `base.sha` and `head.sha`.
     Both commits must be in the checkout `cwd`; one that is not is fetched from `origin`, and where
-    that fails the command refuses, saying which."""
+    that fails the command fails (exit 2), saying which."""
     head = (data.get("head") or {}).get("sha")
     base = (data.get("base") or {}).get("sha")
     if not head or not base:
@@ -353,7 +353,7 @@ def _span(cwd: Path, pr: str, data: dict) -> tuple[str, str]:
                 pass
             if not _has_commit(cwd, sha):
                 where = "this directory" if cwd == Path(".") else str(cwd)
-                raise Refusal(f"{where} has no commit {sha[:12]} of {pr} and could not fetch it from origin; "
+                raise Failure(f"{where} has no commit {sha[:12]} of {pr} and could not fetch it from origin; "
                               "run from, or name with --repo-root, a checkout of the pull request's repository")
     return _git(cwd, "merge-base", base, head).decode().strip(), head
 
