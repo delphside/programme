@@ -113,8 +113,7 @@ semver. A package upgrade and a reboot are two deliveries
 Where a repository runs the *Review record* check, Claude reads its report
 before merging a pull request, whatever its route, and clears each finding as
 [1.1 *The review record*](../../../docs/1.1-programme-tooling.md#the-review-record)
-says (`repair` for a refused view, the writing commands for a missing record);
-the programme's check blocks the merge on a finding.
+says; the programme's check blocks the merge on a finding.
 
 ## An emergency
 

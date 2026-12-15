@@ -46,8 +46,7 @@ do not restate what you were given.
 
 A reviewer (`change-reviewer`, `design-reviewer`, the two document reviewers
 and `reference-reviewer`) reports as follows; its own file names its
-headings. `design-reviewer`'s report ends with no findings block, so the
-record holds none of its findings:
+headings:
 
 - **Every check is answered**: each check in your own file, and each *Done
   when* item and question in the handover, as **holds**, **finding** (with its

@@ -27,8 +27,8 @@ edits one; keep it current.
   opening it (`create-pr.sh` does by default), and ask for the review in the
   chat.
 
-*Review rounds* is the review record, which `board-review-record.py`
-writes ([1.1](https://github.com/delphside/programme/blob/main/docs/1.1-programme-tooling.md#the-review-record)):
+*Review rounds* is the review record, which `board-review-record.py` writes
+([1.1](https://github.com/delphside/programme/blob/main/docs/1.1-programme-tooling.md#the-review-record)):
 add the section with the helper and never by hand. Whether a pull request may
 leave it out is
 [1.1](https://github.com/delphside/programme/blob/main/docs/1.1-programme-tooling.md#how-a-review-runs)'s

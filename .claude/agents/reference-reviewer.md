@@ -75,7 +75,8 @@ documented in a combined row.
   [findings block](../agents-common.md#the-findings-block) gives, with these
   values:
   - `estimate`: `null`;
-  - `rule`: the rule the stamped reference document breaks, cited as 1.5 cites
-    it, such as `1.5 *What is true now, with at most a line of reason*`;
+  - `rule`: the rule the stamped reference document breaks, cited as
+    `1.5 *<heading>*`, such as
+    `1.5 *What is true now, with at most a line of reason*`;
   - `grade`: `material` for a claim the code contradicts, `minor` otherwise;
   - `evidence`: `verified` or `inferred`, as you checked it.
