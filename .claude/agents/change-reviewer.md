@@ -56,10 +56,10 @@ Check your handover's *Done when* or, where a change maker made the change, the
   [1.10](../../docs/1.10-development-standards.md).
 - **Comments**: each comment the change adds or edits, and each comment that
   describes code it changes, the doc comment of a changed item included, is
-  true of the code as changed. An untrue comment is a finding, however small
-  the code change around it. A comment's form is 1.10's
-  [*Comments in code*](../../docs/1.10-development-standards.md#comments-in-code),
-  checked under *The development standard*.
+  true of the code as changed, as 1.10's
+  [*Comments in code*](../../docs/1.10-development-standards.md#comments-in-code)
+  requires. An untrue comment is a finding, however small the code change
+  around it. A comment's form is checked under *The development standard*.
 - **Where it lives**: the change is made where the design map, the document
   map or, for the programme's own tooling, 1.1's tables say the rule or fact
   belongs. A fix in the wrong place is a finding even if it works.
