@@ -610,10 +610,22 @@ def problems(body: str | None, files: Sequence[str] | None = None, ref: str | No
         record = read(body)
     except RecordError as exc:
         return [str(exc)]
-    if ref is not None and record.change.ref.casefold() != ref.casefold():
-        return [f"the record is for {record.change.ref}, not for this change, {ref}; "
-                "a record is written for the change it is on"]
+    if ref is not None and not belongs_to(record, ref):
+        return [not_for(record, ref)]
     return []
+
+
+def belongs_to(record: Record, ref: str) -> bool:
+    """Whether the record is `ref`'s own (`OWNER/REPO#N` or `OWNER/REPO@SHA`, as GitHub spells it,
+    so without regard to case): the one test of a record on a change, for the check, the digest and
+    `repair`."""
+    return record.change.ref.casefold() == ref.casefold()
+
+
+def not_for(record: Record, ref: str) -> str:
+    """The sentence for a record that is not `ref`'s."""
+    return (f"the record is for {record.change.ref}, not for this change, {ref}; "
+            "a record is written for the change it is on")
 
 
 # --------------------------------------------------------------------------
@@ -1068,7 +1080,7 @@ def note_ref(line: str) -> str | None:
     return m.group(1) if m else None
 
 
-def _note_text(text: str, ref: str) -> str | None:
+def note_section(text: str, ref: str) -> str | None:
     """The record's text under the `- REF` bullet of a note, dedented, or None where there is none."""
     found = _note_span(text, ref)
     if found is None:
@@ -1098,14 +1110,14 @@ def _note_span(text: str, ref: str) -> tuple[list[str], int, int] | None:
 
 def old_form_note(text: str, ref: str) -> str | None:
     """`old_form` for the entry under a note's `- REF` bullet."""
-    inner = _note_text(text, ref)
+    inner = note_section(text, ref)
     return None if inner is None else old_form(f"## {HEADING}\n\n{inner}\n")
 
 
 def current_note(text: str, ref: str, *, view: bool = True) -> Record | None:
     """The record under the `- REF` bullet of a note (its lines indented two spaces), or None where
     the bullet is absent or has nothing under it."""
-    inner = _note_text(text, ref)
+    inner = note_section(text, ref)
     return None if inner is None else current(f"## {HEADING}\n\n{inner}\n", view=view)
 
 

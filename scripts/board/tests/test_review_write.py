@@ -94,8 +94,10 @@ class Fixture(unittest.TestCase):
 
     def at_head(self, number=7, repo=None, history=None):
         """The pull request's head is this checkout's `HEAD`, as a pull request's is."""
-        self.world.pulls[(REPO if repo is None else repo, number)]["head"]["sha"] = (history or self.repo).git(
-            "rev-parse", "HEAD").strip()
+        history = history or self.repo
+        pull = self.world.pulls[(REPO if repo is None else repo, number)]
+        pull["head"]["sha"] = history.git("rev-parse", "HEAD").strip()
+        pull["base"]["sha"] = history.git("rev-parse", "refs/remotes/origin/main").strip()
 
     # -- running ----------------------------------------------------------
     def run_cmd(self, *argv, cwd=None):
@@ -995,26 +997,11 @@ class ReplacingAnOldFormSection(Fixture):
         self.assertEqual("none", review.current_note(text, COMMIT).change.owes)
 
 
-class TheHeadOfTheCheckout(Fixture):
-    """Sizes are measured from the checkout, so `round --pr` refuses a checkout that is not the pull request's head."""
+class TheMeasuringIsFromThePullRequest(Fixture):
+    """A pull request's documents are measured against its own base and head, read by REST, not the
+    checkout's `HEAD` or `origin/main` (#372 R9, round 3)."""
 
-    def test_a_checkout_at_another_commit_is_refused_and_says_which_to_run_from(self):
-        self.repo.git("checkout", "-q", "--detach", "HEAD~1")
-        code, _, err = self.run_cmd(*self.round_args())
-        self.assertEqual(1, code, err)
-        self.assertIn(f"not at the head of {PR}", err)
-        self.assertIn("run from a checkout", err)
-        self.assertEqual([], self.writes())
-
-    def test_a_checkout_at_the_head_is_measured(self):
-        self.first_round()
-
-    def test_the_head_flag_names_the_commit_instead(self):
-        self.repo.git("checkout", "-q", "--detach", "HEAD~1")
-        code, _, err = self.run_cmd(*self.round_args(1, (READER, TRUTH, CHANGE, REFERENCE), None, "--head", "main"))
-        self.assertNotIn("not at the head", err)
-
-    def test_another_pull_requests_checkout_is_held_to_that_pull_requests_head(self):
+    def other_change(self, merged=False):
         other = History()
         self.addCleanup(other.close)
         (other.path / "x.md").write_text("one two\n")
@@ -1027,18 +1014,90 @@ class TheHeadOfTheCheckout(Fixture):
         change = f"{OTHER_REPO}#3"
         self.world.add_pull(OTHER_REPO, 3, body="")
         self.at_head(3, OTHER_REPO, other)
+        self.world.pulls[(OTHER_REPO, 3)]["merged"] = merged
         self.first_round()
         self.run_cmd("recorded-on", "--pr", change, "--holder", PR)
         judgments = {"documents": [{"path": "x.md", "change": change, "type": "rule", "kind": "applied",
                                     "last_review": "never", "terms_added": 0}],
                      "runs": [{"reviewer": "reader", "scope": "x.md", "tokens": 900, "runs": 1}], "findings": []}
-        other.git("checkout", "-q", "--detach", "HEAD~1")
-        before = self.body()
-        code, _, err = self.run_cmd(*self.round_args(2, (READER,), judgments), "--repo-root", f"{OTHER_REPO}={other.path}")
+        return other, change, judgments
+
+    def x(self):
+        return {d.path: d for d in self.record().documents}["x.md"]
+
+    def test_a_checkout_at_another_commit_is_measured_at_the_pull_requests_head(self):
+        want = self.want()
+        self.repo.git("checkout", "-q", "--detach", "HEAD~1")
+        self.assertEqual((0, ""), self.run_cmd(*self.round_args())[::2])
+        self.assertEqual(want, self.got())
+
+    def want(self):
+        return {path: self.measured(path) for path in ("docs/a.md", "docs/b.md")}
+
+    def got(self):
+        return {d.path: (d.words, d.lines, d.places) for d in self.record().documents}
+
+    def test_a_local_origin_main_that_has_moved_does_not_change_the_base(self):
+        want = self.want()
+        self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.assertEqual((0, ""), self.run_cmd(*self.round_args())[::2])
+        self.assertEqual(want, self.got())
+
+    def test_a_head_the_checkout_does_not_have_is_refused_naming_it_and_writes_nothing(self):
+        self.world.pulls[(REPO, 7)]["head"]["sha"] = "f" * 40
+        code, _, err = self.run_cmd(*self.round_args())
         self.assertEqual(1, code, err)
-        self.assertIn(f"not at the head of {change}", err)
-        self.assertIn(str(other.path), err)
-        self.assertEqual(before, self.body())
+        self.assertIn("has no commit ffffffffffff", err)
+        self.assertEqual([], self.writes())
+
+    def test_no_base_or_head_in_the_json_is_refused(self):
+        del self.world.pulls[(REPO, 7)]["base"]["sha"]
+        code, _, err = self.run_cmd(*self.round_args())
+        self.assertEqual(1, code, err)
+        self.assertIn("no base and head", err)
+
+    def test_another_pull_requests_document_is_measured_from_its_own_head_whatever_its_checkout_is_at(self):
+        other, change, judgments = self.other_change()
+        other.git("checkout", "-q", "--detach", "HEAD~1")
+        other.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        code, _, err = self.run_cmd(*self.round_args(2, (READER,), judgments), "--repo-root", f"{OTHER_REPO}={other.path}")
+        self.assertEqual((0, ""), (code, err))
+        self.assertEqual((6, 3, 1), (self.x().words, self.x().lines, self.x().places))
+
+    def test_the_head_flag_still_names_the_commit_for_this_change(self):
+        self.repo.git("checkout", "-q", "--detach", "HEAD~1")
+        code, _, err = self.run_cmd(*self.round_args(1, (READER, TRUTH, CHANGE, REFERENCE), None, "--head", "main"))
+        self.assertNotIn("has no commit", err)
+
+    def test_the_documents_of_a_merged_change_keep_their_earlier_sizes(self):
+        want = self.want()
+        self.first_round()
+        self.assertEqual(want, self.got())
+        self.world.pulls[(REPO, 7)]["merged"] = True
+        self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")      # the merge: the base is now the head
+        self.world.pulls[(REPO, 7)]["base"]["sha"] = self.repo.git("rev-parse", "HEAD").strip()
+        self.assertEqual((0, ""), self.run_cmd(*self.round_args(2, (READER,), {
+            "documents": [], "runs": [{"reviewer": "reader", "scope": "docs/a.md", "tokens": 1, "runs": 1}],
+            "findings": []}))[::2])
+        self.assertEqual(want, self.got())
+
+    def test_the_documents_of_another_merged_change_keep_their_earlier_sizes(self):
+        other, change, judgments = self.other_change()
+        roots = ("--repo-root", f"{OTHER_REPO}={other.path}")
+        self.assertEqual(0, self.run_cmd(*self.round_args(2, (READER,), judgments), *roots)[0])
+        self.assertEqual((6, 3, 1), (self.x().words, self.x().lines, self.x().places))
+        self.world.pulls[(OTHER_REPO, 3)]["merged"] = True
+        other.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.world.pulls[(OTHER_REPO, 3)]["base"]["sha"] = other.git("rev-parse", "HEAD").strip()
+        self.assertEqual(0, self.run_cmd(*self.round_args(3, (READER,), {"documents": [], "runs": judgments["runs"],
+                                                                       "findings": []}), *roots)[0])
+        self.assertEqual((6, 3, 1), (self.x().words, self.x().lines, self.x().places))
+
+    def test_a_document_first_seen_after_its_change_merged_is_measured(self):
+        other, change, judgments = self.other_change(merged=True)
+        code, _, err = self.run_cmd(*self.round_args(2, (READER,), judgments), "--repo-root", f"{OTHER_REPO}={other.path}")
+        self.assertEqual((0, ""), (code, err))
+        self.assertEqual((6, 3, 1), (self.x().words, self.x().lines, self.x().places))
 
 
 class SeveralReportsOfOneRun(Fixture):
@@ -1298,3 +1357,120 @@ class TheDigestReadsTheNoteItIsGiven(Fixture):
         got = digest.note_reviews(notes)
         self.assertEqual(([commit], []), ([ref for ref, _ in got.commits], got.unparsed))
         self.assertEqual("reviewed, none", got.commits[0][1].owner.result)
+
+
+class TheRerunIsTheCommandAsTyped(Fixture):
+    """When a holder cannot be put back, the command named to finish the job is the one that was typed."""
+
+    def failing_undo(self, change_path):
+        """Writes to the holder (pull 7) fail from its second; those to `change_path` always do."""
+        original, seen = self.world.write, []
+
+        def write(args, kw):
+            path = args[args.index("-X") + 2]
+            if path.endswith("pulls/7"):
+                seen.append(path)
+                if len(seen) > 1:
+                    return self.world.done(1, err="HTTP 403")
+            if change_path and path.endswith(change_path):
+                return self.world.done(1, err="HTTP 403")
+            return original(args, kw)
+        self.world.write = write
+
+    def test_the_pull_request_form_carries_the_holder(self):
+        self.first_round()
+        self.failing_undo("pulls/8")
+        code, _, err = self.run_cmd("recorded-on", "--pr", f"{REPO}#8", "--holder", PR)
+        self.assertEqual(2, code)
+        self.assertIn(f"board-review-record.py recorded-on --pr '{REPO}#8' --holder '{PR}'", err)
+
+    def test_the_note_form_carries_the_note_the_commit_and_the_holder(self):
+        self.first_round()
+        self.failing_undo(None)
+        note = self.dir / "no-such-dir" / "note.md"
+        code, _, err = self.run_cmd("recorded-on", "--note", str(note), "--commit", COMMIT, "--holder", PR)
+        self.assertEqual(2, code, err)
+        self.assertIn(f"board-review-record.py recorded-on --note {note} --commit {COMMIT} --holder '{PR}'", err)
+        self.assertNotIn(f"--pr", err.split("run `")[1])
+
+    def test_replace_old_is_carried(self):
+        self.first_round()
+        self.run_cmd("recorded-on", "--pr", f"{REPO}#8", "--holder", PR)
+        self.failing_undo("pulls/8")
+        code, _, err = self.run_cmd("none-owed", "--pr", f"{REPO}#8", "--reason", "a typo", "--replace-old")
+        self.assertEqual(2, code, err)
+        self.assertIn(f"none-owed --pr '{REPO}#8' --reason 'a typo' --replace-old", err)
+
+
+class TheNoteBulletOfAPullRequestIsRepaired(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.first_round()
+        self.path = self.dir / "note.md"
+        self.assertEqual(0, self.run_cmd("owner", "--pr", PR, "--finding", "1.5", "late", "--after-merge",
+                                         "2026-12-08", "--note", str(self.path))[0])
+        self.good = self.path.read_text()
+        head, _, view = self.good.rpartition("late")      # the last one is in the view, after the data block
+        self.path.write_text(head + "later" + view)
+        self.assertNotEqual(self.good, self.path.read_text())
+
+    def test_repair_with_pr_and_note_writes_the_bullets_view_again(self):
+        code, _, err = self.run_cmd("repair", "--pr", PR, "--note", str(self.path))
+        self.assertEqual(0, code, err)
+        self.assertIn("the section read", err)
+        self.assertEqual(self.good, self.path.read_text())
+
+    def test_the_owner_command_works_again_after_it(self):
+        self.run_cmd("repair", "--pr", PR, "--note", str(self.path))
+        self.assertEqual(0, self.run_cmd("owner", "--pr", PR, "--finding", "1.2", "again", "--after-merge",
+                                         "2026-12-09", "--note", str(self.path))[0])
+
+    def test_a_pr_bullet_without_a_data_block_is_replaced_with_the_flag(self):
+        self.path.write_text(f"- {PR}\n  stale\n")
+        code, _, err = self.run_cmd("owner", "--pr", PR, "--finding", "1.5", "late", "--after-merge", "2026-12-08",
+                                    "--note", str(self.path), "--replace-old")
+        self.assertEqual(0, code, err)
+        self.assertNotIn("stale", self.path.read_text())
+
+    def test_a_record_for_another_change_is_refused_by_repair_and_nothing_is_written(self):
+        # the pull request's own record copied onto #8 (hand edit of the view too)
+        self.world.pulls[(REPO, 8)]["body"] = self.world.pulls[(REPO, 7)]["body"].replace("- R1 reader", "- R1 truth", 1)
+        before, n = self.body(8), len(self.writes())
+        code, _, err = self.run_cmd("repair", "--pr", f"{REPO}#8")
+        self.assertEqual(1, code, err)
+        self.assertIn(f"the record is for {PR}", err)
+        self.assertEqual((before, n), (self.body(8), len(self.writes())))
+        text = self.path.read_text()
+        code, _, err = self.run_cmd("repair", "--pr", f"{REPO}#8", "--note", str(self.path))
+        self.assertEqual(1, code, err)
+        self.assertEqual(text, self.path.read_text())
+
+
+class TheRecordBelongsToItsChange(Fixture):
+    def test_one_predicate_for_the_check_the_digest_and_repair_and_it_ignores_case(self):
+        self.first_round()
+        rec = self.record()
+        self.assertTrue(review.belongs_to(rec, PR.upper().replace("FAKEORG", "fakeorg")))
+        self.assertTrue(review.belongs_to(rec, PR))
+        self.assertFalse(review.belongs_to(rec, f"{REPO}#8"))
+        self.assertIn(PR, review.not_for(rec, f"{REPO}#8"))
+        self.assertEqual([review.not_for(rec, f"{REPO}#8")], review.problems(self.body(), None, f"{REPO}#8"))
+
+    def test_a_commit_record_copied_under_a_second_bullet_is_not_counted_and_is_listed_as_unparsed(self):
+        from board import digest
+        commit = f"{REPO}@{self.repo.git('rev-parse', 'HEAD')}"
+        other = f"{REPO}@{'b' * 40}"
+        judgments = json.loads(json.dumps(JUDGMENTS))
+        for d in judgments["documents"]:
+            d["change"] = commit
+        path = self.dir / "note.md"
+        args = self.round_args(1, judgments=judgments)
+        args[args.index("--pr"):args.index("--pr") + 2] = ["--note", str(path), "--commit", commit]
+        self.assertEqual(0, self.run_cmd(*args)[0])
+        text = path.read_text()
+        record_lines = text.split(f"- {commit}\n", 1)[1]
+        path.write_text(text + f"\n- {other}\n{record_lines}")
+        got = digest.note_reviews(path.read_text())
+        self.assertEqual([commit], [ref for ref, _ in got.commits])
+        self.assertEqual([other], [ref for ref, _ in got.unparsed])
+        self.assertIn("not for this change", got.unparsed[0][1])

@@ -377,7 +377,7 @@ def review_rounds(pull_requests) -> list[Reviewed]:
             record = review.read(pr.body)
         except review.RecordError:
             continue
-        if record.change.ref.casefold() != f"{pr.repository}#{pr.number}".casefold():
+        if not review.belongs_to(record, f"{pr.repository}#{pr.number}"):
             continue        # a record written for another change: `unparsed` lists it
         if review.holds_rounds(record):
             out.append(Reviewed(pr.repository, pr.number, pr.title, record))
@@ -598,6 +598,9 @@ def note_reviews(notes: str, merged: Sequence[str] = ()) -> NoteRecords:
             record = review.current_note(notes, ref)
         except review.RecordError as exc:
             out.unparsed.append((ref, str(exc)))
+            continue
+        if record is not None and not review.belongs_to(record, ref):
+            out.unparsed.append((ref, review.not_for(record, ref)))
             continue
         if record is not None:
             (out.commits if "@" in ref else out.later).append((ref, record))

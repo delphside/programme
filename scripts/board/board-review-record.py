@@ -31,16 +31,20 @@ work; it exits 3 where an error follows its pivot (below). `round`:
   list of `[reviewer, id]` pairs and optionally `rule`, `text`, `document`, `count`, `caused_by` (an
   id, `"owner"`, or `"#<index>"`, the 0-based place of another entry of this list), `on_resume`,
   `missed_in`. Only the findings listed are recorded. A reviewer may give several reports (one per document, say): a `from` id is then `<report file name>#<id>`, a plain id is refused, and each run names its report. `words`, `lines`
-  and `places` are measured: the file at `--head` (default `HEAD`), and `git diff -U0 BASE...HEAD`,
-  in the current directory for this change's documents and in the `--repo-root` checkout for
-  another change's, whether in another repository or in this one (where `--base` and `--head` are
-  the defaults, and the change's own checkout must be given: this one is only for its own change);
-  `--base` defaults to the merge base with `origin/main`. With `--pr` and no `--head`, the current
-  directory's `HEAD` must be the pull request's head (and a `--repo-root` checkout of another pull
-  request must be at that one's head), or the command refuses, saying which checkout to run from.
-  A document the change deletes is recorded with 0 words and its removed lines. For a commit straight to `main`
-  (`--commit OWNER/REPO@SHA`) the defaults are `SHA^` and `SHA`. Existing documents are measured
-  again.
+  and `places` are measured, from git and `wc`: a pull request's documents (this change's, and another
+  pull request's from its `--repo-root` checkout) against the pull request itself, read by REST: the
+  file at its `head.sha`, and `git diff -U0 BASE...HEAD` with BASE the merge base of its `base.sha` and
+  `head.sha`, not the checkout's `HEAD` or `origin/main`; a commit not in the checkout is fetched from
+  `origin`, and the command refuses where that fails. The change's own documents are measured in the
+  current directory, another change's in its checkout, whether in another repository or this one (the
+  change's own checkout must be given: this directory is only for its own change). A document of a pull
+  request that has merged keeps the sizes an earlier round recorded and is not measured again; one first
+  seen after the merge is measured as above. For this change `--head` names the commit
+  instead (with `--base`, default the merge base with `origin/main`), and `--base` alone replaces only the
+  merge base. A commit straight to
+  `main` (`--commit OWNER/REPO@SHA`) is `SHA^` and `SHA`.
+  A document the change deletes is recorded with 0 words and its removed lines. Documents already held are measured
+  again, as above.
 
     owner (--not-reviewed | --none | --finding RULE TEXT [--count N]) [--after-merge YYYY-MM-DD]
     owner --pr OWNER/REPO#N --finding RULE TEXT [--count N] --after-merge YYYY-MM-DD --note PATH
@@ -52,7 +56,7 @@ work; it exits 3 where an error follows its pivot (below). `round`:
                                             (and takes it out of a previous holder's, before that)
     none-owed --reason TEXT                 over a record held on another change, takes this change
                                             out of that holder's changes first
-    repair                                  where the data block reads and is a valid record but the
+    repair [--pr OWNER/REPO#N --note PATH]  where the data block reads and is a valid record but the
                                             view differs (a hand edit of the view), writes the view
                                             again from the data; refuses anything else
 
@@ -323,15 +327,35 @@ def _read_json(path: str, what: str):
         raise Failure(f"{what} {path} is not JSON: {exc.msg} (at character {exc.pos})") from exc
 
 
-def _at_head(cwd: Path, pr: str) -> None:
-    """Refuse unless the checkout `cwd` is at the head of the pull request `pr`: the sizes are
-    measured from the checkout, so another commit would record another change's sizes."""
-    want = (pull(pr).get("head") or {}).get("sha")
-    have = _git(cwd, "rev-parse", "HEAD").decode().strip()
-    if want and have != want:
-        where = "this directory" if cwd == Path(".") else str(cwd)
-        raise Refusal(f"{where} is at {have[:12]}, not at the head of {pr}, {want[:12]}; run from a checkout "
-                      f"of {pr}'s branch at its head (or name the commit with --head)")
+def _has_commit(cwd: Path, sha: str) -> bool:
+    try:
+        run = run_detached(["git", "-C", str(cwd), "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True,
+                           timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise Failure(f"git could not run in {cwd}: {exc}") from exc
+    return run.returncode == 0
+
+
+def _span(cwd: Path, pr: str, data: dict) -> tuple[str, str]:
+    """The (base, head) of the pull request `pr`, from its own JSON and not from the checkout's
+    `origin/main` or `HEAD`: head is `head.sha`, base the merge base of `base.sha` and `head.sha`.
+    Both commits must be in the checkout `cwd`; one that is not is fetched from `origin`, and where
+    that fails the command refuses, saying which."""
+    head = (data.get("head") or {}).get("sha")
+    base = (data.get("base") or {}).get("sha")
+    if not head or not base:
+        raise Refusal(f"GitHub gave no base and head commits for {pr}, so its documents cannot be measured")
+    for sha in (base, head):
+        if not _has_commit(cwd, sha):
+            try:
+                _git(cwd, "fetch", "--quiet", "origin", sha)
+            except Failure:
+                pass
+            if not _has_commit(cwd, sha):
+                where = "this directory" if cwd == Path(".") else str(cwd)
+                raise Refusal(f"{where} has no commit {sha[:12]} of {pr} and could not fetch it from origin; "
+                              "run from, or name with --repo-root, a checkout of the pull request's repository")
+    return _git(cwd, "merge-base", base, head).decode().strip(), head
 
 
 def _round(place: Place, raw: str, record, args) -> object:
@@ -353,22 +377,27 @@ def _round(place: Place, raw: str, record, args) -> object:
     sha = place.commit.split("@")[1] if place.commit else None
     base = args.base or (f"{sha}^" if sha else None)
     head = args.head or (sha or "HEAD")
-    at_head: set[str] = set()      # the pull requests whose checkout is already known to be at their head
+    held = {(d.path, d.change): d for d in record.documents} if review.holds_rounds(record) else {}
+    pulls: dict[str, dict] = {}
     for path, change in review.measure_targets(record, judgments):
         cwd, mine = _checkout(change, place.ref, roots)
-        if mine:
-            if place.pr is not None and args.head is None and change not in at_head:
-                _at_head(cwd, change)
-                at_head.add(change)
-            measures[path] = measure(cwd, path, base, head)
-        elif "@" in change:  # another commit straight to main: that commit, in its checkout
+        if "@" in change and not mine:  # another commit straight to main: that commit, in its checkout
             other = change.split("@")[1]
             measures[path] = measure(cwd, path, f"{other}^", other)
+        elif mine and (place.pr is None or args.head is not None):
+            measures[path] = measure(cwd, path, base, head)
         else:
-            if change not in at_head:
-                _at_head(cwd, change)
-                at_head.add(change)
-            measures[path] = measure(cwd, path, None, "HEAD")
+            # a pull request's documents are measured from the pull request: its own base and head
+            if change not in pulls:
+                pulls[change] = pull(change)
+            data = pulls[change]
+            earlier = held.get((path, change))
+            if earlier is not None and (data.get("merged") or data.get("merged_at")):
+                # merged: the sizes of the round before the merge stand, not measured again
+                measures[path] = (earlier.words, earlier.lines, earlier.places)
+                continue
+            span_base, span_head = _span(cwd, change, data)
+            measures[path] = measure(cwd, path, (args.base if mine else None) or span_base, span_head)
     return review.add_round(record, place.ref, args.round, reports, judgments, measures)
 
 
@@ -420,7 +449,10 @@ def _write_with_holders(command: str, args, place: Place, new: str, holders) -> 
 
 
 def write(command: str, args) -> int:
-    place = Place(args.pr, args.note, args.commit, getattr(args, "replace_old", False))
+    if command == "repair" and args.pr is not None and args.note is not None:
+        place = Place(None, args.note, args.pr)      # an owner's finding after a merge: the note's `- OWNER/REPO#N` bullet
+    else:
+        place = Place(args.pr, args.note, args.commit, getattr(args, "replace_old", False))
     raw = place.get()
     if command == "repair":
         return repair(place, raw)
@@ -487,8 +519,10 @@ def repair(place: Place, raw: str) -> int:
         raise review.RecordError(f"the data cannot be repaired by the helper: {exc}") from exc
     if record is None:
         raise review.RecordError("the data cannot be repaired by the helper: there is no record here")
+    if not review.belongs_to(record, place.ref):
+        raise review.RecordError(review.not_for(record, place.ref))
     new = place.put(raw, record)
-    old = review.section(raw) if place.pr is not None else review._note_text(raw, place.commit)
+    old = review.section(raw) if place.pr is not None else review.note_section(raw, place.commit)
     print(f"board-review-record.py: replacing the view of {place.ref}; the section read:\n{old}", file=sys.stderr)
     place.write(new)
     print(f"wrote review record: repair on {place.ref}")
@@ -537,8 +571,10 @@ def main(argv: list[str]) -> int:
     if args.commit is not None and not COMMIT_REF.fullmatch(args.commit):
         ap.error(f"--commit takes OWNER/REPO@SHA with the whole 40-character SHA, not {args.commit!r}")
     if args.pr is not None and args.note is not None:
-        if args.commit is not None or command != "owner" or not args.finding or args.after_merge is None:
-            ap.error("--note goes with --pr only for owner --finding ... --after-merge ...; "
+        owner_after_merge = command == "owner" and args.finding and args.after_merge is not None
+        if args.commit is not None or not (owner_after_merge or command == "repair"):
+            ap.error("--note goes with --pr only for owner --finding ... --after-merge ... and for repair, "
+                     "which then work on the note's `- OWNER/REPO#N` bullet; "
                      "otherwise it goes with --commit OWNER/REPO@SHA, without --pr")
     elif (args.pr is None) == (args.note is None and args.commit is None) or (args.pr is None and (args.note is None or args.commit is None)):
         ap.error("give --pr OWNER/REPO#N, or --note PATH with --commit OWNER/REPO@SHA")
