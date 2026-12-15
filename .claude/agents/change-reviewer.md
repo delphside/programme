@@ -54,6 +54,11 @@ Check your handover's *Done when* or, where a change maker made the change, the
 - **Done when**: each item, met or not, verified by running or reading.
 - **The development standard**: code is written to the programme's
   [1.10](../../docs/1.10-development-standards.md).
+- **Comments**: each comment the change adds or edits, and each comment beside
+  a line it changes, is true of the code at the commit under review and keeps
+  to 1.10's
+  [*Comments in code*](../../docs/1.10-development-standards.md#comments-in-code).
+  An untrue comment is a finding, however small the code change around it.
 - **Where it lives**: the change is made where the design map, the document
   map or, for the programme's own tooling, 1.1's tables say the rule or fact
   belongs. A fix in the wrong place is a finding even if it works.
