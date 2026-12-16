@@ -65,7 +65,7 @@ exists to catch, each under one 1.5 rule:
 | brevity and unnecessary detail | *Brevity is the use case* | a sentence the reader would not miss, or a point made twice |
 | history and narrated rationale | *What is true now, with at most a line of reason*; *Imply the rationale* | what was, who said what and when, or an explanation where an adjective would carry it |
 | hedging | *Say what is, not what should be* | a *should*, or a *may*, *typically* or the like hedging a fact |
-| negative framing | *Say what is the case, not what is not* | the words that rule lists, where a positive statement says the same; a sentence saying what something is not, is unrelated to or is not about; where the text forbids something, say that you judged it a rule |
+| negative framing | *Say what is the case, not what is not* | the words that rule lists, where a positive statement says the same; a sentence saying what something is not or is unrelated to; where the text forbids something, say that you judged it a rule |
 | rejected ideas in the main text | *Describe the choice made; rejected ideas go in design notes* | a dropped option named in the description, where a design note or nothing belongs |
 | the missing sentence | *Every section has an audience and a use case* | its four faults, each answered on its own |
 | facts in prose | *Prose for reasons, structure for facts* | what that heading lists, set in a paragraph, and a sentence in a list, table or diagram where a phrase carries it |
