@@ -287,8 +287,9 @@ Abort; a clear on a status change would bring back the push model the design
 retires.
 
 **A bot account's `players` row.** Answered (owner, 2026-11-16, for the first
-two; Claude, as the design authority, for the third; look-alikes and the test's
-final form: design authority, 2026-12-14). The migration creates one
+two; Claude, as the design authority, for the third; look-alikes: owner,
+2026-12-17; the test's final form: design authority, 2026-12-14). The
+migration creates one
 account per engine with rating rows ([*Migration*](71-08-storage.md#migration)):
 
 - **`email` and `password_hash` become nullable.** The rule is Rust's, not a
