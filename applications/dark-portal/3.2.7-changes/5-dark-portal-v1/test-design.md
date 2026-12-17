@@ -36,7 +36,7 @@ the 24 hours the usual time is learned from counts as unread. That changed H1,
 D62.10, D66, BC17, O116 and TT15, and added D66.4. TT15's run at d0344eb (app
 0.1.0) found that they still said an idle session loses its folder: that
 changed AH3, O110, O113, D58.4, D62.5 and TT15. The design documents
-at 6276b38 (app 0.1.0) set delphside/dark-portal#65 *Manage low memory on the
+at 17b9650 (app 0.1.0) set delphside/dark-portal#65 *Manage low memory on the
 Dark Portal hosts*'s caps and its decision 7, the session's `memory_limit` at
 60% of its cap: that changed H7, which leaves the memory values to 5.4.1, O113
 and TT15, and D62.4 and its TT15 item, which run inside #65's slice.
