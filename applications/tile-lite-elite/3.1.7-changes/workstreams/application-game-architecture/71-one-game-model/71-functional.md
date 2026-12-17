@@ -102,22 +102,31 @@ stateDiagram-v2
     [*] --> NotStarted: create
 
     state "Game: Not Started" as NotStarted {
-        [*] --> Claimed: the creator's seat, or a bot
+        [*] --> Claimed: the creator's seat, a bot, yourself by name (#106),<br/>or a listed bot named by an invitation
         [*] --> Invited: a seat with an invitation, sent as it is added
         Invited --> Invited: pass it to a claimant<br/>or a verifier (INV-2, INV-4)
         Invited --> Withdrawn: the creator withdraws
         Invited --> Claimed: accept
         Invited --> Declined: decline
         Claimed --> Withdrawn: the holder or the creator withdraws
+        note right of Declined
+            Spent: the game leaves this seat's
+            player's list at once. A creator
+            withdrawing their own seat keeps it.
+        end note
     }
 
     state "Game: Active" as Active {
         Playing --> Departed: resign, force-resign, time out
+        note right of Departed
+            Still listed to its player
+            until they hide it.
+        end note
     }
 
     state "Game: Finished or Aborted<br/>seats frozen as they stand" as Over
 
-    Claimed --> Playing: start, deal racks
+    Claimed --> Playing: start, deal racks<br/>(refused while any seat is Invited)
     NotStarted --> Over: creator aborts, or administrator force-ends
     Active --> Over: a seat goes out, creator aborts,<br/>or administrator force-ends
     NotStarted --> [*]: RET-3, 30 days
@@ -130,6 +139,18 @@ are, and this diagram is about seats. Where they differ is rating, which
 [Q1](71-journey-questions.md#q1-aborting-changes-nobodys-rating) covers. And
 **seats leaving the roster are not drawn**: spent seats, declined or
 withdrawn, are dropped when the game starts. They cease to exist rather than reaching a state.
+
+**Who the game is listed to, by seat state** (DEL-5; owner, 2026-11-16 and
+2026-12-17). The creator always sees it, whatever their own seat's state, and
+hides it only once the game is over.
+
+| Seat state | Its player sees the game |
+| --- | --- |
+| `Invited`, with an addressee | yes, as an invitation to answer |
+| `Claimed`, `Playing` | yes |
+| `Declined`, `Withdrawn` | no: the seat's hide is set in the same change, whoever withdrew |
+| `Departed` | yes, until they hide it |
+| any, once the game is `Finished` or `Aborted` | as in the state the seat froze in, until they hide it |
 
 Aborting gives up every seat (GAME-1) by making the game `Aborted`, not by
 moving any seat: every seat freezes as it stands, whether `Playing`,
