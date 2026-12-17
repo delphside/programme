@@ -180,10 +180,10 @@ docs/1.6 records the app it works through.
   review surface, restating nothing the issue or documents hold. Where his
   review is owed (docs/1.2 §2.2), add the owner as reviewer at creation and ask
   in the chat; he approves, and Claude merges by rebase and fast-forward.
-- **Where the owner's review is owed, an approval covers the commit approved:
-  a new edit of the branch's own returns the pull request to him; a merge,
-  rebase or redo bringing in newer text of its base or `main` keeps the
-  approval unless it substantially alters the branch's own changes; after
+- **Where the owner's review is owed, an approval is of a commit and covers the
+  branch's own changes: a new edit of the branch's own returns the pull request
+  to him; a merge, rebase or redo bringing in newer text of its base or `main`
+  keeps the approval unless it substantially alters those changes; after
   *changes requested*, fix and re-request the review** (owner, 2026-12-17;
   docs/1.2 §3.5).
 - **Commits and pull requests say `Refs #N`, never `Closes #N`** (owner,
