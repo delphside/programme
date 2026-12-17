@@ -36,10 +36,11 @@ the 24 hours the usual time is learned from counts as unread. That changed H1,
 D62.10, D66, BC17, O116 and TT15, and added D66.4. TT15's run at d0344eb (app
 0.1.0) found that they still said an idle session loses its folder: that
 changed AH3, O110, O113, D58.4, D62.5 and TT15. The design documents
-at 17b9650 (app 0.1.0) set delphside/dark-portal#65 *Manage low memory on the
-Dark Portal hosts*'s caps and its decision 7, the session's `memory_limit` at
-60% of its cap: that changed H7, which leaves the memory values to 5.4.1, O113
-and TT15, and D62.4 and its TT15 item, which run inside #65's slice.
+at 17b9650 (app 0.1.0) set the caps of delphside/dark-portal#65 *Manage low
+memory on the Dark Portal hosts* and its decision 7, the session's
+`memory_limit` at 60% of its cap. That changed H7, which leaves the memory
+values to 5.4.1; O113 and TT15; and D62.4 and its TT15 item, which run inside
+the slice.
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -116,7 +117,7 @@ and TT15, and D62.4 and its TT15 item, which run inside #65's slice.
 | H4 | An hour already processed is never processed again. | 5.4.2 `processed` key; 5.1.1 |
 | H5 | After a missed hour, the comparison runs from the live listings to C; events are dated to C with the span. | 5.2.2 *A missed hour* |
 | H6 | The hour's gold rows (`item_hour`, `price_level_hour`) are written once its events are in: prices and depth from the live listings, flows from the events. | 5.2.2 matrix |
-| H7 | *changed*: the hourly and daily jobs run DuckDB with `memory_limit` 1 GB and `threads` 1. Their containers' memory cap is `DP_CONTAINER_MEMORY`. An ad hoc session has limits of its own (AH4, AH5): a container cap, `DP_ADHOC_CONTAINER_MEMORY`, `DP_ADHOC_MEMORY_LIMIT` at 60% of that cap, rounded down, and `DP_ADHOC_THREADS` 1. Each cap fits inside `dp.slice`, the memory slice for Dark Portal's containers that delphside/dark-portal#65 *Manage low memory on the Dark Portal hosts* designs. The caps' and limits' values are 5.4.1's, set by #65, and no test asserts one: each takes its value from the setting. | 5.4.1; 5.4.2 *Ad hoc session bounds* |
+| H7 | *changed*: the hourly and daily jobs run DuckDB with `memory_limit` 1 GB and `threads` 1. Their containers' memory cap is `DP_CONTAINER_MEMORY`. An ad hoc session has limits of its own (AH4, AH5): a container cap, `DP_ADHOC_CONTAINER_MEMORY`; `DP_ADHOC_MEMORY_LIMIT` at 60% of that cap's figure, rounded down; and `DP_ADHOC_THREADS` 1. Each cap fits inside `dp.slice`, the memory slice for Dark Portal's containers that delphside/dark-portal#65 *Manage low memory on the Dark Portal hosts* designs. The caps' and limits' values are 5.4.1's, set by delphside/dark-portal#65, and no test asserts one: each takes its value from the setting. | 5.4.1; 5.4.2 *Ad hoc session bounds* |
 | H8 | *changed*: `dp daily` retries itself on exit `75`, with no unit restarting it (`Restart=no`): after the daily retry interval (15 min, from the end of one attempt to the start of the next), for as long as the next attempt would start before the earlier of 03:00 UTC on the day the run started and the daily retries span (130 min) after the run's start. It exits with the last attempt's status, so `75` where the retries ran out; a start at or after 03:00 UTC, such as a persistent timer's catch-up, makes one attempt. The hourly unit does not restart either; its next timer start is its retry. | 5.1.1 *Restarts and recovery*; 5.4.1; delphside/dark-portal#7 decision 12 (owner, 2026-11-26) |
 | H9 | A reboot loses no hour that can still be fetched: a run missed while the host was down starts when it is back, and `dp collect` takes the current hour as C0 fixes it. | 5.1.1 *Restarts and recovery*; 5.2.1 |
 | H10 | *changed*: one hourly processing bound, 5 min, covers the `transform` and `export` of an hour together, and a run over it is logged as a warning. A run's own work (opening the lake, the reference rebuild, the export's table rewrites and `profiles.sql`) counts against the bound, shared equally across the hours the run processed. `dp transform` or `dp export` run alone counts its own time against the same bound. | 5.4.1 |
@@ -731,7 +732,8 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   a runaway query stopped by the container while an hourly run started meanwhile
   carries on · D62.4
   *changed*: the session the process the kernel kills under host memory
-  pressure, run inside #65's `dp.slice` once it is installed (#65's T10) · D62.5
+  pressure, run inside delphside/dark-portal#65's `dp.slice` once it is
+  installed (that issue's T10) · D62.5
   *changed*: a session left open and idle past 167 min across a daily run
   keeps its folder and still answers, while a killed session's folder past
   that age is removed (AH3, AH9) · D62.6
@@ -924,7 +926,7 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
 | O110 | *changed*: `dp daily` removes a stale temporary file of the copy and a stale `adhoc-` spill folder, counting the folder in `spill_folders_removed` on its final line (5.4.2 *Expiry*), and keeps a young one of each and the copy itself; a killed session's folder goes by age, and a running session's is spared (AH3, O120). |
 | O111 | *changed*: the session's spill folder holds the session's copy and lock file, is made over to the run user before the session and is its one writable mount, and is removed when the session ends or fails, the copy and lock with it; no container runs and nothing is left where the folder cannot be made or made over. |
 | O112 | *changed*: a launch refused or ended exits as AH7 says: `2`, `64`, `75`, `70` or `0` by its cause, with no container run for a refusal, the cause said, no VM-wide lock taken, and for a refusal nothing left. |
-| O113 | *changed*: on E5, TT15's passes: DuckLake attaches `READ_ONLY` and refuses a write; with external access off the session reads the lake's Parquet files in more than one transaction and spills, and refuses a file outside its folders, a `LOAD` of `httpfs` and an `ATTACH` of a file outside them, while an `ATTACH ':memory:'` works; after `.open :memory:` external access is back on and the limits are DuckDB's defaults, and the container's bounds still hold; a runaway query is stopped while the hourly run carries on; the session, not a job, is what the kernel kills; an idle session keeps its folder across a daily run, and a killed one's stale folder is removed; a session open across an hourly run still sees its own hour as the latest, and a new one sees the new hour. Its measures, `dp daily`'s peak memory, the session's spill and the copy's time and size, go to the owner, beside the memory values #65 sets (H7). |
+| O113 | *changed*: on E5, TT15's passes: DuckLake attaches `READ_ONLY` and refuses a write; with external access off the session reads the lake's Parquet files in more than one transaction and spills, and refuses a file outside its folders, a `LOAD` of `httpfs` and an `ATTACH` of a file outside them, while an `ATTACH ':memory:'` works; after `.open :memory:` external access is back on and the limits are DuckDB's defaults, and the container's bounds still hold; a runaway query is stopped while the hourly run carries on; the session, not a job, is what the kernel kills; an idle session keeps its folder across a daily run, and a killed one's stale folder is removed; a session open across an hourly run still sees its own hour as the latest, and a new one sees the new hour. Its measures, `dp daily`'s peak memory, the session's spill and the copy's time and size, are reported to the owner (H7). |
 | O114 | *changed*: the usual refresh time is the median of the times past the hour of exactly the last 24 held hours (an unreadable one lessens the count; no older hour takes its place), on the circle of the hour, with the half way time rounded down to the second for an even count, and none under 6 held hours; `dp transform` finds the same time as `dp collect`. |
 | O115 | `REFRESH_NEAR_HOUR_BOUNDARY` with `hour`, `usual_refresh_past_hour`, `hours_learned_from` and `margin` while the usual time is within 5 min of the hour's start, the margin included; the hour collected, exit `0`. |
 | O116 | *changed*: `REFRESH_HISTORY_UNREADABLE` with `hour`, `files` and `detail` where nothing could be read, from `dp collect` and `dp transform`, for a file only among the 24 hours the usual time is learned from; the usual time learned from what could be read, the hour collected or processed, exit `0`. |
@@ -1875,8 +1877,8 @@ rules:
     AH5 and D59.2 change with his answer;
   - a runaway query is stopped by the container, exit `70`, while an hourly run
     started meanwhile carries on to exit `0` (D62.3);
-  - *changed*: with the host's memory pressed inside #65's `dp.slice`, once it
-    is installed, the kernel kills the session, not a job (D62.4);
+  - *changed*: with the host's memory pressed inside delphside/dark-portal#65's
+    `dp.slice`, once it is installed, the kernel kills the session, not a job (D62.4);
   - *changed*: a session left open and idle past 167 min across a daily run
     keeps its folder and still answers, while a killed session's stale folder
     is removed (D62.5, AH3, AH9);
@@ -1894,8 +1896,8 @@ rules:
   Reported, not judged (D62.7 to D62.9): `dp daily`'s peak memory with its two
   DuckDB instances during the item retry, the session's spill on a year's
   profile against the 5 GB of the host's disk kept for spill, and the copy's
-  time and size on the real catalog against the 0.4 s of a 300 MB file. They go
-  to the owner, beside the memory values #65 sets (H7).
+  time and size on the real catalog against the 0.4 s of a 300 MB file. They are
+  reported to the owner (H7).
 
 The restore's steps and its drill are in delphside/dark-portal#38 *Restore Dark
 Portal after a lost host*. BK is tested here for what reaches the bucket and
