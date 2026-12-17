@@ -227,7 +227,8 @@ and they exist only there.
 
 That makes `can_start` a statement about what is still *pending* rather than
 about every seat: no seat may be `Invited`, and everything that is not spent
-must be `Claimed`. One is never coming and the other might.
+must be `Claimed`. One is never coming and the other might, so an unanswered
+invitation holds the start (GAME-9; owner, 2026-12-17).
 
 **Start is the last moment renumbering is free.** Dropping seats renumbers the
 ones that remain, and seat numbers are the turn order. Anything kept from
