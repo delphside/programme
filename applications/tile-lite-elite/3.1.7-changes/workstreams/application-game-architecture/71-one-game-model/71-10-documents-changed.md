@@ -165,10 +165,14 @@ gains what this settles:
 - bots hold accounts, and an external client authenticates as a person before
   assuming a bot
 - how many tiles each opponent holds is public
-- when a game may be hidden (DEL-5): by a player once they are no longer playing
-  in it, having withdrawn, declined, resigned, timed out or been force-resigned,
-  or once the game is over; by its creator only once it is over (owner,
-  2026-11-16)
+- who a game is listed to (DEL-5): before the start, its creator, its seated
+  players and its unanswered invitees; a decline, or a withdrawal by the player
+  or the creator, drops it from that player's list at once; from the start,
+  everyone seated at the start, resigned, timed out or force-resigned included,
+  until they hide it; the creator always, hiding it only once it is over
+  (owner, 2026-11-16 and 2026-12-17)
+- a game cannot start while any seat's invitation is unanswered (GAME-9;
+  owner, 2026-12-17)
 - aborting, by the creator or by an administrator's force-end before the
   start, cancels every pending invitation, and nothing about a seat can be
   invited, accepted or claimed once the game has started
@@ -189,10 +193,10 @@ gains what this settles:
   (owner, 2026-11-16)
 - inviting yourself by name gives your own seat, claimed (#106); your own
   address is invited like any other (owner, 2026-11-16)
-- a player who is not the creator, withdrawing from their own seat, hides the
-  game from their list (#105 *withdrawing should immediately hide the game*;
-  owner, 2026-11-16; the creator exception, design authority, 2026-12-14; the
-  owner's agreement to the exception is owed before #268 *#71 WP A: Core Game
-  Lifecycle* ships)
+- a player whose seat is declined or withdrawn, by themselves or by the
+  creator, loses the game from their list at once (#105 *withdrawing should
+  immediately hide the game*; owner, 2026-11-16 and 2026-12-17); a creator
+  withdrawing from their own seat keeps it (the creator exception, owner,
+  2026-12-17)
 
 Undo's rules wait for the undo work itself.

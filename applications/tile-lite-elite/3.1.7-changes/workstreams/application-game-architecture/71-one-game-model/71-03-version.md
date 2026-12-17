@@ -311,13 +311,16 @@ activity for RET-3. Each still logs its event (`SeatHidden`, `ReminderSent`),
 with a row keyed by the log's own sequence and not by version (G5 in
 [the life histories](71-life-histories.md#gaps-the-matrix-found)).
 
-**A player who is not the creator, withdrawing from their own seat, hides the
-game too** (#105 *withdrawing should immediately hide the game*; owner,
-2026-11-16). The `SeatWithdrawn` sent by the seat's player sets that seat's hide
-in the same change, so the game leaves their list at once; one sent by the
-creator does not, and the player may hide it later by `Hide`. A creator who
+**A spent seat hides the game from its player at once** (#105 *withdrawing
+should immediately hide the game*; owner, 2026-11-16 and 2026-12-17). Before
+the start a game is listed to its creator, its seated players and its
+unanswered invitees. An `InvitationDeclined`, and a `SeatWithdrawn` sent by the seat's
+player or by the creator, sets that seat's hide in the same change, so the game
+leaves that player's list at once and they never need a `Hide`. A creator who
 withdraws from their own seat keeps the game on their list, because they still
-manage it as its creator (the creator exception, design authority, 2026-12-14).
+manage it as its creator (the creator exception, owner, 2026-12-17). Everyone
+seated at the start keeps the game, resigned or timed out included, until they
+hide it.
 
 **A creator's game leaves their list only by a hide once it is over, or when the
 game is deleted.** That hide marks the game, and the seat where it names one.

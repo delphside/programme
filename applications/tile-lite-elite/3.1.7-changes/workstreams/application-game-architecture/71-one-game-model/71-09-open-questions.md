@@ -246,10 +246,11 @@ The two exceptions are safe because the test drops them and they reorder
 nothing. If he agrees, the pre-deploy read, `server --list-bot-names`, also
 lists existing names holding a refused character.
 
-**May a player whose seat was declined or withdrawn open the game?** Waits on
-the owner's decision (asked 2026-12-14). Recommended: keep the 403 that
-`GET /games/{game_id}` gives a player with no qualifying seat, because their
-list shows a summary and a hide.
+**May a player whose seat was declined or withdrawn open the game?** Answered
+(owner, 2026-12-17): no. The game leaves their list at once (*A spent seat
+hides the game from its player at once* in [71-03](71-03-version.md)), and
+`GET /games/{game_id}` keeps the 403 it gives a player with no qualifying
+seat.
 
 ## Open questions about the shapes
 
