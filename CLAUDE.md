@@ -181,8 +181,8 @@ docs/1.6 records the app it works through.
   review is owed (docs/1.2 §2.2), add the owner as reviewer at creation and ask
   in the chat; he approves, and Claude merges by rebase and fast-forward.
 - **Where the owner's review is owed, an approval covers the commit approved:
-  a push changing what the branch's change does returns the pull request to
-  him, one only moving it onto a newer `main` keeps the approval; after
+  a push substantially altering the change returns the pull request to him,
+  one only moving it onto newer text of its base branch keeps it; after
   *changes requested*, fix and re-request the review** (owner, 2026-12-17;
   docs/1.2 §3.5).
 - **Commits and pull requests say `Refs #N`, never `Closes #N`** (owner,
