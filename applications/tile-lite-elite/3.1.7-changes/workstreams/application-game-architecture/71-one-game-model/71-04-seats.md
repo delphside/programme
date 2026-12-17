@@ -165,21 +165,19 @@ seat by name that names the creator is added as `Claimed`, with no invitation.
 Inviting your own address is not special: it answers and behaves as any other
 address does (INV-6), and the creator accepts it like anyone.
 
-**A seat by name that names a bot's account is refused, for now** (design
-authority, 2026-12-14): a bot leaves every invitation unanswered, so the
-seat would wait for ever.
+**A seat by name that names a listed bot's account becomes that bot's seat**
+(owner, 2026-12-17), as naming yourself gives your own seat (#106): a bot
+answers no invitation, so the seat is the bot's at once and is sent none.
 
-- `POST /games` and a `SeatAdded` message both answer 400 `BotNotInvitable`.
-- Every bot is refused, whether or not the server runs it from its list
-  ([*The bots the server runs*](71-06b-engine-bots.md#the-bots-the-server-runs)).
+- A bot the server runs from its list
+  ([*The bots the server runs*](71-06b-engine-bots.md#the-bots-the-server-runs))
+  takes the seat as if it had been added as a bot seat.
+- A bot's account the list no longer names is refused: `POST /games` and a
+  `SeatAdded` message both answer 400 `BotNotInvitable`, since nothing would
+  play the seat.
 - An account is a bot's when it has no address and no password hash
   ([*A bot account's `players` row*](71-09-open-questions.md#open-questions-about-the-shapes)),
   so a seat by email cannot name one.
-- Whether a listed bot named this way takes its bot seat is the owner's
-  question
-  ([*May an invitation name a bot's account?*](71-09-open-questions.md#open-questions));
-  if he decides it does, seating it replaces the refusal for listed
-  bots.
 
 **Every seat has a kind.** A seat is added as one of five kinds (the creator's
 own, a bot, by name, by email or open), and a human seat without one is refused

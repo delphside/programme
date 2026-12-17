@@ -172,9 +172,9 @@ gains what this settles:
 - aborting, by the creator or by an administrator's force-end before the
   start, cancels every pending invitation, and nothing about a seat can be
   invited, accepted or claimed once the game has started
-- a seat by name that names a bot's account is refused (design authority,
-  2026-12-14, interim; whether a listed bot takes its bot seat is the owner's
-  question, in [*Open questions*](71-09-open-questions.md#open-questions))
+- a seat by name that names a listed bot's account becomes that bot's seat, as
+  naming yourself does (#106), and one naming an unlisted bot is refused
+  (owner, 2026-12-17)
 - GAME-1's "whatever state" means Waiting or Active: an abort of a game already
   over is refused, and the ratings it settled stand (owner, 2026-11-16)
 - GAME-12's "players seated": an invited addressee and a player who is or was
