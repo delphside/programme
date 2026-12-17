@@ -35,7 +35,9 @@ at 4bf4255 say that a session takes no VM-wide lock, and that only a file among
 the 24 hours the usual time is learned from counts as unread. That changed H1,
 D62.10, D66, BC17, O116 and TT15, and added D66.4. TT15's run at d0344eb (app
 0.1.0) found that they still said an idle session loses its folder: that
-changed AH3, O110, O113, D58.4, D62.5 and TT15.
+changed AH3, O110, O113, D58.4, D62.5 and TT15. #65's caps and its
+decision 7, the session's `memory_limit` at 60% of its cap, changed H7, which
+now names the settings and leaves their values to 5.4.1.
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -112,7 +114,7 @@ changed AH3, O110, O113, D58.4, D62.5 and TT15.
 | H4 | An hour already processed is never processed again. | 5.4.2 `processed` key; 5.1.1 |
 | H5 | After a missed hour, the comparison runs from the live listings to C; events are dated to C with the span. | 5.2.2 *A missed hour* |
 | H6 | The hour's gold rows (`item_hour`, `price_level_hour`) are written once its events are in: prices and depth from the live listings, flows from the events. | 5.2.2 matrix |
-| H7 | *changed*: the hourly and daily jobs run DuckDB with `memory_limit` 1 GB and `threads` 1. Their containers' `DP_CONTAINER_MEMORY` is 5 GB in production and 9 GB outside it. An ad hoc session has limits of its own (AH4, AH5): `DP_ADHOC_MEMORY_LIMIT` 2.5 GB in production and 8 GB outside it, `DP_ADHOC_THREADS` 1, and a container cap, `DP_ADHOC_CONTAINER_MEMORY`, of 3 GB and 9 GB. The ad hoc numbers are proposed until the owner settles them from TT15's measures on E5, and no test asserts one: each takes its value from the setting. | 5.4.1; 5.4.2 *Ad hoc session bounds* |
+| H7 | *changed*: the hourly and daily jobs run DuckDB with `memory_limit` 1 GB and `threads` 1. Their containers' memory cap is `DP_CONTAINER_MEMORY`. An ad hoc session has limits of its own (AH4, AH5): `DP_ADHOC_MEMORY_LIMIT`, 60% of its cap, `DP_ADHOC_THREADS` 1, and a container cap, `DP_ADHOC_CONTAINER_MEMORY`. Each cap fits inside the memory slice that delphside/dark-portal#65 *Manage low memory on the Dark Portal hosts* designs. The values are 5.4.1's, proposed until E5 runs them, and no test asserts one: each takes its value from the setting. | 5.4.1; 5.4.2 *Ad hoc session bounds* |
 | H8 | *changed*: `dp daily` retries itself on exit `75`, with no unit restarting it (`Restart=no`): after the daily retry interval (15 min, from the end of one attempt to the start of the next), for as long as the next attempt would start before the earlier of 03:00 UTC on the day the run started and the daily retries span (130 min) after the run's start. It exits with the last attempt's status, so `75` where the retries ran out; a start at or after 03:00 UTC, such as a persistent timer's catch-up, makes one attempt. The hourly unit does not restart either; its next timer start is its retry. | 5.1.1 *Restarts and recovery*; 5.4.1; delphside/dark-portal#7 decision 12 (owner, 2026-11-26) |
 | H9 | A reboot loses no hour that can still be fetched: a run missed while the host was down starts when it is back, and `dp collect` takes the current hour as C0 fixes it. | 5.1.1 *Restarts and recovery*; 5.2.1 |
 | H10 | *changed*: one hourly processing bound, 5 min, covers the `transform` and `export` of an hour together, and a run over it is logged as a warning. A run's own work (opening the lake, the reference rebuild, the export's table rewrites and `profiles.sql`) counts against the bound, shared equally across the hours the run processed. `dp transform` or `dp export` run alone counts its own time against the same bound. | 5.4.1 |
