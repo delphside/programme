@@ -212,12 +212,11 @@ the seat id to resending a move that was not saved, are in
 with the design file it is written in, and G7, which removes `suggest_move`
 in WP A, is the owner's (2026-11-16).
 
-**May an invitation name a bot's account?** Waits on the owner's decision (asked
-2026-12-14). Recommended: seat a listed bot, as #106 *inviting yourself should
-automatically accept* does for naming yourself, and refuse an unlisted bot.
-Meanwhile it is refused, as
-[*How a seat is filled*](71-04-seats.md#how-a-seat-is-filled) says, which is
-safe under either answer.
+**May an invitation name a bot's account?** Answered (owner, 2026-12-17): a
+seat by name that names a listed bot becomes that bot's seat, as #106 *inviting
+yourself should automatically accept* does for naming yourself, and one naming
+an unlisted bot is refused, as
+[*How a seat is filled*](71-04-seats.md#how-a-seat-is-filled) says.
 
 **May a display name hold invisible characters?** The owner's decision, to be
 asked before #268 *#71 WP A: Core Game Lifecycle* ships, together with the bot
