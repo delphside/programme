@@ -182,9 +182,10 @@ docs/1.6 records the app it works through.
   in the chat; he approves, and Claude merges by rebase and fast-forward.
 - **Where the owner's review is owed, an approval covers the commit approved:
   a new edit of the branch's own returns the pull request to him; a merge,
-  rebase or redo bringing in its base's newer text keeps the approval unless it
-  substantially alters the change; after *changes requested*, fix and
-  re-request the review** (owner, 2026-12-17; docs/1.2 §3.5).
+  rebase or redo bringing in newer text of its base or `main` keeps the
+  approval unless it substantially alters the branch's own changes; after
+  *changes requested*, fix and re-request the review** (owner, 2026-12-17;
+  docs/1.2 §3.5).
 - **Commits and pull requests say `Refs #N`, never `Closes #N`** (owner,
   2026-10-26; docs/1.2 §2.5): no merge closes an issue, and GitHub's
   auto-close is off (docs/1.6). The deploy settles its milestone; the rest is
