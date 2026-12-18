@@ -268,8 +268,8 @@ docs/1.6 records the app it works through.
   - an Application Tooling one takes none: its pull request and commit message
     are the record (owner);
   - a Production Release one, whoever raised it, is a row in the release's
-    dependency update project, `#N Dependency updates for the next release`
-    until the release build names its semver, with no project of its own
+    dependency update project (`#N Dependency updates for the next release`,
+    renamed for its semver at the release build), with no project of its own
     (owner, 2026-11-04 and 2026-12-18);
   - a host change the owner decides on is host maintenance.
 - **Every delivery is one or more work packages**, each carried by a
@@ -335,9 +335,9 @@ docs/1.6 records the app it works through.
 - **Every checkbox names whose move it is**, on the box itself:
   `- [ ] **owner** — run the browser tests` or `- [ ] **Claude** — write the
   tests`. `board-check.py` reports an unlabelled box, which waits on nobody.
-  A check that needs a host the cloud cannot reach is written
-  `- [ ] **Claude** — (WSL) …` and asked for on the application's notes issue
-  then (owner, 2026-12-18; docs/1.9).
+  A check that needs a host a cloud session cannot reach is the local
+  session's, written `- [ ] **Claude** — (WSL) …`, and Claude asks for it on
+  the application's notes issue then (owner, 2026-12-18; docs/1.9).
 - **Claude applies a decision in the same commit that marks it answered**, or
   raises an issue and names it in the decision.
 - **A project answers its decisions in order**: document structure, then
