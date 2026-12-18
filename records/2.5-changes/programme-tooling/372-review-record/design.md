@@ -63,7 +63,7 @@ hidden data block and a visible view rendered from it:
 ```text
 ## Review rounds
 
-<!-- review-record {"version": 1, "changes": [...], "rounds": [...], "owner": {...}} -->
+<!-- review-record {"version": 1, "change": {...}, "holder": null, "changes": [...], "documents": [...], "rounds": [...], "owner": {...}} -->
 
 <the view, rendered from the data>
 ```
@@ -79,9 +79,13 @@ hidden data block and a visible view rendered from it:
   hand edit is refused and every change goes through the helper.
 - A commit straight to `main` has the same block and view in its note in the
   week's digest draft.
-- Each pull request template opens the section with a data block for a
-  Change that owes none, and its view, `None owed:`; the session writes the
-  reason with the helper, or replaces the block when it runs rounds.
+- No pull request template opens the section: a template cannot know the
+  pull request's own reference. The helper writes it, `none-owed` for a
+  change that owes none, and a change whose files all owe none may leave it
+  out.
+- A "recorded on" Change's section holds only its `holder`; the holder's
+  record lists every Change and every Document, each Document naming its
+  Change.
 
 Every tool reads only the current `version` (decision 3). A change to the
 model ships with a one-off conversion of the records of open pull requests.
@@ -142,12 +146,31 @@ SHA` for a change straight to `main`.
 ## Migration
 
 Decision 4: the delivery lands on a Monday once that week's digest is
-written. The same day:
+written. Most old records cannot be converted (on the W47 to W50 records,
+W47 0 of 29, W48 0 of 27, W49 6 of 24, W50 14 of 38), so an open pull
+request with an old record would be refused by the required check from the
+cut-over. The steps:
 
-1. the one-off converter, using today's parser, rewrites the section of each
-   open pull request in every repository the digest reads, and is then
-   removed;
-2. each application's programme pin moves, so its `review-record.yml` copy
-   runs the new check.
+1. The Friday before: `review-convert.py --open`, without `--write`, lists
+   every open pull request's record as convertible or not, with reasons.
+   Claude messages the thread named in each unconvertible one's issue
+   `Claimed by` field, or the coordinator where none is named, with the
+   date.
+2. The Monday, once the digest is written: the delivery merges; then
+   `review-convert.py --open --write` rewrites each convertible record.
+3. The same day, each unconvertible open pull request's record is written
+   anew with the helper, by its thread, from its reviewers' reports where
+   they still exist, or else from reports and judgments files rebuilt from
+   the old record's lines; the helper's `--replace-old` flag replaces the
+   old-form section, printing it first, and never replaces a record. Until
+   then its check fails and it cannot merge.
+4. Each application's programme pin moves, so its `review-record.yml` copy
+   runs the new check, and its pull request template drops its *Review
+   rounds* section. With their template changes, the copies gain the check's
+   `--ref` flag naming the pull request, so that the check refuses a record
+   whose change is another pull request's; the programme's workflow passes it
+   from the start.
+5. `review-convert.py` and its tests are removed once no open pull request
+   holds an old record.
 
 The next digest reads only the new form.

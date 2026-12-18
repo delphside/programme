@@ -78,7 +78,7 @@ Check your handover's *Done when* or, where a change maker made the change, the
 
 ## How to report
 
-The report has three headings:
+The report has these parts, in order:
 
 - **Checks**: every check under *What to check*, answered as the common file
   says.
@@ -86,4 +86,7 @@ The report has three headings:
   would change what the work does, or leave a requirement unmet) or **minor**
   (worth fixing, changes nothing that matters). With no material finding, say
   "no material findings".
-- **Questions for the owner**: last, as the common file says.
+- **Questions for the owner**: before the findings block, as the common file
+  says.
+- **Findings block**: end the report with the block the common file's
+  [findings block](../agents-common.md#the-findings-block) gives.

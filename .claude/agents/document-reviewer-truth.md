@@ -91,3 +91,5 @@ Answer each check by name:
 - **Gaps in 1.5**: a fault you see that no rule in 1.5 names. Report it
   for the owner to decide; invent no rule, and raise no finding on it.
 - **Completeness**: as the common file says.
+- **Findings block**: end the report with the block the common file's
+  [findings block](../agents-common.md#the-findings-block) gives.

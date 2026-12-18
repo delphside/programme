@@ -90,3 +90,5 @@ Quote the words you judge in each finding: one with no quotation is unchecked.
   finding on it. Where the topic's page is not in the file and WebFetch could
   not read the live guide, mark the gap provisional.
 - **Completeness**: as the common file says.
+- **Findings block**: end the report with the block the common file's
+  [findings block](../agents-common.md#the-findings-block) gives.

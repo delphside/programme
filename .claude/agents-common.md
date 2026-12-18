@@ -68,9 +68,42 @@ headings:
 - **When Claude resumes you after fixing your findings**, read the fix's diff,
   the text around it and any related text elsewhere it could make false;
   confirm each of your findings is answered and report what the fix broke.
-- **Questions for the owner** end every reviewer's report, after
+- **Questions for the owner** end every reviewer's text, after
   *Completeness*, whatever headings its own file names, and are only what the
-  documents cannot settle.
+  documents cannot settle. Only the findings block follows them.
+
+### The findings block
+
+A report of `change-reviewer`, the two document reviewers or
+`reference-reviewer` ends with a findings block, which `board-review-record.py`
+reads to write the review record
+([1.1](../docs/1.1-programme-tooling.md#the-review-record)). It follows
+*Questions for the owner* and is the last thing in the report, opened with
+```` ```json review-findings ```` and closed with ```` ``` ````, and holds one
+JSON object:
+
+```json review-findings
+{"reviewer": "truth", "estimate": 80, "findings": [
+  {"id": "1", "document": "docs/1.5-writing-documents.md",
+   "rule": "1.5 *One fact, one home*", "text": "a rule written twice",
+   "grade": "material", "evidence": "verified"}]}
+```
+
+| Key | Value |
+| --- | --- |
+| `reviewer` | `reader`, `truth`, `change` or `reference`: the reviewer you are |
+| `estimate` | your completeness estimate, a whole number from 0 to 100; `null` for the `reference` reviewer, which gives none, and only for it |
+| `findings` | a list, empty where you have none; one object per finding, minor ones too |
+| `id` | the finding's number in your report, a string used once |
+| `document` | the path of the document or code file it concerns, or `null` where it concerns the whole change |
+| `rule` | the rule broken, as the report cites it; `reference-reviewer`'s file says what it puts |
+| `text` | the finding, briefly |
+| `grade` | `material` or `minor` |
+| `evidence` | `verified` or `inferred` |
+
+Every key is required, and a key not listed here makes the helper refuse the
+report. Where a reviewer's own file grades only as *material* or *minor*, that
+is the `grade`; where it gives no grade, its own file says what to put.
 
 ## The two document reviewers
 

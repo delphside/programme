@@ -69,4 +69,14 @@ documented in a combined row.
   compared and found to match.
 - **Findings**: numbered. Each gives the document's line, what it says, and what
   the code says with its file and line.
-- **Questions for the owner**: last, as the common file says.
+- **Questions for the owner**: before the findings block, as the common file
+  says.
+- **Findings block**: end the report with the block the common file's
+  [findings block](../agents-common.md#the-findings-block) gives, with these
+  values:
+  - `estimate`: `null`;
+  - `rule`: the rule the stamped reference document breaks, cited as
+    `1.5 *<heading>*`, such as
+    `1.5 *What is true now, with at most a line of reason*`;
+  - `grade`: `material` for a claim the code contradicts, `minor` otherwise;
+  - `evidence`: `verified` or `inferred`, as you checked it.

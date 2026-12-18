@@ -1576,6 +1576,12 @@ def rest_get(path: str):
         raise Unavailable(f"GitHub returned no JSON for {path}: {exc}", transient=_blip(exc)) from exc
 
 
+def rest_patch(path: str, payload: dict) -> None:
+    """One REST PATCH with a JSON body. Any failure raises `Unavailable`, `transient` where a retry
+    may work; a write that raised changed nothing the caller may rely on."""
+    _write_json("PATCH", path, payload)
+
+
 def rest_list(path: str) -> list:
     """Every item of a REST list endpoint, a hundred to a page. A failure,
     a missing endpoint included, raises `Unavailable`."""
