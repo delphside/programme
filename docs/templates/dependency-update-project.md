@@ -13,7 +13,8 @@ The body of a release's dependency update project.
 <!--
 Claude copies only the fenced block into the project's body when raising it.
 
-Placeholders: `#N` is this project's number; `X.Y.Z` is the release it rides;
+Placeholders: `#N` is this project's number; `X.Y.Z` is the release it rides,
+written *the next release* until the release build sets its version;
 `#nnn` is a pull request; `#aaa` is an advisory requirement; `n` in `3.n.6` is
 the application's index.
 
