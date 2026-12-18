@@ -171,13 +171,12 @@ gains what this settles:
   and GAME-12 use the terms, and nothing they allow changes (owner,
   2026-12-18); the `game_participants` table keeps its name and holds every
   seat
-- who a game is listed to (DEL-5): its creator, its participants and its
-  unanswered invitees, until each hides it; a decline, or a withdrawal by the
-  player or the creator, drops it from that player's list at once, except where
-  they are still a participant or an unanswered invitee through another seat,
-  or are its creator; the
-  creator hides it only once it is over (owner, 2026-11-16, 2026-12-17 and
-  2026-12-18)
+- who a game is listed to (DEL-5): its creator, its participants and each
+  player whose invitation is pending (GAME-1); a decline, or a withdrawal by
+  the player or the creator, drops it from that player's list at once, except
+  where they are still a participant, or hold a pending invitation, through
+  another seat, or are its creator; the creator hides it only once it is over
+  (owner, 2026-11-16, 2026-12-17 and 2026-12-18)
 - a game cannot start while any seat's invitation is unanswered (GAME-9;
   owner, 2026-12-17)
 - aborting, by the creator or by an administrator's force-end before the
@@ -188,11 +187,10 @@ gains what this settles:
   (owner, 2026-12-17)
 - GAME-1's "whatever state" means Waiting or Active: an abort of a game already
   over is refused, and the ratings it settled stand (owner, 2026-11-16)
-- GAME-12: the creator, the participants and an invited addressee who has
-  not answered may chat; one who declined or withdrew may not, unless they
-  qualify another way: creator, participant or the unanswered invitee of
-  another seat (owner, 2026-11-16 and
-  2026-12-18)
+- GAME-12: the creator, the participants and a player whose invitation is
+  pending may chat; one who declined or withdrew may not, unless they qualify
+  another way: creator, participant or the holder of a pending invitation to
+  another seat (owner, 2026-11-16 and 2026-12-18)
 - a display name that ends in `(bot)` or looks like one, by the test in
   [*A bot account's `players` row*](71-09-open-questions.md#open-questions-about-the-shapes),
   is a bot's: registration and a rename refuse one (owner, 2026-11-16;
