@@ -166,8 +166,9 @@ gains what this settles:
   assuming a bot
 - how many tiles each opponent holds is public
 - a game's *participants* (new GAME-15) are the players holding a seat that is
-  claimed, in play or departed (resigned, timed out or force-resigned); DEL-2,
-  DEL-5 and GAME-12 use the term, and nothing they allow changes (owner,
+  claimed, in play or departed (resigned, timed out or force-resigned), active
+  while a seat is claimed or in play and inactive once departed; DEL-2, DEL-5
+  and GAME-12 use the terms, and nothing they allow changes (owner,
   2026-12-18); the `game_participants` table keeps its name and holds every
   seat
 - who a game is listed to (DEL-5): its creator, its participants and its
