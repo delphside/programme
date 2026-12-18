@@ -313,14 +313,15 @@ with a row keyed by the log's own sequence and not by version (G5 in
 
 **A spent seat hides the game from its player at once** (#105 *withdrawing
 should immediately hide the game*; owner, 2026-11-16 and 2026-12-17). Before
-the start a game is listed to its creator, its seated players and its
-unanswered invitees. An `InvitationDeclined`, and a `SeatWithdrawn` sent by the seat's
-player or by the creator, sets that seat's hide in the same change, so the game
-leaves that player's list at once and they never need a `Hide`. A creator who
-withdraws from their own seat keeps the game on their list, because they still
-manage it as its creator (the creator exception, owner, 2026-12-17). Everyone
-seated at the start keeps the game, resigned or timed out included, until they
-hide it.
+the start a game is listed to its creator, its participants (4.1.0 GAME-15:
+a seat claimed, in play or departed) and its unanswered invitees. An
+`InvitationDeclined`, and a `SeatWithdrawn` sent by the seat's player or by
+the creator, sets that seat's hide in the same change, so the game leaves that
+player's list at once and they never need a `Hide`, unless they are still a
+participant through another seat. A creator who withdraws from their own seat
+keeps the game on their list, because they still manage it as its creator (the
+creator exception, owner, 2026-12-17). Every participant keeps the game,
+departed included, until they hide it.
 
 **A creator's game leaves their list only by a hide once it is over, or when the
 game is deleted.** That hide marks the game, and the seat where it names one.

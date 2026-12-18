@@ -165,12 +165,17 @@ gains what this settles:
 - bots hold accounts, and an external client authenticates as a person before
   assuming a bot
 - how many tiles each opponent holds is public
-- who a game is listed to (DEL-5): before the start, its creator, its seated
-  players and its unanswered invitees; a decline, or a withdrawal by the player
-  or the creator, drops it from that player's list at once; from the start,
-  everyone seated at the start, resigned, timed out or force-resigned included,
-  until they hide it; the creator always, hiding it only once it is over
-  (owner, 2026-11-16 and 2026-12-17)
+- a game's *participants* (new GAME-15) are the players holding a seat that is
+  claimed, in play or departed (resigned, timed out or force-resigned); DEL-2,
+  DEL-5 and GAME-12 use the term, and nothing they allow changes (owner,
+  2026-12-18); the `game_participants` table keeps its name and holds every
+  seat
+- who a game is listed to (DEL-5): its creator, its participants and its
+  unanswered invitees, until each hides it; a decline, or a withdrawal by the
+  player or the creator, drops it from that player's list at once, except where
+  they are still a participant through another seat or are its creator; the
+  creator hides it only once it is over (owner, 2026-11-16, 2026-12-17 and
+  2026-12-18)
 - a game cannot start while any seat's invitation is unanswered (GAME-9;
   owner, 2026-12-17)
 - aborting, by the creator or by an administrator's force-end before the
@@ -181,9 +186,10 @@ gains what this settles:
   (owner, 2026-12-17)
 - GAME-1's "whatever state" means Waiting or Active: an abort of a game already
   over is refused, and the ratings it settled stand (owner, 2026-11-16)
-- GAME-12's "players seated": an invited addressee and a player who is or was
-  playing, resigned and timed out included, may chat; one who declined or
-  withdrew may not (owner, 2026-11-16)
+- GAME-12: the creator, the participants and an invited addressee who has
+  not answered may chat; one who declined or withdrew may not, unless they are
+  the creator or a participant through another seat (owner, 2026-11-16 and
+  2026-12-18)
 - a display name that ends in `(bot)` or looks like one, by the test in
   [*A bot account's `players` row*](71-09-open-questions.md#open-questions-about-the-shapes),
   is a bot's: registration and a rename refuse one (owner, 2026-11-16;
