@@ -161,8 +161,8 @@ docs/1.6 records the app it works through.
   *[Decision]: D55 · Whether a release-route change may reach main before its
   release*). A release change merges to `main` once preview, user
   testing and rehearsal (where the application has them) pass at its branch
-  tip, the owner's user test aside where docs/1.7 lets it merge without one,
-  and ships then or later. A release branch is for a release that must
+  tip, the owner's user test or preview check aside where docs/1.7 lets it
+  merge without them, and ships then or later. A release branch is for a release that must
   stabilise while `main` moves on, not for one delivery. An emergency is cut
   from the release currently deployed to production, never from `main`.
 - **Otherwise the route decides the branch** (docs/1.2 §2.2):
