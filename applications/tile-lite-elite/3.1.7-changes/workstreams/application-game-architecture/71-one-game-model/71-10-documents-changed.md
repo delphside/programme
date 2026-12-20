@@ -165,18 +165,17 @@ gains what this settles:
 - bots hold accounts, and an external client authenticates as a person before
   assuming a bot
 - how many tiles each opponent holds is public
-- a game's *participants* (new GAME-15) are the players holding a seat that is
-  claimed, in play or departed (resigned, timed out or force-resigned), active
-  while a seat is claimed or in play and inactive once departed; DEL-2, DEL-5
-  and GAME-12 use the terms, and nothing they allow changes (owner,
-  2026-12-18); the `game_participants` table keeps its name and holds every
-  seat
-- who a game is listed to (DEL-5): its creator, its participants and each
-  player whose invitation is pending (GAME-1); a decline, or a withdrawal by
-  the player or the creator, drops it from that player's list at once, except
-  where they are still a participant, or hold a pending invitation, through
-  another seat, or are its creator; the creator hides it only once it is over
-  (owner, 2026-11-16, 2026-12-17 and 2026-12-18)
+- who a game belongs to (new GAME-15), as nested lists: an invitee (an
+  Invited seat's player while the invitation is pending), an active
+  participant (the creator, or a Claimed or Playing seat's player), an
+  inactive participant (a Departed seat's player, not active another way), a
+  participant (active or inactive) and a member (participant or invitee);
+  DEL-2, DEL-5 and GAME-12 use the terms, and nothing they allow changes
+  (owner, 2026-12-18 and 2026-12-20); the `game_participants` table keeps its
+  name and holds every seat
+- who a game is listed to (DEL-5): its members; a member may hide it once it
+  is over, and an inactive participant sooner, so the creator hides it only
+  once it is over (owner, 2026-11-16, 2026-12-17 and 2026-12-20)
 - a game cannot start while any seat's invitation is unanswered (GAME-9;
   owner, 2026-12-17)
 - aborting, by the creator or by an administrator's force-end before the
@@ -187,10 +186,7 @@ gains what this settles:
   (owner, 2026-12-17)
 - GAME-1's "whatever state" means Waiting or Active: an abort of a game already
   over is refused, and the ratings it settled stand (owner, 2026-11-16)
-- GAME-12: the creator, the participants and a player whose invitation is
-  pending may chat; one who declined or withdrew may not, unless they qualify
-  another way: creator, participant or the holder of a pending invitation to
-  another seat (owner, 2026-11-16 and 2026-12-18)
+- GAME-12: a game's members may chat (owner, 2026-11-16 and 2026-12-20)
 - a display name that ends in `(bot)` or looks like one, by the test in
   [*A bot account's `players` row*](71-09-open-questions.md#open-questions-about-the-shapes),
   is a bot's: registration and a rename refuse one (owner, 2026-11-16;

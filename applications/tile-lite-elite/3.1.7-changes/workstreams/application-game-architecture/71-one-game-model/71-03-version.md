@@ -312,18 +312,14 @@ with a row keyed by the log's own sequence and not by version (G5 in
 [the life histories](71-life-histories.md#gaps-the-matrix-found)).
 
 **A spent seat hides the game from its player at once** (#105 *withdrawing
-should immediately hide the game*; owner, 2026-11-16 and 2026-12-17). Before
-the start a game is listed to its creator, its participants (4.1.0 GAME-15:
-a seat claimed, in play or departed) and each player whose invitation to one
-of its seats is still pending (GAME-1). An
+should immediately hide the game*; owner, 2026-11-16, 2026-12-17 and
+2026-12-20). A game is listed to its members (4.1.0 GAME-15, drawn in
+[71-functional](71-functional.md#the-game-and-its-seats)). An
 `InvitationDeclined`, and a `SeatWithdrawn` sent by the seat's player or by
-the creator, sets that seat's hide in the same change, so the game leaves that
-player's list at once and they never need a `Hide`, unless they are still a
-participant, or hold a pending invitation, through another seat. A creator who
-withdraws from their own seat
-keeps the game on their list, because they still manage it as its creator (the
-creator exception, owner, 2026-12-17). Every participant keeps the game,
-departed included, until they hide it.
+the creator, spends the seat and sets its hide in the same change, so the game
+leaves that player's list at once and they never need a `Hide`, unless they
+are still a member another way. The creator is an active participant whatever
+their seat, so withdrawing their own seat keeps the game on their list.
 
 **A creator's game leaves their list only by a hide once it is over, or when the
 game is deleted.** That hide marks the game, and the seat where it names one.
