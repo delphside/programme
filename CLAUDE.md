@@ -161,7 +161,8 @@ docs/1.6 records the app it works through.
   *[Decision]: D55 · Whether a release-route change may reach main before its
   release*). A release change merges to `main` once preview, user
   testing and rehearsal (where the application has them) pass at its branch
-  tip, and ships then or later. A release branch is for a release that must
+  tip, his user test aside where it is deferred (docs/1.7), and ships then or
+  later. A release branch is for a release that must
   stabilise while `main` moves on, not for one delivery. An emergency is cut
   from the release currently deployed to production, never from `main`.
 - **Otherwise the route decides the branch** (docs/1.2 §2.2):
@@ -313,8 +314,8 @@ docs/1.6 records the app it works through.
   status**, not its output; its CLAUDE.md names it and what a deploy does.
 - **A change to production is the owner's to run, except a release and its
   deploy of an application only he uses (docs/1.7); either may read it, Claude
-  by default** (owner, 2026-09-21, 2026-11-18 and 2026-12-20). Claude asks him for a
-  change, or a read it cannot reach, and works from what comes back:
+  by default** (owner, 2026-09-21, 2026-11-18 and 2026-12-20). Claude asks him
+  for a change, or a read it cannot reach, and works from what comes back:
   - a change (a deploy, a database write, a restart, a configuration change):
     the owner's;
   - a read (the deployed version and commit, an admin listing, a database
