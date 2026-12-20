@@ -299,10 +299,11 @@ docs/1.6 records the app it works through.
   lessons learnt to the parent, and says so.
 - **A release is made once, at the end of regression; deploying it is choosing
   a version.** Making it, once the test manager has checked the regression
-  results and the owner judges rehearsal passed, checks the milestone, writes
-  its record, tags the version and bumps `main` to the next patch; a deploy
-  checks only the record, the schema and a smoke test (docs/1.2 *Making a
-  release, then deploying it*).
+  results and the owner judges rehearsal passed (Claude, for an application
+  only he uses: docs/1.7), checks the milestone, writes its record, tags the
+  version and bumps `main` to the next patch; a deploy checks only the record,
+  the schema and a smoke test (docs/1.2 *Making a release, then deploying
+  it*).
 - **A release milestone is a shipping list**: move out what is not shipping
   before the release is made (docs/1.2 §2.5).
 - **A change merged after the build for *rehearse the release* started waits
