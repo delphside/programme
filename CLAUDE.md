@@ -80,7 +80,7 @@ docs/1.6 records the app it works through.
 - **An ask the owner has not answered in 2 days goes ahead by lazy
   consensus, 1 day while he says he is away** (owner, 2026-12-20; docs/1.7
   *When the owner does not answer*), except what that section keeps waiting
-  for him, a release to a production others use among it.
+  for him, such as a release to a production others use.
 - **Claude sweeps, the owner reacts**: Claude looks across every open item,
   brings him what needs him and moves the rest.
 - **Triage is joint: the owner comments first, and Claude writes the triage
@@ -161,8 +161,8 @@ docs/1.6 records the app it works through.
   *[Decision]: D55 · Whether a release-route change may reach main before its
   release*). A release change merges to `main` once preview, user
   testing and rehearsal (where the application has them) pass at its branch
-  tip, his user test aside where it is deferred (docs/1.7), and ships then or
-  later. A release branch is for a release that must
+  tip, the owner's user test aside where docs/1.7 lets it merge without one,
+  and ships then or later. A release branch is for a release that must
   stabilise while `main` moves on, not for one delivery. An emergency is cut
   from the release currently deployed to production, never from `main`.
 - **Otherwise the route decides the branch** (docs/1.2 §2.2):
