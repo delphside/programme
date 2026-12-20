@@ -12,8 +12,7 @@ first, and Claude writes the triage comment and sets the fields from his
 ([1.2 §2.17](../../../docs/1.2-change-lifecycle.md#what-triage-asks)). Until
 he has commented, the issue waits for him, until the period of
 [1.7 *When the owner does not answer*](../../../docs/1.7-roles-and-responsibilities.md#when-the-owner-does-not-answer)
-ends and Claude triages it alone, except where that section keeps it waiting
-for him.
+ends; Claude then triages it alone, unless that section keeps it waiting.
 
 **Claude triages alone**:
 
