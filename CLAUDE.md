@@ -159,12 +159,12 @@ docs/1.6 records the app it works through.
   milestone and a row in the delivery log** (docs/1.2 §2.2).
 - **Proven and unshipped is the normal state** (delphside/tile-lite-elite#388
   *[Decision]: D55 · Whether a release-route change may reach main before its
-  release*). A release change merges to `main` once preview, user
-  testing and rehearsal (where the application has them) pass at its branch
-  tip, the owner's user test or preview check aside where docs/1.7 lets it
-  merge without them, and ships then or later. A release branch is for a release that must
-  stabilise while `main` moves on, not for one delivery. An emergency is cut
-  from the release currently deployed to production, never from `main`.
+  release*). A release change merges to `main` once preview, user testing and
+  rehearsal (where the application has them) pass at its branch tip, the owner's
+  user test or preview check aside where docs/1.7 lets it merge without them,
+  and ships then or later. A release branch is for a release that must stabilise
+  while `main` moves on, not for one delivery. An emergency is cut from the
+  release currently deployed to production, never from `main`.
 - **Otherwise the route decides the branch** (docs/1.2 §2.2):
   - Application Tooling takes one;
   - Docs and Programme Tooling goes straight to `main`, which is what
@@ -317,7 +317,7 @@ docs/1.6 records the app it works through.
   by default** (owner, 2026-09-21, 2026-11-18 and 2026-12-20). Claude asks him
   for a change, or a read it cannot reach, and works from what comes back:
   - a change (a deploy, a database write, a restart, a configuration change):
-    the owner's;
+    the owner's, except as above;
   - a read (the deployed version and commit, an admin listing, a database
     query, a log dump): Claude's where it can reach production, the owner's
     whenever he chooses;
