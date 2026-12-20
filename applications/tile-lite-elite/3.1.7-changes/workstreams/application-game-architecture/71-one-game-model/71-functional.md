@@ -99,6 +99,10 @@ game state, which is why they are drawn nested rather than side by side.
 ```mermaid
 stateDiagram-v2
     direction LR
+    classDef active fill:#d4f4dd,stroke:#2e7d32
+    classDef inactive fill:#fff3cd,stroke:#b8860b
+    classDef invitee fill:#dbe9ff,stroke:#1f5fbf
+    classDef spent fill:#eeeeee,stroke:#888888,color:#666666
     [*] --> NotStarted: create
 
     state "Game: Not Started" as NotStarted {
@@ -109,19 +113,10 @@ stateDiagram-v2
         Invited --> Claimed: accept
         Invited --> Declined: decline
         Claimed --> Withdrawn: the holder or the creator withdraws
-        note right of Declined
-            Spent: the game leaves this seat's
-            player's list at once. A creator
-            withdrawing their own seat keeps it.
-        end note
     }
 
     state "Game: Active" as Active {
         Playing --> Departed: resign, force-resign, time out
-        note right of Departed
-            Still listed to its player
-            until they hide it.
-        end note
     }
 
     state "Game: Finished or Aborted<br/>seats frozen as they stand" as Over
@@ -131,6 +126,11 @@ stateDiagram-v2
     Active --> Over: a seat goes out, creator aborts,<br/>or administrator force-ends
     NotStarted --> [*]: RET-3, 30 days
     Over --> [*]: RET-1, 7 days
+
+    class Claimed, Playing active
+    class Departed inactive
+    class Invited invitee
+    class Withdrawn, Declined spent
 ```
 
 Two simplifications, both deliberate. **Finished and Aborted share a box**
@@ -140,17 +140,22 @@ are, and this diagram is about seats. Where they differ is rating, which
 **seats leaving the roster are not drawn**: spent seats, declined or
 withdrawn, are dropped when the game starts. They cease to exist rather than reaching a state.
 
-**Who the game is listed to, by seat state** (DEL-5; owner, 2026-11-16 and
-2026-12-17). The creator always sees it, whatever their own seat's state, and
-hides it only once the game is over.
+**The colours are who a seat's player is to the game** (4.1.0 GAME-15; owner,
+2026-12-18 and 2026-12-20). A game is listed to, and chatted in by, its members
+(DEL-5, GAME-12).
 
-| Seat state | Its player sees the game |
-| --- | --- |
-| `Invited`, with an addressee | yes, as an invitation to answer |
-| `Claimed`, `Playing` | yes |
-| `Declined`, `Withdrawn` | no: the seat's hide is set in the same change, whoever withdrew |
-| `Departed` | yes, until they hide it |
-| any, once the game is `Finished` or `Aborted` | as in the state the seat froze in, until they hide it |
+| Colour | Seat states | Its player is |
+| --- | --- | --- |
+| green | `Claimed`, `Playing` | an active participant |
+| yellow | `Departed` | an inactive participant, unless active another way |
+| blue | `Invited`, while its invitation is pending | an invitee |
+| grey | `Declined`, `Withdrawn` | nothing through this seat; its hide is set in the same change |
+
+The creator is an active participant in every state, with or without a seat,
+since they monitor and manage the game. A member is a participant or an
+invitee; once the game is over every seat keeps the colour it froze in, except
+that an abort cancels a pending invitation (GAME-1), so an `Invited` seat in an
+aborted game makes nobody an invitee.
 
 Aborting gives up every seat (GAME-1) by making the game `Aborted`, not by
 moving any seat: every seat freezes as it stands, whether `Playing`,
