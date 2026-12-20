@@ -80,7 +80,7 @@ docs/1.6 records the app it works through.
 - **An ask the owner has not answered in 2 days goes ahead by lazy
   consensus, 1 day while he says he is away** (owner, 2026-12-20; docs/1.7
   *When the owner does not answer*), except what that section keeps waiting
-  for him, a Tile Lite Elite production release among it.
+  for him, a release to a production others use among it.
 - **Claude sweeps, the owner reacts**: Claude looks across every open item,
   brings him what needs him and moves the rest.
 - **Triage is joint: the owner comments first, and Claude writes the triage
@@ -311,8 +311,9 @@ docs/1.6 records the app it works through.
   - a change that cannot wait for the next release is an emergency.
 - **After deploying, run the application's verification and trust its exit
   status**, not its output; its CLAUDE.md names it and what a deploy does.
-- **A change to production is the owner's to run; either may read it, Claude
-  by default** (owner, 2026-09-21 and 2026-11-18). Claude asks him for a
+- **A change to production is the owner's to run, except a release and its
+  deploy of an application only he uses (docs/1.7); either may read it, Claude
+  by default** (owner, 2026-09-21, 2026-11-18 and 2026-12-20). Claude asks him for a
   change, or a read it cannot reach, and works from what comes back:
   - a change (a deploy, a database write, a restart, a configuration change):
     the owner's;
@@ -321,9 +322,7 @@ docs/1.6 records the app it works through.
     whenever he chooses;
   - copying production's data into a closed-access rehearsal, where technical
     testing or a deployment rehearsal needs it: Claude's; elsewhere: the
-    owner's, as it changes who can see it;
-  - Dark Portal, which only he uses, is the exception: Claude may release it
-    and deploy it to production (owner, 2026-12-20).
+    owner's, as it changes who can see it.
 
 ## Tests, checks and decisions
 
