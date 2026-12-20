@@ -10,7 +10,8 @@ folds and closes requirements, and setting a stage or a milestone commits to a
 shape, and none of that is cheap to reverse. So by default the owner comments
 first, and Claude writes the triage comment and sets the fields from his
 ([1.2 §2.17](../../../docs/1.2-change-lifecycle.md#what-triage-asks)). Until
-he has commented, the issue waits for him.
+he has commented, the issue waits for him, for at most the period of
+[1.7 *When the owner does not answer*](../../../docs/1.7-roles-and-responsibilities.md#when-the-owner-does-not-answer).
 
 **Claude triages alone**:
 
