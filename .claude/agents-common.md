@@ -104,10 +104,9 @@ JSON object:
 
 Every key is required, and a key not listed here makes the helper refuse the
 report. The `grade` is the finding's *material* or *minor*: the document
-reviewers grade by *Grading* below, and `change-reviewer` and
-`reference-reviewer` by their own files. A document reviewer's *pre-existing*
-finding takes `material` or `minor` by what it would do to a reader, and its
-`text` opens `pre-existing:`.
+reviewers grade by *Grading* in *The two document reviewers*, and
+`change-reviewer` and `reference-reviewer` by their own files. A
+*pre-existing* finding's `text` opens `pre-existing:`.
 
 ## The two document reviewers
 
@@ -133,7 +132,8 @@ finding takes `material` or `minor` by what it would do to a reader, and its
     by an untrue claim;
   - *minor*: any other breach of a 1.5 principle or deviation, such as a copy
     that is still true;
-  - *pre-existing*: a finding in text the diff leaves unchanged.
+  - *pre-existing*: a finding in text the diff leaves unchanged, which is also
+    *material* or *minor*.
 - **Rechecking**: review the whole change in rounds 1 and 2, and from round 3
   only the fixes and the text around them. Do not raise a point the handover's
   *Already checked* lists as settled, unless Claude has marked it *recheck*;
