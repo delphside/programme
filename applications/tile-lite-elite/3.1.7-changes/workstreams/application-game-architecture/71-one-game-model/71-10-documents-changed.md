@@ -167,20 +167,26 @@ gains what this settles:
 - how many tiles each opponent holds is public
 - who a game belongs to (new GAME-15), as nested lists: an invitee (an
   Invited seat's player while the invitation is pending), an active
-  participant (the creator, or a Claimed or Playing seat's player), an
-  inactive participant (a Departed seat's player, not active another way), a
-  participant (active or inactive) and a member (participant or invitee);
-  DEL-2, DEL-5 and GAME-12 use the terms, and nothing they allow changes
-  (owner, 2026-12-18 and 2026-12-20); the `game_participants` table keeps its
-  name and holds every seat
+  participant (the creator, or a Claimed, Playing, Winner or Defeated seat's
+  player), an inactive participant (a Departed seat's player, not active
+  another way), a participant (active or inactive) and a member (participant
+  or invitee); a finished game's Playing seats become Winner, ranked first or
+  joint first, or Defeated, ranked by score; DEL-2, DEL-5 and GAME-12 use the
+  terms, and nothing they allow changes (owner, 2026-12-18, 2026-12-20 and
+  2026-12-21); the `game_participants` table keeps its name and holds every
+  seat
+- an administrator's force-end aborts the game in any state (GAME-11), and an
+  aborted game, whoever aborted it, records no result and changes nobody's
+  rating (RATE-1); games force-ended before 1.0.0 stay `Finished` (owner,
+  2026-12-21)
 - who a game is listed to (DEL-5): its members; a member may hide it once it
   is over, and an inactive participant sooner, so the creator hides it only
   once it is over (owner, 2026-11-16, 2026-12-17 and 2026-12-20)
 - a game cannot start while any seat's invitation is unanswered (GAME-9;
   owner, 2026-12-17)
-- aborting, by the creator or by an administrator's force-end before the
-  start, cancels every pending invitation, and nothing about a seat can be
-  invited, accepted or claimed once the game has started
+- aborting, by the creator or by an administrator's force-end, cancels every
+  pending invitation, and nothing about a seat can be invited, accepted or
+  claimed once the game has started
 - a seat by name that names a listed bot's account becomes that bot's seat, as
   naming yourself does (#106), and one naming an unlisted bot is refused
   (owner, 2026-12-17)
