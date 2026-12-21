@@ -39,9 +39,9 @@ accompanies, where that has one
 ## Before merging
 
 Before merging a pull request, whatever its route, Claude reads the *Review
-record* check's report where the repository runs it, and corrects the *Review
-rounds* record until the check reports nothing. The programme's check blocks
-the merge on a finding.
+record* check's report where the repository runs it, and clears each finding
+as 1.1 *The review record* says. The programme's check blocks the merge on a
+finding.
 
 For more information, see
 [1.1 *The review record*](../../../docs/1.1-programme-tooling.md#the-review-record).

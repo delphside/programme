@@ -27,22 +27,19 @@ edits one; keep it current.
   opening it (`create-pr.sh` does by default), and ask for the review in the
   chat.
 
-*Review rounds* is the review record, in the form
-[1.1](https://github.com/delphside/programme/blob/main/docs/1.1-programme-tooling.md#the-review-record)
-gives:
-
-- keep `None owed:` where 1.1's *what owes none* row covers the change and
-  it ran no rounds;
-- where one review covers two pull requests and the other holds the record,
-  replace it with `Recorded on <owner>/<repo>#<N>`;
-- otherwise replace it with the record.
+*Review rounds* is the review record, which `board-review-record.py` writes
+([1.1](https://github.com/delphside/programme/blob/main/docs/1.1-programme-tooling.md#the-review-record)):
+add the section with the helper and never by hand. Whether a pull request may
+leave it out is
+[1.1](https://github.com/delphside/programme/blob/main/docs/1.1-programme-tooling.md#how-a-review-runs)'s
+*what owes none*.
 
 The board tooling reads these, so keep them as written
 ([1.6](https://github.com/delphside/programme/blob/main/docs/1.6-github-project-board.md#what-the-tooling-reads-and-would-break-on)
 says what reads each):
 
 - the `##` headings;
-- the `No review owed`, `None owed` and `Recorded on` openings;
+- the `No review owed` opening;
 - the `Claims:` line.
 -->
 
@@ -66,7 +63,3 @@ write *Nothing*.
 ## Review
 
 No review owed: the programme's records, documents, process and tooling ([1.2 §2.2](https://github.com/delphside/programme/blob/main/docs/1.2-change-lifecycle.md#22-when-to-branch-and-what-pre-approved-means)).
-
-## Review rounds
-
-None owed:

@@ -85,3 +85,5 @@ exists to catch, each under the 1.5 rule it breaks:
   finding on it. Where `google-style-rules.md` lacks the rule and WebFetch could
   not read its page of the live guide, mark the gap provisional.
 - **Completeness**: as the common file says.
+- **Findings block**: end the report with the block the common file's
+  [findings block](../agents-common.md#the-findings-block) gives.

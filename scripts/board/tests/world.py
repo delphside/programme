@@ -68,6 +68,7 @@ class World:
         self.timeouts: list[float | None] = []
         self.fail_reads: dict[str, str] = {}           # path fragment -> stderr
         self.refuse_writes: set[str] = set()           # path fragment
+        self.fail_writes: dict[str, str] = {}          # path fragment -> stderr
         self.hang: dict[str, float] = {}               # path fragment -> seconds
         self.add_issue(PROGRAMME, 900, "Requirement", title="Board flow: the stalled list",
                        fields={"Requirement State": "Triage"}, since=timedelta(days=60))
@@ -179,7 +180,10 @@ class World:
         for fragment, err in self.fail_reads.items():
             if fragment in path:
                 return self.done(1, err=err)
-        return self.done(0, json.dumps(self.read(path)))
+        try:
+            return self.done(0, json.dumps(self.read(path)))
+        except LookupError:
+            return self.done(1, err="gh: Not Found (HTTP 404)")
 
     @staticmethod
     def done(code: int, out: str = "", err: str = ""):
@@ -208,6 +212,11 @@ class World:
                 data = sorted((p for (r, _), p in self.pulls.items()
                                if r == repo and p["state"] != "open"),
                               key=lambda p: p["updated_at"], reverse=True)
+        elif len(rest) == 2 and rest[0] == "pulls":
+            pull = self.pulls.get((repo, int(rest[1])))
+            if pull is None:
+                raise LookupError(path)
+            return self.render_pull(pull)
         elif rest == ["milestones"]:
             data = self.milestones[repo]
         elif rest[:1] == ["commits"]:
@@ -266,6 +275,9 @@ class World:
         for fragment in self.refuse_writes:
             if fragment in path:
                 return self.done(1, err="HTTP 403")
+        for fragment, err in self.fail_writes.items():
+            if fragment in path:
+                return self.done(1, err=err)
         payload: Any = None
         if "--input" in args:
             payload = json.loads(kw.get("input") or "{}")
@@ -280,6 +292,12 @@ class World:
         repo, rest = f"{parts[1]}/{parts[2]}", parts[3:]
         if method == "POST" and rest[:2] == ["actions", "workflows"] and rest[-1] == "dispatches":
             return self.done(0, "")
+        if method == "PATCH" and len(rest) == 2 and rest[0] == "pulls":
+            pull = self.pulls.get((repo, int(rest[1])))
+            if pull is None:
+                return self.done(1, err="HTTP 404")
+            pull.update({k: v for k, v in payload.items() if k == "body"})
+            return self.done(0, "{}")
         issue = self.issues.get((repo, int(rest[1]))) if rest[:1] == ["issues"] else None
         if issue is None:
             return self.done(1, err="HTTP 404")
