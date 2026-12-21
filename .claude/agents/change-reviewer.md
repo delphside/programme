@@ -85,7 +85,7 @@ diff, and decide for yourself whether it is done and done in the right place.
 
 ## How to report
 
-The report has four headings:
+The report has these parts, in order:
 
 - **Checks**: every check under *What to check*, answered as the common file
   says.
@@ -95,4 +95,7 @@ The report has four headings:
   *no material findings*.
 - **Completeness**: your estimate of the share of faults you found, and what
   you checked least well.
-- **Questions for the owner**: last, as the common file says.
+- **Questions for the owner**: before the findings block, as the common file
+  says.
+- **Findings block**: end the report with the block the common file's
+  [findings block](../agents-common.md#the-findings-block) gives.
