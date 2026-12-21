@@ -61,11 +61,11 @@ digraph game_seats {
   Departed -> AI_Playing  [ltail=cluster_act, lhead=cluster_ai, label="aborted by\l• the creator\l• an administrator\l"];
   Departed -> W_Defeated    [ltail=cluster_act, lhead=cluster_won, label="played to the end\l• a player goes out\l• the scoreless-turn limit\l• one seat left playing (GAME-2)\l"];
 
-  Withdrawn -> end [ltail=cluster_ns, label="RET-3 retention", constraint=false];
-  AB_Spent -> end [ltail=cluster_ab, label="RET-1 retention", constraint=false];
+  Declined -> end [ltail=cluster_ns, headport=w, label="RET-3 retention"];
+  AB_Spent -> end [ltail=cluster_ab, headport=e, label="RET-1 retention"];
   AI_Departed -> end [ltail=cluster_ai, label="RET-1 retention"];
   W_Defeated -> end  [ltail=cluster_won, label="RET-1 retention"];
 
   { rank=same; Claimed; AB_Invited; }
-  { rank=same; AI_Playing; W_Winner; }
+  { rank=same; AI_Departed -> W_Winner [style=invis]; }
 }
