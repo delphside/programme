@@ -74,9 +74,9 @@ be documented in a combined row.
   the code says, with its file and line.
 - **Questions for the owner**: before the findings block, as the common file
   says.
-- **Findings block**: end the report with the block the common file's
-  [findings block](../agents-common.md#the-findings-block) gives, with these
-  values:
+- **Findings block**: end the report with the
+  [findings block](../agents-common.md#the-findings-block) the common file sets
+  out, with these values:
   - `estimate`: `null`;
   - `rule`: the rule the stamped reference document breaks, cited as
     `1.5 *<heading>*`, such as

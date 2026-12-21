@@ -70,9 +70,8 @@ your headings:
 - **When Claude resumes you after fixing your findings**, read the fix's diff,
   the text around it and any related text elsewhere it could make false;
   confirm each of your findings is answered and report what the fix broke.
-- **Questions for the owner** end every reviewer's report, after its last
-  other heading, and are only what the documents cannot settle. Only the
-  findings block follows them.
+- **Questions for the owner** come last in every reviewer's report but for
+  its findings block, and are only what the documents cannot settle.
 
 ### The findings block
 
@@ -104,8 +103,11 @@ JSON object:
 | `evidence` | `verified` or `inferred` |
 
 Every key is required, and a key not listed here makes the helper refuse the
-report. Where a reviewer's own file grades only as *material* or *minor*, that
-is the `grade`; where it gives no grade, its own file says what to put.
+report. The `grade` is the finding's *material* or *minor*: the document
+reviewers grade by *Grading* below, and `change-reviewer` and
+`reference-reviewer` by their own files. A document reviewer's *pre-existing*
+finding takes `material` or `minor` by what it would do to a reader, and its
+`text` opens `pre-existing:`.
 
 ## The two document reviewers
 

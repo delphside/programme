@@ -97,5 +97,6 @@ The report has these parts, in order:
   you checked least well.
 - **Questions for the owner**: before the findings block, as the common file
   says.
-- **Findings block**: end the report with the block the common file's
-  [findings block](../agents-common.md#the-findings-block) gives.
+- **Findings block**: end the report with the
+  [findings block](../agents-common.md#the-findings-block) the common file sets
+  out.
