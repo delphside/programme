@@ -105,6 +105,11 @@ The diagram is drawn in Graphviz from
 the rows; regenerate the SVG with `dot -Tsvg game-seats.dot -o game-seats.svg`
 after an edit.
 
+The diagram keeps an invitation at the level of the seat: `Invited`, then
+accepted, declined or withdrawn. How an emailed invitation finds its
+addressee is broken down in
+[*An email and its invitations*](#an-email-and-its-invitations).
+
 **The colours are who a seat's player is to the game** (4.1.0 GAME-15). A game
 is listed to, and chatted in by, its members (DEL-5, GAME-12).
 
