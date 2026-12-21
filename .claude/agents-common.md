@@ -15,8 +15,8 @@ says what each agent is for and how Claude runs a review.
   checkout, as the application's `CLAUDE.md` says.
 - The agent files, and this one, name Tile Lite Elite's documents, scripts and
   commands as the example. Another application's are the equivalent ones,
-  and its scripts are in the folders its technical profile's `scripts.groups`
-  lists (Dark Portal's: `sizing/`, `deploy/` and `turpin/hooks/`). A document
+  and its scripts are where
+  [1.1](../docs/1.1-programme-tooling.md#two-kinds-of-tooling) says. A document
   carries the same suffix in its own (3+n) range, and a record in its own
   3.n.x range
   ([1.5](../docs/1.5-writing-documents.md#each-range-covers-one-scope)).
