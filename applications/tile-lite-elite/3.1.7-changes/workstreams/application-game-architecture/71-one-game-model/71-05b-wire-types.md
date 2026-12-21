@@ -137,7 +137,7 @@ pub enum GameEventDto {
     KeepRequested,
     SeatHidden    { seat: Option<u32> },  // by id: a withdrawn seat may hide before the start; None: the creator's hide without a seat; a seated creator may also hide with their seat
     ReminderSent  { seat: u8 },
-    Started, Aborted, Finished { winner: Option<u8> },
+    Started, Aborted,
     UserDetailsUpdated { player: String },
     ChatPosted    { seat: Option<u32>, player: String },  // by id: chat is allowed in any state (GAME-12)
 }
