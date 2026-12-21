@@ -35,12 +35,13 @@ root, lists its reference documents as `[[documents.reference]]` entries:
    and the `reference-review` paragraph in `docs/1.4-programme-activities.md`.
 3. The document you were asked to check, whole.
 4. What has changed since it was last verified, from `<commit>`, which is:
-   - the one the handover gives, else
-   - the one the document's stamp (the italic line under the title) names;
-   - where neither names a commit, or the commit is not in the history, none:
-     check the document against the code as it stands and say so.
+   - the one the handover gives;
+   - else the one the document's stamp (the italic line under the title)
+     names;
+   - else none, where neither names a commit or the commit is not in the
+     history: check the document against the code as it stands and say so.
 
-   Run:
+   Where there is a commit, run:
 
    ```sh
    git log <commit>..HEAD --stat -- <files>
@@ -51,7 +52,7 @@ root, lists its reference documents as `[[documents.reference]]` entries:
 
 ## What to check
 
-Every claim the document makes that the code can confirm or refute:
+What the code can confirm or refute, and what the document leaves out:
 
 - names, types, defaults and values;
 - which file does what;

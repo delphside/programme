@@ -17,7 +17,7 @@ The route decides which steps apply. Which artefacts take which route is
 [1.2 §2.15 *Route*](../../../docs/1.2-change-lifecycle.md#route), and each
 application's artefact register (`3.n.2`) applies it. The milestone and
 delivery-log columns are in
-[`CLAUDE.md`](../../../CLAUDE.md) *Deliveries and releases*.
+[1.2 §1.0 *The shape of a delivery*](../../../docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery).
 
 | Route | Shipping means | Tried | Milestone | Delivery-log row | Live |
 | --- | --- | --- | --- | --- | --- |
@@ -44,7 +44,8 @@ record* check's report where the repository runs it:
 - Claude corrects the *Review rounds* record until the check reports nothing;
 - the programme's check blocks the merge on a finding.
 
-See [1.1 *The review record*](../../../docs/1.1-programme-tooling.md#the-review-record).
+For more information, see
+[1.1 *The review record*](../../../docs/1.1-programme-tooling.md#the-review-record).
 
 ## The lap, for a Production Release
 
@@ -53,7 +54,7 @@ exit status, never its output; 1.4 and 1.5.3 are judgements. The application's
 release document lists the steps for each shape of delivery
 ([4.3.3 *Which steps each shape runs*](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#which-steps-each-shape-runs)
 is Tile Lite Elite's). Tile Lite Elite's single-delivery release runs these
-steps, numbered by the steps of its 4.3.3 pipeline, with steps 1.8 to 1.10 in
+steps, numbered by the steps of its 4.3.3 pipeline, with steps 1.9 and 1.10 in
 [4.3.13](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.13-branches.md);
 `SHA` is the commit being released and `VERSION` the release's version:
 
@@ -80,9 +81,8 @@ steps, numbered by the steps of its 4.3.3 pipeline, with steps 1.8 to 1.10 in
 commit that rehearsal has not run, and preview has no such check
 ([4.3.3 §1.4](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#14-user-testing)).
 A rebase after the preview deploy is a new commit, so Claude runs 1.3 to 1.5
-again. After the version commit of 1.2.4, Claude runs 1.2, 1.3 and 1.5, with
-nothing for 1.4 to judge; a new commit after it runs 1.2 and 1.3 again before
-1.5.
+again. After the version commit of 1.2.4, or any later commit, Claude runs 1.2,
+1.3 and 1.5, with nothing for 1.4 to judge.
 
 **Read the milestone before `turpin release`**
 ([4.3.3 §1.6](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#16-ship-it)):
@@ -91,13 +91,14 @@ nothing for 1.4 to judge; a new commit after it runs 1.2 and 1.3 again before
 gh issue list --milestone X.Y.Z --state open --json number,title,issueType
 ```
 
-The owner's local `gh` has `issueType` in `--json`; the cloud session's `gh`
-2.89.0 does not, and there the command runs without `issueType`.
+The owner's local `gh` has `issueType` in `--json`. On the cloud session's `gh`
+2.89.0, which refuses the field, leave `issueType` out of `--json`.
 
 Making the release checks that the milestone holds only what ships
 ([1.2 *Making the release*](../../../docs/1.2-change-lifecycle.md#making-the-release)).
 When `turpin release` asks about an open issue that no commit names and that
-is not a project, the owner chooses among the three options of 4.3.3 §1.6.
+is not a project, the owner chooses among the three options of
+[4.3.3 §1.6](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#16-ship-it).
 
 **Regression runs with one worker and the rate limits relaxed, then restored.**
 Restore the limits always, even when the suite fails. The commands, the
@@ -110,9 +111,9 @@ status, which hides `turpin`'s. Redirect to a file where the output is needed.
 
 ## After the production deploy, by hand
 
-- **the delivery-log row**: Claude completes the row written when the release
-  was made, with its deployed date and outcome;
-- **post-deployment checks**: Claude answers each row on the work package from
+- **The delivery-log row.** Claude completes the row written when the release
+  was made, with its deployed date and outcome.
+- **Post-deployment checks.** Claude answers each row on the work package from
   its reads of production: `passed`, `cannot be tested` or `failed`.
 
 ## An emergency

@@ -45,8 +45,8 @@ rule you have not applied is unanswered, however clean the document reads.
 The checklist is 1.5 as it stands, so it follows every change to 1.5:
 
 - *What is true now, with at most a line of reason*, for its history, argument
-  and quotations, and every heading under *Who each range is for* and *How
-  these documents are written*;
+  and quotations and how it names a version, and every heading under *Who each
+  range is for* and *How these documents are written*;
 - *What a README holds*, for a README;
 - every heading under *Deviations from Google*;
 - the Google guide's own rules where 1.5 is silent, including at least active

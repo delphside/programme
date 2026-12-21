@@ -131,10 +131,14 @@ One link serves both ends: the context header shows the links, and
 only the *Dependencies and related work* section.
 
 The two test headings are written exactly as the template has them, because the
-tooling finds them by name, whatever an application calls its environments.
-Write *None.* under one that does not apply, and
-keep the heading. What each heading holds, and how a post-deployment check is
-answered, is in [1.2 §2](../../../docs/1.2-change-lifecycle.md#2-the-rules).
+tooling finds them by name, whatever an application calls its preview
+environment. The one exception is a dependency update project for an
+application with no rehearsal environment, which writes *none* after the dash
+in the technical heading
+([1.2 §2.2.1](../../../docs/1.2-change-lifecycle.md#221-business-as-usual-updates)).
+Write *None.* under a heading that does not apply, and keep the heading. What
+each heading holds, and how a post-deployment check is answered, is in
+[1.2 §2](../../../docs/1.2-change-lifecycle.md#2-the-rules).
 
 **After an option is chosen, only it stays in the body**, and the reasoning goes
 in a comment.
@@ -176,8 +180,7 @@ dependency update project is created from
 [`dependency-update-project.md`](../../../docs/templates/dependency-update-project.md).
 
 **A branch is named `<N>-…` for the work package's number, not the parent's**,
-and its commits say
-`Refs` the work package, as
+and its commits say `Refs` the work package, as
 [1.2 §2.5](../../../docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production)
 sets out. Splitting a project that already has a branch means renaming the
 branch to the package it now carries before the next commit, or
@@ -237,7 +240,7 @@ untyped, but an ad-hoc filter on type (a `jq select`, say) drops it silently.
 requirement with no stage, and an unset `Requirement State` is read as
 `Triage`, so a requirement left without one hides in that state.
 
-**In a cloud session, REST** sets a field by its option name:
+**In a cloud session, REST sets a field by its option name.** For example:
 
 ```bash
 gh api -X POST "repos/$REPO/issues/$NUM/issue-field-values" --input - <<'JSON'
@@ -288,8 +291,8 @@ mutation is rejected, read its input type:
 gh api graphql -f query='{__type(name:"IssueFieldCreateOrUpdateInput"){inputFields{name}}}'
 ```
 
-**These IDs are a cache and can go stale.** If one is rejected, re-read them at
-organisation level, as `scripts/board/sources.py` does:
+**The IDs in the following tables are a cache and can go stale.** If one is
+rejected, re-read them at organisation level, as `scripts/board/sources.py` does:
 
 ```bash
 gh api graphql -f query='{organization(login:"'"${REPO%/*}"'"){issueFields(first:50){nodes{... on IssueFieldSingleSelect{id name options{id name}}}}}}'
@@ -366,7 +369,7 @@ The cache leaves out these options:
 - Advent of Code's workstreams, `AOC: Solutions` and `AOC: Delivery Tooling`.
 
 Name them in the REST call, or read their IDs with the organisation-level
-query above.
+query earlier in this section.
 
 After setting `Project State`, read the issue back: the IDs of `Deployment` and
 `Development` differ in one character and are easily confused.

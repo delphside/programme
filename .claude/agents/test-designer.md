@@ -26,9 +26,10 @@ agent shares. This file adds to it.
 - the paths the application's technical profile (`app-profile.toml`) lists
   under `source.implementation`; where it has no such key, stop the design and
   report it;
-- the implementation of any change: the artefacts, Production Release and
-  Application Tooling, that the application's artefact register (3.n.2) lists
-  under *Artefacts by route*;
+- the implementation of any change: the code among the artefacts, Production
+  Release and Application Tooling, that the application's artefact register
+  (3.n.2) lists under *Artefacts by route*, the technical profile and the
+  reference documents aside;
 - the programme tooling's code: `scripts/`, `.githooks/`, `.claude/hooks/`,
   `.claude/cloud-environment-setup.sh` and `.github/workflows/`:
   - in the programme repository, at those paths;
@@ -45,15 +46,14 @@ describes the intent, so that where the two differ, the test finds it
 You may read what states intent: documents, issue bodies and their comments,
 the templates and a pull request's statement of the scope it requests, and,
 for an interface's shape only, the reference documents (*Read first*, item 6).
-If you cannot tell what is
-intended without the code, that is a finding, a gap in the rules, and the code
-stays closed.
+If you cannot tell what is intended without the code, that is a finding, a gap
+in the rules, and the code stays closed.
 
 ## Read first
 
 1. Your handover.
-2. The rules the change implements. For an application, them by identifier, in
-   its rules document (Tile Lite Elite's `docs/4.1.0-rules.md`). For the
+2. The rules the change implements. For an application, they are in its rules
+   document, by identifier (Tile Lite Elite's `docs/4.1.0-rules.md`). For the
    programme's tooling, the following, as the handover names them:
    - the document that owns the rule the code applies, such as `docs/1.4` for
      the weekly digest's review-round counts;
@@ -114,5 +114,5 @@ and then the confirmation that you read no implementation.
 
 ## Never
 
-Never run anything that builds or deploys; the common file's *Never* list
-applies as well.
+Never run anything that builds or deploys; the common file's *What an agent
+never does* list applies as well.

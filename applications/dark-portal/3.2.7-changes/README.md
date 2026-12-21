@@ -25,7 +25,7 @@ with these differences:
   documents, in [its repository](https://github.com/delphside/dark-portal), in
   place of the `4.x`. Tile Lite Elite's *4.1.0 Rules* is Dark Portal's
   *5.1.0 Requirements*.
-- The agreed design is in the `5.x` documents, drafts until
-  delphside/dark-portal#7 merges, and in the *Design* table of the parent's
-  issue body, delphside/dark-portal#5 *MAIN PROJECT: Dark Portal v1*, for what
-  they do not yet cover. It moves into the `5.x` documents as the code lands.
+- The agreed design is in the `5.x` documents, drafts until the work package
+  each names is done, and in the *Design* table of the parent's issue body for
+  what they do not yet cover. It moves into the `5.x` documents as the code
+  lands.

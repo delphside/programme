@@ -22,21 +22,32 @@ agent shares. This file adds to it.
 2. The project's issue body, read as
    [the common file](../agents-common.md#where-things-are) says. Its
    requirements table and its work packages are the current statement of
-   scope: report a design document that disagrees with them as drifted.
+   scope: report a design document that disagrees with them under
+   *Contradictions between documents*.
 3. Each work package's body, if the project has them: the sub-issues
    `gh api --paginate repos/delphside/<repo>/issues/<N>/sub_issues` lists,
-   leaving out
-   the folded requirements (issue type `Requirement`).
+   leaving out the folded requirements (issue type `Requirement`).
 4. The design folder, every file, in the programme's live checkout
    ([1.2 §2.4](../../docs/1.2-change-lifecycle.md#which-document-goes-where)
    says where a project's folder is), or only the part the handover gives.
 
    A project with no folder has its design in its body or in the one document
    the handover names. Note when each file was last changed, in that checkout:
-   `git log -1 --format=%cs -- <file>`; for a design in the body, the date of
-   the body's last edit (GraphQL's `lastEditedAt`; in a cloud session, where
-   GraphQL is refused, the issue's `created_at`, which widens the window in
-   step 5).
+   `git log -1 --format=%cs -- <file>`.
+
+   For a design in the body, note the date of the body's last edit:
+
+   ```sh
+   gh api graphql -f query='{repository(owner:"delphside",name:"<repo>"){issue(number:<N>){lastEditedAt}}}' -q .data.repository.issue.lastEditedAt
+   ```
+
+   In a cloud session, where GraphQL is refused, use the issue's `created_at`,
+   which widens the window in step 5:
+
+   ```sh
+   gh api repos/delphside/<repo>/issues/<N> -q .created_at
+   ```
+
 5. What has changed in the code since the oldest of those dates, in the
    application's repository, or the programme's for its own project:
 
@@ -69,12 +80,13 @@ agent shares. This file adds to it.
 
 - **Terms and process**: anything the documents call by a name `CLAUDE.md` or
   `docs/1.2` has retired.
-- **Branches**: any branch named for the project or its packages, in the
-  repository the design's code is in, and how far behind `main` it is:
+- **Branches**: any branch named for the project or its packages (`<N>-…`),
+  in the repository the design's code is in, and how far behind `main` it is.
+  Run the list for the project's number and for each package's:
 
   ```sh
   git fetch origin
-  git branch -r --list '*<N>*'
+  git branch -r --list 'origin/<N>-*'
   git rev-list --count <branch>..origin/main
   ```
 
@@ -85,8 +97,7 @@ and leave aside whether you would have decided differently.
 
 - **Checks**: answered as the common file says.
 - **Findings**: numbered and grouped under the label of the check that found
-  them. Each gives the
-  document and line, what it says, and what is true now with its file and line
-  or issue.
+  them. Each gives the document and line, what it says, and what is true now
+  with its file and line or issue.
 - **Holds**: one line naming the facts you measured and found unchanged.
 - **Questions for the owner**: last, as the common file says.

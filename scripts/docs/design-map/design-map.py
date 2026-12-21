@@ -97,9 +97,10 @@ def header(title: str, digest: str) -> str:
 [`design-map/`](design-map/). Do not edit.**
 
 The application as it is on `main`, drawn from one model. To change a
-diagram, change [`model.dsl`](design-map/model.dsl) and run the script with
-`--write`. Each element's `artefact` property in `model.dsl` names the file or
-crate that implements it.
+diagram, change what exists in [`model.dsl`](design-map/model.dsl), or what
+each view shows in [`views.dsl`](design-map/views.dsl), and run the script with
+`--write`. Each container's and component's `artefact` property in `model.dsl`
+names the files, folders or crate that implement it.
 
 Sources hash: `{digest}`.
 """

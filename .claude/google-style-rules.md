@@ -84,8 +84,7 @@ Source: [abbreviations](https://developers.google.com/style/abbreviations)
 - Lower-case the long form unless it is a proper noun: "data manipulation
   language (DML)".
 - A single use takes an abbreviation only where it is as common as the long
-  form. In a heading, abbreviate and spell out in
-  the first paragraph after it.
+  form. In a heading, abbreviate and spell out in the first paragraph after it.
 - Do not use *i.e.* or *e.g.* (see *Word list*), internet slang or
   abbreviations as verbs ("use SSH to log in", not "ssh into"). Spell out
   symbols that stand for words: "10 times faster", not "10x faster".
@@ -291,11 +290,10 @@ and [inclusive-documentation](https://developers.google.com/style/inclusive-docu
   double negatives ("You can continue without a path", not "A missing path
   does not prevent you from continuing").
 - Avoid question marks and semicolons, which some screen readers do not
-  read. Semicolons ending list items: 1.5 differs,
-  see
+  read. Semicolons ending list items: 1.5 differs, see
   [1.5 *Lists in lower case, with semicolons*](../docs/1.5-writing-documents.md#lists-in-lower-case-with-semicolons).
 - Every image has alt text (empty if purely decorative). Use text, not an image
-  of text or code.
+  of text or code, and put no new information only in an image.
 - Never force line breaks inside a sentence. A Markdown source line wrapped at
   80 characters renders as one paragraph; where a newline renders as a break, as
   in an issue or pull request body, see

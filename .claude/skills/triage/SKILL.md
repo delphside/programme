@@ -49,7 +49,7 @@ to the owner whatever its workstream
 
 ### The minimum, before anything else
 
-Triage sets four fields:
+Triage gives it a short title and sets three fields:
 
 | Field | What it holds |
 | --- | --- |
@@ -69,7 +69,7 @@ Three conditions on the fields
 
 - A `Decision` issue carries neither `Type of change` nor `Priority`, because
   it routes work.
-- A project's `Priority` is required from Scope on.
+- A project's `Priority` is required once it is past Scope.
 - A requirement's `Route` is known by Candidate Project; a work package or
   standalone project carries one, and a parent never does.
 
@@ -161,8 +161,8 @@ and no row. Which deliveries need a sub-project issue is 1.2's table in
 
 ## Common mistakes
 
-**Triaging alone outside that scope.** This is the expensive mistake: check the
-workstream and the type first.
+**Triaging alone outside Claude's triage scope** (*Claude triages alone*).
+This is the expensive mistake: check the workstream and the type first.
 
 **Setting a milestone on a folded requirement.** The `folded` label marks a
 requirement a project owns now: the project's work package carries the
