@@ -94,80 +94,49 @@ or not needed. The types behind the states are in
 ### The game and its seats
 
 Seat states are not free of the game's. Each one belongs inside a particular
-game state, which is why they are drawn nested rather than side by side.
+game state, which is why they are drawn nested rather than side by side. The
+rows are the game's phases: not started, in play, over.
 
-```mermaid
-stateDiagram-v2
-    direction LR
-    classDef active fill:#d4f4dd,stroke:#2e7d32
-    classDef inactive fill:#fff3cd,stroke:#b8860b
-    classDef invitee fill:#dbe9ff,stroke:#1f5fbf
-    classDef spent fill:#f8d7da,stroke:#b02a37,color:#58151c
-    [*] --> NotStarted: create
+![The game's states with its seat states nested in each, coloured by who the
+seat's player is to the game](diagrams/game-seats.svg)
 
-    state "Game: Not Started" as NotStarted {
-        [*] --> Claimed: the creator's seat, a bot, yourself by name (#106),<br/>or a listed bot named by an invitation
-        [*] --> Invited: a seat with an invitation, sent as it is added
-        Invited --> Invited: pass it to a claimant<br/>or a verifier (INV-2, INV-4)
-        Invited --> Withdrawn: the creator withdraws
-        Invited --> Claimed: accept
-        Invited --> Declined: decline
-        Claimed --> Withdrawn: the holder or the creator withdraws
-    }
+The diagram is drawn in Graphviz from
+[`diagrams/game-seats.dot`](diagrams/game-seats.dot), where Mermaid cannot keep
+the rows; regenerate the SVG with `dot -Tsvg game-seats.dot -o game-seats.svg`
+after an edit.
 
-    state "Game: Active" as Active {
-        Playing --> Departed: resign, force-resign, time out
-    }
-
-    state "Game: Finished or Aborted<br/>seats frozen as they stand" as Over
-
-    Claimed --> Playing: start, deal racks<br/>(refused while any seat is Invited)
-    NotStarted --> Over: creator aborts, or administrator force-ends
-    Active --> Over: a seat goes out, creator aborts,<br/>or administrator force-ends
-    NotStarted --> [*]: RET-3, 30 days
-    Over --> [*]: RET-1, 7 days
-
-    class Claimed, Playing active
-    class Departed inactive
-    class Invited invitee
-    class Withdrawn, Declined spent
-```
-
-Two simplifications, both deliberate. **Finished and Aborted share a box**
-because they do not differ in seat terms — either way the seats stop where they
-are, and this diagram is about seats. Where they differ is rating, which
-[Q1](71-journey-questions.md#q1-aborting-changes-nobodys-rating) covers. And
-**seats leaving the roster are not drawn**: spent seats, declined or
-withdrawn, are dropped when the game starts. They cease to exist rather than reaching a state.
-
-**The colours are who a seat's player is to the game** (4.1.0 GAME-15; owner,
-2026-12-18 and 2026-12-20). A game is listed to, and chatted in by, its members
-(DEL-5, GAME-12).
+**The colours are who a seat's player is to the game** (4.1.0 GAME-15). A game
+is listed to, and chatted in by, its members (DEL-5, GAME-12).
 
 | Colour | Seat states | Its player is |
 | --- | --- | --- |
-| green | `Claimed`, `Playing` | an active participant |
+| green | `Claimed`, `Playing`, `Winner`, `Defeated` | an active participant |
 | yellow | `Departed` | an inactive participant, unless active another way |
 | blue | `Invited`, while its invitation is pending | an invitee |
-| red | `Declined`, `Withdrawn` | nothing through this seat; its hide is set in the same change |
+| red | `Declined`, `Withdrawn`, and `Invited` once an abort cancels its invitation | nothing through this seat |
 
 The creator is an active participant in every state, with or without a seat,
 since they monitor and manage the game. A member is a participant or an
-invitee; once the game is over every seat keeps the colour it froze in, except
-that an abort cancels a pending invitation (GAME-1), so an `Invited` seat in an
-aborted game makes nobody an invitee.
+invitee.
 
-Aborting gives up every seat (GAME-1) by making the game `Aborted`, not by
-moving any seat: every seat freezes as it stands, whether `Playing`,
-`Departed`, `Claimed` or `Invited`, and no seat can act in an aborted
-game.[^d68] An aborted game settles nothing, so nothing is lost by leaving its
-seats where they were. Aborting also cancels every invitation still pending, so
-nobody can accept a seat in a game that is over. A game also finishes when only
-one seat is left `Playing`.
+**Aborting freezes the seats where they stand** (GAME-1), whoever aborts: the
+creator or, in any state, an administrator (GAME-11). No seat moves and no
+seat can act afterwards.[^d68] An aborted game records no result and moves no
+rating (RATE-1), so nothing is lost by leaving its seats where they were.
+Aborting also cancels every invitation still pending, so nobody can accept a
+seat in a game that is over.
+
+**Finishing gives the seats their result.** A game is played to the end when a
+player goes out, at the scoreless-turn limit, or when one seat is left
+`Playing` (GAME-2). Each `Playing` seat then becomes the `Winner`, ranked first
+or joint first on a tie, or `Defeated`, ranked by score; a `Departed` seat
+keeps its state, which is what RATE-2 and RATE-3 turn on. `Winner` and
+`Defeated` are read from the result stored for each seat that was `Playing`
+(`game_participants.outcome`: `win` or `tie`, and `loss`).
 
 Three things are worth reading off it.
 
-**One arrow crosses the boundary.** Starting refuses while any seat is still
+**One arrow crosses into play.** Starting refuses while any seat is still
 pending and drops the spent ones, so at the moment a game begins every seat
 left is `Claimed` and there is nothing else to carry across. Starting deals
 the racks, which is the same event as `Claimed → Playing`, and that is why the
@@ -180,11 +149,8 @@ one, and the diagram is where that shows up. So the handler answers any seat
 message according to the game's state once the game has left `Waiting`, in the
 table in [71-03](71-03-version.md#one-version-moved-in-one-place).
 
-**Finished and Aborted freeze the seats** rather than giving them states of
-their own. Which seats are `Playing` and which are `Departed` when the game
-ends is exactly what RATE-2 and RATE-3 turn on — who played to the end, and
-who left early — so the final seat states are the game's result, not
-bookkeeping to be cleared away.
+**Every game ends deleted.** A game never started goes by RET-3, and a game
+over, finished or aborted, by RET-1; the periods are in 4.4.1.
 
 ### An email and its invitations
 

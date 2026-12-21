@@ -489,7 +489,7 @@ not a description.
 | a rename (`UpdateUserDetails`) | ✓ | — |
 | a deleted account's seats released (`AccountDeleted`, logging `PlayerReleased`) | ✓ | — |
 | a resignation, force-resign, timeout | ✓ | — |
-| a start, an abort, an admin force-end | ✓ | — |
+| a start, an abort, an administrator's force-end | ✓ | — |
 | undo, redo | ✓ | ✓ back / ✓ forward |
 | a seat added, withdrawn or swapped | ✓ | — |
 | a seat hidden, a reminder sent | — | — |
@@ -536,22 +536,22 @@ alongside it is the result:
 pub struct Applied {
     pub version: i64,          // the version this change produced; unchanged when nothing changed or when the change is not one a client is shown (`Hide`, `ReminderSent`)
     pub event: Option<GameEvent>,  // what happened, structured — for the log and the client; None when nothing changed
-    pub finished: Option<Finish>,  // the caller settles stats, and ratings for Played, on the edge
+    pub finished: Option<Finish>,  // the caller settles stats and ratings on the edge
     pub info: Option<InfoReason>,  // GameAlreadyStarted, for a keep or a second start after the start (nothing changed; not on an Aborted game, which is refused)
 }
 
 pub enum Finish {
-    Played,                    // GAME-2's end: rated, as RATE-1 to RATE-3 say
-    ForceEnded,                // an administrator's force-end after the start: no rating changes
+    Played,                    // GAME-2's end: ranked and rated, as RATE-2 and RATE-3 say
 }
 ```
 
-**A force-end keeps a record of who did it, before the start as after.**
-After the start the record is `Finish::ForceEnded`, the `Finished` event and
-its log row. Before the start a force-end aborts the game: its record is the
-`Aborted` event's log row with the administrator in `actor_id`, which tells
-it apart from the creator's own abort, whose row names the creator (GAME-11).
-Either abort cancels the pending invitations
+**An administrator's force-end aborts the game, before the start as after**
+(GAME-11; owner, 2026-12-21). Its record is the `Aborted` event's log row with
+the administrator in `actor_id`, which tells it apart from the creator's own
+abort, whose row names the creator. An aborted game records no result and
+moves no rating (RATE-1), so `finished` stays `None`. Games force-ended before
+1.0.0 keep the `Finished` state they were stored in. Either abort cancels the
+pending invitations
 ([*The game and its seats*](71-functional.md#the-game-and-its-seats)).
 
 ```rust

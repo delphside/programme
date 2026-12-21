@@ -125,9 +125,9 @@ goes.
 
 ## Q11 An administrator's force-end has no arrow, and only DEL-1 says admin actions need the host
 
-Answered: a force-end aborts a game not started and finishes one in play,
-GAME-11, and every administrator action needs the host, ADM-1 (owner,
-2026-10-16). What follows is the question as raised.
+Answered: a force-end aborts the game in any state, GAME-11 (owner,
+2026-12-21; until then it finished a game in play), and every administrator
+action needs the host, ADM-1 (owner, 2026-10-16). What follows is the question as raised.
 `admin_force_finish` (game_state.rs) takes a game
 `Waiting` or `Active` to `Finished`, so a game never started can finish
 with no racks dealt. The game lifecycle has no arrow for a force-end.

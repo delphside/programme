@@ -162,10 +162,10 @@ pub struct GameEnd { pub winner: Option<u8>, pub adjustments: Vec<RackAdjustment
 pub struct RackAdjustment { pub seat: u8, pub score_delta: i32 }
 ```
 
-**`Finished` is the event of a game that ends without a turn**, an
-administrator's force-end after the start. A turn that ends the game says so in
-`ended`, and a resignation or timeout that leaves one seat playing keeps its own
-event, so a client reads the end from the state's `status`, not from one event.
+**A game's end has no event of its own.** A turn that ends the game says so in
+`ended`, a resignation or timeout that leaves one seat playing keeps its own
+event, and an administrator's force-end is an `Aborted` event (GAME-11), so a
+client reads the end from the state's `status`, not from one event.
 
 **`ForceResigned` does not say who did it**, though only the game's creator may
 (GAME-6). The log row's `actor_id` records it

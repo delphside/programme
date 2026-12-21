@@ -176,11 +176,8 @@ flowchart TD
   s0((start)) --> a1["Administrator: names a game, on the machine hosting the service<br/>ADM-1"]
   a1 --> v1{"Server: the game exists, and is not already<br/>Finished or Aborted?"}
   v1 -- no --> r1["refused, nothing changes"]
-  v1 -- yes --> d1{"Server: the game started?"}
-  d1 -- no --> t0["Server: game Not Started → Aborted<br/>a record of the force-end kept<br/>GAME-11"]
-  d1 -- yes --> t1["Server: game Active → Finished<br/>seats frozen as they stand, a record of the force-end kept<br/>GAME-11"]
-  t0 --> t2
-  t1 --> t2["Server: no rating changes<br/>RATE-1"]
+  v1 -- yes --> t1["Server: game Not Started or Active → Aborted<br/>seats frozen as they stand, pending invitations cancelled,<br/>a record of the force-end kept<br/>GAME-1, GAME-11"]
+  t1 --> t2["Server: no result recorded, no rating changes<br/>RATE-1"]
   t2 --> t3["Server: version bumps, every client told (no transition)"]
 ```
 

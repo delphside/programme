@@ -1,0 +1,71 @@
+digraph game_seats {
+  newrank=true; compound=true; rankdir=TB; nodesep=0.35; ranksep=0.55;
+  fontname="Helvetica"; fontsize=12;
+  node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", penwidth=1.2];
+  edge [fontname="Helvetica", fontsize=10, color="#333333", fontcolor="#333333"];
+  graph [style="rounded", color="#7b68c9", bgcolor="#f7f7fb", labeljust=l];
+
+  start [shape=circle, label="", width=0.18, style=filled, fillcolor="#333333", color="#333333"];
+  end   [shape=box, style="rounded,filled", label="Game deleted", fillcolor="#333333", color="#333333", fontcolor="white"];
+
+  subgraph cluster_ns {
+    label="Game: Not Started";
+    ns_start [shape=circle, label="", width=0.14, style=filled, fillcolor="#333333", color="#333333"];
+    Invited  [fillcolor="#dbe9ff", color="#1f5fbf"];
+    Claimed  [fillcolor="#d4f4dd", color="#2e7d32"];
+    Declined [fillcolor="#f8d7da", color="#b02a37", fontcolor="#58151c"];
+    Withdrawn[fillcolor="#f8d7da", color="#b02a37", fontcolor="#58151c"];
+    ns_start -> Invited [label="a seat with an invitation,\lsent as it is added\l"];
+    ns_start -> Claimed [label="added claimed\l• the creator's own seat\l• a bot seat\l• yourself by name (#106)\l• a listed bot named\l   by an invitation\l"];
+    Invited -> Invited [label="passed to a claimant\lor a verifier (INV-2, INV-4)\l"];
+    Invited -> Claimed [label="accept"];
+    Invited -> Declined [label="decline"];
+    Invited -> Withdrawn [label="the creator\lwithdraws\l"];
+    Claimed -> Withdrawn [label="withdrawn by\l• the holder\l• the creator\l"];
+  }
+
+  subgraph cluster_ab {
+    label="Game: Aborted before the start of play";
+    AB_Invited [label="Invited,\ninvitation cancelled\n(GAME-1)", fillcolor="#f8d7da", color="#b02a37", fontcolor="#58151c"];
+    AB_Claimed [label="Claimed", fillcolor="#d4f4dd", color="#2e7d32"];
+    AB_Spent   [label="Declined or Withdrawn", fillcolor="#f8d7da", color="#b02a37", fontcolor="#58151c"];
+    { rank=same; AB_Invited -> AB_Claimed -> AB_Spent [style=invis]; }
+  }
+
+  subgraph cluster_act {
+    label="Game: Active";
+    Playing  [fillcolor="#d4f4dd", color="#2e7d32"];
+    Departed [fillcolor="#fff3cd", color="#b8860b"];
+    Playing -> Departed [label="leaves by\l• resigning\l• being force-resigned\l• timing out\l"];
+  }
+
+  subgraph cluster_ai {
+    label="Game: Aborted during play";
+    AI_Playing  [label="Playing", fillcolor="#d4f4dd", color="#2e7d32"];
+    AI_Departed [label="Departed", fillcolor="#fff3cd", color="#b8860b"];
+    { rank=same; AI_Playing -> AI_Departed [style=invis]; }
+  }
+
+  subgraph cluster_won {
+    label="Game: Finished";
+    W_Winner   [label="Winner\nranked first,\nor joint first on a tie", fillcolor="#d4f4dd", color="#2e7d32"];
+    W_Defeated [label="Defeated\nranked next, by score", fillcolor="#d4f4dd", color="#2e7d32"];
+    W_Departed [label="Departed\l• resigned: ranked after the defeated,\l   a later resignation ranking higher (RATE-2)\l• timed out or force-resigned:\l   not ranked (RATE-3)\l", fillcolor="#fff3cd", color="#b8860b"];
+    { rank=same; W_Winner -> W_Defeated -> W_Departed [style=invis]; }
+  }
+
+
+  start -> ns_start [label="create", lhead=cluster_ns];
+  Claimed -> AB_Invited [ltail=cluster_ns, lhead=cluster_ab, xlabel="aborted by\l• the creator\l• an administrator\l", constraint=false];
+  Claimed -> Playing [label="start, deal racks\l(refused while any seat is Invited,\lspent seats drop)\l"];
+  Departed -> AI_Playing  [ltail=cluster_act, lhead=cluster_ai, label="aborted by\l• the creator\l• an administrator\l"];
+  Departed -> W_Defeated    [ltail=cluster_act, lhead=cluster_won, label="played to the end\l• a player goes out\l• the scoreless-turn limit\l• one seat left playing (GAME-2)\l"];
+
+  Withdrawn -> end [ltail=cluster_ns, label="RET-3 retention", constraint=false];
+  AB_Spent -> end [ltail=cluster_ab, label="RET-1 retention", constraint=false];
+  AI_Departed -> end [ltail=cluster_ai, label="RET-1 retention"];
+  W_Defeated -> end  [ltail=cluster_won, label="RET-1 retention"];
+
+  { rank=same; Claimed; AB_Invited; }
+  { rank=same; AI_Playing; W_Winner; }
+}
