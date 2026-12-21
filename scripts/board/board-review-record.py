@@ -22,7 +22,7 @@ work; it exits 3 where an error follows its pivot (below). `round`:
 
     round --round N --reports FILE... --judgments FILE [--repo-root OWNER/REPO=PATH ...] [--base REV] [--head REV]
 
-  Each report ends with a ```json review-findings block (docs/1.1 *The review record*); the
+  Each report ends with a ```json review-findings block (`.claude/agents-common.md` *The findings block*); the
   judgments file is JSON, `{"documents": [...], "runs": [...], "findings": [...]}`: `documents`
   the first time a path appears (`path`, `change`, `type`, `kind`, `last_review`, `terms_added`),
   `runs` (`reviewer`, `scope`, `tokens` as a whole number, `runs`, and `report`, a report's file name

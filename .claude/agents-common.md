@@ -102,11 +102,11 @@ JSON object:
 | `grade` | `material` or `minor` |
 | `evidence` | `verified` or `inferred` |
 
-Every key is required, and a key not listed here makes the helper refuse the
-report. The `grade` is the finding's *material* or *minor*: the document
-reviewers grade by *Grading* in *The two document reviewers*, and
-`change-reviewer` and `reference-reviewer` by their own files. A
-*pre-existing* finding's `text` opens `pre-existing:`.
+Every key is required, and any other key makes the helper refuse the report. The
+`grade` is the finding's *material* or *minor*: the document reviewers grade by
+*Grading* in *The two document reviewers*, and `change-reviewer` and
+`reference-reviewer` by their own files. A *pre-existing* finding's `text` opens
+`pre-existing:`.
 
 ## The two document reviewers
 

@@ -99,4 +99,5 @@ The report has these parts, in order:
   says.
 - **Findings block**: end the report with the
   [findings block](../agents-common.md#the-findings-block) the common file sets
-  out.
+  out, its `rule` the check under *What to check* that the finding breaks, or
+  the rule or document it cites.
