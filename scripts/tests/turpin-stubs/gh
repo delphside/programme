@@ -3,7 +3,7 @@
 # as _, and no query string) overlaid with what earlier calls changed
 # ($STUB_GH/state); every write is logged to $STUB_GH/log as one line.
 #
-# It answers as a cloud session's token is answered: GraphQL is refused, except the
+# It answers as a cloud session is answered, whose proxy refuses GraphQL, except the
 # three calls that set an issue field (the field list, the issue's id, the
 # mutation), so the board model reads over REST, as it does where GraphQL is
 # refused. The issues are one fixture, repos_<owner>_<name>_issues.json, an array in

@@ -1,8 +1,8 @@
 """Reading GitHub over REST where GraphQL and search are refused, and the
 digest's waiting list across repositories.
 
-A cloud session's token is refused GraphQL and `search/issues` while REST
-answers (the W44 digest, 2026-10-26). From the rules, not the code:
+A cloud session's proxy refuses GraphQL, and refused `search/issues` too in
+the W44 digest (2026-10-26), while REST answers. From the rules, not the code:
 
   fallback    only a refusal falls back; a read that could not be made, or one
               REST also refuses, is `Unavailable`, never an empty answer
