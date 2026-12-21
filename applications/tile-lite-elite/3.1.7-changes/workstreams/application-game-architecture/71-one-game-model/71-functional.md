@@ -120,8 +120,8 @@ since they monitor and manage the game. A member is a participant or an
 invitee.
 
 **Aborting freezes the seats where they stand** (GAME-1), whoever aborts: the
-creator or an administrator, before the game is over (GAME-11). No seat moves and no
-seat can act afterwards.[^d68] An aborted game records no result and moves no
+creator or an administrator, before the game is over (GAME-11). No seat moves
+and no seat can act afterwards.[^d68] An aborted game records no result and moves no
 rating (RATE-1), so nothing is lost by leaving its seats where they were.
 Aborting also cancels every invitation still pending, so nobody can accept a
 seat in a game that is over.
