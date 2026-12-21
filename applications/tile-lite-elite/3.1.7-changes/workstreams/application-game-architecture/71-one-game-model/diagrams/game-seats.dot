@@ -15,9 +15,9 @@ digraph game_seats {
     Claimed  [fillcolor="#d4f4dd", color="#2e7d32"];
     Declined [fillcolor="#f8d7da", color="#b02a37", fontcolor="#58151c"];
     Withdrawn[fillcolor="#f8d7da", color="#b02a37", fontcolor="#58151c"];
-    ns_start -> Invited [label="a seat with an invitation,\lsent as it is added\l"];
-    ns_start -> Claimed [label="added claimed\l• the creator's own seat\l• a bot seat\l• yourself by name (#106)\l• a listed bot named\l   by an invitation\l"];
-    Invited -> Invited [label="passed to a claimant\lor a verifier (INV-2, INV-4)\l"];
+    ns_start -> Invited [label="added with an invitation,\lsent as it is added\l• a player by name\l• an email address\l"];
+    ns_start -> Claimed [label="added claimed\l• the creator's own seat\l• a bot, taken to accept\l   (a bot seat, or a listed bot\l   named by an invitation)\l• yourself by name (#106)\l"];
+    Invited -> Invited [label="by email only: passed to\la claimant or a verifier\l(INV-2, INV-4)\l"];
     Invited -> Claimed [label="accept"];
     Invited -> Declined [label="decline"];
     Invited -> Withdrawn [label="the creator\lwithdraws\l"];
