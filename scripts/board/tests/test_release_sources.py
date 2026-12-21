@@ -1,9 +1,9 @@
 """The calls a release makes to GitHub, and how they fail.
 
 From the rules (design §4): the board model is Turpin's GitHub adapter, reading
-over GraphQL where the token allows it and REST where it is refused, and **a read
-that no route answers refuses, never reads as empty**. No network: `subprocess.run`
-is replaced, so `gh` is never started.
+over GraphQL where it answers and REST where a cloud session's proxy refuses it,
+and **a read that no route answers refuses, never reads as empty**. No network:
+`subprocess.run` is replaced, so `gh` is never started.
 
   absent      a 404 is "not there" and nothing else is: any other failure raises
   fallback    a GraphQL refusal falls back to REST, which answers or raises; a
