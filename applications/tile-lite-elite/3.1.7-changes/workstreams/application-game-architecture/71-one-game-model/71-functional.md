@@ -102,7 +102,7 @@ stateDiagram-v2
     classDef active fill:#d4f4dd,stroke:#2e7d32
     classDef inactive fill:#fff3cd,stroke:#b8860b
     classDef invitee fill:#dbe9ff,stroke:#1f5fbf
-    classDef spent fill:#eeeeee,stroke:#888888,color:#666666
+    classDef spent fill:#f8d7da,stroke:#b02a37,color:#58151c
     [*] --> NotStarted: create
 
     state "Game: Not Started" as NotStarted {
@@ -149,7 +149,7 @@ withdrawn, are dropped when the game starts. They cease to exist rather than rea
 | green | `Claimed`, `Playing` | an active participant |
 | yellow | `Departed` | an inactive participant, unless active another way |
 | blue | `Invited`, while its invitation is pending | an invitee |
-| grey | `Declined`, `Withdrawn` | nothing through this seat; its hide is set in the same change |
+| red | `Declined`, `Withdrawn` | nothing through this seat; its hide is set in the same change |
 
 The creator is an active participant in every state, with or without a seat,
 since they monitor and manage the game. A member is a participant or an
