@@ -32,9 +32,9 @@ procedure answers *where does this go?*
    (`grep -ri` on the subject's words, not yours), then name which of the
    [diagnoses](#the-diagnoses) it is.
 5. **Act on the diagnosis, and say it in the commit message.** Documentation
-   changes go on without the owner. Bring to him only what `CLAUDE.md` *The
-   work* lists: a new or changed rule, and a fact that still cannot be placed,
-   because that blocks the work.
+   changes go on without the owner. Bring to him, in the chat, only what
+   `CLAUDE.md` *The work* lists: a new or changed rule, and a fact that still
+   cannot be placed, because that blocks the work.
 
    Writing the fact where you are is never the answer.
 
@@ -46,10 +46,16 @@ procedure answers *where does this go?*
 | **the structure is wrong** | it exists under a heading nobody would look for | rename or move the section |
 | **there is a gap** | no section covers this subject | add a section to the document whose range covers it ([1.5 *Each range covers one scope*](../../../docs/1.5-writing-documents.md#each-range-covers-one-scope)) |
 
+## What belongs in it, after you have the right section
+
+Write to [1.5](../../../docs/1.5-writing-documents.md), the house
+style, which the two document reviewers apply.
+
 ## Before you edit: name the files
 
 1. After you know which files you will change, run `board-overlap.py --files`
-   to see which open pull requests change or name them.
+   to see which open pull requests change or name them (with `--repo`, in the
+   programme's checkout or for another repository's files).
 2. Settle the order with each listed thread.
 3. Name the files on your pull request's `Claims:` line, as
    [1.2 *Naming the files a change will touch*](../../../docs/1.2-change-lifecycle.md#naming-the-files-a-change-will-touch)
@@ -62,11 +68,6 @@ Follow
 redo your edit on `main`'s text, running [*The procedure*](#the-procedure)
 again from step 1, because the fact might now have another home or be there
 already.
-
-## What belongs in it, after you have the right section
-
-Write to [1.5](../../../docs/1.5-writing-documents.md), the house
-style, which the two document reviewers apply.
 
 ## Three homes that are easy to miss
 
@@ -102,7 +103,7 @@ for a situation, and the fix keeps both intents only once both are known.
 
    For code or a record, put its path after `--`. To follow a function in
    code, use `git log -L :<function>:<file>`. Where a phrase is not found,
-   search again without the path list, because a file may once have had
+   search again without the path list, because a file can have had
    another path.
 
    The programme repository carries the history from its first commit,
@@ -133,17 +134,17 @@ for a situation, and the fix keeps both intents only once both are known.
   `.mmd` beside it, or for a generated diagram the script that writes it. Tile
   Lite Elite's `docs/diagrams/README.md` has the commands, and the Puppeteer
   failure to expect.
-- **A semicolon ends a Mermaid statement.** Tile Lite Elite's `(Bearer token;
-  wasm only)` broke a sequence diagram and rendered as an error box. Rephrase
-  the label, or write the semicolon as `#59;`. Step 6 of `check-docs.sh` parses
-  every diagram where `scripts/docs/mermaid` (`programme/scripts/docs/mermaid`
-  from an application) has its packages installed; without them it says so and
-  passes.
+- **A semicolon ends a Mermaid statement.** Tile Lite Elite's
+  `(Bearer token; wasm only)` broke a sequence diagram and rendered as an error
+  box. Rephrase the label, or write the semicolon as `#59;`. Step 6 of
+  `check-docs.sh` parses every diagram where `scripts/docs/mermaid`
+  (`programme/scripts/docs/mermaid` from an application) has its packages
+  installed; without them it says so and passes.
 - **Two branches can both add `§2.5.1`.** `document-map.py` reports only a
   heading repeated word for word, so two branches that give the number
-  different titles pass it. `board-overlap.py --files` (*Before you edit*)
-  lists the open pull requests that change the document; for a branch with no
-  pull request, run `git diff main...origin/<branch> -- <file>`.
+  different titles pass it. `board-overlap.py --files` (*Before you edit: name
+  the files*) lists the open pull requests that change the document; for a
+  branch with no pull request, run `git diff main...origin/<branch> -- <file>`.
 
 ## Checks
 

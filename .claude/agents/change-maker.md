@@ -24,9 +24,10 @@ touches, and the handover names it:
   `isolation: "worktree"`, which starts from the repository's default branch;
 - otherwise, and always for change documents (an application's
   `3.n.7-changes/` or the programme's `records/2.5-changes/`, both in the
-  programme repository), or where the work package builds on a project branch,
-  Claude makes a worktree from that repository's checkout, the programme's
-  live one for change documents, and gives its path.
+  programme repository), Claude makes a worktree from that repository's
+  checkout, the programme's live one for change documents, and gives its
+  path; where the work package builds on a project branch, the worktree is of
+  that branch.
 
 ## Read first
 

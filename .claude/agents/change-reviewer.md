@@ -71,9 +71,9 @@ diff, and decide for yourself whether it is done and done in the right place.
   is a finding.
 - **Tests**: they come from the rules, not the code; each fails when what it
   tests breaks. Break one or two and run them to see, in a scratch copy, never
-  a worktree another session uses.
-- **What else it touches**: the callers, the documents that describe it and the
-  paths that name it are still true.
+  in the maker's worktree or one another session uses.
+- **What else it touches**: the callers still work, and the documents that
+  describe it and the paths that name it are still true.
 - **Live output, before and after**: where the change touches tooling that
   reads or writes GitHub:
   - run its read-only form on the live data from the old tree and the new, and
@@ -81,7 +81,7 @@ diff, and decide for yourself whether it is done and done in the right place.
   - where the tooling has no read-only form, answer the check *could not
     check*, and say why;
   - a difference nobody asked for is a finding.
-- **Scope**: nothing is done that the handover did not ask for.
+- **Scope**: the change does only what the handover asked.
 
 ## How to report
 

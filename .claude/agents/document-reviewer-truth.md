@@ -59,7 +59,8 @@ Answer each check by name:
 - **The right range** (1.5 *Each range covers one scope*): the document's
   subject falls in the range its number is in (an unnumbered file, such as
   `CLAUDE.md`, a skill, an agent or a README, in the place the root README's
-  layout gives it), and each section's subject belongs to this document.
+  layout gives it, or in an application its document map), and each
+  section's subject belongs to this document.
 - **Generated documents** (1.5 *Generated documents*): a document listed under
   `documents.generated` is changed only by regenerating it.
 - **Links and anchors** (1.5 *What is true now, with at most a line of
@@ -69,15 +70,16 @@ Answer each check by name:
   - every `#anchor` matches a heading in its target in GitHub's form (lower
     case, punctuation other than `-` and `_` dropped, spaces as hyphens), as
     `check-doc-links.py` in `scripts/docs/` implements it;
-  - check a link into another repository as you check a claim about that
+  - a link into another repository is checked as a claim about that
     repository (*True now*);
-  - read an external link with WebFetch; one you cannot reach is *could not
+  - an external link is read with WebFetch; one you cannot reach is *could not
     check*.
 - **The freshness stamp** (1.5 *The reference freshness stamp*), for a
-  reference document only: the stamp names a real commit and gives the `git
-  log` command that lists what has changed in the document's files since.
-  A section the diff leaves unchanged matches the code at that commit; a
-  changed section is checked by *True now*.
+  reference document only: the stamp names a real commit and gives the
+  `git log` command that lists what has changed in the document's files since.
+  A section unchanged since the stamp
+  (`git log <stamp>..HEAD -- <document>`) matches the code at that commit;
+  any other section is checked by *True now*.
 
 ## How to report
 

@@ -27,8 +27,8 @@ says what each agent is for and how Claude runs a review.
   gh issue view <N> -R delphside/<repo> --json body,comments
   ```
 
-  In a cloud session, which GitHub refuses GraphQL, use the REST form,
-  paginated so that no comment is missed:
+  `gh issue view` uses GraphQL, which GitHub refuses a cloud session; there,
+  use the REST form, paginated so that no comment is missed:
 
   ```bash
   gh api repos/delphside/<repo>/issues/<N> -q .body
@@ -48,9 +48,7 @@ do not restate what you were given.
 
 If you are a reviewer (`change-reviewer`, `design-reviewer`, the two document
 reviewers or `reference-reviewer`), you report as follows; your own file names
-your headings, and
-[1.1](../docs/1.1-programme-tooling.md#how-a-review-runs) says how Claude runs
-the rounds:
+your headings:
 
 - **Every check is answered.** Each check in your own file, and each *Done
   when* item and question in the handover, is answered as *holds*, *finding*
@@ -91,14 +89,15 @@ the rounds:
   measurement), so go through each rule or claim in turn.
 - **Scope**: every changed section is in scope.
   - Where the handover asks for a document whole, every section is.
-  - Where it also names no diff, every finding is *pre-existing*, a finding
-    in text the diff leaves unchanged: say so once in the report.
+  - Where it also names no diff, every finding is *pre-existing*: say so once
+    in the report.
   - Where the handover gives a section of a design, review that section.
 - **Grading**:
   - *material*: a finding where a reader would act wrongly or be misled, as
     by an untrue claim;
   - *minor*: any other breach of a 1.5 principle or deviation, such as a copy
-    that is still true.
+    that is still true;
+  - *pre-existing*: a finding in text the diff leaves unchanged.
 - **Rechecking**: review the whole change in rounds 1 and 2, and from round 3
   only the fixes and the text around them. Do not raise a point the handover's
   *Already checked* lists as settled, unless Claude has marked it *recheck*;
@@ -113,8 +112,9 @@ the rounds:
 - Check out a commit or switch branches in a checkout you were not given as
   your own: another session's work is in it. Read other commits with
   `git show`, `git diff` or `git archive` into a scratch directory.
-- Run an application's deploy or rollback script (Tile Lite Elite's
-  `turpin deploy` and `turpin release`, and its fallback
+- Run an application's release, deploy or rollback (Tile Lite Elite's
+  `turpin release`, `turpin deploy` and `turpin rollback`, and its fallback
   `scripts/deliver/deploy*.sh` and `rollback*.sh`), or anything that reaches a
   server.
-- Read production: a read of production is Claude's to make.
+- Read production: a read of production is Claude's to make, in the main
+  session.
