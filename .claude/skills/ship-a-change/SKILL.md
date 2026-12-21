@@ -26,8 +26,8 @@ delivery-log columns are in
 | Docs and Programme Tooling | straight to `main` (by pull request from a cloud session), with no deploy; the programme's `scripts/deliver/` and its tests are the exception and take Application Tooling's route | its review rounds; `check-docs.sh` for a document, its tests for a script | none | no; its record is the commit | at the push or merge |
 | Other | applied by hand: whatever applying it takes | as applying it allows | the date it is applied (`YYYY.MM.DD-n`); for host maintenance, in the infrastructure application | yes; for host maintenance, in the infrastructure application's log | when applied |
 
-The local session closes a dated milestone by hand, because only a semver
-milestone is settled by the deploy. A package upgrade and a reboot are two
+The local session closes a dated milestone by hand, because the deploy
+settles only a semver milestone. A package upgrade and a reboot are two
 deliveries
 ([1.2 §2.2.1](../../../docs/1.2-change-lifecycle.md#221-business-as-usual-updates)).
 
@@ -39,10 +39,9 @@ accompanies, where that has one
 ## Before merging
 
 Before merging a pull request, whatever its route, Claude reads the *Review
-record* check's report where the repository runs it:
-
-- Claude corrects the *Review rounds* record until the check reports nothing;
-- the programme's check blocks the merge on a finding.
+record* check's report where the repository runs it, and corrects the *Review
+rounds* record until the check reports nothing. The programme's check blocks
+the merge on a finding.
 
 For more information, see
 [1.1 *The review record*](../../../docs/1.1-programme-tooling.md#the-review-record).
@@ -50,8 +49,9 @@ For more information, see
 ## The lap, for a Production Release
 
 *The lap* is the release's steps in order, each scripted step proved by its
-exit status, never its output; 1.4 and 1.5.3 are judgements. The application's
-release document lists the steps for each shape of delivery
+exit status, never its output; user testing, the bench figures and the
+regression judgement are judgements. The application's release document lists
+the steps for each shape of delivery
 ([4.3.3 *Which steps each shape runs*](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#which-steps-each-shape-runs)
 is Tile Lite Elite's). Tile Lite Elite's single-delivery release runs these
 steps, numbered by the steps of its 4.3.3 pipeline, with steps 1.9 and 1.10 in
@@ -81,8 +81,11 @@ steps, numbered by the steps of its 4.3.3 pipeline, with steps 1.9 and 1.10 in
 commit that rehearsal has not run, and preview has no such check
 ([4.3.3 §1.4](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#14-user-testing)).
 A rebase after the preview deploy is a new commit, so Claude runs 1.3 to 1.5
-again. After the version commit of 1.2.4, or any later commit, Claude runs 1.2,
-1.3 and 1.5, with nothing for 1.4 to judge.
+again. After the version commit of 1.2.4, Claude runs 1.2, 1.3 and 1.5, with
+nothing for 1.4 to judge, as it changes only the version lines; a later commit,
+such as a fix found in regression, runs 1.3 to 1.5 again and 1.2.4 from its
+step 4
+([4.3.3 §1.2.4](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#124-set-the-version-at-the-release-build)).
 
 **Read the milestone before `turpin release`**
 ([4.3.3 §1.6](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#16-ship-it)):
@@ -111,19 +114,18 @@ status, which hides `turpin`'s. Redirect to a file where the output is needed.
 
 ## After the production deploy, by hand
 
-- **The delivery-log row.** Claude completes the row written when the release
+- **The delivery-log row**: Claude completes the row written when the release
   was made, with its deployed date and outcome.
-- **Post-deployment checks.** Claude answers each row on the work package from
+- **Post-deployment checks**: Claude answers each row on the work package from
   its reads of production: `passed`, `cannot be tested` or `failed`.
 
 ## An emergency
 
-The owner runs each step, except a release and its deploy of an application
-only he uses
-([1.7 *When the owner does not answer*](../../../docs/1.7-roles-and-responsibilities.md#when-the-owner-does-not-answer)),
-in the order of the application's guide to a release that goes wrong (Tile
-Lite Elite's is
-[4.3.6 §3](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.6-when-a-release-goes-wrong.md#3-ship-an-emergency-change)).
+The owner runs each step in the order of the application's guide to a release
+that goes wrong (Tile Lite Elite's is
+[4.3.6 §3](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.6-when-a-release-goes-wrong.md#3-ship-an-emergency-change));
+for an application only he uses, Claude runs the release and its deploy
+([1.7 *When the owner does not answer*](../../../docs/1.7-roles-and-responsibilities.md#when-the-owner-does-not-answer)).
 [1.2 *An emergency*](../../../docs/1.2-change-lifecycle.md#an-emergency)
 gives the commands in order. Three points the steps turn on:
 

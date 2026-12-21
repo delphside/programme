@@ -35,8 +35,9 @@ docs/1.6 records the app it works through.
   changing it.
 - **A change that seems possible is raised quickly, as one or more of four
   vehicles**: a pre-approved change, a `Requirement`, a project or a note in
-  the next weekly digest (docs/1.2 *Where a possible change goes* says which
-  when); discussion goes in comments, conclusions in the body, kept current.
+  the next weekly digest (docs/1.2 *Where a possible change goes* says when
+  each applies); discussion goes in comments, conclusions in the body, kept
+  current.
 - **Raise quickly, but into an existing requirement where one covers the area**
   (owner, 2026-09-17). Look first. A new issue is right where the subject is
   genuinely separate, or where widening a scoped one would reopen it.
@@ -44,9 +45,10 @@ docs/1.6 records the app it works through.
   spans several or its argument would bury the requirement. Either way it is a
   `Decision` issue, the GitHub issue type, whose `Decision State` and
   `Agreed Decision` heading `board-check.py` reads.
-- **A decision is only worth an issue while there is a choice to discuss**
-  (owner, 2026-09-21); a settled answer goes straight to its owning document
-  and this page, the argument in the commit, with no issue or `D` number.
+- **A decision is only worth an issue while there is a choice to discuss**,
+  while anybody still has to be convinced (owner, 2026-09-21); a settled answer
+  goes straight to its owning document and this page, the argument in the
+  commit, with no issue or `D` number.
 - **Whether to do something is a Requirement; how to do it is a Decision**
   (owner, 2026-09-27), so an idea not yet agreed is raised as a requirement.
 - **A settled decision is never maintained; the document carrying it is** (see
@@ -77,7 +79,7 @@ docs/1.6 records the app it works through.
   brings him what needs him and moves the rest.
 - **Triage is joint: the owner comments first, and Claude writes the triage
   comment and sets the fields from his** (owner, 2026-11-04; docs/1.2 §2.17,
-  which also sets its minimum and outcomes):
+  which also sets triage's minimum and outcomes):
   - Claude triages alone in Process Definition, Programme Tooling and each
     application's Delivery Tooling, and for type `tooling` or `documentation`
     anywhere (delphside/tile-lite-elite#382
@@ -88,8 +90,8 @@ docs/1.6 records the app it works through.
     irreversible outside git go to him whatever the workstream.
 - **Related change goes in one project, so it is designed once** (owner,
   2026-09-21; docs/1.2 §2.23), with as little design as possible coordinated
-  across projects; a different route splits a delivery, not a project
-  (two projects only where deciding one does not constrain the other).
+  across projects; a different route splits a delivery, not a project, and two
+  projects are right only where deciding one does not constrain the other.
 - **The exception is a shared mechanism**, owned by one workstream (docs/1.3)
   and designed to by the others (owner, 2026-09-21): its own delivery project,
   every use case a customer, each workstream building on top. One that would

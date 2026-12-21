@@ -17,7 +17,7 @@ the rest to the owner.
 
 Read `.claude/agents-common.md` first (`programme/.claude/agents-common.md` in
 an application's checkout): the handover, the report and the limits every
-agent shares. This file adds to it.
+agent shares.
 
 ## Do not read the implementation
 
@@ -43,9 +43,15 @@ A test derived from the code passes because it describes the code; yours
 describes the intent, so that where the two differ, the test finds it
 ([1.9](../../docs/1.9-testing-standards.md#the-test-policy) has the rule).
 
-You may read what states intent: documents, issue bodies and their comments,
-the templates and a pull request's statement of the scope it requests, and,
-for an interface's shape only, the reference documents (*Read first*, item 6).
+You may read what states intent:
+
+- documents;
+- issue bodies and their comments;
+- the templates;
+- a pull request's statement of the scope it requests;
+- for an interface's shape only, the reference documents (*Read first*,
+  item 6).
+
 If you cannot tell what is intended without the code, that is a finding, a gap
 in the rules, and the code stays closed.
 
@@ -114,5 +120,4 @@ and then the confirmation that you read no implementation.
 
 ## Never
 
-Never run anything that builds or deploys; the common file's *What an agent
-never does* list applies as well.
+Never run anything that builds or deploys.

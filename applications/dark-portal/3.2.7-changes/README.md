@@ -27,5 +27,5 @@ with these differences:
   *5.1.0 Requirements*.
 - The agreed design is in the `5.x` documents, drafts until the work package
   each names is done, and in the *Design* table of the parent's issue body for
-  what they do not yet cover. It moves into the `5.x` documents as the code
-  lands.
+  what they do not yet cover. The issue body's part moves into the `5.x`
+  documents as the code lands.

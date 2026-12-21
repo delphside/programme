@@ -16,8 +16,10 @@ The issue waits for him until either:
 - he comments;
 - for a new requirement, the period of
   [1.7 *When the owner does not answer*](../../../docs/1.7-roles-and-responsibilities.md#when-the-owner-does-not-answer)
-  ends, which starts when the thread puts the ask to him in the chat; Claude
-  then triages it alone, unless that section keeps it waiting.
+  ends, which starts when Claude puts the ask to him in the chat.
+
+Once the period has ended, Claude triages the issue alone, unless 1.7 keeps it
+waiting.
 
 **Claude triages alone**
 ([1.7 *Who decides*](../../../docs/1.7-roles-and-responsibilities.md#who-decides)):
@@ -49,11 +51,11 @@ to the owner whatever its workstream
 
 ### The minimum, before anything else
 
-Triage gives it a short title and sets three fields:
+Triage gives the issue a short title and sets three fields:
 
 | Field | What it holds |
 | --- | --- |
-| a short title | the name of the thing, by the title rules (*Titles*) |
+| a short title | the name of the thing, by the title rules ([*Titles*](#titles)) |
 | `Workstream` | who owns it; unset is the triage queue |
 | `Priority` | a judgement |
 | `Type of change` | `bug`, `functional`, `non-functional`, `cosmetic`, `documentation` or `tooling` |
@@ -100,15 +102,15 @@ Four things generalise from the set:
 
 - **Drop the words that only describe.** A qualifier earns its place only
   where two issues look the same without it.
-- **Fold a short answer into the noun phrase:** *X: closing the gaps* becomes
+- **Fold a short answer into the noun phrase.** *X: closing the gaps* becomes
   *X gaps*. Keep the colon only for a genuine two-part subject.
 - **Name the actionable subject.** Ask what the issue is for: *updates*, where
   the symptom was *drift*.
 - **Pick the word a reader recognises with no other context**, especially
-  where an application's own vocabulary collides. In Tile Lite Elite,
-  *board* on its own reads as the game board, so the title says *Project
-  Board*; *user name* means more out of context than *display name*, so
-  *Display name rules* became *User name format*. The body carries the exact
+  where an application's own vocabulary collides with a common word. In Tile
+  Lite Elite, *board* on its own reads as the game board, so the title says
+  *Project Board*; *user name* means more out of context than *display name*,
+  so *Display name rules* became *User name format*. The body carries the exact
   term.
 
 The structural prefix (`#N MAIN PROJECT:`, `#N WP A Del 1 of 2:` and the other
@@ -130,7 +132,7 @@ Every outcome but *on hold* ends with the requirement closed:
 | --- | --- |
 | straight to `main` | make it as a pre-approved change, with no project and no milestone, and close the requirement by hand |
 | solo project | raise the project and fold this requirement into it (`raise-project`) |
-| grouped project | fold it into a project that exists (`raise-project`, *Fold the requirements it takes*) |
+| grouped project | fold it into a project that exists ([`raise-project` *Fold the requirements it takes*](../raise-project/SKILL.md#fold-the-requirements-it-takes)) |
 | on hold | set `Requirement State` to `On Hold`, and say in the body what it waits for |
 | cancelled | close it as `not planned`, with why |
 
