@@ -1310,8 +1310,8 @@ def _graphql_pull_requests(owner: str, repo: str, pr_states: str) -> tuple[list[
 
 
 class _Rest:
-    """Reads over REST, which a cloud session's token is allowed where it is
-    refused GraphQL and search. Counts the pages it fetched."""
+    """Reads over REST, which a cloud session's proxy lets through where it
+    refuses GraphQL. Counts the pages it fetched."""
 
     PER_PAGE = 100
 
@@ -1516,7 +1516,7 @@ def fetch(states: str = "OPEN", with_bodies: bool = True,
     Bodies are 2.7s of the 4.6s and 92% of the payload, so a consumer that
     reads no body headings should ask for none.
 
-    Where GitHub refuses GraphQL, as it does to a cloud session's token, the
+    Where GraphQL is refused, as a cloud session's proxy refuses it, the
     same snapshot is read over REST. Only a refusal does that: any other
     failure raises `Unavailable`, and so does a refusal REST shares.
     """
