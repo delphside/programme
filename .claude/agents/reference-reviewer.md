@@ -14,7 +14,7 @@ checks each finding and makes the corrections.
 
 Read `.claude/agents-common.md` first (`programme/.claude/agents-common.md` in
 an application's checkout): the handover, the report and the limits every
-agent shares. This file adds to it.
+agent shares.
 
 ## Where each document's facts live
 

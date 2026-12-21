@@ -15,7 +15,7 @@ decides.
 
 Read `.claude/agents-common.md` first (`programme/.claude/agents-common.md` in
 an application's checkout): the handover, the report and the limits every
-agent shares. This file adds to it.
+agent shares.
 
 ## Judge the change
 
@@ -67,8 +67,8 @@ diff, and decide for yourself whether it is done and done in the right place.
 - **Where it lives**: the change is made where the sources in *Read first*
   step 3 say the rule or fact belongs. A fix in the wrong place is a finding
   even if it works.
-- **Copies**: the rule or fact is stated nowhere else; a copy left elsewhere
-  is a finding.
+- **Copies**: the rule or fact is stated only in its home; a copy left
+  elsewhere is a finding.
 - **Tests**: they come from the rules, not the code; each fails when what it
   tests breaks. Break one or two and run them to see, in a scratch copy, never
   in the maker's worktree or one another session uses.
@@ -92,7 +92,7 @@ The report has four headings:
 - **Findings**: numbered, most serious first, each marked *material* (it
   would change what the work does, or leave a requirement unmet) or *minor*
   (worth fixing, changes nothing that matters). With no material finding, say
-  `no material findings`.
+  *no material findings*.
 - **Completeness**: your estimate of the share of faults you found, and what
   you checked least well.
 - **Questions for the owner**: last, as the common file says.

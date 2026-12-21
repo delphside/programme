@@ -10,15 +10,15 @@ says what each agent is for and how Claude runs a review.
 
 - A programme path (`docs/`, `.claude/`, `scripts/`, `.githooks/`) is under
   `programme/` in the checkout of an application that pins the programme as a
-  submodule, and so is this file; elsewhere, read it in the programme's
-  checkout.
+  submodule; elsewhere, read them in the programme's checkout.
 - Records (`records/`, `applications/`) are read in the programme's live
   checkout, as the application's `CLAUDE.md` says.
 - The agent files, and this one, name Tile Lite Elite's documents, scripts and
   commands as the example. Another application's are the equivalent ones,
-  and its scripts are where its repository keeps them (Dark Portal's:
-  `sizing/` and `deploy/`). A document carries the same suffix in its own (3+n)
-  range, and a record in its own 3.n.x range
+  and its scripts are in the folders its technical profile's `scripts.groups`
+  lists (Dark Portal's: `sizing/`, `deploy/` and `turpin/hooks/`). A document
+  carries the same suffix in its own (3+n) range, and a record in its own
+  3.n.x range
   ([1.5](../docs/1.5-writing-documents.md#each-range-covers-one-scope)).
 - A script you write goes in a scratch directory outside the repository.
 - An issue's body, and its comments, are read with `gh`:
@@ -27,7 +27,7 @@ says what each agent is for and how Claude runs a review.
   gh issue view <N> -R delphside/<repo> --json body,comments
   ```
 
-  `gh issue view` uses GraphQL, which GitHub refuses a cloud session; there,
+  `gh issue view` uses GraphQL, which a cloud session cannot reach; there,
   use the REST form, paginated so that no comment is missed:
 
   ```bash

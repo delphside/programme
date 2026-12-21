@@ -30,8 +30,8 @@ it is grouped or split into projects is decided: no requirement needs raising
 first.
 
 **Converting a requirement** is raising the project and folding the requirement
-into it, as in *Fold the requirements it takes*. Its body is never
-rewritten into the project's
+into it, as in [*Fold the requirements it takes*](#fold-the-requirements-it-takes).
+Its body is never rewritten into the project's
 ([1.2 §2.11](../../../docs/1.2-change-lifecycle.md#211-what-a-project-is)), and
 it keeps its type.
 
@@ -203,11 +203,9 @@ Write the body to a file and pass the file, never `--body`: the shell evaluates
 the backticks in a body passed inline, and silently swallows whole spans.
 
 **Set the type at creation**, so no window exists in which the issue is
-untyped. `gh issue create --type` is refused by the cloud session's `gh` 2.89.0,
-so the main path is the REST create, which takes the type by name and keeps
-the issue's number and node ID in `NUM` and `PID`. In the programme's own
-checkout, set `REPO=delphside/programme` (`programme.repository` in
-`config/programme.toml`) instead of reading it from the profile:
+untyped. The cloud session's `gh` 2.89.0 refuses `gh issue create --type`, so
+the main path is the REST create, which takes the type by name and keeps the
+issue's number and node ID in `NUM` and `PID`:
 
 ```bash
 # The application's repository, from its programme profile (3.n.6, identity table).
@@ -215,6 +213,10 @@ REPO=$(programme/scripts/board/board-profile.py get profile.identity.repository)
 IFS=$'\t' read -r NUM PID < <(gh api -X POST "repos/$REPO/issues" -f title="..." \
   -F body=@/tmp/body.md -f type=Project --jq '[.number,.node_id]|@tsv')
 ```
+
+In the programme's own checkout, set `REPO=delphside/programme`
+(`programme.repository` in `config/programme.toml`) instead of reading it from
+the profile.
 
 Use `-f type=Requirement` for a requirement. Where `gh` has `--type`, this
 does the same:
@@ -292,7 +294,8 @@ gh api graphql -f query='{__type(name:"IssueFieldCreateOrUpdateInput"){inputFiel
 ```
 
 **The IDs in the following tables are a cache and can go stale.** If one is
-rejected, re-read them at organisation level, as `scripts/board/sources.py` does:
+rejected, re-read them at organisation level, as `scripts/board/sources.py`
+does:
 
 ```bash
 gh api graphql -f query='{organization(login:"'"${REPO%/*}"'"){issueFields(first:50){nodes{... on IssueFieldSingleSelect{id name options{id name}}}}}}'
@@ -376,8 +379,9 @@ After setting `Project State`, read the issue back: the IDs of `Deployment` and
 
 ## Fold the requirements it takes
 
-Requirements only: a `Project` absorbed into another follows *Move
-requirements between projects*. For each requirement, in order:
+Requirements only: a `Project` absorbed into another follows
+[*Move requirements between projects*](#move-requirements-between-projects).
+For each requirement, in order:
 
 1. Copy its content into the project.
 2. Make it a sub-issue of the project.
@@ -441,10 +445,11 @@ programme/scripts/board/board-check.py                # has it done what its pha
 programme/scripts/board/roadmap-diagram.py --write    # only where the profile sets documents.roadmap
 ```
 
-In the programme's own checkout the scripts are `scripts/board/…`. **Set the
-facts and regenerate the context header.** It is generated from the family's
-fields, milestones, pull requests and dependency links, and rewritten whole, so
-a hand edit inside its markers is lost.
+In the programme's own checkout the scripts are `scripts/board/…`.
+
+**Set the facts and regenerate the context header.** It is generated from the
+family's fields, milestones, pull requests and dependency links, and rewritten
+whole, so a hand edit inside its markers is lost.
 
 Where the profile sets `documents.roadmap` (Tile Lite Elite's `docs/4.1.5`),
 commit the regenerated roadmap: the diagram is derived, and a stale copy is

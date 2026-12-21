@@ -20,14 +20,16 @@ agent shares.
 Claude makes your worktree, of the repository that holds the files the change
 touches, and the handover names it:
 
-- where that is the session's own repository, Claude launches you with
-  `isolation: "worktree"`, which starts from the repository's default branch;
+- where that is the session's own repository and the work starts from its
+  default branch, Claude launches you with `isolation: "worktree"`, which
+  starts from that branch;
+- where the work package builds on a project branch, in whichever repository,
+  Claude makes a worktree of that branch and gives its path;
 - otherwise, and always for change documents (an application's
   `3.n.7-changes/` or the programme's `records/2.5-changes/`, both in the
   programme repository), Claude makes a worktree from that repository's
   checkout, the programme's live one for change documents, and gives its
-  path; where the work package builds on a project branch, the worktree is of
-  that branch.
+  path.
 
 ## Read first
 
@@ -65,10 +67,7 @@ Each kind has its own output and its own rule:
 
 **A change to a string the tooling writes into GitHub or matches there is a
 change of its own: report it under *Decided on the way*.** Such a string is an
-identifier
-([1.10](../../docs/1.10-development-standards.md#a-string-stored-outside-the-repository-is-an-identifier)),
-and renaming it in the code makes the tooling blind to every copy already
-written: one such rename would have doubled the context header on 36 projects.
+identifier ([1.10](../../docs/1.10-development-standards.md#a-string-stored-outside-the-repository-is-an-identifier)).
 
 ## Checks to run
 

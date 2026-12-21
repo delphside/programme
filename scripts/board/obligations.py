@@ -242,7 +242,7 @@ OBLIGATIONS: tuple[Obligation, ...] = (
         "change-type-set", (ParentProject, WorkPackage, StandaloneProject),
         ANY_STEP,
         "a `Type of change`",
-        "triage owes it — CLAUDE.md's minimum, and the programme's docs/1.2 §2.6: every "
+        "triage owes it — docs/1.2 §2.17's minimum, and the programme's docs/1.2 §2.6: every "
         "requirement and project carries one and it is a field",
         lambda i: bool(i.field(TYPE_OF_CHANGE)),
     ),

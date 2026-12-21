@@ -42,14 +42,15 @@ procedure answers *where does this go?*
 
 | Diagnosis | What it means | The fix |
 | --- | --- | --- |
-| **the map is wrong** | the section exists and the map, where there is one, does not show it | regenerate the map with `document-map.py --write`; where a fresh map still omits the section, fix its generator, `scripts/docs/document-map.py`, in the programme repository, never from an application's pinned `programme/` |
+| **the map is wrong** | the section exists and the map, where there is one, omits it | regenerate the map with `document-map.py --write`; where a fresh map still omits the section, fix its generator, `scripts/docs/document-map.py`, in the programme repository, never from an application's pinned `programme/` |
 | **the structure is wrong** | it exists under a heading nobody would look for | rename or move the section |
 | **there is a gap** | no section covers this subject | add a section to the document whose range covers it ([1.5 *Each range covers one scope*](../../../docs/1.5-writing-documents.md#each-range-covers-one-scope)) |
 
-## What belongs in it, after you have the right section
+## Write to the house style
 
-Write to [1.5](../../../docs/1.5-writing-documents.md), the house
-style, which the two document reviewers apply.
+Once you have the right section, write to
+[1.5](../../../docs/1.5-writing-documents.md), the house style, which the two
+document reviewers apply.
 
 ## Before you edit: name the files
 
@@ -103,8 +104,8 @@ for a situation, and the fix keeps both intents only once both are known.
 
    For code or a record, put its path after `--`. To follow a function in
    code, use `git log -L :<function>:<file>`. Where a phrase is not found,
-   search again without the path list, because a file can have had
-   another path.
+   search again without the path list, because a file can have had another
+   path.
 
    The programme repository carries the history from its first commit,
    including the rules' time in Tile Lite Elite.
@@ -128,8 +129,8 @@ for a situation, and the fix keeps both intents only once both are known.
   ones.** Before renumbering, search for unlinked references to the old number
   (`grep -rn '§2.5'`) and update them; for a programme document, search every
   application's repository too. After renumbering, run `check-docs.sh` (see
-  *Checks*) and commit only when it passes: it runs the link check and, where
-  the application has a document map, its currency check.
+  [*Checks*](#checks)) and commit only when it passes: it runs the link check
+  and, where the application has a document map, its currency check.
 - **A diagram's `.svg` is a build output.** Edit its source and re-render: the
   `.mmd` beside it, or for a generated diagram the script that writes it. Tile
   Lite Elite's `docs/diagrams/README.md` has the commands, and the Puppeteer
@@ -142,14 +143,16 @@ for a situation, and the fix keeps both intents only once both are known.
   installed; without them it says so and passes.
 - **Two branches can both add `§2.5.1`.** `document-map.py` reports only a
   heading repeated word for word, so two branches that give the number
-  different titles pass it. `board-overlap.py --files` (*Before you edit: name
-  the files*) lists the open pull requests that change the document; for a
-  branch with no pull request, run `git diff main...origin/<branch> -- <file>`.
+  different titles pass it. `board-overlap.py --files`
+  ([*Before you edit: name the files*](#before-you-edit-name-the-files)) lists
+  the open pull requests that change the document; list the branches with
+  `git branch -r` and, for each one with no pull request, run
+  `git diff main...origin/<branch> -- <file>`.
 
 ## Checks
 
-In an application's repository, run `check-docs.sh`; where it has a document
-map, regenerate it first, check and commit the regenerated map with the change:
+In an application's repository, regenerate its document map where it has one,
+run `check-docs.sh`, and commit the regenerated map with the change:
 
 ```bash
 programme/scripts/docs/document-map.py --write   # regenerate, and report duplicates
