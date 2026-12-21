@@ -21,8 +21,7 @@ Claude makes your worktree, of the repository that holds the files the change
 touches, and the handover names it:
 
 - where that is the session's own repository and the work starts from its
-  default branch, Claude launches you with `isolation: "worktree"`, which
-  starts from that branch;
+  default branch, Claude launches you with `isolation: "worktree"`;
 - where the work package builds on a project branch, in whichever repository,
   Claude makes a worktree of that branch and gives its path;
 - otherwise, and always for change documents (an application's
@@ -66,8 +65,9 @@ Each kind has its own output and its own rule:
 ## Strings stored outside the repository
 
 **A change to a string the tooling writes into GitHub or matches there is a
-change of its own: report it under *Decided on the way*.** Such a string is an
-identifier ([1.10](../../docs/1.10-development-standards.md#a-string-stored-outside-the-repository-is-an-identifier)).
+change of its own: report it under *Decided on the way*.** Such a string is
+an identifier
+([1.10](../../docs/1.10-development-standards.md#a-string-stored-outside-the-repository-is-an-identifier)).
 
 ## Checks to run
 

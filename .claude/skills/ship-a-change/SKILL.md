@@ -82,9 +82,9 @@ commit that rehearsal has not run, and preview has no such check
 ([4.3.3 §1.4](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#14-user-testing)).
 A rebase after the preview deploy is a new commit, so Claude runs 1.3 to 1.5
 again. After the version commit of 1.2.4, Claude runs 1.2, 1.3 and 1.5, with
-nothing for 1.4 to judge, as it changes only the version lines; a later commit,
-such as a fix found in regression, runs 1.3 to 1.5 again and 1.2.4 from its
-step 4
+nothing for 1.4 to judge, because the version commit changes only the version
+lines. After a later commit, such as a fix found in regression, Claude runs 1.3
+to 1.5 again and the owner redoes 1.2.4 from its step 4
 ([4.3.3 §1.2.4](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#124-set-the-version-at-the-release-build)).
 
 **Read the milestone before `turpin release`**
