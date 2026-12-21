@@ -18,8 +18,8 @@ where git is read. JSON in on standard input, JSON out on standard output. Exit:
 
 The repository is `TURPIN_GH_REPO` or the origin URL's; the rules are the board
 model's (`release.py`, `milestone.py`, `repo.py`) and every GitHub call is
-`sources.py`'s, over GraphQL where the token allows it and REST where it is
-refused. A read that cannot be made refuses; it is never read as empty.
+`sources.py`'s, over GraphQL where it answers and REST where a cloud session's
+proxy refuses it. A read that cannot be made refuses; it is never read as empty.
 
 Design: records/2.5-changes/programme-tooling/117-generic-deliver-tool/design.md
 (*The board model's part*).
