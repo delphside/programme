@@ -157,8 +157,8 @@ class Unavailable(Exception):
 
 
 class Refused(Unavailable):
-    """`gh` ran and exited non-zero: a refusal, which is what a cloud session's
-    token gets from GraphQL and the search API while REST answers, but also a
+    """`gh` ran and exited non-zero: a refusal, which is what a cloud session gets
+    from GraphQL, refused by the session's proxy, while REST answers, but also a
     network failure, a rate limit or an error in the answer. A caller with a REST
     route for the same facts may take it on this and on nothing else, and REST
     must then answer or raise: a read that could not be made at all stays
