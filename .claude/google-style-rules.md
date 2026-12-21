@@ -9,37 +9,6 @@ marked *1.5 differs* and is never applied as Google states it. How the reviewer
 uses this file and the live guide is in its
 [agent file](agents/document-reviewer-reader.md#read-first).
 
-## Attribution
-
-Adapted from the [Google developer documentation style guide](https://developers.google.com/style)
-by Google, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-Condensed, reworded and selected; British spelling. Not endorsed by Google.
-
-The pages were read on 2026-12-14. Each is under
-`https://developers.google.com/style/<page>`, and the date is the page's "Last
-updated" line:
-
-| Page | Last updated |
-| --- | --- |
-| `highlights` | 2026-10-09 |
-| `voice` | 2024-10-15 |
-| `tense` | 2024-10-15 |
-| `person` | 2025-04-10 |
-| `tone` | 2026-05-27 |
-| `clause-order`, `sentence-structure` (the same text) | 2024-10-15 |
-| `abbreviations` | 2025-12-01 |
-| `numbers` | 2026-04-17 |
-| `link-text` | 2026-10-09 |
-| `capitalization` | 2025-04-02 |
-| `headings` | 2026-06-08 |
-| `lists` | 2026-10-27 |
-| `tables` | 2025-03-21 |
-| `text-formatting` | 2026-01-20 |
-| `code-in-text` | 2026-10-09 |
-| `inclusive-documentation` | 2026-10-26 |
-| `accessibility` | 2026-10-09 |
-| `word-list` | 2026-11-19 |
-
 ## Active voice
 
 Source: [voice](https://developers.google.com/style/voice)
@@ -87,9 +56,7 @@ Sources: [tone](https://developers.google.com/style/tone) and
   reader may be in a hurry, so information comes first.
 - Avoid jargon, buzzwords, cliches, culture-specific references, internet
   slang (*tl;dr*, *ymmv*), exclamation marks and *let's*.
-- Do not pre-announce, and cut filler such as *please note* and *at this
-  time*.
-- Avoid *simply*, *it's easy* and *quickly* in a procedure.
+- Do not pre-announce, and cut filler such as *at this time*.
 - Vary sentence openings, and avoid choppy or long-winded sentences.
 - Contractions, which Google uses, and dashes: 1.5 differs, see
   [1.5 *Contractions*](../docs/1.5-writing-documents.md#contractions) and
@@ -116,13 +83,14 @@ Source: [abbreviations](https://developers.google.com/style/abbreviations)
   out is unnecessary for ones such as API, URL, HTML, PDF and units.
 - Lower-case the long form unless it is a proper noun: "data manipulation
   language (DML)".
-- A single use needs no abbreviation. In a heading, abbreviate and spell out in
+- A single use takes an abbreviation only where it is as common as the long
+  form. In a heading, abbreviate and spell out in
   the first paragraph after it.
 - Do not use *i.e.* or *e.g.* (see *Word list*), internet slang or
   abbreviations as verbs ("use SSH to log in", not "ssh into"). Spell out
   symbols that stand for words: "10 times faster", not "10x faster".
-- A short form spoken as a word (*app*, *demo*) is not an abbreviation and
-  takes no full stop. No full stops in acronyms or initialisms.
+- A short form spoken as a word (*app*, *demo*) is written as a word, with
+  no full stop. No full stops in acronyms or initialisms.
 
 ## Numbers
 
@@ -155,7 +123,8 @@ Source: [link-text](https://developers.google.com/style/link-text)
   sense out of context, with the important words first. Not "click here", "this
   document" or a bare URL.
 - Introduce a separate cross-reference as "For more information, see …" or
-  "For more information about …, see …"; *see*, not *on*.
+  "For more information about …, see …"; *about*, not *on*, and *see* to
+  refer to the link.
 - Where the text has an abbreviation in parentheses, put both in the link text.
 - Say so where a link downloads a file, opens an email, jumps within the same
   page or opens a new tab. Do not force a new tab.
@@ -231,15 +200,13 @@ Source: [lists](https://developers.google.com/style/lists)
   form or punctuate them all. Lower case and semicolons: 1.5 differs, see
   [1.5 *Lists in lower case, with semicolons*](../docs/1.5-writing-documents.md#lists-in-lower-case-with-semicolons).
 - Give an explanation to every item or to none; a description list does it for
-  all. Run-in headings end with a full stop (the description starts with a
-  capital) or a colon (the description starts in lower case); no dash.
+  all. Run-in headings: 1.5 differs, see
+  [1.5 *Bold run-in labels*](../docs/1.5-writing-documents.md#bold-run-in-labels),
+  which sets the form.
 - In a paragraph, avoid ending a list with *etc.* or *and so on*; introduce
   the list so it reads as not exhaustive. Google separates the items with a
   serial comma: 1.5 differs, see
   [1.5 *Serial comma*](../docs/1.5-writing-documents.md#serial-comma).
-- A bold run-in label: see
-  [1.5 *Bold run-in labels*](../docs/1.5-writing-documents.md#bold-run-in-labels),
-  which sets its form.
 
 ## Tables
 
@@ -309,8 +276,8 @@ Source: [code-in-text](https://developers.google.com/style/code-in-text)
 
 Source: [highlights](https://developers.google.com/style/highlights)
 
-- Use an unambiguous date format. The format is
-  [1.5 *Dates*](../docs/1.5-writing-documents.md#dates).
+Use an unambiguous date format: 1.5 differs, see
+[1.5 *Dates*](../docs/1.5-writing-documents.md#dates).
 
 ## Accessibility and inclusive language
 
@@ -320,25 +287,15 @@ and [inclusive-documentation](https://developers.google.com/style/inclusive-docu
 - Name a UI element by its label, not by looks, colour or position ("Click
   Save", not "Click the bell icon"). Do not use colour or location alone to
   convey meaning.
-- No directional words for a position in a document or the UI (*above*,
-  *below*, *right-hand side*); say *earlier*, *preceding*, *later* or
-  *following*.
-- Link text means something out of context; refer to links with *see*.
 - Keep sentences short (under 26 words), put the key point first and avoid
   double negatives ("You can continue without a path", not "A missing path
   does not prevent you from continuing").
-- Define abbreviations at first use. Avoid all capitals and camel case where
-  possible, and exclamation marks, question marks and semicolons, which
-  some screen readers do not read. Semicolons ending list items: 1.5 differs,
+- Avoid question marks and semicolons, which some screen readers do not
+  read. Semicolons ending list items: 1.5 differs,
   see
   [1.5 *Lists in lower case, with semicolons*](../docs/1.5-writing-documents.md#lists-in-lower-case-with-semicolons).
-- Headings follow the hierarchy; every image has alt text (empty if purely
-  decorative) and no new information is only in an image or in colour. Use text,
-  not an image of text or code.
-- A heading is not skipped or left empty; a table is introduced in the text
-  before it and has no merged cells. A heading directly over its first
-  subheading: 1.5 differs, see
-  [1.5 *A heading over its first subheading*](../docs/1.5-writing-documents.md#a-heading-over-its-first-subheading).
+- Every image has alt text (empty if purely decorative). Use text, not an image
+  of text or code.
 - Never force line breaks inside a sentence. A Markdown source line wrapped at
   80 characters renders as one paragraph; where a newline renders as a break, as
   in an issue or pull request body, see
@@ -364,11 +321,9 @@ Source: [word-list](https://developers.google.com/style/word-list)
   a document, use *earlier*, *preceding* (for *above*) or *later*, *following*
   (for *below*); for a range of versions, *later* and *earlier*.
 - **earlier, later**: use for a range of version numbers: "version 2.2 or
-  later", not "or higher" or "2.2+". Also fit a position in a document.
+  later", not "or higher" or "2.2+".
 - **following**: needs no noun after it unless the noun adds clarity or
   accessibility ("in the following table"; "do the following:").
-- **preceding**: has no entry of its own; the entries for *above* and *earlier*
-  name it as the word for an earlier position in a document.
 - **e.g., i.e.**: do not use. Write *for example* or *such as*, and *that is*.
   Many readers confuse them.
 - **etc.**: avoid, with *and so on* and *and so forth*; write "problems such
@@ -376,8 +331,9 @@ Source: [word-list](https://developers.google.com/style/word-list)
   the full stop.
 - **please**: not in ordinary instructions and never *please note*. Use it only
   to ask permission or forgiveness, such as the reader's inconvenience.
-- **simply, simple**: try deleting it; what is simple for you may not be for
-  the reader. *Just* is the better word where one approach really is simpler.
+- **simply, simple**: try deleting it; what is simple for the writer may
+  not be for the reader. *Just* is the better word where one approach really is
+  simpler.
 - **easy, easily**: try deleting it, for the same reason.
 - **just**: avoid, usually a filler that deletes without loss. Where the
   meaning needs it, use *only*, *instead* or *previously*.
@@ -385,8 +341,8 @@ Source: [word-list](https://developers.google.com/style/word-list)
   product may change. Yes: "Windows is not supported."
 - **will**: avoid, and *would* with it; see *Present tense*.
 - **should**: generally avoid, as it is ambiguous by definition; the guide's
-  page on word choice for recommendations and requirements has the
-  alternatives. 1.5 also rules it out for facts: see
+  [*Word choice for recommendations and requirements*](https://developers.google.com/style/prescriptive-documentation#word-choice)
+  has the alternatives. 1.5 also rules it out for facts: see
   [1.5 *Say what is, not what should be*](../docs/1.5-writing-documents.md#say-what-is-not-what-should-be).
 - **may, might, can**: *can* for permission, ability, an optional action or a
   possible outcome; *might* for possibility or an uncertain outcome; *may* only
@@ -398,3 +354,34 @@ Source: [word-list](https://developers.google.com/style/word-list)
   resource in use ("CPU utilization").
 - **once**: use *after* where *after* is meant.
 - **since**: use *because* where *because* is meant, as *since* can mean time.
+
+## Attribution
+
+Adapted from the [Google developer documentation style guide](https://developers.google.com/style)
+by Google, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Condensed, reworded and selected; British spelling. Not endorsed by Google.
+
+The pages were read on 2026-12-14. Each is under
+`https://developers.google.com/style/<page>`, and the date is the page's "Last
+updated" line:
+
+| Page | Last updated |
+| --- | --- |
+| `highlights` | 2026-10-09 |
+| `voice` | 2024-10-15 |
+| `tense` | 2024-10-15 |
+| `person` | 2025-04-10 |
+| `tone` | 2026-05-27 |
+| `clause-order`, `sentence-structure` (the same text) | 2024-10-15 |
+| `abbreviations` | 2025-12-01 |
+| `numbers` | 2026-04-17 |
+| `link-text` | 2026-10-09 |
+| `capitalization` | 2025-04-02 |
+| `headings` | 2026-06-08 |
+| `lists` | 2026-10-27 |
+| `tables` | 2025-03-21 |
+| `text-formatting` | 2026-01-20 |
+| `code-in-text` | 2026-10-09 |
+| `inclusive-documentation` | 2026-10-26 |
+| `accessibility` | 2026-10-09 |
+| `word-list` | 2026-11-19 |

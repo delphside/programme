@@ -1,6 +1,6 @@
 ---
 name: reference-reviewer
-description: Re-verifies one of an application's stamped reference documents against its code, and reports findings; changes nothing. Used by the weekly reference-review activity (docs/1.4), one run per document. Give it the document to check, by path or number, and optionally the commit to compare from, which otherwise is the one its stamp names.
+description: Re-verifies one of an application's stamped reference documents against its code, and reports findings; changes nothing. Used by the weekly reference-review activity (docs/1.4), one run per document. Give it a handover (docs/templates/agent-handover.md) naming the document to check, by path or number, and optionally the commit to compare from, which otherwise is the one its stamp names.
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: medium
@@ -34,39 +34,41 @@ root, lists its reference documents as `[[documents.reference]]` entries:
 2. `docs/1.5-writing-documents.md`, section *The reference freshness stamp*,
    and the `reference-review` paragraph in `docs/1.4-programme-activities.md`.
 3. The document you were asked to check, whole.
-4. What has changed since it was last verified, from `<commit>`: the one the
-   handover gives, or else the one the document's stamp (the italic line under
-   the title) names. Run:
+4. What has changed since it was last verified, from `<commit>`, which is:
+   - the one the handover gives, else
+   - the one the document's stamp (the italic line under the title) names;
+   - where neither names a commit, or the commit is not in the history, none:
+     check the document against the code as it stands and say so.
+
+   Run:
 
    ```sh
    git log <commit>..HEAD --stat -- <files>
    ```
 
    where `<files>` are the entry's `files`. Concentrate on those changes, then
-   check the rest. Where neither names a commit, or the commit is not in the
-   history, check the document against the code as it stands and say so.
+   check the rest.
 
 ## What to check
 
-Every claim the document makes, and what it leaves out, that the code can
-confirm or refute:
+Every claim the document makes that the code can confirm or refute:
 
 - names, types, defaults and values;
 - which file does what;
 - what is said to exist or not exist;
-- completeness: each claim that the document lists every item, and each item
-  the entry's `read` names in the code that the document leaves out.
+- each claim that the document lists every item, and each item the entry's
+  `read` names in the code that the document leaves out.
 
 Check statements; leave argument alone.
 
-**Read the code behind each mechanical match or mismatch before reporting
-it**: a parser misses multi-line forms, and a name that differs may be
-documented in a combined row.
+**Read the code behind each match or mismatch a search or script finds before
+reporting it**: a search misses multi-line forms, and a name that differs can
+be documented in a combined row.
 
 ## How to report
 
-- **Checks**: answered as the common file says. Under **holds**, list what you
+- **Checks**: answered as the common file says. Under *holds*, list what you
   compared and found to match.
-- **Findings**: numbered. Each gives the document's line, what it says, and what
-  the code says with its file and line.
+- **Findings**: numbered. Each gives the document's line, what it says and what
+  the code says, with its file and line.
 - **Questions for the owner**: last, as the common file says.

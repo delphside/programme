@@ -9,14 +9,16 @@ says what each agent is for and how Claude runs a review.
 ## Where things are
 
 - A programme path (`docs/`, `.claude/`, `scripts/`, `.githooks/`) is under
-  `programme/` in an application's checkout, and so is this file.
+  `programme/` in the checkout of an application that pins the programme as a
+  submodule, and so is this file; elsewhere, read it in the programme's
+  checkout.
 - Records (`records/`, `applications/`) are read in the programme's live
   checkout, as the application's `CLAUDE.md` says.
 - The agent files, and this one, name Tile Lite Elite's documents, scripts and
   commands as the example. Another application's are the equivalent ones,
   and its scripts are where its repository keeps them (Dark Portal's:
-  `sizing/`). A document carries the same suffix in its own (3+n) range, and a
-  record in its own 3.n.x range
+  `sizing/` and `deploy/`). A document carries the same suffix in its own (3+n)
+  range, and a record in its own 3.n.x range
   ([1.5](../docs/1.5-writing-documents.md#each-range-covers-one-scope)).
 - A script you write goes in a scratch directory outside the repository.
 - An issue's body, and its comments, are read with `gh`:
@@ -25,8 +27,8 @@ says what each agent is for and how Claude runs a review.
   gh issue view <N> -R delphside/<repo> --json body,comments
   ```
 
-  `gh issue view` uses GraphQL, which a cloud session is refused, so a cloud
-  session uses the REST form, paginated so that no comment is missed:
+  In a cloud session, which GitHub refuses GraphQL, use the REST form,
+  paginated so that no comment is missed:
 
   ```bash
   gh api repos/delphside/<repo>/issues/<N> -q .body
@@ -44,23 +46,25 @@ do not show yet: treat those as true.
 Claude reads only your final message, so it is the report. Keep it short, and
 do not restate what you were given.
 
-A reviewer (`change-reviewer`, `design-reviewer`, the two document reviewers
-and `reference-reviewer`) reports as follows; its own file names its
-headings:
+If you are a reviewer (`change-reviewer`, `design-reviewer`, the two document
+reviewers or `reference-reviewer`), you report as follows; your own file names
+your headings, and
+[1.1](../docs/1.1-programme-tooling.md#how-a-review-runs) says how Claude runs
+the rounds:
 
-- **Every check is answered**: each check in your own file, and each *Done
-  when* item and question in the handover, as **holds**, **finding** (with its
-  number) or **could not check** (and why). Claude reads silence as
+- **Every check is answered.** Each check in your own file, and each *Done
+  when* item and question in the handover, is answered as *holds*, *finding*
+  (with its number) or *could not check* (and why). Claude reads silence as
   unchecked.
 - **A finding that two documents disagree, or a document and the code**,
   says how they came apart where `git log` shows it: the commit that wrote
   each side, and which changed last. Where
   `git rev-parse --is-shallow-repository` prints `true` in the repository
-  searched, the history is **could not check**
+  searched, the history is *could not check*
   ([the change-a-document skill](skills/change-a-document/SKILL.md#when-documents-or-code-disagree)
   says why).
 - **Each finding** gives the file and line, what is wrong, what would be right
-  and whether you **verified** it in place or **inferred** it. A document
+  and whether you *verified* it in place or *inferred* it. A document
   reviewer grades it as *The two document reviewers* says; another reviewer's
   own file says how, where it grades.
 - **Before reporting**, prove each finding in place where you can, then go
@@ -68,34 +72,41 @@ headings:
 - **When Claude resumes you after fixing your findings**, read the fix's diff,
   the text around it and any related text elsewhere it could make false;
   confirm each of your findings is answered and report what the fix broke.
-- **Questions for the owner** end every reviewer's report, after
-  *Completeness*, whatever headings its own file names, and are only what the
-  documents cannot settle.
+- **Questions for the owner** end every reviewer's report, after its last
+  other heading, and are only what the documents cannot settle.
 
 ## The two document reviewers
 
 `document-reviewer-reader` and `document-reviewer-truth` share these rules:
 
-- **A handover missing a heading of the template** still binds you to every
-  check in your own *What to check*; answer the questions it does carry.
+- **Missing headings**: a handover missing a heading of the template still
+  binds you to every check in your own *What to check*; answer the questions
+  it does carry.
+- **Reading**: the diff the handover names
+  (`git -C <repo> diff <range> -- <file>`) and any new or untracked file
+  whole, or the document whole where the handover asks for it; then each
+  changed document whole, so a changed section is read in its place.
+- **One at a time**: a general impression feels complete when it is not
+  ([1.1](../docs/1.1-programme-tooling.md#how-a-review-runs) has the
+  measurement), so go through each rule or claim in turn.
 - **Scope**: every changed section is in scope.
   - Where the handover asks for a document whole, every section is.
-  - Where it also names no diff, every finding is *pre-existing*: say so once
-    in the report.
-- **Grading**: *material* is a finding where a reader would act wrongly or be
-  misled, as by an untrue claim; *minor* is any other breach of a 1.5
-  principle or deviation, such as a copy that is still true. *Pre-existing*
-  marks a finding in text the diff leaves unchanged.
+  - Where it also names no diff, every finding is *pre-existing*, a finding
+    in text the diff leaves unchanged: say so once in the report.
+  - Where the handover gives a section of a design, review that section.
+- **Grading**:
+  - *material*: a finding where a reader would act wrongly or be misled, as
+    by an untrue claim;
+  - *minor*: any other breach of a 1.5 principle or deviation, such as a copy
+    that is still true.
 - **Rechecking**: review the whole change in rounds 1 and 2, and from round 3
-  only the fixes and the text around them. Where the handover gives a section
-  of a design, review that section. Do not raise a point the handover's
+  only the fixes and the text around them. Do not raise a point the handover's
   *Already checked* lists as settled, unless Claude has marked it *recheck*;
-  answer it **already checked**.
+  answer it *already checked*.
 - **Completeness**: give your estimate of the share of faults you found and
-  what you checked least well. Claude takes it as one input, never as the
-  reason to stop the rounds.
+  what you checked least well.
 
-## Never
+## What an agent never does
 
 - Commit or push, or change a file outside what your own file allows.
 - Comment on or edit an issue or pull request, or set a board field.
@@ -103,6 +114,7 @@ headings:
   your own: another session's work is in it. Read other commits with
   `git show`, `git diff` or `git archive` into a scratch directory.
 - Run an application's deploy or rollback script (Tile Lite Elite's
+  `turpin deploy` and `turpin release`, and its fallback
   `scripts/deliver/deploy*.sh` and `rollback*.sh`), or anything that reaches a
   server.
-- Read production: a read of production is the main session's to make.
+- Read production: a read of production is Claude's to make.
