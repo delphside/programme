@@ -549,8 +549,7 @@ pub enum Finish {
 (GAME-11; owner, 2026-12-21). Its record is the `Aborted` event's log row with
 the administrator in `actor_id`, which tells it apart from the creator's own
 abort, whose row names the creator. An aborted game records no result and
-moves no rating (RATE-1), so `finished` stays `None`. Games force-ended before
-1.0.0 keep the `Finished` state they were stored in. Either abort cancels the
+moves no rating (RATE-1), so `finished` stays `None`. Either abort cancels the
 pending invitations
 ([*The game and its seats*](71-functional.md#the-game-and-its-seats)).
 

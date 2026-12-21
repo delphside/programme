@@ -175,10 +175,12 @@ gains what this settles:
   terms, and nothing they allow changes (owner, 2026-12-18, 2026-12-20 and
   2026-12-21); the `game_participants` table keeps its name and holds every
   seat
-- an administrator's force-end aborts the game in any state (GAME-11), and an
-  aborted game, whoever aborted it, records no result and changes nobody's
-  rating (RATE-1); games force-ended before 1.0.0 stay `Finished` (owner,
-  2026-12-21)
+- an administrator's force-end aborts a game not yet over, as the creator may
+  (GAME-11), and an aborted game, whoever aborted it, records no result and
+  changes nobody's rating (RATE-1; owner, 2026-12-21)
+- membership is a player's: a player is an active participant when any of
+  their ways makes them one, so one holding a Departed and a Playing seat
+  (GAME-4) is active and may not hide the game before it is over
 - who a game is listed to (DEL-5): its members; a member may hide it once it
   is over, and an inactive participant sooner, so the creator hides it only
   once it is over (owner, 2026-11-16, 2026-12-17 and 2026-12-20)
