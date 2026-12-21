@@ -17,7 +17,7 @@ digraph game_seats {
     Withdrawn[fillcolor="#f8d7da", color="#b02a37", fontcolor="#58151c"];
     ns_start -> Invited [label="added with an invitation,\lsent as it is added\l• a player by name\l• an email address\l"];
     ns_start -> Claimed [label="added claimed\l• the creator's own seat\l• a bot, taken to accept\l   (a bot seat, or a listed bot\l   named by an invitation)\l• yourself by name (#106)\l"];
-    Invited -> Invited [label="by email: given an addressee\l(see An email and\lits invitations)\l"];
+    Invited -> Invited [label="an email invitation becomes\la named one (see An email\land its invitations)\l"];
     Invited -> Claimed [label="accept"];
     Invited -> Declined [label="decline"];
     Invited -> Withdrawn [label="the creator\lwithdraws\l"];
