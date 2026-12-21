@@ -329,9 +329,9 @@ Source: [word-list](https://developers.google.com/style/word-list)
   the full stop.
 - **please**: not in ordinary instructions and never *please note*. Use it only
   to ask permission or forgiveness, such as the reader's inconvenience.
-- **simply, simple**: try deleting it; what is simple for the writer
-  might not be for the reader. *Just* is the better word where one approach really is
-  simpler.
+- **simply, simple**: try deleting it; what is simple for the writer might
+  not be for the reader. *Just* is the better word where one approach really
+  is simpler.
 - **easy, easily**: try deleting it, for the same reason.
 - **just**: avoid, usually a filler that deletes without loss. Where the
   meaning needs it, use *only*, *instead* or *previously*.
