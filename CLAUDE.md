@@ -34,16 +34,9 @@ docs/1.6 records the app it works through.
   rule that is continually set aside suggests a defect in the rule: consider
   changing it.
 - **A change that seems possible is raised quickly, as one or more of four
-  vehicles** (docs/1.2 *Where a possible change goes*); discussion goes in
-  comments, conclusions in the body, kept current.
-
-  | Where | Vehicle |
-  | --- | --- |
-  | agreed, and needs no branch | a pre-approved change |
-  | whether to act, or how to group or split it into projects, is open | a `Requirement` |
-  | it certainly needs doing, and that is decided | a project |
-  | a lesson for continual improvement | a note in the next weekly digest |
-
+  vehicles**: a pre-approved change, a `Requirement`, a project or a note in
+  the next weekly digest (docs/1.2 *Where a possible change goes* says which
+  when); discussion goes in comments, conclusions in the body, kept current.
 - **Raise quickly, but into an existing requirement where one covers the area**
   (owner, 2026-09-17). Look first. A new issue is right where the subject is
   genuinely separate, or where widening a scoped one would reopen it.
@@ -51,10 +44,9 @@ docs/1.6 records the app it works through.
   spans several or its argument would bury the requirement. Either way it is a
   `Decision` issue, the GitHub issue type, whose `Decision State` and
   `Agreed Decision` heading `board-check.py` reads.
-- **A decision is only worth an issue while there is a choice to discuss**,
-  while anybody still has to be convinced (owner, 2026-09-21); a settled answer
-  goes straight to its owning document and this page, the argument in the
-  commit, with no issue or `D` number.
+- **A decision is only worth an issue while there is a choice to discuss**
+  (owner, 2026-09-21); a settled answer goes straight to its owning document
+  and this page, the argument in the commit, with no issue or `D` number.
 - **Whether to do something is a Requirement; how to do it is a Decision**
   (owner, 2026-09-27), so an idea not yet agreed is raised as a requirement.
 - **A settled decision is never maintained; the document carrying it is** (see
@@ -84,7 +76,8 @@ docs/1.6 records the app it works through.
 - **Claude sweeps, the owner reacts**: Claude looks across every open item,
   brings him what needs him and moves the rest.
 - **Triage is joint: the owner comments first, and Claude writes the triage
-  comment and sets the fields from his** (owner, 2026-11-04; docs/1.2 §2.17):
+  comment and sets the fields from his** (owner, 2026-11-04; docs/1.2 §2.17,
+  which also sets its minimum and outcomes):
   - Claude triages alone in Process Definition, Programme Tooling and each
     application's Delivery Tooling, and for type `tooling` or `documentation`
     anywhere (delphside/tile-lite-elite#382
@@ -93,16 +86,10 @@ docs/1.6 records the app it works through.
     2026-11-03);
   - anything reaching production, the product and its rules, and anything
     irreversible outside git go to him whatever the workstream.
-
-  The minimum is a clear short title, workstream, priority and type of
-  change; then scope (options, dependencies, effort), then project planning,
-  whose outcomes are solo project, grouped project, straight to main, on hold
-  or cancelled.
 - **Related change goes in one project, so it is designed once** (owner,
   2026-09-21; docs/1.2 §2.23), with as little design as possible coordinated
-  across projects; a different route splits a delivery, not a project. Two
-  projects, linked under *Dependencies and related work*, are right where
-  deciding one does not constrain the other.
+  across projects; a different route splits a delivery, not a project
+  (two projects only where deciding one does not constrain the other).
 - **The exception is a shared mechanism**, owned by one workstream (docs/1.3)
   and designed to by the others (owner, 2026-09-21): its own delivery project,
   every use case a customer, each workstream building on top. One that would
@@ -115,8 +102,7 @@ docs/1.6 records the app it works through.
   each holding the content or a link to the design document that holds it,
   never both.
 - **Non-functional design is four questions and *none, because…* answers any
-  of them**: capacity, failure, limits and timeouts, secrets and access. A
-  limit's answer says where its number came from.
+  of them**: capacity, failure, limits and timeouts, secrets and access.
 - **A dependency is declared from both ends**, `waits on` and `is needed by`
   in the two bodies, and as a GitHub link, which `board-check.py` checks
   within the issue's own repository.
@@ -142,8 +128,6 @@ docs/1.6 records the app it works through.
   - at each `board-sweep` (docs/1.4) Claude proposes moving a workstream's Q1
     project to Design and Test Approach where it has none there, and the owner
     agrees it (owner, 2026-11-04; docs/1.2 §2.22);
-  - the daily sweep lists a project past its phase's bound, for the phase's
-    holder (docs/1.2 §2.24);
   - the post-deployment check has one row per requirement.
 - **A problem found in testing is fixed on the branch, and the branch is
   retested** (owner, 2026-09-26; docs/1.2 §2.1); one found after the merge
@@ -178,8 +162,6 @@ docs/1.6 records the app it works through.
 - **Programme documents, generic assets and records belong to no project and
   change on `main`** (docs/1.3): the programme's own list and each technical
   profile's `documents` table, as `scripts/board/documents.py` reads them.
-- **Pre-approved does not mean unreviewed**: the discussion was the review,
-  enough where a change is cheap to reverse, which an image change is not.
 - **The pull request body says which part of the project's scope is being
   requested, and what is deliberately left out** (owner, 2026-09-17): the
   review surface, restating nothing the issue or documents hold. Where his
@@ -235,8 +217,6 @@ docs/1.6 records the app it works through.
   | Application Tooling | a date | yes | a row |
   | Production Release | a semver | yes | a row |
 
-  A change straight to `main` is not one point in time; its record is the
-  commit, citing what it serves.
 - **A milestone marks a delivery made at one point in time** and places it in
   the sequence: the semver where it includes a release, otherwise the day it
   lands, `YYYY.MM.DD-n`, set then and never renamed. **Milestones are only
@@ -263,8 +243,6 @@ docs/1.6 records the app it works through.
   - each update is tested for what it changes, on preview and rehearsal (where
     the application has them) at the branch tip, where only a deployed stack
     can show it;
-  - a new toolchain or major version gets a look at its new features, and
-    anything worth considering is raised as a requirement;
   - host maintenance (a host package, the container runtime, a kernel, a
     reboot, hand-set host configuration) is the infrastructure application's
     delivery, numbered by date; what an application installs on its host (its
@@ -295,8 +273,7 @@ docs/1.6 records the app it works through.
   milestone leaves it out, and `board-check.py` reports a Route on one.
 - **The parent runs Scope, the queue and Design and Test Approach, then
   stops**, reaching Post-deployment only for a requirement no single delivery
-  satisfies, and Project Closedown to close. A work package may delegate
-  lessons learnt to the parent, and says so.
+  satisfies, and Project Closedown to close.
 - **A release is made once, at the end of regression; deploying it is choosing
   a version.** Making it, once the test manager has checked the regression
   results and the owner judges rehearsal passed (Claude, for an application
