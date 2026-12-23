@@ -41,6 +41,7 @@ tiles*.
 - [ ] **Claude** — the brand mark renders in the topbar, the 96 px PNG from `scripts/develop/mkfavicon.py` (#313)
 - [ ] **Claude** — GAME-4, the client half: a player holding two seats sees both racks, and the page says which of their seats is on turn
 - [ ] **Claude** — each new Playwright case against the stub server is shown failing once, by a stub answer the client must reject or by breaking the client
+- [ ] **Claude** — INV-5's page: following an unclaimed link signed in, Accept takes the seat, Decline spends it, Decide later leaves the invitation in the player's list, and leaving the page leaves the link unclaimed
 - [ ] **Claude** — INV-8's page: following a spent link shows who sent the invitation and that it is no longer available, never who took it; followed by the account it passed to, signed in, it opens the invitation (on WP A's answer)
 - [ ] **Claude** — GAME-10's page: a signed-in player sees the games with an open seat, can take one, and a game whose seat is taken or withdrawn, or which has started, is no longer listed (on WP A's list)
 - [ ] **owner** — on Preview, deployed from `release/1.0.0` with WP A's server, a move made in one tab shows in another without a refresh, and the panes agree

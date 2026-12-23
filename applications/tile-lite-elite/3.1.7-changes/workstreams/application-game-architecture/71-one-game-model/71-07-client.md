@@ -533,6 +533,24 @@ They start at 600 ms and ten moves, a first guess that Core Client UI's user
 testing tunes. Playback ships in Core Client UI, which goes out with Core Game
 Lifecycle, so moves are never left unpaced.
 
+## The page behind an invitation link
+
+The page names the inviter and the game, and offers a signed-in visitor three
+answers on an unclaimed link (owner, 2026-12-23):
+
+| Button | What the client sends |
+| --- | --- |
+| Accept | the claim, then `invitation_accepted` for the seat |
+| Decline | the claim, then `invitation_declined` for the seat |
+| Decide later | the claim; the invitation waits in the player's list (INV-5) |
+
+- Leaving the page sends nothing, so a visitor signed in to the wrong account
+  can back out.
+- Where the claim succeeds and the answer after it fails, the invitation is the
+  player's, and the page still offers Accept and Decline.
+- Followed again by the account it is associated with, the link offers Accept
+  and Decline alone (INV-8).
+
 ## This is delivered in Core Client UI
 
 Raised as **#157**, which carries the reproduction and the two handlers it
