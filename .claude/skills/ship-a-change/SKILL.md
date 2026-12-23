@@ -82,8 +82,8 @@ again, 1.4 being the owner's. After the version commit of 1.2.4, Claude runs
 1.2, 1.3 and 1.5, with nothing for 1.4 to judge, because the version commit
 changes only the version lines. After a later commit, such as a fix found in
 regression, the lap starts again from 1.1 and the owner redoes 1.2.4 from its
-step 4 ([4.3.3
-§1.2.4](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#124-set-the-version-at-the-release-build)).
+step 4
+([4.3.3 §1.2.4](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#124-set-the-version-at-the-release-build)).
 
 **Read the milestone before `turpin release`**
 ([4.3.3 §1.6](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#16-ship-it)):
