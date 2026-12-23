@@ -11,7 +11,7 @@ from board import sources
 from board import review
 
 from .cli import run
-from .test_review import RECORDS, block_of, body_with, record
+from .test_review import RECORDS, block_of, body_with, data_of, record, two_change_runs
 
 COMMAND = "board/board-review-record.py"
 GOOD = body_with(record(), before="", after="")
@@ -55,8 +55,8 @@ class TheCommand(unittest.TestCase):
             "visible text edited by hand": (good.replace("- R1 reader", "- R1 truth"), good),
             "no data block": ("## Review rounds\n\n" + view, good),
             "two data blocks": (good.replace(block, block + "\n" + block), good),
-            "unreadable JSON": (good.replace('"version":1', '"version":'), good),
-            "version 2": (good.replace('"version":1', '"version":2'), good),
+            "unreadable JSON": (good.replace('"version":2', '"version":'), good),
+            "version 1": (good.replace('"version":2', '"version":1'), good),
         }
         for name, line in old_forms.items():
             cases["the old form: " + name] = ("## Review rounds\n\n" + line + "\n", good)
@@ -259,3 +259,61 @@ class ReadingAPullRequest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheOrdinalsOfRuns(unittest.TestCase):
+    """R12: the check on a record with a second, independent reviewer of the same kind and scope."""
+
+    @staticmethod
+    def body_of(data, rec):
+        """A body whose data block is `data` and whose view is that of the good record `rec`."""
+        return ("## Review rounds\n\n<!-- review-record " + json.dumps(data, sort_keys=True, separators=(",", ":"))
+                + " -->\n\n" + review.render(rec))
+
+    def passes(self, body, name):
+        done = run(COMMAND, "--exit-code", stdin=body)
+        self.assertEqual((0, OK + "\n"), (done.returncode, done.stdout), name)
+
+    def refused(self, body, name):
+        done = run(COMMAND, "--exit-code", stdin=body)
+        self.assertEqual(1, done.returncode, (name, done.stdout))
+        self.assertTrue(done.stdout.startswith("WARN review record: "), (name, done.stdout))
+        return done.stdout
+
+    def test_a_body_with_two_change_runs_passes(self):
+        self.passes(body_with(two_change_runs()), "two change runs")
+
+    def test_each_new_refusal_is_exit_1_and_passes_once_its_cause_is_removed(self):
+        rec = two_change_runs()
+        good = data_of(rec)
+
+        def broken(edit):
+            data = json.loads(json.dumps(good))
+            edit(data["rounds"][0])
+            return data
+        cases = {
+            "a run repeated with the same reviewer, scope and ordinal":
+                (broken(lambda r: r["runs"][2].update(ordinal=1)), "written once for its reviewer, scope and ordinal"),
+            "an ordinal gap":
+                (broken(lambda r: (r["runs"][2].update(ordinal=3),
+                                   r["findings"][1].update(reviewers=[["change", 1], ["change", 3]]),
+                                   r["findings"][2].update(reviewers=[["change", 3]]))), "with no gap"),
+            "a finding naming a reviewer and ordinal with no run":
+                (broken(lambda r: r["runs"].pop()), "change 2 has no run"),
+        }
+        for name, (data, reason) in cases.items():
+            self.assertIn(reason, self.refused(self.body_of(data, rec), name))
+            self.passes(self.body_of(good, rec), name)
+
+    def test_a_hand_edit_of_the_change_2_line_in_the_view_is_refused_and_restoring_it_passes(self):
+        good = body_with(two_change_runs())
+        for name, edited in {"its reviewer": good.replace("- R1 change 2 —", "- R1 change —"),
+                             "its text": good.replace("- R1 change 2 — 1.5", "- R1 change 2 — 1.6")}.items():
+            self.assertIn("edited by hand", self.refused(edited, name))
+            self.passes(good, name)
+
+    def test_a_version_1_block_is_refused(self):
+        data = data_of(two_change_runs())
+        data["version"] = 1
+        self.assertIn("only version 2 is read", self.refused(self.body_of(data, two_change_runs()), "version 1"))
+        self.passes(body_with(two_change_runs()), "version 2")

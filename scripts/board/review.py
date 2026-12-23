@@ -27,7 +27,7 @@ reads and writes, measures and runs git):
     current(body) -> Record | None        the record held, or None for no section or an empty one
     current_note / splice_note            the same for a commit's bullet in a note file
 
-Only `version` 1 is read. No I/O happens here.
+Only `version` 2 is read. No I/O happens here.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ from typing import Any, Mapping, Sequence
 from . import owes
 from .cli import PR_REF, REPO
 
-VERSION = 1
+VERSION = 2
 HEADING = "Review rounds"
 BLOCK_OPEN = "<!-- review-record "
 BLOCK_CLOSE = "-->"
@@ -94,6 +94,7 @@ class Document:
 @dataclass(frozen=True)
 class Run:
     reviewer: str
+    ordinal: int              # 1 for the first reviewer of its kind and scope in a round, 2 for a second, independent one
     scope: str | None         # a document's path, or None for the whole review
     tokens: int
     runs: int
@@ -103,7 +104,7 @@ class Run:
 @dataclass(frozen=True)
 class Finding:
     id: str                   # R<n>-<k>
-    reviewers: tuple[str, ...]  # a set, stored sorted
+    reviewers: tuple[tuple[str, int], ...]  # a set of (reviewer, ordinal), each naming a Run of the round, stored sorted
     rule: str
     text: str
     document: str | None
@@ -274,20 +275,26 @@ def _round(data: Any, i: int) -> Round:
 
 
 def _run(data: Any, where: str) -> Run:
-    d = _keys(data, ("reviewer", "scope", "tokens", "runs", "estimate"), where)
-    return Run(_str(d["reviewer"], f"{where}.reviewer", choices=REVIEWERS), _str(d["scope"], f"{where}.scope", null=True),
+    d = _keys(data, ("reviewer", "ordinal", "scope", "tokens", "runs", "estimate"), where)
+    return Run(_str(d["reviewer"], f"{where}.reviewer", choices=REVIEWERS), _int(d["ordinal"], f"{where}.ordinal", low=1),
+               _str(d["scope"], f"{where}.scope", null=True),
                _int(d["tokens"], f"{where}.tokens", low=1), _int(d["runs"], f"{where}.runs", low=1),
                _int(d["estimate"], f"{where}.estimate", low=0, high=100, null=True))
 
 
 def _finding(data: Any, where: str) -> Finding:
     d = _keys(data, ("id", "reviewers", "rule", "text", "document", "count", "caused_by", "on_resume", "missed_in"), where)
-    reviewers = tuple(_str(r, f"{where}.reviewers[{j}]", choices=REVIEWERS)
-                      for j, r in enumerate(_list(d["reviewers"], f"{where}.reviewers")))
+    reviewers = tuple(_pair(r, f"{where}.reviewers[{j}]") for j, r in enumerate(_list(d["reviewers"], f"{where}.reviewers")))
     return Finding(_str(d["id"], f"{where}.id", pattern=_FINDING_ID), reviewers, _str(d["rule"], f"{where}.rule"),
                    _str(d["text"], f"{where}.text"), _str(d["document"], f"{where}.document", null=True),
                    _int(d["count"], f"{where}.count", low=1), _str(d["caused_by"], f"{where}.caused_by", null=True),
                    _bool(d["on_resume"], f"{where}.on_resume"), _int(d["missed_in"], f"{where}.missed_in", low=0, null=True))
+
+
+def _pair(data: Any, where: str) -> tuple[str, int]:
+    if not isinstance(data, list) or len(data) != 2:
+        _fail(where, f"must be [reviewer, ordinal], not {_show(data)}")
+    return (_str(data[0], f"{where} reviewer", choices=REVIEWERS), _int(data[1], f"{where} ordinal", low=1))
 
 
 def _owner(data: Any) -> Owner:
@@ -355,16 +362,24 @@ def _check_rounds(r: Record, paths: set[str]) -> None:
         for run in rnd.runs:
             if run.scope is not None and run.scope not in paths:
                 _fail(where, f"a run's scope {run.scope} is not one of the documents")
-            if (run.reviewer, run.scope) in seen:
-                _fail(where, f"{run.reviewer} has two runs for the same scope; a run is written once")
-            seen.add((run.reviewer, run.scope))
-            if rnd.n == 0 and run.reviewer != "reference":
-                _fail(where, f"round 0 is the reference reviewer's, not {run.reviewer}'s")
+            if (run.reviewer, run.scope, run.ordinal) in seen:
+                _fail(where, f"{label(run.reviewer, run.ordinal)} has two runs for the same scope; a run is written "
+                             f"once for its reviewer, scope and ordinal")
+            seen.add((run.reviewer, run.scope, run.ordinal))
+            if rnd.n == 0 and (run.reviewer != "reference" or run.ordinal != 1):
+                _fail(where, f"round 0 is the reference reviewer's, ordinal 1, not {label(run.reviewer, run.ordinal)}'s")
             if run.reviewer == "reference" and run.estimate is not None:
                 _fail(where, "the reference reviewer's run has no estimate")
             if run.reviewer != "reference" and run.estimate is None:
                 _fail(where, f"{run.reviewer}'s run needs an estimate")
-        ran = {run.reviewer for run in rnd.runs}
+        ordinals: dict[tuple[str, str | None], set[int]] = {}
+        for run in rnd.runs:
+            ordinals.setdefault((run.reviewer, run.scope), set()).add(run.ordinal)
+        for (who, scope), got in ordinals.items():
+            if got != set(range(1, len(got) + 1)):
+                _fail(where, f"the ordinals of {who}'s runs for {'the whole review' if scope is None else scope} are "
+                             f"{', '.join(map(str, sorted(got)))}; they run 1 to {len(got)} with no gap")
+        ran = {(run.reviewer, run.ordinal) for run in rnd.runs}
         for f in rnd.findings:
             m = _FINDING_ID.fullmatch(f.id)
             if int(m.group(1)) != rnd.n:
@@ -373,12 +388,12 @@ def _check_rounds(r: Record, paths: set[str]) -> None:
                 _fail(f.id, "is used twice")
             ids[f.id], order[f.id] = rnd.n, f
             if not f.reviewers or list(f.reviewers) != sorted(set(f.reviewers)):
-                _fail(f.id, "reviewers must be a non-empty set, written sorted")
-            if rnd.n == 0 and set(f.reviewers) != {"reference"}:
+                _fail(f.id, "reviewers must be a non-empty set of [reviewer, ordinal], written sorted")
+            if rnd.n == 0 and set(f.reviewers) != {("reference", 1)}:
                 _fail(f.id, "round 0 has only the reference reviewer's findings")
             for who in f.reviewers:
                 if who not in ran:
-                    _fail(f.id, f"{who} has no run in round {rnd.n}")
+                    _fail(f.id, f"{label(*who)} has no run in round {rnd.n}")
             if f.document is not None and f.document not in paths:
                 _fail(f.id, f"document {f.document} is not one of the documents")
             if f.missed_in is not None and f.missed_in >= rnd.n:
@@ -437,10 +452,15 @@ def _k(tokens: int) -> str:
     return (text[:-2] if text.endswith(".0") else text) + "k"
 
 
+def label(reviewer: str, ordinal: int) -> str:
+    """How the view writes a reviewer: its name for ordinal 1, else the name and ordinal (`change 2`)."""
+    return reviewer if ordinal == 1 else f"{reviewer} {ordinal}"
+
+
 def _cost(runs: Sequence[Run]) -> str:
     parts = []
     for run in runs:
-        part = f"{run.reviewer} {_k(run.tokens)}"
+        part = f"{label(run.reviewer, run.ordinal)} {_k(run.tokens)}"
         if run.estimate is not None:
             part += f", {run.estimate}%"
         if run.runs > 1:
@@ -450,16 +470,16 @@ def _cost(runs: Sequence[Run]) -> str:
 
 
 def _finding_line(f: Finding, rnd: int, by_id: Mapping[str, tuple[int, Finding]]) -> str:
-    line = f"- R{rnd} {f.reviewers[0]} — {_plain(f.rule)} — {_plain(f.text)}"
+    line = f"- R{rnd} {label(*f.reviewers[0])} — {_plain(f.rule)} — {_plain(f.text)}"
     if len(f.reviewers) > 1:
-        line += f" (also {', '.join(f.reviewers[1:])})"
+        line += f" (also {', '.join(label(*w) for w in f.reviewers[1:])})"
     if f.count > 1:
         line += f" (count {f.count})"
     if f.caused_by == "owner":
         line += " (from a fix to owner)"
     elif f.caused_by is not None:
         n, cause = by_id[f.caused_by]
-        line += f" (from a fix to R{n} {', '.join(cause.reviewers)})"
+        line += f" (from a fix to R{n} {', '.join(label(*w) for w in cause.reviewers)})"
     if f.on_resume:
         line += " (on resume)"
     if f.missed_in is not None:
@@ -716,6 +736,7 @@ class JRun:
     scope: str | None
     tokens: int
     runs: int
+    ordinal: int = 1
     reports: tuple[str, ...] = ()   # the basenames of its reports: the first's estimate is the run's, the rest are resumed checks
 
 
@@ -752,8 +773,8 @@ def parse_judgments(data: Any) -> Judgments:
     runs = []
     for i, raw in enumerate(_list(d["runs"], "judgments runs")):
         where = f"judgments runs[{i}]"
-        x = _keys(raw, ("reviewer", "scope", "tokens", "runs", "report") if isinstance(raw, dict) and "report" in raw else
-                ("reviewer", "scope", "tokens", "runs"), where)
+        optional_keys = tuple(k for k in ("report", "ordinal") if isinstance(raw, dict) and k in raw)
+        x = _keys(raw, ("reviewer", "scope", "tokens", "runs", *optional_keys), where)
         named = x.get("report")
         if isinstance(named, list):
             names = tuple(_str(n, f"{where}.report[{k}]") for k, n in enumerate(named))
@@ -766,7 +787,8 @@ def parse_judgments(data: Any) -> Judgments:
         runs.append(JRun(_str(x["reviewer"], f"{where}.reviewer", choices=REVIEWERS),
                          _str(x["scope"], f"{where}.scope", null=True),
                          _int(x["tokens"], f"{where}.tokens (whole tokens)", low=1),
-                         _int(x["runs"], f"{where}.runs", low=len(names) or 1), names))
+                         _int(x["runs"], f"{where}.runs", low=len(names) or 1),
+                         _int(x.get("ordinal", 1), f"{where}.ordinal", low=1), names))
     findings = []
     optional = ("rule", "text", "document", "count", "caused_by", "on_resume", "missed_in")
     for i, raw in enumerate(_list(d["findings"], "judgments findings")):
@@ -859,6 +881,8 @@ def add_round(record: Record | None, change: str, n: int, reports: Sequence[Repo
             held.add(j.path)
     runs = []
     named: set[tuple[str, str]] = set()
+    ordinal_of: dict[tuple[str, str], int] = {}     # (reviewer, report name) -> the ordinal of the run naming it
+    unnamed: list[tuple[str, int]] = []             # runs naming no report
     for j in judgments.runs:
         mine = by_reviewer.get(j.reviewer)
         if not mine:
@@ -880,13 +904,21 @@ def add_round(record: Record | None, change: str, n: int, reports: Sequence[Repo
             if (j.reviewer, each.name) in named:
                 raise RecordError(f"the {j.reviewer} report {each.name!r} is named by two runs")
             named.add((j.reviewer, each.name))
-        runs.append(Run(j.reviewer, j.scope, j.tokens, j.runs, report.estimate))
+            ordinal_of[(j.reviewer, each.name)] = j.ordinal
+        if not j.reports:
+            unnamed.append((j.reviewer, j.ordinal))
+        runs.append(Run(j.reviewer, j.ordinal, j.scope, j.tokens, j.runs, report.estimate))
     for who, mine in by_reviewer.items():
         if len(mine) == 1 and not any(r.reviewer == who for r in runs):
             raise RecordError(f"the {who} reviewer has a report and no run in the judgments")
         for r in mine:
             if (who, r.name) not in named:
                 raise RecordError(f"the {who} report {r.name!r} is named by no run")
+    for who in by_reviewer:
+        ordinals = {run.ordinal for run in runs if run.reviewer == who}
+        if len(ordinals) > 1 and any(u[0] == who for u in unnamed):
+            raise RecordError(f"the {who} reviewer has runs of ordinals {', '.join(map(str, sorted(ordinals)))}; "
+                              f"each run names its reports with \"report\"")
     ids = [f"R{n}-{k}" for k in range(1, len(judgments.findings) + 1)]
     used: set[tuple[str, str, str]] = set()
     findings = []
@@ -911,6 +943,7 @@ def add_round(record: Record | None, change: str, n: int, reports: Sequence[Repo
     for i, j in enumerate(judgments.findings):
         where = f"judgments findings[{i}]"
         picked = []
+        pairs = set()
         for who, fid in j.sources:
             report, found = pick(who, fid, where)
             key = (who, report.name, found.id)
@@ -918,13 +951,21 @@ def add_round(record: Record | None, change: str, n: int, reports: Sequence[Repo
                 raise RecordError(f"{where}: the {who} finding {fid!r} is judged twice")
             used.add(key)
             picked.append(found)
+            if (who, report.name) in ordinal_of:
+                pairs.add((who, ordinal_of[(who, report.name)]))
+            else:
+                only = {run.ordinal for run in runs if run.reviewer == who}
+                if len(only) != 1:
+                    raise RecordError(f"{where}: the {who} report {report.name!r} is named by no run, so its "
+                                      f"finding has no ordinal")
+                pairs.add((who, only.pop()))
         first = picked[0]
         caused = j.caused_by
         if caused is not None and caused.startswith("#"):
             if not re.fullmatch(r"#(0|[1-9]\d*)", caused) or int(caused[1:]) >= len(ids):
                 raise RecordError(f"{where}.caused_by: {caused} names no entry of this file")
             caused = ids[int(caused[1:])]
-        findings.append(Finding(ids[i], tuple(sorted({who for who, _ in j.sources})),
+        findings.append(Finding(ids[i], tuple(sorted(pairs)),
                                 j.overrides.get("rule", first.rule), j.overrides.get("text", first.text),
                                 j.overrides["document"] if "document" in j.overrides else first.document,
                                 j.count, caused, j.on_resume, j.missed_in))

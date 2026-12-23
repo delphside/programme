@@ -25,9 +25,12 @@ work; it exits 3 where an error follows its pivot (below). `round`:
   Each report ends with a ```json review-findings block (`.claude/agents-common.md` *The findings block*); the
   judgments file is JSON, `{"documents": [...], "runs": [...], "findings": [...]}`: `documents`
   the first time a path appears (`path`, `change`, `type`, `kind`, `last_review`, `terms_added`),
-  `runs` (`reviewer`, `scope`, `tokens` as a whole number, `runs`, and `report`, a report's file name
-  or a list of them, the first the reviewer's own and the rest its resumed checks, where the reviewer
-  has several: `runs` is then at least the number of reports), `findings` each with `from`, a
+  `runs` (`reviewer`, `scope`, `tokens` as a whole number, `runs`, `ordinal` where the run is a
+  second, independent reviewer of the same kind and scope (2, then 3; 1 where left out), and
+  `report`, a report's file name or a list of them, the first the reviewer's own and the rest its
+  resumed checks, where the reviewer has several: `runs` is then at least the number of reports;
+  a finding's reviewer takes the ordinal of the run naming the report it is from, so a reviewer
+  with runs of two ordinals names each run's reports), `findings` each with `from`, a
   list of `[reviewer, id]` pairs and optionally `rule`, `text`, `document`, `count`, `caused_by` (an
   id, `"owner"`, or `"#<index>"`, the 0-based place of another entry of this list), `on_resume`,
   `missed_in`. Only the findings listed are recorded. A reviewer may give several reports (one per document, say): a `from` id is then `<report file name>#<id>`, a plain id is refused, and each run names its report. `words`, `lines`
@@ -78,7 +81,7 @@ rounds` section, then a blank line, then the view the model renders from it
 (docs/1.1 *The review record*). It prints one line per finding, `WARN review
 record: <finding>`, or `ok review record` when there is none. It refuses a
 section with no data block or with two, text before the block, data that is
-not valid JSON, is of another `version` than 1 or is not the model (an unknown,
+not valid JSON, is of another `version` than 2 or is not the model (an unknown,
 missing or mistyped key, or fields that contradict each other), and a view that
 differs from what the data renders as, so a hand edit is refused. The older line
 forms, `None owed`, `Recorded on` and the round lines, are refused too, as a
@@ -541,7 +544,7 @@ def _write_parser(command: str) -> Parser:
     if command == "round":
         ap.add_argument("--round", type=int, required=True, metavar="N", help="the round's number, 0 for the reference reviewer")
         ap.add_argument("--reports", nargs="+", required=True, metavar="FILE", help="each reviewer's report, one for each")
-        ap.add_argument("--judgments", required=True, metavar="FILE", help="Claude's judgments, JSON")
+        ap.add_argument("--judgments", required=True, metavar="FILE", help="Claude's judgments, JSON (a run may carry an `ordinal`, 1 by default, for a second, independent reviewer of the same kind and scope)")
         ap.add_argument("--repo-root", action="append", default=[], metavar="OWNER/REPO=PATH",
                         help="the checkout of another repository, for its documents' sizes")
         ap.add_argument("--base", metavar="REV", help="default: the merge base with origin/main, or SHA^ with --commit")

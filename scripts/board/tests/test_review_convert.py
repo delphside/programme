@@ -64,22 +64,22 @@ class EachFormDocs1_11SaysItAlsoReadsConvertsAndPasses(Cases):
     def test_markers_before_the_dash(self):
         r = same_counts(self, [DOC, "- R1 reader (on resume) — 1.5 *x* — a text (count 2)", COST, OWNER])
         f = r.rounds[0].findings[0]
-        self.expect("fields", (("reader",), True, 2, "a text"), (f.reviewers, f.on_resume, f.count, f.text))
+        self.expect("fields", ((("reader", 1),), True, 2, "a text"), (f.reviewers, f.on_resume, f.count, f.text))
 
     def test_a_finding_both_reviewers_made_as_reader_and_r1_truth(self):
         r = same_counts(self, [DOC, "- R1 reader and R1 truth — 1.5 *x* — a text", COST, OWNER])
-        self.expect("a set", ("reader", "truth"), r.rounds[0].findings[0].reviewers)
+        self.expect("a set", (("reader", 1), ("truth", 1)), r.rounds[0].findings[0].reviewers)
 
     def test_also_with_notes_that_name_no_reviewer(self):
         r = same_counts(self, [DOC, "- R1 reader — 1.5 *x* — a text (also truth, a note)", COST, OWNER])
-        self.expect("credited to both", ("reader", "truth"), r.rounds[0].findings[0].reviewers)
+        self.expect("credited to both", (("reader", 1), ("truth", 1)), r.rounds[0].findings[0].reviewers)
 
     def test_an_also_inside_another_marker(self):
         r = same_counts(self, [DOC, "- R1 truth — r — t", COST,
                                "- R2 reader — 1.5 *x* — a break (from a fix to R1 truth; also truth)",
                                "- R2 cost: reader 60k, 80%; truth 50k, 70%", OWNER])
         f = r.rounds[1].findings[0]
-        self.expect("both reviewers, a fix to R1-1", (("reader", "truth"), "R1-1", "a break"),
+        self.expect("both reviewers, a fix to R1-1", ((("reader", 1), ("truth", 1)), "R1-1", "a break"),
                     (f.reviewers, f.caused_by, f.text))
 
     def test_lines_without_the_hyphen_that_opens_them(self):
@@ -135,7 +135,7 @@ class EachFormDocs1_11SaysItAlsoReadsConvertsAndPasses(Cases):
                     sorted(((x.scope, x.reviewer) for x in r.rounds[0].runs), key=str))
         self.expect("a finding goes to its heading's document, the change reviewer's to the whole review",
                     [("change", None), ("reader", "docs/a.md")],
-                    sorted((f.reviewers[0], f.document) for f in r.rounds[0].findings))
+                    sorted((f.reviewers[0][0], f.document) for f in r.rounds[0].findings))
 
     def test_none_owed_becomes_a_change_owing_none_with_its_text_as_the_reason(self):
         for text, reason in (("None owed: a record only.", "a record only."), ("- None owed", "no reason given"),
@@ -161,7 +161,7 @@ class EachFormDocs1_11SaysItAlsoReadsConvertsAndPasses(Cases):
         self.expect("one review over both changes", (holder, other), rec.changes)
         self.expect("the other's document is its own", [(holder, "docs/a.md"), (other, "scripts/b.py")],
                     [(d.change, d.path) for d in rec.documents])
-        self.expect("its finding is in the round", [("reader",), ("truth",)], [f.reviewers for f in rec.rounds[0].findings])
+        self.expect("its finding is in the round", [(("reader", 1),), (("truth", 1),)], [f.reviewers for f in rec.rounds[0].findings])
         self.expect("the other is held by the holder", holder, by[other].record.holder)
         for o in by.values():
             self.expect("passes the check", [], review.problems(o.body))
@@ -191,7 +191,7 @@ class EachFormDocs1_11SaysItAlsoReadsConvertsAndPasses(Cases):
         self.assertTrue(out.body.endswith("\n## Other\n\nmore\n"))
 
 
-RECORD = rc.review.Record(1, review.Change(REF, "none", "x"), None, (REF,), (), (), None)
+RECORD = rc.review.Record(review.VERSION, review.Change(REF, "none", "x"), None, (REF,), (), (), None)
 
 
 class AnOldRecordTheOldParserCannotFullyReadIsReportedAndLeftUntouched(Cases):
@@ -462,3 +462,193 @@ class TheW47ToW50RecordsConvertedOnce(Cases):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# --------------------------------------------------------------------------
+# R12: --upgrade, version 1 records to version 2
+# --------------------------------------------------------------------------
+
+def v1_block(record):
+    """The JSON of `record` as version 1 wrote it: no `ordinal`, a finding's reviewers plain names."""
+    data = json.loads(review.dump(record))
+    data["version"] = 1
+    for rnd in data["rounds"]:
+        for run in rnd["runs"]:
+            del run["ordinal"]
+        for f in rnd["findings"]:
+            f["reviewers"] = [who for who, _ in f["reviewers"]]
+    return json.dumps(data, sort_keys=True, separators=(",", ":"))
+
+
+def v1_section(record):
+    return f"<!-- review-record {v1_block(record)} -->\n\n{review.render(record)}"
+
+
+def v1_body(record, before="# T\n\nText\n\n", after="\n\n## Other\n\nmore\n"):
+    return before + "## Review rounds\n\n" + v1_section(record) + after
+
+
+def a_record(ref=REF):
+    from .test_review import Round, finding, record, run
+    return record(change=review.Change(ref, "rounds", None), changes=(ref,),
+                  documents=(review.Document("docs/a.md", ref, "rule", "applied", 3026, 38, 6, "2026-10-26", 0),),
+                  rounds=(Round(1, (run(), run("truth", tokens=70000, runs=1)),
+                                (finding(reviewers=("reader", "truth")), finding("R1-2", ("truth",), caused_by="R1-1"))),))
+
+
+class UpgradingAVersion1Record(Cases):
+    def test_a_version_1_pull_request_body_is_upgraded_and_every_other_byte_kept(self):
+        rec = a_record()
+        old = v1_body(rec)
+        self.expect("it is refused as it stands", True, bool(review.problems(old)))
+        out = rc.upgrade_one(REF, old)
+        self.expect("converted", "converted", out.status)
+        self.expect("the model reads it", ([], rec), (review.problems(out.body), review.read(out.body)))
+        self.expect("the data is version 2 with ordinal 1 and pairs", True,
+                    '"version":2' in out.body and '"ordinal":1' in out.body and '["reader",1],["truth",1]' in out.body)
+        self.expect("only the data block moved", old.replace(v1_block(rec), review.dump(rec)), out.body)
+
+    def test_a_footer_and_text_around_the_section_are_kept(self):
+        rec = a_record()
+        old = v1_body(rec, after="\n\n---\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n")
+        out = rc.upgrade_one(REF, old)
+        self.assertIn("🤖 Generated with", out.body)
+        self.expect("passes", [], review.problems(out.body))
+
+    def test_a_version_2_record_is_left_alone_so_a_second_run_changes_nothing(self):
+        out = rc.upgrade_one(REF, v1_body(a_record()))
+        again = rc.upgrade_one(REF, out.body)
+        self.expect("already", "already", again.status)
+        self.expect("no body to write", None, again.body)
+
+    def test_a_held_record_and_a_none_owed_record_upgrade(self):
+        from .test_review import RECORDS
+        held, none = RECORDS["a recorded on holder"], RECORDS["a change owing none with a reason"]
+        for name, rec in {"held": held, "none owed": none}.items():
+            out = rc.upgrade_one(rec.change.ref, v1_body(rec))
+            self.expect(name, ("converted", rec, []), (out.status, review.read(out.body), review.problems(out.body)))
+            self.assertIn('"version":2', out.body)
+
+    def test_a_block_that_does_not_load_as_version_2_is_reported_and_left_untouched(self):
+        rec = a_record()
+        for name, old in {"an unknown key": v1_body(rec).replace('"version":1', '"version":1,"extra":1'),
+                          "a finding by a reviewer the model lacks": v1_body(rec).replace('["reader","truth"]', '["nobody"]'),
+                          "a version 3": v1_body(rec).replace('"version":1', '"version":3'),
+                          "no block": "## Review rounds\n\n- R1 reader — r — t\n"}.items():
+            out = rc.upgrade_one(REF, old)
+            self.expect(name, ("untouched", None), (out.status, out.body))
+            self.assertTrue(out.reasons, name)
+
+    def test_a_body_with_no_section_has_nothing_to_upgrade(self):
+        self.expect("none", "none", rc.upgrade_one(REF, "# T\n").status)
+
+
+class UpgradingANoteFile(Cases):
+    def note(self):
+        a = a_record("delphside/programme@" + "a" * 40)
+        b = a_record(REF)
+        return (a, b, "# Notes\n\n- delphside/programme@" + "a" * 40 + "\n"
+                + "\n".join("  " + l if l else "" for l in v1_section(a).split("\n")) + "\n\n- " + REF + "\n"
+                + "\n".join("  " + l if l else "" for l in v1_section(b).split("\n")) + "\n")
+
+    def test_each_note_record_is_upgraded_and_the_rest_of_the_file_kept(self):
+        a, b, text = self.note()
+        new, outcomes = rc.upgrade_note(text)
+        self.expect("both converted", ["converted", "converted"], [o.status for o in outcomes])
+        self.expect("each reads back", (a, b), (review.current_note(new, a.change.ref), review.current_note(new, REF)))
+        self.expect("only the data blocks moved", text.replace(v1_block(a), review.dump(a)).replace(v1_block(b), review.dump(b)), new)
+        again, outcomes = rc.upgrade_note(new)
+        self.expect("a second run changes nothing", (new, ["already", "already"]), (again, [o.status for o in outcomes]))
+
+    def test_the_command_writes_the_file_only_with_write(self):
+        import tempfile
+        _, _, text = self.note()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "notes.md"
+            path.write_text(text)
+            with Stubs({}) as s:
+                done = s.run("--upgrade", "--note", str(path))
+            self.expect("printed, not written", (0, text, True), (done.code, path.read_text(), "would convert" in done.out))
+            with Stubs({}) as s:
+                done = s.run("--upgrade", "--note", str(path), "--write")
+            self.expect("written", (0, True, 0), (done.code, path.read_text() != text and '"version":2' in path.read_text(),
+                                                  s.patch.call_count))
+            before = path.read_text()
+            with Stubs({}) as s:
+                s.run("--upgrade", "--note", str(path), "--write")
+            self.expect("a second run changes nothing", before, path.read_text())
+
+    def test_note_and_merged_since_need_upgrade(self):
+        with Stubs({}) as s, self.assertRaises(SystemExit):
+            with contextlib.redirect_stderr(io.StringIO()):
+                s.run("--note", "x.md")
+
+
+class TheUpgradeCommand(Cases):
+    OTHER = "delphside/tile-lite-elite#9"
+
+    def test_pr_prints_without_write_and_patches_with_it(self):
+        old = v1_body(a_record())
+        with Stubs({REF: old}) as s:
+            done = s.run("--upgrade", "--pr", REF)
+        self.expect("printed", (0, 0, True), (done.code, s.patch.call_count, "would convert" in done.out))
+        with Stubs({REF: old}) as s:
+            done = s.run("--upgrade", "--pr", REF, "--write")
+        self.expect("patched once", (0, 1), (done.code, s.patch.call_count))
+        path, payload = s.patch.call_args.args
+        self.expect("to the pull request, a record that reads", ("repos/delphside/programme/pulls/400", [], 2),
+                    (path, review.problems(payload["body"]), review.read(payload["body"]).version))
+
+    def test_open_upgrades_each_open_pull_request_and_leaves_a_version_2_alone(self):
+        v2 = rc.upgrade_one(self.OTHER, v1_body(a_record(self.OTHER))).body
+        with Stubs({REF: v1_body(a_record()), self.OTHER: v2}) as s:
+            done = s.run("--upgrade", "--open", "--write")
+        self.expect("one written", (0, ["repos/delphside/programme/pulls/400"]),
+                    (done.code, [c.args[0] for c in s.patch.call_args_list]))
+        self.assertIn(f"{self.OTHER}: already in the model's form", done.out)
+
+    def test_a_block_that_does_not_load_is_reported_and_not_written(self):
+        with Stubs({REF: v1_body(a_record()).replace('"version":1', '"version":1,"extra":1')}) as s:
+            done = s.run("--upgrade", "--open", "--write")
+        self.expect("not written", (0, 0), (done.code, s.patch.call_count))
+        self.assertIn("left untouched", done.out)
+
+    def test_merged_since_upgrades_the_pull_requests_merged_on_or_after_the_date_and_the_digest_reads_them(self):
+        from board.digest import review_rounds
+        from board.model import MergedPull
+        from board.sources import MergedPullRequest
+        merged = {"delphside/programme": [MergedPull(400, "t", v1_body(a_record()), "2026-12-20T10:00:00Z")],
+                  "delphside/tile-lite-elite": [MergedPull(9, "t2", v1_body(a_record(self.OTHER)), "2026-12-21T10:00:00Z")]}
+        seen = []
+
+        def merged_since(repo, since):
+            seen.append((repo, since))
+            return tuple(merged[repo])
+        with Stubs({}) as s, mock.patch.object(rc, "merged_since", merged_since):
+            done = s.run("--upgrade", "--merged-since", "2026-12-14", "--write")
+        self.expect("each repository read from the date", [("delphside/programme", "2026-12-14"),
+                                                          ("delphside/tile-lite-elite", "2026-12-14")], seen)
+        self.expect("both patched", (0, ["repos/delphside/programme/pulls/400", "repos/delphside/tile-lite-elite/pulls/9"]),
+                    (done.code, [c.args[0] for c in s.patch.call_args_list]))
+        bodies = {c.args[0]: c.args[1]["body"] for c in s.patch.call_args_list}
+        prs = [MergedPullRequest("delphside/programme", 400, "t", bodies["repos/delphside/programme/pulls/400"]),
+               MergedPullRequest("delphside/tile-lite-elite", 9, "t2", bodies["repos/delphside/tile-lite-elite/pulls/9"])]
+        reviewed = review_rounds(prs)
+        self.expect("the digest reads the upgraded records", [("delphside/programme", 400), ("delphside/tile-lite-elite", 9)],
+                    [(r.repository, r.number) for r in reviewed])
+        self.expect("with their counts", 4, sum(Counts().add(r.record).findings for r in reviewed))
+
+    def test_merged_since_without_write_changes_nothing_and_a_bad_date_is_refused(self):
+        from board.model import MergedPull
+        with Stubs({}) as s, mock.patch.object(rc, "merged_since",
+                                               lambda repo, since: (MergedPull(400, "t", v1_body(a_record()), "x"),)
+                                               if repo == "delphside/programme" else ()):
+            done = s.run("--upgrade", "--merged-since", "2026-12-14")
+            self.expect("printed only", (0, 0, True), (done.code, s.patch.call_count, "would convert" in done.out))
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                s.run("--upgrade", "--merged-since", "14 Dec")
+
+    def test_the_docstring_says_the_upgrade_is_the_second_one_off(self):
+        doc = SCRIPT.read_text().split('"""')[1]
+        for fragment in ("is the second one-off (R12", "goes with step 5", "--upgrade --merged-since"):
+            self.assertIn(fragment, doc)
