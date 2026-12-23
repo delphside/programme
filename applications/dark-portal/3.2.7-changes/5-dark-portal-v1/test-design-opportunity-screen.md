@@ -601,115 +601,87 @@ pulls:
 
 ## 9. Test names
 
-All of these are **[AUTO]**.
+All of these are **[AUTO]**. A test can hold several of part 5's cases,
+and its name then says each.
 
 ### Item hour's stored fill price
 
-- `item_hour_stores_the_default_n_at_the_hour`
-- `item_hour_stores_the_fill_price_and_units_at_its_default_n`
-- `item_hour_fill_units_are_fewer_than_n_where_fewer_are_listed`
-- `item_hour_fill_price_and_units_are_null_on_a_sell_out_row`
-- `item_hour_default_n_is_1_at_the_first_hour_collected`
+- `item_hour_stores_the_default_n_and_the_fill_price_at_it`
 - `item_hour_fill_price_rounds_half_away_from_zero_to_two_decimals`
+- `stored_default_n_is_over_the_window_ending_at_the_hour`
+- `sales_over_a_gap_are_left_out_of_the_default_n_stored_from_then_on`
+- `an_hour_held_without_a_row_for_the_item_counts_as_nothing_sold`
+- `a_price_past_what_the_column_holds_is_no_fill_price_and_stops_no_hour`
 
 ### The migration and the export
 
-- `migration_7_adds_the_three_columns_null_for_every_hour_held`
-- `migration_7_changes_no_other_column_or_table`
-- `migration_7_is_recorded_once_and_not_reapplied`
-- `first_transform_after_migration_7_fills_its_hour`
-- `hours_held_before_migration_7_keep_their_columns_null`
-- `usual_price_is_absent_until_the_least_counting_hours_after_the_migration`
-- `hours_null_from_before_the_migration_are_neither_counting_nor_compared`
-- `export_rewrites_old_hour_files_with_the_new_columns_null`
-- `export_rewrites_an_hour_file_whose_columns_differ_oldest_first`
-- `export_with_no_column_difference_writes_nothing`
+- `migration_7_adds_the_three_columns_null_and_changes_nothing_else_once`
+- `hours_after_migration_7_fill_and_give_a_usual_price_at_the_least_hours`
+- `rebuilt_lake_equals_the_live_one_but_for_the_columns_before_the_migration`
 - `dp_migrate_applies_migration_7`
-- `rebuilt_lake_fills_the_three_columns_for_every_hour_it_replays`
-- `rebuilt_lake_equals_the_live_lake_but_the_three_columns_before_the_deploy`
+- `export_rewrites_an_hour_file_whose_columns_differ_oldest_first`
+- `export_rewrites_an_hour_file_it_cannot_read`
+- `client_reads_files_from_before_a_migration_beside_those_after_it`
 
 ### The usual price
 
-- `usual_price_is_null_one_counting_hour_short_of_the_least`
-- `usual_price_is_present_at_the_least_counting_hours`
+- `usual_price_is_null_one_counting_hour_short_of_the_least_and_present_at_it`
 - `usual_price_counts_only_hours_whose_fill_covers_their_full_n`
 - `usual_price_ignores_sell_outs_and_hours_without_a_row`
+- `usual_price_window_holds_the_hour_and_the_window_less_one_before_and_no_more`
 - `usual_price_counts_the_hour_after_a_gap`
-- `usual_price_window_holds_the_hour_and_the_window_less_one_before`
-- `usual_price_window_excludes_the_hour_a_window_before`
 - `usual_price_reads_each_hours_stored_fill_price_at_its_own_n`
-- `usual_price_gives_the_counting_hours`
-- `usual_price_leaves_out_a_partial_fill_latest_hour`
 - `usual_price_is_the_median_and_its_range_the_quartiles`
-- `usual_price_interpolates_between_the_two_middle_hours`
-- `usual_price_rounds_an_interpolation_half_away_from_zero`
+- `usual_price_interpolates_and_rounds_half_away_from_zero`
 - `usual_range_interpolates_the_25th_percentile`
+- `usual_price_leaves_out_a_partial_fill_latest_hour`
 
 ### Opportunities
 
-- `opportunity_at_the_buy_line_is_listed`
-- `opportunity_a_hundredth_over_the_buy_line_is_not_listed`
-- `buy_line_is_the_usual_price_less_the_cut_less_the_least_margin_to_two_decimals`
+- `opportunity_at_the_buy_line_is_listed_and_a_hundredth_over_it_is_not`
+- `an_opportunitys_columns_are_the_worked_ones`
+- `opportunity_is_screened_at_a_latest_hour_after_a_gap`
+- `opportunity_has_the_data_dictionarys_names_and_types`
+- `buy_line_and_margins_are_rounded_once_from_the_unrounded_usual_price`
+- `fill_equal_to_the_held_buy_line_qualifies`
 - `item_without_a_usual_price_is_not_screened`
-- `item_with_nothing_listed_at_the_latest_hour_is_not_screened`
-- `high_volume_at_exactly_the_least_gold_per_hour`
-- `not_high_volume_one_copper_under_the_least_gold_per_hour_with_fill_under_the_line`
+- `item_with_nothing_listed_or_a_fill_over_the_usual_price_is_not_screened`
+- `high_volume_at_exactly_the_least_gold_per_hour_and_not_one_copper_under`
+- `high_volume_compares_with_the_held_usual_price`
 - `item_with_no_sales_is_never_high_volume`
 - `hourly_sales_mean_leaves_out_hours_after_a_gap_and_counts_missing_rows_as_zero`
-- `margin_per_unit_is_usual_price_less_cut_less_fill`
-- `margin_is_margin_per_unit_times_the_units_the_fill_covers`
-- `buy_line_and_margin_are_rounded_once_from_the_unrounded_usual_price`
-- `fill_equal_to_the_held_buy_line_qualifies`
-- `high_volume_compares_with_the_held_usual_price`
 - `partial_fill_at_the_latest_hour_is_screened_with_margin_on_its_units`
 - `opportunities_are_ranked_by_margin_then_item_id`
-- `opportunity_shows_the_items_name`
+- `opportunity_shows_the_items_name_or_its_id_until_there_is_one`
+- `an_absurd_price_leaves_the_other_opportunities_shown`
 
 ### The risk columns
 
-- `below_range_is_positive_under_the_25th_percentile`
-- `below_range_is_zero_at_the_25th_percentile`
-- `below_range_is_negative_inside_the_range`
+- `below_range_is_zero_at_the_25th_percentile_and_negative_inside_the_range`
 - `below_range_is_null_where_the_range_has_no_width`
-- `volatility_is_the_range_width_over_the_usual_price`
-- `hourly_sales_are_in_units_and_in_copper_at_the_usual_price`
-- `resell_hours_count_units_strictly_below_the_usual_price`
 - `resell_hours_count_units_past_the_depth_ladder_cut_off`
 
 ### Dip hours and kind
 
-- `dip_hours_count_counting_hours_at_or_below_todays_buy_line`
-- `partial_fill_latest_hour_joins_dip_hours_and_hours_compared`
-- `kind_is_dip_hours_over_hours_compared`
+- `kind_is_lasting_at_exactly_the_lasting_dip_share_and_one_off_just_under`
+- `dip_hours_count_an_hour_at_the_buy_line_and_none_a_hundredth_over`
 - `dip_hours_use_todays_buy_line_not_each_hours_own`
 - `sell_outs_missing_rows_and_partial_fills_are_in_neither_count`
-- `kind_is_lasting_at_exactly_the_lasting_dip_share`
-- `kind_is_one_off_just_under_the_lasting_dip_share`
+- `a_partial_fill_latest_hour_over_the_line_is_compared_and_is_no_dip`
+- `dip_hours_are_null_without_a_usual_price`
 
 ### Below the vendor price
 
-- `below_vendor_lists_each_price_level_under_the_vendor_sell_price`
-- `below_vendor_profit_is_the_difference_times_the_units_with_no_cut`
-- `below_vendor_omits_a_level_at_the_vendor_sell_price`
-- `below_vendor_never_lists_an_item_whose_vendor_sell_price_is_0`
-- `below_vendor_leaves_out_an_item_without_a_reference_row`
-- `below_vendor_names_no_auction_id`
-- `below_vendor_includes_items_that_are_not_high_volume`
-- `below_vendor_is_ranked_by_profit_then_item_then_unit_price`
-- `below_vendor_tied_on_profit_and_item_is_ordered_by_unit_price`
-- `below_vendor_often_counts_hours_whose_lowest_is_under_the_vendor_sell_price`
-- `below_vendor_often_sums_the_units_under_it_over_those_hours`
-- `below_vendor_often_ignores_sell_outs_and_the_hour_a_window_before`
-- `below_vendor_often_has_no_row_for_an_item_never_below`
-- `below_vendor_often_leaves_out_an_item_without_a_reference_row`
-- `below_vendor_often_is_ranked_by_hours_then_item`
+- `below_vendor_lists_each_price_level_under_the_vendor_sell_price_by_profit`
+- `below_vendor_often_counts_the_hours_and_their_units_and_ranks_by_hours`
 
 ### Clients and settings
 
 - `export_profiles_sql_gives_the_screen_the_same_numbers_as_dp`
-- `export_profiles_sql_carries_the_six_screen_settings_macros`
+- `export_profiles_sql_carries_every_settings_macro_once`
 - `screen_reads_each_setting_from_its_macro`
 - `boundary_datasets_follow_the_settings_macros`
+- `macros_read_their_arguments_in_the_callers_scope`
 
 ## 10. Gaps
 
