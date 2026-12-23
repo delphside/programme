@@ -180,6 +180,7 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S46 | Follow a link that names no invitation. The page says so and offers no answer | D9.6 | O11 |
 | S47 | Follow a link while the server is slow to say that it is up. The link is read once | D9.1 | O15 |
 | S48 | Follow a link signed in, and choose another account after somebody else has accepted. The login form says that the invitation is no longer available | D9.3 | O14 |
+| S49 | Follow a link to a game that has started, and log in from the page as the account that accepted it: the page opens the game | D9.5, D9.2 | O3 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
@@ -233,6 +234,7 @@ client:
 | S46 | client: the page does not say why |
 | S47 | client: the one before the fix |
 | S48 | client: the login form says only how to accept |
+| S49 | stub: a started game is said to have started, whoever asks |
 
 ## 6. Refusals and successes
 
@@ -254,7 +256,7 @@ client:
 | R2 | S2, S3, S17, U2, S23, S26, S27, S29, S34, S35, S36, S38, S39 | R16 | S11, U6, S32 |
 | R3 | S1, S2, S3, S9, U3 | R17 | S13, S28, S30, S44, S45, S47 |
 | R4 | S4, S5, U3, S19, S20, S21 | R18 | S11, U7 |
-| R5 | S4, S10, U6 | R19 | S12, S13, U8, S43, S46, S48 |
+| R5 | S4, S10, U6 | R19 | S12, S13, U8, S43, S46, S48, S49 |
 | R6 | S5, U6 | R20 | S14 |
 | R7 | S4, S8, S9, U5 | R21 | S15, U6 |
 | R8 | S8, S9, U4, S18 | R22 | S15 |
@@ -300,8 +302,9 @@ client:
 | S38 | R2 | S44 | R17 |
 | S45 | R17, R31 | S46 | R19 |
 | S47 | R17 | S48 | R19 |
+| S49 | R19 | | |
 
-S18 to S43 came from the change's review. S44 to S48 came with the emailed
+S18 to S43 came from the change's review. S44 to S49 came with the emailed
 link's own page (owner, 2026-12-23) and its review.
 
 ## 8. Approach
@@ -325,7 +328,7 @@ link's own page (owner, 2026-12-23) and its review.
 
 **Browser**, in `e2e/tests/`: S1 and S2 in `ui-state.spec.ts`, S3 to S10, S18
 to S27, S33, S34 and S36 to S40 in `stub-play.spec.ts`, and S11 to S17, S28 to
-S32, S35 and S41 to S48 in `stub-seats.spec.ts`.
+S32, S35 and S41 to S49 in `stub-seats.spec.ts`.
 
 | ID | Test |
 | --- | --- |
@@ -377,6 +380,7 @@ S32, S35 and S41 to S48 in `stub-seats.spec.ts`.
 | S46 | `a link that names no invitation says so` |
 | S47 | `a link is read once, however long the server takes to say it is up` |
 | S48 | `the login form says that the invitation has gone meanwhile` |
+| S49 | `a link opens the game for the account that accepted it, once started` |
 
 S13's eight tests are two with that name, one for logging in and one for
 registering; `a link is accepted as the player signed in`; four named
