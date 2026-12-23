@@ -19,7 +19,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Sequence
 
 from . import profile
@@ -785,11 +785,25 @@ def changed_files(found: Sequence[MergedPullRequest]) -> tuple[dict[tuple[str, i
 _SEARCH_PAGES = 10
 
 
-def _search_merged(repos: Sequence[str], since: str) -> tuple[list[MergedPullRequest] | None, str]:
+def stamp(at: datetime) -> str:
+    """`at` as GitHub writes a time, `YYYY-MM-DDTHH:MM:SSZ`, so the two compare
+    as text."""
+    return at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def earlier(at: str, **by) -> str:
+    """The time `at`, in `stamp`'s form, moved back by a `timedelta` of `by`."""
+    return stamp(datetime.fromisoformat(at.replace("Z", "+00:00")) - timedelta(**by))
+
+
+def _search_merged(repos: Sequence[str], since: str, until: str = "") -> tuple[list[MergedPullRequest] | None, str]:
     """The merged list by search, every page, or None and the refusal where the
     search does not answer or its last page is full, which a search cannot go
     past (1000 results)."""
-    query = " ".join(f"repo:{r}" for r in repos) + f" is:pr is:merged merged:>={since}"
+    # A search range includes both its ends and GitHub's times are whole
+    # seconds, so the last second in the window is the one before `until`.
+    merged = f"{since}..{earlier(until, seconds=1)}" if until else f">={since}"
+    query = " ".join(f"repo:{r}" for r in repos) + f" is:pr is:merged merged:{merged}"
     out: list[MergedPullRequest] = []
     for page in range(1, _SEARCH_PAGES + 1):
         try:
@@ -811,8 +825,10 @@ def _search_merged(repos: Sequence[str], since: str) -> tuple[list[MergedPullReq
     return None, f"more than {_SEARCH_PAGES * 100} results"
 
 
-def merged_pull_requests(since: str, seen: dict[str, bool | None] | None = None) -> MergedPullRequests:
-    """Pull requests merged on or after `since` (YYYY-MM-DD) in this
+def merged_pull_requests(since: str, seen: dict[str, bool | None] | None = None,
+                         until: str = "") -> MergedPullRequests:
+    """Pull requests merged on or after `since` (YYYY-MM-DD or a full UTC time)
+    and, where `until` (a full UTC time) is given, before it, in this
     application's repository and every repository the programme file names.
 
     Each repository is read first (`seen`, from `visibility`, where the caller
@@ -829,9 +845,9 @@ def merged_pull_requests(since: str, seen: dict[str, bool | None] | None = None)
     readable = [r for r in repos if seen.get(r) is not None]
     found: list[MergedPullRequest] = []
     if readable:
-        found, refusal = _search_merged(readable, since)
+        found, refusal = _search_merged(readable, since, until)
         if found is None:
-            found = _rest_merged_pull_requests(readable, since, refusal)
+            found = _rest_merged_pull_requests(readable, since, refusal, until)
     out = MergedPullRequests(sorted((replace(p, private=bool(seen[p.repository])) for p in found),
                                     key=lambda p: (p.repository, p.number)))
     out.unread = tuple(r for r in repos if seen.get(r) is None)
@@ -853,7 +869,7 @@ def _merged_pulls(rest: "_Rest", repo: str, since: str):
 
 
 def _rest_merged_pull_requests(repos: Sequence[str], since: str,
-                               refusal: str) -> list[MergedPullRequest]:
+                               refusal: str, until: str = "") -> list[MergedPullRequest]:
     """The merged list over `repos/{r}/pulls?state=closed`, newest update first.
 
     A pull request cannot be merged after it was last updated, so the listing
@@ -864,6 +880,8 @@ def _rest_merged_pull_requests(repos: Sequence[str], since: str,
     try:
         for full in repos:
             for p in _merged_pulls(rest, full, since):
+                if until and p["merged_at"] >= until:
+                    continue
                 out.append(MergedPullRequest(
                     full, p["number"], p.get("title") or "", p.get("body") or "",
                     (p.get("user") or {}).get("type") == "Bot"))

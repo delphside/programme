@@ -67,7 +67,7 @@ from .model import (
     WorkPackage, classify, flow_row, owes_no_review, role_turn, section, ROLE_DESIGN,
 )
 from .cli import EX_USAGE
-from .sources import Unavailable
+from .sources import Unavailable, stamp
 from .turn import ORDER, Facts, Waiting, waiting_on_owner, waiting_text
 from .vocabulary import (
     WAITING_ON, PR_AWAITING_REVIEW, PR_STATE,
@@ -129,10 +129,6 @@ def parse_time(text: str | None) -> datetime | None:
     except ValueError:
         return None
     return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
-
-
-def stamp(when: datetime) -> str:
-    return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def days(delta: timedelta) -> float:
