@@ -882,7 +882,6 @@ def add_round(record: Record | None, change: str, n: int, reports: Sequence[Repo
     runs = []
     named: set[tuple[str, str]] = set()
     ordinal_of: dict[tuple[str, str], int] = {}     # (reviewer, report name) -> the ordinal of the run naming it
-    unnamed: list[tuple[str, int]] = []             # runs naming no report
     for j in judgments.runs:
         mine = by_reviewer.get(j.reviewer)
         if not mine:
@@ -905,8 +904,6 @@ def add_round(record: Record | None, change: str, n: int, reports: Sequence[Repo
                 raise RecordError(f"the {j.reviewer} report {each.name!r} is named by two runs")
             named.add((j.reviewer, each.name))
             ordinal_of[(j.reviewer, each.name)] = j.ordinal
-        if not j.reports:
-            unnamed.append((j.reviewer, j.ordinal))
         runs.append(Run(j.reviewer, j.ordinal, j.scope, j.tokens, j.runs, report.estimate))
     for who, mine in by_reviewer.items():
         if len(mine) == 1 and not any(r.reviewer == who for r in runs):
@@ -914,11 +911,7 @@ def add_round(record: Record | None, change: str, n: int, reports: Sequence[Repo
         for r in mine:
             if (who, r.name) not in named:
                 raise RecordError(f"the {who} report {r.name!r} is named by no run")
-    for who in by_reviewer:
-        ordinals = {run.ordinal for run in runs if run.reviewer == who}
-        if len(ordinals) > 1 and any(u[0] == who for u in unnamed):
-            raise RecordError(f"the {who} reviewer has runs of ordinals {', '.join(map(str, sorted(ordinals)))}; "
-                              f"each run names its reports with \"report\"")
+    # the refusals above ("named by no run", "named by two runs") leave every report named by exactly one run
     ids = [f"R{n}-{k}" for k in range(1, len(judgments.findings) + 1)]
     used: set[tuple[str, str, str]] = set()
     findings = []
@@ -951,14 +944,7 @@ def add_round(record: Record | None, change: str, n: int, reports: Sequence[Repo
                 raise RecordError(f"{where}: the {who} finding {fid!r} is judged twice")
             used.add(key)
             picked.append(found)
-            if (who, report.name) in ordinal_of:
-                pairs.add((who, ordinal_of[(who, report.name)]))
-            else:
-                only = {run.ordinal for run in runs if run.reviewer == who}
-                if len(only) != 1:
-                    raise RecordError(f"{where}: the {who} report {report.name!r} is named by no run, so its "
-                                      f"finding has no ordinal")
-                pairs.add((who, only.pop()))
+            pairs.add((who, ordinal_of[(who, report.name)]))
         first = picked[0]
         caused = j.caused_by
         if caused is not None and caused.startswith("#"):
