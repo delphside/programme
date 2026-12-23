@@ -140,6 +140,8 @@ pub enum GameEventDto {
     Started, Aborted,
     UserDetailsUpdated { player: String },
     ChatPosted    { seat: Option<u32>, player: String },  // by id: chat is allowed in any state (GAME-12)
+    #[serde(other)]
+    Unknown,                              // an event newer than this client
 }
 
 impl GameEventDto {
@@ -161,6 +163,10 @@ pub enum ChangeCategory { Board, Game, Periphery }
 pub struct GameEnd { pub winner: Option<u8>, pub adjustments: Vec<RackAdjustment> }
 pub struct RackAdjustment { pub seat: u8, pub score_delta: i32 }
 ```
+
+**An event a client does not know reads as `Unknown`**, as a `Reason` does, so a
+client built before WP C or WP E adds an event still reads the frame and draws
+its state. The server never makes or logs one (design authority, 2026-12-23).
 
 **A game's end has no event of its own.** A turn that ends the game says so in
 `ended`, a resignation or timeout that leaves one seat playing keeps its own

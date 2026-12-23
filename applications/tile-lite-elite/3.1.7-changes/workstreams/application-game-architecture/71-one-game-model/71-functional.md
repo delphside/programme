@@ -264,7 +264,7 @@ has been wrong in production twice: the seat changed, the game's version did
 not, and nobody heard.
 
 **State is derived from what is there, never from the history.** The log
-exists for undo and audit; behaviour reads the current state. This is the rule
+exists for audit; behaviour reads the current state. This is the rule
 that keeps the seat enum honest: a seat's state is a field, not a fold over
 rows.
 
