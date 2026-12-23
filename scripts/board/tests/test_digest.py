@@ -104,7 +104,7 @@ class TheBrake(Cases):
 
 
 class TheWindow(Cases):
-    START = "2026-09-21"
+    START = "2026-09-21T00:00:00Z"
 
     def test_raised_counts_open_and_closed_alike(self):
         w = in_window([issue(1, "tooling", "2026-09-22T10:00:00Z")],
@@ -212,7 +212,8 @@ class TheReview(Cases):
 
     def test_open_ones_are_reported_and_new_ones_marked(self):
         d = digest(problems=register_rows(REGISTERS, "The problem register"),
-                   initiatives=register_rows(REGISTERS, "The continual improvement register"))
+                   initiatives=register_rows(REGISTERS, "The continual improvement register"),
+                   last="# Last\n\n- `P-1` old trouble: `CI-1`\n\n`P-2` is to be raised.\n")
         text = render(d)
         self.expect("a new problem is marked", True, "`P-2` new trouble: none yet **new this week**" in text)
         self.expect("an older one is not", True, "`P-1` old trouble: `CI-1`\n" in text)
@@ -701,7 +702,7 @@ class TheNotesHoldRecordsToo(Cases):
 
 
 class ProjectsClosedWithoutLessons(Cases):
-    START = "2026-09-21"
+    START = "2026-09-21T00:00:00Z"
 
     def test_a_project_closed_with_neither_lessons_nor_delegation_is_named(self):
         def closed(n, body, issue_type="Project"):

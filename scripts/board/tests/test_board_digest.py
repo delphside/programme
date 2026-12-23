@@ -9,19 +9,31 @@ import importlib.util
 import io
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
 from board import profile, sources
 from board.claims import Pull
-from board.digest import report_code
+from board.digest import ReadTo, draft, read_to, report_code
 from board.sources import MergedPullRequest, MergedPullRequests
 
 from .cases import Cases
 
 OWN_PROGRAMME_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = Path(__file__).resolve().parents[1] / "board-digest.py"
+
+
+TIP, READ, FOUND = "c0ffee", "abc123", "f00d"
+
+
+def fake_git(*args):
+    """A checkout whose `main` is at TIP and holds READ, with FOUND the last commit before any day."""
+    if args[0] == "rev-parse":
+        return {"origin/main": TIP, f"{READ}^{{commit}}": READ}.get(args[-1], "") + "\n"
+    if args[0] == "merge-base":
+        return args[1] + "\n"
+    return FOUND + "\n" if args[0] == "rev-list" else ""
 
 
 def load():
@@ -47,6 +59,8 @@ class TheDigestScript(Cases):
         with mock.patch.object(bd.profile, "repository_name", return_value="o/own"), \
              mock.patch.object(bd.profile, "watched_repositories", return_value=("o/other", "o/hidden", "o/open")), \
              mock.patch.object(bd.records, "improvement_registers", return_value=registers), \
+             mock.patch.object(bd.records, "weekly_digests", return_value=Path("/nonexistent")), \
+             mock.patch.object(bd.repo, "_git", fake_git), \
              mock.patch.object(bd, "fetch", return_value=sources.Snapshot((), 0, 0, 0, True)), \
              mock.patch.object(bd, "visibility", return_value=seen), \
              mock.patch.object(bd, "merged_pull_requests", return_value=merged) as search, \
@@ -76,10 +90,10 @@ class WritingTheReport(Cases):
     """`--write` warns of an open pull request of the programme's repository that
     names or changes the report it writes, and writes it all the same."""
 
-    def run_write(self, pulls, existing=None, argv=("--write",)):
+    def run_write(self, pulls, existing=None, argv=("--write",), last=None, merged=MergedPullRequests([])):
         """Run `--write` in a temporary live checkout with `pulls` open (or the
         exception to raise instead). Returns the exit status, stderr and the
-        report's path."""
+        report's path. `last` is an earlier week's report to put beside it."""
         bd = load()
         tmp = self.tmp = tempfile.TemporaryDirectory()  # kept: its finalizer deletes the directory
         self.addCleanup(tmp.cleanup)
@@ -88,6 +102,9 @@ class WritingTheReport(Cases):
         if existing is not None:
             reports.mkdir(parents=True)
             (reports / f"{report_code(date.today())}.md").write_text(existing)
+        if last is not None:
+            reports.mkdir(parents=True, exist_ok=True)
+            (reports / f"{report_code(date.today() - timedelta(days=7))}.md").write_text(last)
         registers = mock.Mock()
         registers.read_text.return_value = ""
         programme = mock.Mock()
@@ -102,22 +119,44 @@ class WritingTheReport(Cases):
                 raise pulls
             return pulls
 
+        self.built = {}
+        passed = [timedelta(0)]
+
+        class Clock(datetime):
+            """One on which each fetch takes an hour."""
+            @classmethod
+            def now(cls, tz=None):
+                return datetime.now(tz) + passed[0]
+
+        def fetching(*args, **kw):
+            passed[0] += timedelta(hours=1)
+            return sources.Snapshot((), 0, 0, 0, True)
+
+        real_build = bd.build
+
+        def build(*args, **kw):
+            self.built = kw
+            return real_build(*args, **kw)
+
         with mock.patch.object(bd.profile, "repository_name", return_value="o/own"), \
              mock.patch.object(bd.profile, "watched_repositories", return_value=()), \
              mock.patch.object(bd.profile, "programme_file", return_value=programme), \
              mock.patch.object(bd.records, "improvement_registers", return_value=registers), \
              mock.patch.object(bd.records, "weekly_digests", return_value=reports), \
              mock.patch.object(bd.records, "live", return_value=live), \
-             mock.patch.object(bd, "fetch", return_value=sources.Snapshot((), 0, 0, 0, True)), \
+             mock.patch.object(bd.repo, "_git", fake_git), \
+             mock.patch.object(bd, "datetime", Clock), \
+             mock.patch.object(bd, "build", side_effect=build), \
+             mock.patch.object(bd, "fetch", side_effect=fetching) as fetch, \
              mock.patch.object(bd, "visibility", return_value={"o/own": False}), \
-             mock.patch.object(bd, "merged_pull_requests", return_value=MergedPullRequests([])), \
+             mock.patch.object(bd, "merged_pull_requests", side_effect=[merged]) as search, \
              mock.patch.object(bd, "removed_files", return_value=({}, ())), \
              mock.patch.object(bd, "changed_files", return_value=({}, ())), \
              mock.patch.object(bd, "open_pull_requests", return_value=()), \
              mock.patch.object(bd, "open_pulls", side_effect=listing), \
              contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = bd.main(list(argv))
-        self.asked = asked
+        self.asked, self.search, self.fetch = asked, search, fetch
         return code, err.getvalue(), reports / f"{report_code(date.today())}.md"
 
     @property
@@ -132,6 +171,68 @@ class WritingTheReport(Cases):
         self.assertIn(f"WARN o/programme#7 notes names or changes {self.report}: its notes are not in this "
                       "report until it merges", err)
         self.assertIn("git restore", err)
+
+    def test_it_starts_where_the_last_report_stopped_and_says_where_it_stops(self):
+        stopped = (date.today() - timedelta(days=7)).isoformat() + "T12:12:00Z"
+        last = f"# Last\n\n{ReadTo(stopped, 'o/elsewhere', 'abc123').line()}\n\n## Notes\n"
+        code, err, path = self.run_write([], last=last)
+        self.expect("exit and nothing to say", (0, ""), (code, err))
+        self.expect("read from there", stopped, self.search.call_args.args[0])
+        stops = read_to(path.read_text())
+        self.expect("up to the moment it states", self.search.call_args.kwargs["until"], stops.moment)
+        self.expect("its own repository", "o/own", stops.repository)
+        self.assertLess(stops.moment, sources.stamp(datetime.now(timezone.utc) + timedelta(minutes=30)),
+                        "the moment before anything was read")
+        self.expect("at main's last commit", TIP, stops.commit)
+        self.expect("another application's commit is not used", FOUND, self.built["base"])
+        self.expect("the registers are compared with it", last, self.built["last"])
+
+    def test_the_commits_start_after_the_one_the_last_report_names(self):
+        last = f"# Last\n\n{ReadTo('2026-01-01T00:00:00Z', 'o/own', READ).line()}\n\n## Notes\n"
+        self.run_write([], last=last)
+        self.expect("that commit", READ, self.built["base"])
+
+    def test_a_start_the_checkout_does_not_hold_is_refused_before_anything_is_read(self):
+        last = f"# Last\n\n{ReadTo('2026-01-01T00:00:00Z', 'o/own', 'dead').line()}\n\n## Notes\n"
+        code, err, path = self.run_write([], last=last)
+        self.expect("cannot say", 2, code)
+        self.assertIn("cannot say: the last report read to dead", err)
+        self.expect("nothing is read or written", (False, False), (self.fetch.called, path.exists()))
+
+    def test_a_last_report_that_does_not_say_leaves_the_draft_as_it_was(self):
+        notes = draft("X", "2026-01-01")
+        code, err, path = self.run_write([], existing=notes, last="# Last\n\n## Notes\n")
+        self.expect("cannot say", 2, code)
+        self.assertIn("does not say where it stopped reading", err)
+        self.expect("the draft and its notes stay", notes, path.read_text())
+
+    def test_nothing_is_written_where_the_merged_pull_requests_cannot_be_read(self):
+        notes = draft("X", "2026-01-01")
+        code, err, path = self.run_write([], existing=notes, merged=sources.Unavailable("gh failed"))
+        self.expect("cannot say", (2, "cannot say: gh failed\n"), (code, err))
+        self.expect("the draft stays, and the next digest starts where this one would", notes, path.read_text())
+        code, _, _ = self.run_write([], argv=[], merged=sources.Unavailable("gh failed"))
+        self.expect("a printed one says so in its text", 0, code)
+
+    def test_a_start_that_is_not_in_the_past_is_refused(self):
+        code, err, path = self.run_write([], argv=("--write", "--since", "2999-01-01"))
+        self.expect("cannot say", 2, code)
+        self.assertIn("not in the past", err)
+        self.assertFalse(path.exists())
+
+    def test_a_since_that_is_nothing_known_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.run_write([], argv=("--write", "--since", "no-such-tag"))
+
+    def test_next_weeks_draft_starts_on_the_day_of_the_run(self):
+        _, _, path = self.run_write([])
+        following = path.with_name(f"{report_code(date.today() + timedelta(days=7))}.md").read_text()
+        self.assertIn(date.today().isoformat(), following.splitlines()[0])
+
+    def test_since_overrides_the_last_report(self):
+        last = f"# Last\n\n{ReadTo('2026-01-01T00:00:00Z', 'o/own', 'abc123').line()}\n\n## Notes\n"
+        self.run_write([], last=last, argv=("--write", "--since", "2026-02-03"))
+        self.expect("the day given", "2026-02-03T00:00:00Z", self.search.call_args.args[0])
 
     def test_a_pull_request_changing_the_report_warns(self):
         code, err, _ = self.run_write([Pull("o/programme", 8, "edit", (self.report,), ())])

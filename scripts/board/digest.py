@@ -38,12 +38,13 @@ from __future__ import annotations
 import collections
 import re
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timezone
+from pathlib import Path
 from typing import Sequence
 
 from . import owes, profile, repo, review
 from .model import classify, section
-from .sources import Snapshot
+from .sources import Snapshot, earlier, stamp
 from .turn import waiting_on_owner
 from .vocabulary import (
     CHANGE_BUG, CHANGE_COSMETIC, CHANGE_DOCUMENTATION, CHANGE_FUNCTIONAL,
@@ -103,6 +104,10 @@ def _subject_without_stamp(subject: str) -> str:
 class Digest:
     since: str
     until: str
+    # Where it stopped reading, stated in the report for the next one to start from.
+    stops: "ReadTo | None" = None
+    # The last report's text: a register row it does not list is new.
+    last: str = ""
     landed: list[tuple[str, str]] = field(default_factory=list)
     files_deleted: list[str] = field(default_factory=list)
     lines_added: int = 0
@@ -164,26 +169,92 @@ class Digest:
         return (self.tooling * 100 // self.total) if self.total else 0
 
 
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+_MOMENT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+
+
+def understood(since: str) -> str:
+    """A `--since` in the form the digest reads: a day, a commit's name (a tag
+    or sha git knows), or a time as `stamp` writes it, UTC where it names no
+    zone. "" where it is none of these."""
+    if not re.match(_DAY.pattern + "($|[T ])", since):
+        return since if repo._git("rev-parse", "--verify", "--quiet", f"{since}^{{commit}}").strip() else ""
+    try:
+        at = datetime.fromisoformat(since.replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    return since if _DAY.fullmatch(since) else stamp(at if at.tzinfo else at.replace(tzinfo=timezone.utc))
+
+
 def resolve(since: str, main: str = "origin/main") -> str:
-    """A tag, a sha, or a date — a date becomes the last commit before it.
+    """A tag, a sha, a day or a moment: either of the last two becomes the last
+    commit before it, or "" where this checkout holds none.
 
     Resolving to a commit rather than passing `--since` keeps every part of
     the digest on the same range: `git log --since` and `git diff A..B` do not
     agree about boundaries, and two counts of the same week a few lines apart
     is the defect this repository has already hit once, in the behind-main
     count.
+
+    Git is always given a time: it reads a day alone as that day at the current
+    time of day, which moved the range with the hour of the run (#416).
     """
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
-        sha = repo._git("rev-list", "-1", f"--before={since}", main).strip()
-        return sha or since
+    if _DAY.fullmatch(since) or _MOMENT.fullmatch(since):
+        last = earlier(window_start(since), seconds=1)
+        return repo._git("rev-list", "-1", f"--before={last}", main).strip()
     return since
 
 
 def window_start(since: str) -> str:
-    """The window's first day, as YYYY-MM-DD, whatever `since` was given as."""
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
+    """The moment the window starts, whatever `since` was given as: a day's is
+    its midnight, UTC, and a tag's or sha's its commit's time."""
+    if _DAY.fullmatch(since):
+        return f"{since}T00:00:00Z"
+    if _MOMENT.fullmatch(since):
         return since
-    return repo._git("log", "-1", "--format=%cs", since).strip() or since
+    at = repo._git("log", "-1", "--format=%cI", since).strip()
+    return stamp(datetime.fromisoformat(at.replace("Z", "+00:00"))) if at else since
+
+
+@dataclass(frozen=True)
+class ReadTo:
+    """Where a digest stopped reading, and so where the next one starts: the
+    moment, for issues and pull requests, and the running application's
+    commit, for its commits. The commit is kept because one can reach `main`
+    after the moment with an earlier date."""
+
+    moment: str
+    repository: str
+    commit: str
+
+    def line(self) -> str:
+        return f"Read to {self.moment}, with {self.repository} at `{self.commit}`."
+
+
+_READ_TO = re.compile(r"^Read to (\S+Z), with (\S+) at `([0-9a-f]+)`\.$", re.MULTILINE)
+
+
+def read_to(text: str) -> ReadTo | None:
+    """Where the report `text` says it stopped reading, or None where it does
+    not say. Only its opening is read, so a copied line further down is not."""
+    found = _READ_TO.search(text.split("\n## ", 1)[0])
+    return ReadTo(*found.groups()) if found and _MOMENT.fullmatch(found[1]) else None
+
+
+def report_before(reports: Path, code: str) -> Path | None:
+    """The last report written before the one filed under `code`, or None. A
+    draft is no report yet, and the week's own report is left out so that
+    regenerating it starts where it first did."""
+    family = code.rsplit("_", 2)[0]
+    earlier_ones = [p for p in sorted(reports.glob(f"{family}_*.md"))
+                    if p.stem < code and DRAFT not in p.read_text()]
+    return earlier_ones[-1] if earlier_ones else None
+
+
+def within(at: str | None, start: str, end: str = "") -> bool:
+    """Whether `at`, a GitHub time, is in the window from `start` up to but not
+    including `end`; with no `end`, the window is open."""
+    return (at or "") >= start and not (end and (at or "") >= end)
 
 
 @dataclass
@@ -204,9 +275,9 @@ class Window:
     open_before: collections.Counter = field(default_factory=collections.Counter)
 
 
-def in_window(open_raw, closed_raw, start: str) -> Window:
-    """What was raised and closed in the window beginning `start`, a
-    YYYY-MM-DD date, and in the seven days before it.
+def in_window(open_raw, closed_raw, start: str, end: str = "") -> Window:
+    """What was raised and closed in the window from `start` up to `end`
+    (`within`), and in the seven days before it.
 
     Raised whatever state it is in now: an issue raised and closed inside the
     week was still raised. Until 2026-09-27 only the open ones were counted,
@@ -215,36 +286,34 @@ def in_window(open_raw, closed_raw, start: str) -> Window:
     2026-09-27): raised alone says what arrived, not whether it is being
     cleared.
     """
-    before = (date.fromisoformat(start) - timedelta(days=7)).isoformat()
+    before = earlier(start, days=7)
     w = Window()
     for raw in list(open_raw) + list(closed_raw):
-        created = (raw.created_at or "")[:10]
-        if created >= start:
+        if within(raw.created_at, start, end):
             w.raised.append((raw.number, raw.title))
             w.raised_by_type[kind_of(raw)] += 1
             if kind_of(raw) in OVERHEAD:
                 w.overhead.append((raw.number, raw.title))
-        elif created >= before:
+        elif within(raw.created_at, before, start):
             w.raised_before[kind_of(raw)] += 1
     for raw in list(open_raw) + list(closed_raw):
-        if (raw.created_at or "")[:10] < start and not (raw.closed_at and raw.closed_at[:10] < start):
+        if (raw.created_at or "") < start and not (raw.closed_at and raw.closed_at < start):
             w.open_before[kind_of(raw)] += 1
     for raw in closed_raw:
-        closed = (raw.closed_at or "")[:10]
-        if closed >= start:
+        if within(raw.closed_at, start, end):
             w.closed.append((raw.number, raw.title))
             w.closed_by_type[kind_of(raw)] += 1
-        elif closed >= before:
+        elif within(raw.closed_at, before, start):
             w.closed_before[kind_of(raw)] += 1
     w.raised.sort(); w.overhead.sort(); w.closed.sort()
     return w
 
 
-def issue_lessons(closed_raw, start: str) -> list[tuple[int, str, str]]:
+def issue_lessons(closed_raw, start: str, end: str = "") -> list[tuple[int, str, str]]:
     """The *Lessons learnt* section of every issue closed in the window."""
     out = []
     for raw in closed_raw:
-        if (raw.closed_at or "")[:10] >= start:
+        if within(raw.closed_at, start, end):
             text = section(raw.body, "Lessons learnt")
             if text:
                 out.append((raw.number, raw.title, text))
@@ -269,11 +338,11 @@ def register_rows(markdown: str, heading: str) -> list[dict]:
     return rows
 
 
-def unlessoned_projects(closed_raw, start: str) -> list[tuple[int, str]]:
+def unlessoned_projects(closed_raw, start: str, end: str = "") -> list[tuple[int, str]]:
     """Projects closed in the window with no *Lessons learnt* section and no
     `Delegated to #` statement, which the programme's docs/1.2 accepts instead."""
     return sorted((raw.number, raw.title) for raw in closed_raw
-                  if (raw.closed_at or "")[:10] >= start and raw.issue_type == TYPE_PROJECT
+                  if within(raw.closed_at, start, end) and raw.issue_type == TYPE_PROJECT
                   and not section(raw.body, "Lessons learnt") and "Delegated to #" not in (raw.body or ""))
 
 
@@ -624,11 +693,15 @@ def build(open_snapshot: Snapshot, closed_snapshot: Snapshot | None,
           private_repositories: Sequence[str] = (),
           unread_repositories: Sequence[str] = (),
           changed: dict | None = None,
-          changed_unread: Sequence[tuple[str, int]] = ()) -> Digest:
-    d = Digest(since=since, until=until)
-    start = window_start(since)
+          changed_unread: Sequence[tuple[str, int]] = (),
+          base: str = "", stops: ReadTo | None = None, last: str = "") -> Digest:
+    """`base` is the commit the application's commits start after. `stops` is
+    where this digest stops reading: its commit is then the last one read, not
+    `until`. `last` is the last report's text."""
+    d = Digest(since=since, until=until, stops=stops, last=last)
+    start, end = window_start(since), stops.moment if stops else ""
 
-    rev = f"{resolve(since)}..{until}"
+    rev = f"{base}..{stops.commit if stops else until}"
     log = repo._git("log", "--no-merges", "--format=%H%x1f%s", rev)
     for line in log.splitlines():
         if "\x1f" not in line:
@@ -674,10 +747,10 @@ def build(open_snapshot: Snapshot, closed_snapshot: Snapshot | None,
     d.waiting_unread = list(unread)
 
     closed_raw = list(closed_snapshot.issues) if closed_snapshot else []
-    d.window = in_window([i.raw for i in issues], closed_raw, start)
+    d.window = in_window([i.raw for i in issues], closed_raw, start, end)
     d.raised, d.closed = d.window.raised, d.window.closed
-    d.lessons = issue_lessons(closed_raw, start)
-    d.unlessoned = unlessoned_projects(closed_raw, start)
+    d.lessons = issue_lessons(closed_raw, start, end)
+    d.unlessoned = unlessoned_projects(closed_raw, start, end)
     d.elsewhere = elsewhere(merged_prs) if merged_prs is not None else None
     d.unread_repositories = list(unread_repositories)
     d.removed, d.removed_unread = dict(removed or {}), list(removed_unread)
@@ -838,8 +911,11 @@ def _deleted(d: Digest) -> list[str]:
 
 
 def render(d: Digest, judgements: list[str] | None = None, notes: str = "") -> str:
-    until = date.today().isoformat() if d.until == "HEAD" else d.until[:10]
-    out = [f"# Weekly digest, {window_start(d.since)} to {until}", ""]
+    until = (d.stops.moment[:10] if d.stops
+             else date.today().isoformat() if d.until == "HEAD" else d.until[:10])
+    out = [f"# Weekly digest, {window_start(d.since)[:10]} to {until}", ""]
+    if d.stops:
+        out += [d.stops.line(), ""]
 
     # the programme's docs/1.7's brake, limit 1: fewer non-functional issues, and less of the
     # owner's time. Both counted, neither argued.
@@ -920,7 +996,7 @@ def render(d: Digest, judgements: list[str] | None = None, notes: str = "") -> s
                 out.append(f"- #{number} {title}")
 
     out.append("")
-    start = window_start(d.since)
+    start = window_start(d.since)[:10]
     out.append("## Lessons learnt")
     out.append("")
     out.append("### From the issues closed this week")
@@ -1034,7 +1110,7 @@ def render(d: Digest, judgements: list[str] | None = None, notes: str = "") -> s
         if not live:
             out.append(f"No open {what} in the programme's records/2.7 register.")
         for r in live:
-            new = " **new this week**" if r.get("raised", "") >= start else ""
+            new = "" if f"\n- {r.get('id', '')} " in d.last else " **new this week**"
             detail = r.get("initiative") if what == "problem" else r.get("state")
             out.append(_relink(f"- {r.get('id', '')} {r.get(what, '')}: {detail}{new}"))
         out.append("")
