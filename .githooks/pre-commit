@@ -182,7 +182,7 @@ fi
 #
 # **docs/4.1.5 and docs/4.1.6 are neither, because they are generated.** It is the map of the
 # headings on whichever branch it is built from, so a branch that adds headings
-# needs its own. Regenerated after the rebase that precedes a merge (docs/4.3.3
+# needs its own. Regenerated after the last merge of `main` before the fold (docs/4.3.13
 # §1.9), it is exactly the map `main` will have once the branch fast-forwards.
 #
 # **A project may still change them**, when it is the project that changes the

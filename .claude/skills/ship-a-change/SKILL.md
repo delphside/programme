@@ -59,7 +59,7 @@ steps, numbered by the steps of its 4.3.3 pipeline, with steps 1.9 and 1.10 in
 | --- | --- | --- |
 | 1.1 | record the change | Claude |
 | 1.2 | push, and let CI judge it | Claude |
-| 1.9 step 1 | rebase onto `main` | Claude |
+| 1.9 step 1 | merge `main` in, then fold onto `main` | Claude |
 | 1.3 | `turpin build SHA`, then `turpin deploy preview SHA` | Claude |
 | 1.4 | user testing, on preview | the owner |
 | 1.2.4 | at the release build, set and check the version, and rename the milestone and each open title carrying the version to it | the owner |
@@ -77,7 +77,7 @@ steps, numbered by the steps of its 4.3.3 pipeline, with steps 1.9 and 1.10 in
 **The commit shipped is the commit rehearsed.** `turpin release` refuses a
 commit that rehearsal has not run, and preview has no such check
 ([4.3.3 §1.4](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#14-user-testing)).
-A rebase after the preview deploy is a new commit, so 1.3 to 1.5 run again,
+A fold or rebase after the preview deploy is a new commit, so 1.3 to 1.5 run again,
 1.4 being the owner's. After the version commit of 1.2.4, Claude runs 1.2, 1.3
 and 1.5, with nothing for 1.4 to judge, because the version commit changes only
 the version lines. After a later commit, such as a fix found in regression, the
