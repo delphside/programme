@@ -274,7 +274,7 @@ and a new value takes the next number. Settings are named at their values in
 | KO18 | *new*: each item a recipe makes, or takes in a slot it must fill, and the vellum, is asked for once; those left are fetched by the next run. An item only the rank list holds is not asked for. |
 | KO19 | *new*: each owner's file is pushed once; a second `dp daily` pushes none of them. |
 | KO20 | *new*: a table or export file that has not changed is not written. |
-| KO21 | *new*: `trade` and `trade_steps` have no rows. |
+| KO21 | *new*: `trade`, `trade_steps` and `vendor_question` have no rows. |
 | KO22 | *new*: `trade_steps` raises an error. |
 | KO23 | *new*: exit `75`, and the `owner/` folder is unchanged. |
 | KO24 | *new*: `dp-run` starts the container once, or twice, as ST4 says, and exits with the status it says. |
@@ -753,6 +753,7 @@ The rows are in the order expected.
 | 1011 | 2 | none and 185.00 | none, unlisted | 17,076.92 | the same, lower on *usual* |
 | 1002 | 0.99 | 1,800.00 and 90.00 | 166,153.85 | 8,307.69 | the second group, whatever its headline |
 | 1010 | 0.5 | −5.00 and 185.00 | −461.54 | 17,076.92 | a loss, in the second group |
+| 1012 | 0.5 | none and 185.00 | none, unlisted | 17,076.92 | no *now* headline, in the second group |
 | 1005 | none, no high cost | at low only | none | none | listed on its low cost alone |
 
 **KT-S, the steps' order.** The trade 940 takes 1 each of J, K, M and U and
