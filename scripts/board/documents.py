@@ -22,8 +22,9 @@ say which `programme` documents are generic and which are records; the programme
 lists the generic assets and their instances.
 
 Generated documents belong to neither: they are built from whichever branch
-they are on, and regenerated there after the last merge of `main` before landing. Pure:
-paths in, answers out; the lists are the application's, in its technical profile.
+they are on, and regenerated there after the last merge of `main` before
+landing. Pure: paths in, answers out; the lists are the application's, in its
+technical profile.
 """
 
 from __future__ import annotations
