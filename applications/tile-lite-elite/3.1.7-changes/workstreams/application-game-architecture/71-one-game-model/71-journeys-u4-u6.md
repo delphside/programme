@@ -22,13 +22,16 @@ flowchart TD
   s0 --> a4["U4.6 Remind the player on turn"]
   s0 --> a5["U4.4 Leave a game in play"]
   s0 --> a6["U4.5 Abort a game"]
+  a1 --> a7["U4.7 Undo or redo a play"]
+  a5 --> a7
 ```
 
 Journeys: [U4.1 Take a turn](#u41-take-a-turn),
 [U4.2 Ask for a suggested move](#u42-ask-for-a-suggested-move),
 [U4.3 Chat in a game](#u43-chat-in-a-game),
 [U4.4 Leave a game in play](#u44-leave-a-game-in-play), [U4.5 Abort a game](#u45-abort-a-game),
-[U4.6 Remind the player on turn](#u46-remind-the-player-on-turn).
+[U4.6 Remind the player on turn](#u46-remind-the-player-on-turn),
+[U4.7 Undo or redo a play](#u47-undo-or-redo-a-play).
 
 ### U4.1 Take a turn
 
@@ -105,6 +108,30 @@ flowchart TD
   t0 --> v1{"Server: limit longer than a day, a third of it or less remaining,<br/>and the seat on turn a claimed player not yet reminded this turn?<br/>TIME-4"}
   v1 -- yes --> t1["Server: records that this turn was reminded (no transition)<br/>Q13"]
   t1 --> t2["Server: notifies the player on turn, once, on their devices<br/>TIME-4, NOTE-1"]
+```
+
+### U4.7 Undo or redo a play
+
+Built by WP E, designed in [`71-13-undo.md`](71-13-undo.md). GAME-16 to GAME-18
+and RATE-6 are that file's proposed rules.
+
+```mermaid
+flowchart TD
+  s0((start)) --> d0{"Creator: undoes or redoes?"}
+  d0 -- undo --> v0{"Client: is the game still rated? (reads)"}
+  v0 -- yes --> c0{"Creator: told the game becomes unrated for good,<br/>goes on?<br/>RATE-6"}
+  c0 -- no --> r0["nothing changes"]
+  v0 -- no --> v1
+  c0 -- yes --> v1{"Server: the game Active, and the play named<br/>still the last one?<br/>GAME-16"}
+  v1 -- no --> r1["refused, nothing changes,<br/>the newer board shown"]
+  v1 -- yes --> t1["Server: a person's last play undone, with any bot's since<br/>a seat that left on it: Departed → Playing<br/>the game unrated for good<br/>GAME-16, GAME-17, RATE-6"]
+  d0 -- redo --> v2{"Server: the game Active, and the play named<br/>still the next to redo?<br/>GAME-18"}
+  v2 -- no --> r1
+  v2 -- yes --> t2["Server: the same plays made again<br/>a seat that left on one: Playing → Departed<br/>GAME-18"]
+  t1 --> t3["Server: version bumps, every client told what was<br/>undone or redone (no transition)"]
+  t2 --> t3
+  t3 --> p4["the seat now on turn has its whole time limit,<br/>and is told if the turn moved to it; a bot's turn runs<br/>GAME-18, NOTE-1"]
+  p4 --> p5["Player: plays on, as in Take a turn,<br/>which discards what is left to redo<br/>GAME-18"]
 ```
 
 ## U5 Follow my games

@@ -6,23 +6,21 @@ follows [`71-08-storage.md`](71-08-storage.md) and is followed by
 
 ## Open questions
 
-**Core writes the log.**[^d61] Every `Applied` that carries
-an event appends one row to `game_events`
-([its columns](71-08-storage.md#database)), written by a submit function's
-`save` and never rewritten, and `game_moves` becomes what is read from it. The
-row holds the same serialised event that goes over the wire, so there is one
-serialisation rather than a second format to keep in step, except
-`PlayerReleased`, which has no wire form ([71-08](71-08-storage.md#database)).
-Current state stays authoritative and behaviour never reads the log. Undo (WP E)
-does not either: a row is the wire's event, which may hold no hidden tile, so it
-cannot restore a rack or the bag. What undo needs is in the snapshot: each turn
-records there what it changed, server-side only, and undo and redo swap that
-with the current values (design authority, 2026-12-23). Because nothing is rewritten, `created_at` is when a change
-happened. That alone does not give RET-3 a true last activity, because a chat
-and a hide are logged too, and #460 *Code review fixes* found they should not
-count. So `games` carries `last_activity_at`, set by the one handler for the
-events that count and left alone by the rest; which events count is RET-3's. A
-keep (`KeepRequested`) sets it, as RET-3's "keep" requires.
+**Core writes the log.**[^d61] Every `Applied` that carries an event appends one
+row to `game_events` ([its columns](71-08-storage.md#database)), written by a
+submit function's `save` and never rewritten, and `game_moves` becomes what is
+read from it. The row holds the same serialised event that goes over the wire,
+so there is one serialisation rather than a second format to keep in step,
+except `PlayerReleased`, which has no wire form
+([71-08](71-08-storage.md#database)). Current state stays authoritative and
+behaviour never reads the log. Undo (WP E) does not either: what it needs is
+[in the snapshot](71-13-undo.md#where-the-steps-are-kept). Because nothing is
+rewritten, `created_at` is when a change happened. That alone does not give
+RET-3 a true last activity, because a chat and a hide are logged too, and #460
+*Code review fixes* found they should not count. So `games` carries
+`last_activity_at`, set by the one handler for the events that count and left
+alone by the rest; which events count is RET-3's. A keep (`KeepRequested`) sets
+it, as RET-3's "keep" requires.
 
 **The freshness counter is `version`**, on `GameSession`, moved by any change —
 a resignation, an abort and a timeout each take one, and none is a move. Records
@@ -348,9 +346,10 @@ the game unrated; that is
 [delphside/tile-lite-elite#585](https://github.com/delphside/tile-lite-elite/issues/585),
 outside #71. **WP A removes `suggest_move` and its route** (owner,
 2026-11-16, G7): it plays the move, against RATE-4, and WP A's per-game lock
-and one handler replace what it is built on. The `rated` flag and the command
-a hint applies arrive with #585, and a hint, once built, takes an
-`engine_limit` permit like any other search in the server.
+and one handler replace what it is built on. The command a hint applies arrives
+with #585 *Hints, which make a game unrated*, and the flag it sets is
+[`unrated`, shared with undo](71-13-undo.md#where-the-steps-are-kept). A hint,
+once built, takes an `engine_limit` permit like any other search in the server.
 
 **What paces the engine's moves?** Answered (owner, 2026-11-15): the client,
 as a playback queue that shows each move for a set interval, while the game
@@ -371,9 +370,8 @@ by owner, 2026-10-20: see
 **Does `turn` need to be persisted separately from `moves.len()`?** Settled by
 undo, 2026-08-29: yes. `moves` also holds records that are not turns, the
 [rack adjustments](71-05b-wire-types.md#every-score-change-is-a-move-record), so
-`moves.len()` was only ever a coincidence. An undone move leaves `moves` and
-returns on a redo, so a seat's score stays the sum of its records; the log keeps
-both the move and its undoing, each an event (design authority, 2026-12-23).
+`moves.len()` was only ever a coincidence. What an undo does to `moves` is in
+[71-13](71-13-undo.md#what-a-step-holds).
 
 [^d61]: Decision #461 (D61): Core lays down the append-only log and writes it.
 

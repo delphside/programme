@@ -37,6 +37,7 @@ digraph game_seats {
     Playing  [fillcolor="#d4f4dd", color="#2e7d32"];
     Departed [fillcolor="#fff3cd", color="#b8860b"];
     Playing -> Departed [label="leaves by\l• resigning\l• being force-resigned\l• timing out\l"];
+    Departed -> Playing [label="an undo returns\lthe seat to play\l(WP E, GAME-17)\l"];
   }
 
   subgraph cluster_ai {

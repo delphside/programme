@@ -378,8 +378,10 @@ per-game lock and one handler replace what it is built on, and today it plays
 the move, against RATE-4. So G7 was a scope question for the owner.
 
 Answered (owner, 2026-11-16): WP A removes `suggest_move` and its route, and
-hints wait for #585, which adds the `rated` flag and the command a hint
-applies. E12 is then no event of WP A's
+hints wait for #585 *Hints, which make a game unrated*, which adds the
+command a hint applies and sets
+[`unrated`, the flag undo shares](71-13-undo.md#where-the-steps-are-kept).
+E12 is then no event of WP A's
 ([the hint](71-09-open-questions.md#open-questions-about-the-shapes)).
 
 One answer is worth reading once: **E2 then E1** loses a search in progress,

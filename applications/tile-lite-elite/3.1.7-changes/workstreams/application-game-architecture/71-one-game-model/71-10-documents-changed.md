@@ -126,7 +126,7 @@ The Game service publishes each change to the Event stream.
 | --- | --- |
 | [4.4.1 Configuration](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.1-configuration.md) | `TILE_LITE_ELITE_BOTS` (proposed), the list of bots the server runs in-process |
 | [4.4.2 Database Schema](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.2-database-schema.md) | `game_invitations` reduced to the record of who was asked; `player_ratings.subject_kind` removed; `game_moves`; `game_events`, with `actor_id` holding a `players.id`, the literal `administrator` or null; the additive migrations after the rebuild ([71-08](71-08-storage.md#database)); foreign keys and the delete behaviour they enforce, with `rating_history.game_id` set null when its game goes |
-| [4.4.3 API Schema](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.3-api-schema.md) | the seat and rack DTOs, `ViewerAccess`, structured events, `RatingPointDto.game_id` optional, `edition` on `RatingPointDto` and `PlayerStatsDto`, the `GameInPlay` reason, the api major version |
+| [4.4.3 API Schema](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.3-api-schema.md) | the seat and rack DTOs, `ViewerAccess`, structured events, `RatingPointDto.game_id` optional, `edition` on `RatingPointDto` and `PlayerStatsDto`, `rating_before` on `RatingPointDto`, the `GameInPlay` reason, the api major version |
 | [4.4.4 snapshot_json](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.4-snapshot-json-schema.md) | the schema version field, seat shape, the event log |
 | [4.4.5 Data Dictionary](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.5-data-dictionary.md) | every game field that moves between snapshot, DB and DTO |
 
@@ -210,7 +210,8 @@ gains what this settles:
   withdrawing from their own seat keeps it (the creator exception, owner,
   2026-12-17)
 
-Undo's rules wait for the undo work itself.
+Undo's rules land with WP E, from
+[`71-13-undo.md`](71-13-undo.md#the-rules-proposed).
 
 ## What WP C changes
 
