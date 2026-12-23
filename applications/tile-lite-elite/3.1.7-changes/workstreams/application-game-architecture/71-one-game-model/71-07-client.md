@@ -94,7 +94,7 @@ The client holds four groups of state, by what makes each invalid:
   (`staged_placements`, `selected_cell`, `direction_override`,
   `selected_blank_letter`, `exchange_mode` and `exchange_selected`), and is
   valid only against one game and seat, while its cells are free and its tiles
-  still in the seat's rack.
+  still in the seat's rack. The client keeps one for each game and seat.
 - The **session**, the **transport** (`IS_ONLINE`, `websocket_game_id`) and the
   **presentation** (`rack_order`, chat visibility and `dragging_tile_id`, the
   seventh composer signal), which are orthogonal to all of it. A tile being
@@ -105,12 +105,12 @@ The composition is the only group that goes stale, and it has a *composition
 key*, the game and the seat. The rule is **stop clearing, start matching**: the
 composition is stored with its key and filtered on read, so a *live
 composition* is one whose key matches the current selection and whose cells and
-tiles are still as it left them. Nothing clears it, so a writer that forgets
+tiles are still as it left them. No handler clears it, so a writer that forgets
 cannot cause the failure.
 
-The server cache has one writer, `on_server_state`, which is
-`should_apply_update` with nothing after it. The rest follows from what Dioxus
-does and does not do for the client.
+The server cache has one writer, `on_server_state`, which applies a state of the
+selected game when `should_apply_update` says so. The rest follows from what
+Dioxus does and does not do for the client.
 
 ## Dioxus
 
@@ -207,20 +207,20 @@ Three kinds of state remain, and each has a maintainer:
 | keyed (the composition) | stored with its key, filtered on read | Dioxus |
 | side effects (token storage, socket teardown) | one function each | the code, about two of them |
 
-**One consequence, taken deliberately.** Under matching a stale composition is
-ignored, not destroyed, so leaving a game mid-turn to check another and coming
-back restores the half-typed word. That is better behaviour than clearing it
-and costs nothing: the bug fix and the small feature are the same change.
+**One consequence, taken deliberately.** Under matching, the composition of a
+game not selected is ignored, not destroyed, so leaving a game mid-turn to check
+another and coming back restores the half-typed word. That is better behaviour
+than clearing it and costs nothing: the bug fix and the small feature are the
+same change.
 
 ## Where the state lives
 
 ```rust
-selected_game: Signal<Option<GameId>>,        // intent
-cache:         Signal<Option<GameStateDto>>,  // what the server last said
-composition:   Signal<Option<Composition>>,   // keyed
+selected_game: Signal<Option<GameId>>,    // intent
+cache:         Signal<Option<GameView>>,  // what the server last said
+compositions:  Signal<HashMap<CompositionKey, Composition>>,
 
 pub struct Composition {
-    pub key: CompositionKey,                  // game and seat
     pub staged: Vec<StagedPlacementView>,
     pub cursor: Option<usize>,
     pub direction: Option<DirectionDto>,
@@ -229,8 +229,13 @@ pub struct Composition {
 }
 ```
 
-Six of the seven composer signals become one optional struct with a key, whose
-fields are in [the composition key](#the-composition-is-keyed-by-game-and-seat):
+The cache holds `game-wire`'s `GameView`
+([the interface layer](71-05-wire.md#the-interface-layer)), which the client
+builds from each `GameStateDto` it receives.
+
+Six of the seven composer signals become one struct, kept for each
+[composition key](#the-composition-is-keyed-by-game-and-seat), so staging a word
+in a second game, or for a second seat, leaves the first where it was:
 `exchange_mode` and `exchange_selected` become the one `Option`, `exchange`.
 `dragging_tile_id` stays a plain signal among the presentation state. The
 selection is `selected_game` and `selected_id` is no longer read back out of the
@@ -244,14 +249,22 @@ becomes one:
 
 ```rust
 /// The only function that writes `cache`. Every answer that carries a game's
-/// state (a message's `AcceptedDto.game`, a claim's `GameStateDto`) and every
-/// socket frame arrives here.
-fn on_server_state(&mut self, incoming: GameStateDto, because: Option<GameEventDto>) {
+/// state (an `AcceptedDto.game`, a message's or a claim's) and every socket
+/// frame arrives here.
+fn on_server_state(&mut self, incoming: GameView, because: Option<GameEventDto>) {
+    if self.selected_game.peek().as_ref() != Some(&incoming.game_id) { return; }
     if !should_apply_update(self.cache.peek().as_ref(), &incoming) { return; }  // as today
     self.cache.set(Some(incoming));
-    // nothing else: no clearing, no cascade.
+    self.board_drawn_changed();  // the composition key, below
 }
 ```
+
+**A state is applied only while its game is the selected one**, so an answer
+that arrives late, after the player has moved to another game, leaves the open
+game in place. The selection changes first and the game's state follows, so the
+state of the game just opened always passes. `should_apply_update` then
+compares versions for the same game, and applies the first state of a game that
+the cache does not hold (design authority, 2026-12-23).
 
 The centralisation worth having is **one writer of the server cache**, and the
 rest stays with Dioxus. The composition is read through `live_composition`, in
@@ -297,31 +310,60 @@ pub struct CompositionKey {
 fn live_composition(&self) -> Option<Composition> {
     let selected = self.selected_game.peek().clone()?;
     let game = self.cache.peek().as_ref()?;
-    let c    = self.composition.peek().clone()?;
-    (c.key.game == selected
-        && c.key.game == game.id
-        && game.status == GameStatus::Active
-        && c.staged.iter().all(|s| game.board[s.index].letter.is_none())
-        && staged_tiles_still_held(&c, game))
+    let key  = CompositionKey { game: selected, seat: self.acting_seat()? };
+    let c    = self.compositions.peek().get(&key).cloned()?;
+    (key.game == game.game_id && still_stands(&c, key.seat, game, &self.board_drawn()))
         .then_some(c)
+}
+
+/// The conditions a composition is held to, in one place.
+fn still_stands(c: &Composition, seat: u8, game: &GameView, drawn: &BoardState) -> bool {
+    game.status == GameStatus::Active
+        && c.staged.iter().all(|s| drawn.is_empty(s.index))
+        && staged_tiles_still_held(c, seat, game)
 }
 ```
 
 **A composition is live only while its game is the selected one**, so removing
-or deselecting the game ends it at once. **The other three conditions compare
-against the state the DTO already carries**:
+or deselecting the game takes it off the board at once. **The other three
+conditions compare against the state the client already holds**:
 
 - the game is `Active`;
-- the cells are empty;
-- the tiles are still in the rack.
+- the cells are empty on [the board drawn](#every-move-is-shown);
+- the seat's rack still holds the letters staged, counted letter by letter.
 
 So a staged word ends with its game, on the update that says so: D57 requires it
 for an `Aborted` game,[^d57] and the status condition covers `Aborted` and
 `Finished` alike (design authority, 2026-12-13). The rack check covers what the
 board check cannot: a rack changes without the board changing, after an exchange
-or a timeout returning tiles to the bag, and a composition names tiles by rack
-position. Nothing is stored, nothing is bumped and nothing can be forgotten in a
-handler.
+or a timeout returning tiles to the bag. Nothing is bumped and nothing can be
+forgotten in a handler.
+
+The same conditions hold the rest of the composition (design authority,
+2026-12-23):
+
+- an exchange choice ends when a tile chosen for it leaves the rack;
+- the cursor goes when its cell is filled, and the staged word stays.
+
+**A word that has ended stays ended.** `board_drawn_changed` drops each
+composition of the selected game that no longer passes `still_stands`, so an
+exchange that happens to draw the same letters does not bring an old word back.
+It is called from the two places that change the board drawn, `on_server_state`
+and a playback step. Leaving a game drops nothing, which is why coming back
+restores the word.
+
+### Which seat a composition is for
+
+A player may hold two seats in one game (GAME-4). Both racks are drawn, and one
+of the two is the *acting seat*, the seat staging and exchanging apply to:
+
+- it is the player's seat on turn, or while neither is on turn, the one that
+  plays next;
+- the player may pick the other, and the pick holds until the turn next reaches
+  one of their seats.
+
+A word is live only for the acting seat; the other seat's word is kept under
+its own key and returns with its seat (design authority, 2026-12-23).
 
 **Composing does not need the turn; submitting does.** A composition survives
 an opponent's turn, so a player can arrange a word while waiting (#88, carried
@@ -448,7 +490,8 @@ the `positions` it filled:
 
 - The client keeps `shown_moves`, the number of moves drawn so far, in
   presentation state. When a state arrives with more moves, `shown_moves`
-  steps forward one move at a time, holding each for the playback interval.
+  steps forward one move at a time. The first new move is drawn on arrival, and
+  each is held for the playback interval before the next.
 - The board drawn is the server's board with the cells of every move after
   `shown_moves` left empty, and each seat's score is the sum of its
   `score_delta` up to `shown_moves`, which holds because
@@ -457,12 +500,24 @@ the `positions` it filled:
   lengthens the queue.
 - **just played** marks the cells of the last turn up to `shown_moves`, not of
   `moves.last()`; a `rack_adjustment` is not a turn.
-- While the queue is behind, the viewer cannot stage, so a player never stages
-  against a past board. A viewer's own move is drawn at once.
+- While the queue is behind, the viewer cannot stage, submit a play, pass or
+  exchange, so a player never moves against a past board. Taking staged tiles
+  back and rearranging the rack stay available, and so does resigning. A word
+  already staged is checked against the board drawn, so it stays until the move
+  that takes its cells is shown.
+- A viewer's own move is drawn at once: `shown_moves` jumps to it, past any move
+  still waiting before it.
 - Selecting a game, or reconnecting, sets `shown_moves` to the full count: a
   game opened after the fact shows where it stands rather than replaying it.
   A state with fewer moves than are shown, as an undo would send, does the
-  same.
+  same. A reconnect is the first frame of a new socket. `because` is absent
+  there, and also when states were skipped on a socket still open, whose moves
+  are played back.
+- A finished game's result, final racks and rack adjustments, like the move
+  list, wait until playback reaches them, so the last move is seen before the
+  result. An abort shows at once, and draws every move with it.
+- A `Finished` game with no `winner_seat` is a tie, and its joint winners are
+  the seats that played to the end with the highest score (GAME-15).
 
 **The queue is a count, not a store, and it is capped** (owner, 2026-11-15).
 Nothing is queued but the number `shown_moves`; the moves are in the latest

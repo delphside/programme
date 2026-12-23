@@ -237,14 +237,15 @@ never reused, as a `Reason` is.
 
 ```rust
 /// GET /invitations/{invitation_id}/preview: what the link's page shows.
+/// `inviter` is the creator's display name.
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum InvitationPreviewDto {
-    Open    { inviter: PlayerRefDto, game_id: String, variant: String,
+    Open    { inviter: String, game_id: String, variant: String,
               seats_filled: u8, seats_total: u8 },   // the link is unclaimed
     Yours   { game_id: String, seat: u32 },   // signed in as its addressee (INV-8)
-    Spent   { inviter: PlayerRefDto },        // never who took it
-    Aborted { inviter: PlayerRefDto },
-    Started { inviter: PlayerRefDto },        // the game has left Waiting (INV-7)
+    Spent   { inviter: String },        // never who took it
+    Aborted { inviter: String },
+    Started { inviter: String },        // the game has left Waiting (INV-7)
 }
 
 /// One open seat of a waiting game, for GET /open-seats (GAME-10).
@@ -260,7 +261,7 @@ pub struct OpenSeatDto {
 ```
 
 The claim, `POST /invitations/{invitation_id}/claim`, has no body and answers
-with `GameStateDto`; its refusals are `ErrorDto`
+with `AcceptedDto`; its refusals are `ErrorDto`
 ([*The routes*](71-05-wire.md#the-routes)).
 
 ## The rating types
