@@ -182,7 +182,7 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S48 | Follow a link signed in, and choose another account after somebody else has accepted. The login form says that the invitation is no longer available | D9.3 | O14 |
 | S49 | Follow a link to a game that has started, and log in from the page as the account that accepted it: the game opens, with nothing more to press | D9.5, D9.2 | O3 |
 | S50 | Follow a used link already signed in as the account that accepted it, whose latest game is another: the link's game opens, with nothing to press and nothing sent | D9.2, D2.3 | O3, O10 |
-| S51 | Accept a link, signed in and again by signing in from the page. The server is busy: the invitation stays, saying so, with Accept offered. Accept again: the game opens | D9.1, D10.3, D10.1 | O3, O10 |
+| S51 | Accept a link, signed in and again by signing in from the page. The server is busy: the invitation stays, saying so, with Accept offered. Accept again: the game opens. Again signed in, with the accept taken and its answer lost | D9.1, D10.3, D10.1 | O3, O10 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
@@ -387,13 +387,13 @@ S32, S35 and S41 to S51 in `stub-seats.spec.ts`.
 | S48 | `the login form says that the invitation has gone meanwhile` |
 | S49 | `a link opens the game for the account that accepted it, once started` |
 | S50 | `a link opens its game, and not the latest, for the player who accepted it` |
-| S51 | `a link whose accept fails … can be accepted again` |
+| S51 | `a link whose accept fails … can be accepted again`, `a link whose accept is taken but not answered can be accepted again` |
 
 S13's eight tests are two with that name, one for logging in and one for
 registering; `a link is accepted as the player signed in`; four named
 `… sends nothing and leaves the link as it was, …`, for each way of closing the
 page, signed out and signed in; and `a link somebody else answers first is
-refused in words`. S28 and S51 are each a test signed out and one signed in.
+refused in words`. S28 is a test signed out and one signed in, and so is S51's first name.
 S43 is a test for each of the two statuses.
 
 **Unit**, in `crates/ui/src/`:
