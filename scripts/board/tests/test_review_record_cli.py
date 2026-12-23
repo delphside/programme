@@ -153,6 +153,41 @@ class TheCommand(unittest.TestCase):
                                    "--exit-code"], input="no section", capture_output=True, text=True, cwd=top, env=env)
         self.assertEqual((0, ""), (done.returncode, done.stderr), done.stdout)
 
+    def test_the_workflow_step_reads_a_body_longer_than_an_environment_variable(self):
+        """The step's own script, run by bash with a stubbed `gh`. Linux refuses one
+        environment string of 128 KiB, and a pull request's body can be longer."""
+        import os
+        import shutil
+        import subprocess
+
+        import yaml
+        if not (shutil.which("jq") and shutil.which("bash")):
+            self.skipTest("needs jq and bash, which the workflow's runner has")
+        top = Path(__file__).resolve().parents[3]
+        workflow = yaml.safe_load((top / ".github" / "workflows" / "review-record.yml").read_text())
+        step = next(st for st in workflow["jobs"]["check"]["steps"] if st.get("name") == "Check the record")
+        script = (step["run"].replace("${{ github.repository }}", "delphside/programme")
+                  .replace("${{ github.event.pull_request.number }}", "378")
+                  .replace("scripts/board/", f"{top}/scripts/board/"))
+        self.assertNotIn("${{", script)
+        long = "x" * (128 * 1024) + "\n\n" + GOOD
+        for name, body, code, says in (("a long body", long, 0, OK),
+                                       ("no body", None, 1, "there is no Review rounds section")):
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                here = Path(tmp)
+                (here / "event.json").write_text(json.dumps({"pull_request": {"body": body}}))
+                gh = here / "gh"
+                gh.write_text("#!/bin/sh\necho scripts/a.py\n")
+                gh.chmod(0o755)
+                env = {k: v for k, v in os.environ.items() if not k.startswith("PROGRAMME_")}
+                env.update({k: body or "" if "pull_request.body" in v else v for k, v in step["env"].items()},
+                           PROGRAMME_CONFIG=str(top / step["env"]["PROGRAMME_CONFIG"]),
+                           PATH=f"{here}{os.pathsep}{env['PATH']}", GITHUB_EVENT_PATH=str(here / "event.json"),
+                           GITHUB_STEP_SUMMARY=str(here / "summary.md"))
+                done = subprocess.run(["bash", "-e", "-c", script], capture_output=True, text=True, cwd=here, env=env)
+                self.assertEqual(code, done.returncode, done.stdout + done.stderr)
+                self.assertIn(says, (here / "report.txt").read_text())
+
     def test_without_files_a_missing_section_is_still_a_finding(self):
         done = run(COMMAND, "--exit-code", stdin="no section")
         self.assertEqual((1, "WARN review record: there is no Review rounds section, or it is empty\n"),
