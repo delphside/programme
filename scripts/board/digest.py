@@ -435,7 +435,8 @@ def _k(tokens: float) -> str:
 class Counts:
     """What docs/1.11 counts from review records: each Finding counts for each of its reviewers,
     weighted by its `count`. A fault from a fix is *crossed* when `caused_by` names a finding none
-    of whose reviewers is among this one's; a fix to the owner's finding is never crossed."""
+    of whose reviewers, each a reviewer and its ordinal, is among this one's, so a second change
+    reviewer is another reviewer; a fix to the owner's finding is never crossed."""
 
     by_reviewer: collections.Counter = field(default_factory=collections.Counter)
     findings: int = 0
@@ -446,7 +447,8 @@ class Counts:
     missed: int = 0
     owner: int = 0
     tokens: int = 0
-    # Tokens spent and findings made, by reviewer (`reader`) and by round number (`R1`).
+    # Tokens spent and findings made, by reviewer as the view writes it (`reader`, `change 2`) and by
+    # round number (`R1`).
     spent: collections.Counter = field(default_factory=collections.Counter)
     found: collections.Counter = field(default_factory=collections.Counter)
 
@@ -479,16 +481,17 @@ class Counts:
             self.found[key] += 0
             for run in rnd.runs:
                 self.tokens += run.tokens
-                self.spent[run.reviewer] += run.tokens
+                self.spent[review.label(run.reviewer, run.ordinal)] += run.tokens
                 self.spent[key] += run.tokens
             for f in rnd.findings:
                 who, n = set(f.reviewers), f.count
                 self.findings += n
                 self.found[key] += n
                 for reviewer in who:
-                    self.by_reviewer[reviewer] += n
-                    self.found[reviewer] += n
-                self.both += n * (set(PAIR) <= who)
+                    name = review.label(*reviewer)
+                    self.by_reviewer[name] += n
+                    self.found[name] += n
+                self.both += n * (set(PAIR) <= {kind for kind, _ in who})
                 if f.caused_by is not None:
                     self.from_fix += n
                     if f.caused_by != "owner":

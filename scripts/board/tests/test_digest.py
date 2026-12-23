@@ -355,6 +355,41 @@ class TheCountsFromARecord(Cases):
         self.expect("in all, once", 1, c.findings)
         self.expect("both lenses made it", 1, c.both)
 
+    def test_a_second_change_reviewer_has_its_own_tokens_and_findings_under_the_views_label(self):
+        c = counts(rounds_of(rnd(1, [finding("R1-1", (("change", 1), ("change", 2)), document=None),
+                                     finding("R1-2", (("change", 2),), document=None)],
+                                [run("change", None, 50000, 1, 80), run("change", None, 40000, 1, 70, ordinal=2)])))
+        self.expect("findings by reviewer", {"change": 1, "change 2": 2}, dict(c.by_reviewer))
+        self.expect("tokens by reviewer", (50000, 40000), (c.spent["change"], c.spent["change 2"]))
+        self.expect("found by reviewer", (1, 2), (c.found["change"], c.found["change 2"]))
+        self.expect("tokens in all", 90000, c.tokens)
+        self.expect("the findings in all", 2, c.findings)
+        self.assertIn("change 2 40k for 2 (20k each)", c.value())
+        self.assertIn("change 2 2", c.summary())
+
+    def test_found_by_both_is_the_kinds_reader_and_truth_whatever_their_ordinals(self):
+        runs = [run(), run("truth", tokens=70000, runs=1), run("truth", tokens=70000, runs=1, ordinal=2)]
+        for who in ((("reader", 1), ("truth", 2)), (("reader", 1), ("truth", 1))):
+            self.expect(str(who), 1, counts(rounds_of(rnd(1, [finding(reviewers=who)], runs))).both)
+        self.expect("two truth reviewers are not both", 0,
+                    counts(rounds_of(rnd(1, [finding(reviewers=(("truth", 1), ("truth", 2)))], runs))).both)
+        self.expect("a reader and a change reviewer are not both", 0,
+                    counts(rounds_of(rnd(1, [finding(reviewers=(("change", 2), ("reader", 1)))],
+                                        [run(), run("change", None, ordinal=1), run("change", None, ordinal=2)]))).both)
+
+    def test_a_fault_found_only_by_change_2_after_a_fix_to_a_change_finding_is_crossed(self):
+        both = [run("change", None, 50000, 1, 80), run("change", None, 40000, 1, 70, ordinal=2)]
+        r = rounds_of(rnd(1, [finding("R1-1", (("change", 1),), document=None)], both),
+                      rnd(2, [finding("R2-1", (("change", 2),), document=None, caused_by="R1-1"),    # crossed
+                              finding("R2-2", (("change", 1),), document=None, caused_by="R1-1"),    # the same reviewer's
+                              finding("R2-3", (("change", 1), ("change", 2)), document=None, caused_by="R1-1")], both))
+        c = counts(r)
+        self.expect("from a fix, crossed", (3, 1), (c.from_fix, c.crossed))
+        # and the other way: a fix to a `change 2` finding, found by `change` alone
+        r = rounds_of(rnd(1, [finding("R1-1", (("change", 2),), document=None)], both),
+                      rnd(2, [finding("R2-1", (("change", 1),), document=None, caused_by="R1-1")], both))
+        self.expect("crossed the other way", 1, counts(r).crossed)
+
     def test_a_finding_by_one_lens_is_not_found_by_both(self):
         self.expect("one", 0, counts(rounds_of(rnd(1, [finding()]))).both)
 
@@ -499,26 +534,26 @@ class TheDigestReadsRecordsOnlyThroughTheModel(Cases):
                     "found by the owner afterwards: 3" in text and "found by the owner afterwards: 6" not in text)
 
     def test_a_data_block_of_another_version_is_unparsed_and_not_counted(self):
-        v2 = body_with(record()).replace('"version":1', '"version":2')
+        v2 = body_with(record()).replace('"version":2', '"version":1')
         prs = [MergedPullRequest("delphside/programme", 5, "t", v2)]
         self.expect("not a review", [], review_rounds(prs))
         found = unparsed(prs)
         self.expect("unparsed with the first reason", ([("delphside/programme", 5)], True),
-                    ([(r, n) for r, n, _, _ in found], "only version 1 is read" in found[0][3]))
+                    ([(r, n) for r, n, _, _ in found], "only version 2 is read" in found[0][3]))
         text = week(*prs)
         line = next(line for line in text.splitlines() if line.startswith("Unparsed"))
         self.expect("on the line opening Unparsed", True,
-                    "delphside/programme#5 (" in line and "only version 1 is read" in line)
+                    "delphside/programme#5 (" in line and "only version 2 is read" in line)
         self.expect("and not counted", False, "**This week:**" in text)
 
     def test_a_pull_request_whose_record_was_not_read_has_its_own_heading_saying_so(self):
         # docs/1.11: "the summary under the pull request's own heading says the record was not read"
-        v2 = body_with(record()).replace('"version":1', '"version":2')
+        v2 = body_with(record()).replace('"version":2', '"version":1')
         text = week(MergedPullRequest("delphside/programme", 5, "a change of mine", v2))
         lines = text.splitlines()
         at = lines.index("#### delphside/programme#5 a change of mine")
         self.assertIn("record was not read", lines[at + 2])
-        self.assertIn("only version 1 is read", lines[at + 2])
+        self.assertIn("only version 2 is read", lines[at + 2])
 
     def test_a_section_that_is_no_record_is_unparsed_with_its_reason_and_one_with_none_is_unrecorded(self):
         prs = [pr(1, "- R1 reader — x — y"), pr(2, "None owed: a record"), pr(3, "---"),

@@ -18,6 +18,25 @@ cuts over on a Monday, once that week's digest is written (the design's *Migrati
     review-convert.py --pr OWNER/REPO#N [--write]   convert one pull request
     review-convert.py --open [--write]              convert every open pull request
 
+The upgrade is the second one-off (R12 of the design, a second, independent reviewer): the model is version 2,
+a Run having an `ordinal` and a Finding's reviewers being pairs of reviewer and ordinal. `--upgrade`
+rewrites a version 1 record as version 2, every Run gaining `ordinal` 1 and each reviewer `r` of
+a Finding becoming `[r, 1]`, and nothing else changing:
+
+    review-convert.py --upgrade --pr OWNER/REPO#N [--write]   upgrade one pull request's record
+    review-convert.py --upgrade --open [--write]              upgrade every open pull request's
+    review-convert.py --upgrade --merged-since YYYY-MM-DD [--write]
+                                                              upgrade the records of pull requests merged
+                                                              on or after the date, in every repository the
+                                                              digest reads
+    review-convert.py --upgrade --note PATH [--write]         upgrade each note record in a file
+
+A pull request's section is rewritten through the same path as above, every other byte kept; a
+note file is written in place. It reads the version 1 JSON directly, as `review.load` refuses it;
+a block that does not then load as version 2 is reported and left untouched. A version 2 record is
+left alone, so a second run changes nothing. This script goes with step 5 of the design's
+*Migration*, when no open pull request holds an old record.
+
 Without `--write` it prints each new section and changes nothing; with it, the body is
 replaced through `sources.rest_patch`, every byte outside the section kept. An old record the
 old parser cannot fully read (an unread round line, a cost line or `doc:` field it cannot read,
@@ -39,6 +58,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import json
 import re
 import sys
 from dataclasses import dataclass, field
@@ -52,7 +72,7 @@ from board import owes, profile, review  # noqa: E402
 from board.cli import EX_TEMPFAIL, PR_REF, Parser  # noqa: E402
 from board.owes import without_footers  # noqa: E402
 from board.owes import owes_no_rounds, owes_none_file as _owes_none_file  # noqa: E402,F401
-from board.sources import Unavailable, rest_get, rest_list, rest_patch  # noqa: E402
+from board.sources import Unavailable, merged_since, rest_get, rest_list, rest_patch  # noqa: E402
 
 
 # ==========================================================================
@@ -996,9 +1016,9 @@ def to_record(ref: str, bodies: dict[str, str]) -> review.Record:
         for k, f in enumerate((f for f in findings if f.round == n), 1):
             ids[id(f)] = f"R{n}-{k}"
     for n in numbers:
-        runs = tuple(review.Run(reviewer, c.scope, tokens, count, estimate)
+        runs = tuple(review.Run(reviewer, 1, c.scope, tokens, count, estimate)
                      for c in costs if c.round == n for reviewer, tokens, estimate, count in c.runs)
-        made = tuple(review.Finding(ids[id(f)], tuple(sorted(f.reviewers)), f.rule, f.text, f.scope, f.count,
+        made = tuple(review.Finding(ids[id(f)], tuple((who, 1) for who in sorted(f.reviewers)), f.rule, f.text, f.scope, f.count,
                                     _fix_target(f, findings, ids) if f.fix else None, f.on_resume, f.missed_in)
                      for f in findings if f.round == n)
         rounds.append(review.Round(n, runs, made))
@@ -1066,6 +1086,87 @@ def _as_holder(ref: str, bodies: dict[str, str], holder: str) -> Outcome:
     return Outcome(ref, "converted", record, body=review.splice_section(bodies[ref], record))
 
 
+# --------------------------------------------------------------------------
+# R12: version 1 records upgraded to version 2
+# --------------------------------------------------------------------------
+
+def upgrade_json(json_text: str) -> review.Record | None:
+    """The version 2 record a version 1 record's JSON upgrades to, or None where it is version 2
+    already. Refused (`review.RecordError`) where it is neither, or the upgrade does not load."""
+    try:
+        data = json.loads(json_text)
+    except json.JSONDecodeError as exc:
+        raise review.RecordError(f"the data block is not JSON: {exc.msg}") from exc
+    if not isinstance(data, dict) or type(data.get("version")) is not int:
+        raise review.RecordError("the data block has no version")
+    if data["version"] == review.VERSION:
+        return None
+    if data["version"] != 1:
+        raise review.RecordError(f"it is version {data['version']}, not 1")
+    try:
+        data["version"] = review.VERSION
+        for rnd in data["rounds"]:
+            for run in rnd["runs"]:
+                run["ordinal"] = 1
+            for f in rnd["findings"]:
+                f["reviewers"] = [[who, 1] for who in f["reviewers"]]
+    except (KeyError, TypeError) as exc:
+        raise review.RecordError(f"it is not the version 1 model: {exc!r}") from exc
+    return review.load(json.dumps(data))
+
+
+def _block_json(text: str) -> str | None:
+    """The JSON of the one `<!-- review-record {json} -->` block in a section's text, or None."""
+    text = owes.without_trailing_footers(text)
+    start = text.find(review.BLOCK_OPEN)
+    end = text.find(review.BLOCK_CLOSE, start)
+    if start < 0 or end < 0 or text.count("<!-- review-record") != 1 or text[:start].strip():
+        return None
+    return text[start + len(review.BLOCK_OPEN):end]
+
+
+def upgrade_one(ref: str, body: str) -> Outcome:
+    """The pull request body's record upgraded: "converted" with the new body, "already" where it is
+    version 2, "none" with no section, or "untouched" with the reasons."""
+    text = review.section(body)
+    if text is None or not without_footers(text):
+        return Outcome(ref, "none")
+    block = _block_json(text)
+    if block is None:
+        return Outcome(ref, "untouched", reasons=["the section holds no single review-record data block"])
+    try:
+        record = upgrade_json(block)
+        if record is None:
+            return Outcome(ref, "already")
+        return Outcome(ref, "converted", record, body=review.splice_section(body, record))
+    except review.RecordError as exc:
+        return Outcome(ref, "untouched", reasons=[f"it does not upgrade to version {review.VERSION}: {exc}"])
+
+
+def upgrade_note(text: str) -> tuple[str, list[Outcome]]:
+    """The note file's text with each record upgraded, and an outcome for each record bullet."""
+    outcomes = []
+    for line in text.replace("\r\n", "\n").split("\n"):
+        ref = review.note_ref(line)
+        if ref is None:
+            continue
+        try:
+            inner = review.note_section(text, ref)
+            block = None if inner is None else _block_json(inner)
+            if block is None:
+                outcomes.append(Outcome(ref, "untouched", reasons=["the entry holds no single review-record data block"]))
+                continue
+            record = upgrade_json(block)
+            if record is None:
+                outcomes.append(Outcome(ref, "already"))
+                continue
+            text = review.splice_note(text, ref, record)
+            outcomes.append(Outcome(ref, "converted", record))
+        except review.RecordError as exc:
+            outcomes.append(Outcome(ref, "untouched", reasons=[f"it does not upgrade to version {review.VERSION}: {exc}"]))
+    return text, outcomes
+
+
 def open_bodies() -> dict[str, str]:
     """The body of every open pull request of the repositories the digest reads."""
     out = {}
@@ -1075,12 +1176,21 @@ def open_bodies() -> dict[str, str]:
     return out
 
 
-def report(outcome: Outcome, write: bool, bodies: dict[str, str]) -> None:
+def merged_bodies(since: str) -> dict[str, str]:
+    """The body of every pull request merged on or after `since` in the repositories the digest reads."""
+    out = {}
+    for repository in dict.fromkeys([profile.repository_name(), *profile.watched_repositories()]):
+        for pull in merged_since(repository, since):
+            out[f"{repository}#{pull.number}"] = pull.body
+    return out
+
+
+def report(outcome: Outcome, write: bool, bodies: dict[str, str], patch: bool = True) -> None:
     ref = outcome.ref
     if outcome.status == "converted":
         print(f"== {ref}: {'converted' if write else 'would convert'}")
         print(review.compose(outcome.record))
-        if write:
+        if write and patch:
             owner, name, number = PR_REF.fullmatch(ref).groups()
             rest_patch(f"repos/{owner}/{name}/pulls/{number}", {"body": outcome.body})
     elif outcome.status == "untouched":
@@ -1093,13 +1203,58 @@ def report(outcome: Outcome, write: bool, bodies: dict[str, str]) -> None:
         print(f"== {ref}: no Review rounds section")
 
 
+def upgrade_main(args) -> int:
+    try:
+        if args.note is not None:
+            path = Path(args.note)
+            old = path.read_text()
+            new, outcomes = upgrade_note(old)
+            for outcome in outcomes:
+                report(outcome, args.write, {}, patch=False)
+            if args.write and new != old:
+                path.write_text(new)
+            return 0
+        if args.open:
+            bodies = open_bodies()
+        elif args.merged_since is not None:
+            bodies = merged_bodies(args.merged_since)
+        else:
+            owner, name, number = PR_REF.fullmatch(args.pr).groups()
+            data = rest_get(f"repos/{owner}/{name}/pulls/{number}")
+            if data is None:
+                print(f"review-convert.py: there is no pull request {args.pr}", file=sys.stderr)
+                return 2
+            bodies = {args.pr: data.get("body") or ""}
+        for ref, body in bodies.items():
+            outcome = upgrade_one(ref, body)
+            report(outcome, args.write, bodies)
+    except Unavailable as exc:
+        print(f"review-convert.py: {exc}", file=sys.stderr)
+        return EX_TEMPFAIL if exc.transient else 2
+    return 0
+
+
 def main(argv=None) -> int:
     ap = Parser(prog="review-convert.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     which = ap.add_mutually_exclusive_group(required=True)
     which.add_argument("--pr", metavar="OWNER/REPO#N", help="convert this pull request")
     which.add_argument("--open", action="store_true", help="convert every open pull request")
-    ap.add_argument("--write", action="store_true", help="write the new body through REST; without it, print only")
+    which.add_argument("--merged-since", metavar="YYYY-MM-DD", help="with --upgrade, upgrade the pull requests "
+                       "merged on or after this date")
+    which.add_argument("--note", metavar="PATH", help="with --upgrade, upgrade each note record in this file")
+    ap.add_argument("--upgrade", action="store_true", help="upgrade version 1 records to version 2 (R12), not old forms")
+    ap.add_argument("--write", action="store_true", help="write the new body through REST (the file for --note); "
+                                                          "without it, print only")
     args = ap.parse_args(argv)
+    if (args.note is not None or args.merged_since is not None) and not args.upgrade:
+        ap.error("--note and --merged-since take --upgrade")
+    if args.merged_since is not None:
+        try:
+            date.fromisoformat(args.merged_since)
+        except ValueError:
+            ap.error(f"--merged-since takes a date YYYY-MM-DD, not {args.merged_since!r}")
+    if args.upgrade:
+        return upgrade_main(args)
     if args.pr is not None and not PR_REF.fullmatch(args.pr):
         ap.error(f"--pr takes OWNER/REPO#N, not {args.pr!r}")
     try:

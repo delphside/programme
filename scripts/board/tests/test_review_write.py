@@ -159,10 +159,10 @@ class TheRound(Fixture):
         self.assertEqual(review.Owner("not reviewed", ()), rec.owner)
         self.assertEqual((1,), tuple(r.n for r in rec.rounds))
         found = rec.rounds[0].findings
-        self.assertEqual([("R1-1", ("reader",), "1.5 *Roles by name*", "reader's text", "docs/a.md", 1, None, False),
-                          ("R1-2", ("reader", "truth"), "a rule", "the shared fault", "docs/a.md", 2, None, False),
-                          ("R1-3", ("truth",), "a rule", "truth's own", "docs/b.md", 1, "R1-1", False),
-                          ("R1-4", ("change",), "a rule", "a whole-review finding", None, 1, "owner", True)],
+        self.assertEqual([("R1-1", (("reader", 1),), "1.5 *Roles by name*", "reader's text", "docs/a.md", 1, None, False),
+                          ("R1-2", (("reader", 1), ("truth", 1)), "a rule", "the shared fault", "docs/a.md", 2, None, False),
+                          ("R1-3", (("truth", 1),), "a rule", "truth's own", "docs/b.md", 1, "R1-1", False),
+                          ("R1-4", (("change", 1),), "a rule", "a whole-review finding", None, 1, "owner", True)],
                          [(f.id, f.reviewers, f.rule, f.text, f.document, f.count, f.caused_by, f.on_resume) for f in found])
         self.assertNotIn("a minor", self.body())
         self.assertEqual([None] * 4, [f.missed_in for f in found])
@@ -891,7 +891,7 @@ class SeveralReportsFromOneReviewer(Fixture):
         rnd = self.record().rounds[0]
         self.assertEqual([("docs/a.md", 80), ("docs/b.md", 60)], [(r.scope, r.estimate) for r in rnd.runs])
         self.assertEqual(["reader on a", "reader on b"], [f.text for f in rnd.findings])
-        self.assertEqual(("reader",), rnd.findings[1].reviewers)
+        self.assertEqual((("reader", 1),), rnd.findings[1].reviewers)
         self.checks()
 
     def test_a_plain_id_is_ambiguous(self):
@@ -969,7 +969,7 @@ class ReplacingAnOldFormSection(Fixture):
         self.first_round()
         good = self.body()
         broken = {"hand-edited view": good.replace("- R1 reader", "- R1 truth"),
-                  "version 2": good.replace('"version":1', '"version":2'),
+                  "version 1": good.replace('"version":2', '"version":1'),
                   "not json": good.replace('{"change"', '{"change"x')}
         for name, text in broken.items():
             with self.subTest(name):
@@ -1206,6 +1206,77 @@ class SeveralReportsOfOneRun(Fixture):
         self.assertEqual(2, len(self.record().rounds[0].runs))
 
 
+class TwoIndependentChangeReviewers(Fixture):
+    """R12: a second, independent reviewer of the same kind and scope is a run of ordinal 2, whose findings
+    take the ordinal of the run naming their report."""
+    FIRST = findings_block("change", 80, [finding("1", document=None, text="both made it"),
+                                          finding("2", document=None, text="only the first")])
+    SECOND = findings_block("change", 60, [finding("1", document=None, text="both made it, as the second saw it"),
+                                           finding("2", document=None, text="only the second")])
+
+    def runs(self, **second):
+        return [{"reviewer": "change", "scope": None, "tokens": 50000, "runs": 1, "report": "c1.md"},
+                {"reviewer": "change", "scope": None, "tokens": 40000, "runs": 1, "report": "c2.md", "ordinal": 2, **second}]
+
+    def go(self, runs=None, findings=None, reports=("c1.md", "c2.md")):
+        texts = {"c1.md": self.FIRST, "c2.md": self.SECOND}
+        judgments = {"documents": JUDGMENTS["documents"][:1], "runs": runs if runs is not None else self.runs(),
+                     "findings": findings if findings is not None else [
+                         {"from": [["change", "c1.md#1"], ["change", "c2.md#1"]]},
+                         {"from": [["change", "c1.md#2"]]},
+                         {"from": [["change", "c2.md#2"]]}]}
+        files = [self.file(name, texts[name]) for name in reports]
+        return self.run_cmd("round", "--pr", PR, "--round", "1", "--reports", *files,
+                            "--judgments", self.file("j.json", judgments))
+
+    def test_a_finding_from_both_is_one_finding_with_both_pairs_and_one_from_the_second_alone_has_its_ordinal(self):
+        code, _, err = self.go()
+        self.assertEqual((0, ""), (code, err))
+        rnd = self.record().rounds[0]
+        self.assertEqual([("change", 1, 80), ("change", 2, 60)], [(r.reviewer, r.ordinal, r.estimate) for r in rnd.runs])
+        self.assertEqual([(("change", 1), ("change", 2)), (("change", 1),), (("change", 2),)],
+                         [f.reviewers for f in rnd.findings])
+        self.assertEqual(["both made it", "only the first", "only the second"], [f.text for f in rnd.findings])
+        self.assertIn("(also change 2)", self.body())
+        self.assertIn("- R1 change 2 — a rule — only the second", self.body())
+        self.assertIn("change 2 40k, 60%", self.body())
+        self.checks()
+
+    def test_an_ordinal_left_out_is_1_and_the_same_ordinal_twice_is_refused(self):
+        runs = self.runs()
+        del runs[1]["ordinal"]
+        before = self.body()
+        code, _, err = self.go(runs=runs)
+        self.assertEqual(1, code, err)
+        self.assertIn("written once for its reviewer, scope and ordinal", err)
+        self.assertEqual((before, []), (self.body(), self.writes()))
+
+    def test_an_ordinal_gap_is_refused(self):
+        code, _, err = self.go(runs=self.runs(ordinal=3))
+        self.assertEqual(1, code, err)
+        self.assertIn("no gap", err)
+        self.assertEqual([], self.writes())
+
+    def test_runs_of_two_ordinals_that_name_no_report_are_refused(self):
+        runs = [{k: v for k, v in r.items() if k != "report"} for r in self.runs()]
+        code, _, err = self.go(runs=runs)
+        self.assertEqual(1, code, err)
+        self.assertIn("a run says which", err)
+        code, _, err = self.go(runs=runs, reports=("c1.md",))
+        self.assertEqual(1, code, err)
+        self.assertEqual([], self.writes())
+
+    def test_a_report_the_runs_name_no_run_for_is_refused(self):
+        code, _, err = self.go(runs=self.runs()[:1], findings=[{"from": [["change", "c1.md#1"]]}])
+        self.assertEqual(1, code, err)
+        self.assertIn("named by no run", err)
+
+    def test_the_helpers_text_describes_the_ordinal(self):
+        text = _command().__doc__
+        self.assertIn("`ordinal`", text)
+        self.assertIn("second, independent reviewer of the same kind and scope", text)
+
+
 class Repairing(Fixture):
     def edited(self):
         self.first_round()
@@ -1239,7 +1310,7 @@ class Repairing(Fixture):
     def test_anything_but_a_readable_block_is_refused_saying_the_data_cannot_be_repaired(self):
         self.first_round()
         good = self.body()
-        cases = {"broken data": good.replace('"version":1', '"version":2'),
+        cases = {"broken data": good.replace('"version":2', '"version":1'),
                  "not json": good.replace('{"change"', '{"change"x'),
                  "no block": BODY.replace("## Review rounds\n", "## Review rounds\n\n- R1 reader — a rule — text\n"),
                  "no section": "# Title\n",

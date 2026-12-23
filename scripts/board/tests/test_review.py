@@ -19,18 +19,19 @@ def doc(path="docs/a.md", change=PR, **kw):
     return Document(**{**fields, **kw})
 
 
-def run(reviewer="reader", scope="docs/a.md", tokens=60000, runs=2, estimate=80):
-    return Run(reviewer, scope, tokens, runs, estimate)
+def run(reviewer="reader", scope="docs/a.md", tokens=60000, runs=2, estimate=80, ordinal=1):
+    return Run(reviewer, ordinal, scope, tokens, runs, estimate)
 
 
 def finding(id="R1-1", reviewers=("reader",), document="docs/a.md", **kw):
+    reviewers = tuple(r if isinstance(r, tuple) else (r, 1) for r in reviewers)
     fields = dict(id=id, reviewers=reviewers, rule="1.5 *Roles by name*", text="\"you\" in a table cell",
                   document=document, count=1, caused_by=None, on_resume=False, missed_in=None)
     return Finding(**{**fields, **kw})
 
 
 def record(**kw):
-    fields = dict(version=1, change=Change(PR, "rounds", None), holder=None, changes=(PR,), documents=(doc(),),
+    fields = dict(version=2, change=Change(PR, "rounds", None), holder=None, changes=(PR,), documents=(doc(),),
                   rounds=(Round(1, (run(),), (finding(),)),), owner=Owner("not reviewed", ()))
     return Record(**{**fields, **kw})
 
@@ -165,8 +166,10 @@ def refused(data):
 class LoadRefuses(unittest.TestCase):
     def test_another_version(self):
         data = data_of(record())
-        data["version"] = 2
-        self.assertIn("version", refused(data))
+        for version in (1, 3):
+            with self.subTest(version):
+                data["version"] = version
+                self.assertIn("only version 2 is read", refused(data))
 
     def test_a_version_that_is_equal_to_1_but_is_not_the_whole_number_1(self):
         for version in (True, 1.0, "1"):
@@ -175,7 +178,7 @@ class LoadRefuses(unittest.TestCase):
                 data["version"] = version
                 self.assertIn("version", refused(data))
         for version in (True, 1.0):
-            body = body_with(record()).replace('"version":1', f'"version":{json.dumps(version)}')
+            body = body_with(record()).replace('"version":2', f'"version":{json.dumps(version)}')
             self.assertEqual(1, len(problems(body)), version)
 
     def test_unknown_missing_and_mistyped_keys(self):
@@ -212,7 +215,8 @@ class LoadRefuses(unittest.TestCase):
         self.assertIn("estimate", broken(("rounds", 0, "runs", 0, "estimate"), None))
         self.assertIn("estimate", broken(("rounds", 0, "runs", 0, "estimate"), 101))
         self.assertIn("document", broken(("documents", 0, "change"), "o/r#9"))
-        self.assertIn("no run", broken(("rounds", 0, "findings", 0, "reviewers"), ["truth"]))
+        self.assertIn("no run", broken(("rounds", 0, "findings", 0, "reviewers"), [["truth", 1]]))
+        self.assertIn("no run", broken(("rounds", 0, "findings", 0, "reviewers"), [["reader", 2]]))
         self.assertIn("sorted", broken(("rounds", 0, "findings", 0, "reviewers"), []))
         self.assertIn("is in round", broken(("rounds", 0, "findings", 0, "id"), "R2-1"))
         self.assertIn("no finding", broken(("rounds", 0, "findings", 0, "caused_by"), "R1-9"))
@@ -286,7 +290,7 @@ class SectionAndRead(unittest.TestCase):
             "no data block": "## Review rounds\n\n" + render(rec),
             "two data blocks": "## Review rounds\n\n" + block_of(rec) + "\n" + block_of(rec) + "\n\n" + render(rec),
             "unreadable JSON": good.replace('{"change"', '{"change"x'),
-            "version 2": good.replace('"version":1', '"version":2'),
+            "version 1": good.replace('"version":2', '"version":1'),
             "text before the block": "## Review rounds\n\nnote\n\n" + compose(rec),
             "no section": "# t\n\nbody",
             "an empty section": "## Review rounds\n\n---\n",
@@ -379,3 +383,139 @@ class LeavingAHolderModel(unittest.TestCase):
     def test_a_document_with_no_words_is_a_record(self):
         rec = record(documents=(doc(words=0),))
         self.assertEqual(rec, load(dump(rec)))
+
+
+# A second, independent change reviewer over the whole review (R12): ordinals 1 and 2, scope null.
+def two_change_runs(**kw):
+    fields = dict(rounds=(Round(1, (run(), run("change", None, 50000, 1, 80), run("change", None, 40000, 1, 70, ordinal=2)),
+                                (finding(),
+                                 finding("R1-2", (("change", 1), ("change", 2)), None),
+                                 finding("R1-3", (("change", 2),), None),
+                                 finding("R1-4", ("reader",), "docs/a.md", caused_by="R1-3"))),))
+    return record(**{**fields, **kw})
+
+
+V1_VIEW_OF_TWO_REVIEWERS = """\
+- doc: docs/a.md; type rule; words 3026; change applied; lines 38; places 6; last review 2026-10-26; terms added 0
+- R1 reader — 1.5 *Roles by name* — "you" in a table cell (also truth)
+- R1 cost: reader 60k, 80%, 2 runs; truth 70k, 80%
+- owner — not reviewed"""
+
+
+class TheOrdinalOfARun(unittest.TestCase):
+    """R12: the model's rules for `ordinal`, from the design's *A second, independent reviewer*."""
+
+    def test_two_runs_of_one_reviewer_and_scope_with_ordinals_1_and_2_are_a_record(self):
+        rec = two_change_runs()
+        self.assertEqual(rec, load(dump(rec)))
+        self.assertEqual((("change", 1), ("change", 2)), rec.rounds[0].findings[1].reviewers)
+
+    def test_a_run_repeated_with_the_same_reviewer_scope_and_ordinal_is_refused_until_removed(self):
+        data = data_of(two_change_runs())
+        runs = data["rounds"][0]["runs"]
+        runs[2]["ordinal"] = 1
+        self.assertIn("a run is written once for its reviewer, scope and ordinal", refused(data))
+        runs[2]["ordinal"] = 2
+        self.assertEqual(two_change_runs(), load(json.dumps(data)))
+
+    def test_ordinals_of_one_reviewer_and_scope_run_from_1_with_no_gap(self):
+        data = data_of(two_change_runs())
+        data["rounds"][0]["runs"][2]["ordinal"] = 3
+        data["rounds"][0]["findings"][1]["reviewers"] = [["change", 1], ["change", 3]]
+        data["rounds"][0]["findings"][2]["reviewers"] = [["change", 3]]
+        self.assertIn("run 1 to 2 with no gap", refused(data))
+        data["rounds"][0]["runs"][2]["ordinal"] = 2
+        data["rounds"][0]["findings"][1]["reviewers"] = [["change", 1], ["change", 2]]
+        data["rounds"][0]["findings"][2]["reviewers"] = [["change", 2]]
+        load(json.dumps(data))
+        lone = data_of(record())
+        lone["rounds"][0]["runs"][0]["ordinal"] = 2
+        lone["rounds"][0]["findings"][0]["reviewers"] = [["reader", 2]]
+        self.assertIn("no gap", refused(lone))
+
+    def test_ordinals_are_counted_for_each_scope_apart(self):
+        rec = record(rounds=(Round(1, (run(scope="docs/a.md"), run(scope="docs/b.md")), ()),),
+                     documents=(doc("docs/a.md"), doc("docs/b.md")))
+        self.assertEqual(rec, load(dump(rec)))
+
+    def test_a_finding_naming_a_reviewer_and_ordinal_with_no_run_is_refused_until_the_run_is_there(self):
+        data = data_of(two_change_runs())
+        runs = data["rounds"][0]["runs"]
+        removed = runs.pop()
+        self.assertIn("change 2 has no run in round 1", refused(data))
+        runs.append(removed)
+        load(json.dumps(data))
+
+    def test_a_finding_names_a_run_of_its_round_whatever_its_scope(self):
+        rec = record(rounds=(Round(1, (run(scope="docs/a.md"),), (finding(document=None),)),))
+        self.assertEqual(rec, load(dump(rec)))
+
+    def test_ordinal_and_a_reviewer_pair_are_whole_and_required(self):
+        data = data_of(two_change_runs())
+        del data["rounds"][0]["runs"][0]["ordinal"]
+        self.assertIn("missing key ordinal", refused(data))
+        for bad in (0, True, "1", 1.5, None):
+            with self.subTest(bad):
+                data = data_of(two_change_runs())
+                data["rounds"][0]["runs"][0]["ordinal"] = bad
+                self.assertIn("ordinal", refused(data))
+        for bad in ("reader", ["reader"], ["reader", 1, 2], ["reader", 0], [1, "reader"]):
+            with self.subTest(bad):
+                data = data_of(record())
+                data["rounds"][0]["findings"][0]["reviewers"] = [bad]
+                self.assertIn("reviewers", refused(data))
+
+    def test_the_pairs_are_written_sorted_and_without_a_repeat(self):
+        data = data_of(two_change_runs())
+        data["rounds"][0]["findings"][1]["reviewers"] = [["change", 2], ["change", 1]]
+        self.assertIn("sorted", refused(data))
+        data["rounds"][0]["findings"][1]["reviewers"] = [["change", 1], ["change", 1]]
+        self.assertIn("sorted", refused(data))
+
+    def test_round_0_is_the_reference_reviewer_ordinal_1_only(self):
+        data = data_of(RECORDS["round 0 by reference with no estimate"])
+        data["rounds"][0]["runs"][0]["ordinal"] = 1
+        load(json.dumps(data))
+        data["rounds"][0]["runs"].append(dict(data["rounds"][0]["runs"][0], ordinal=2))
+        self.assertIn("round 0", refused(data))
+        data = data_of(RECORDS["round 0 by reference with no estimate"])
+        data["rounds"][0]["findings"][0]["reviewers"] = [["reference", 2]]
+        self.assertIn("round 0", refused(data))
+
+    def test_a_version_1_record_is_refused(self):
+        data = data_of(record())
+        data["version"] = 1
+        for run_ in data["rounds"][0]["runs"]:
+            del run_["ordinal"]
+        data["rounds"][0]["findings"][0]["reviewers"] = ["reader"]
+        self.assertIn("only version 2 is read", refused(data))
+
+
+class TheViewOfAnOrdinal(unittest.TestCase):
+    def test_ordinal_1_is_written_by_its_name_as_version_1_wrote_it(self):
+        two = record(rounds=(Round(1, (run(), run("truth", tokens=70000, runs=1)), (finding(reviewers=("reader", "truth")),)),))
+        self.assertEqual(V1_VIEW_OF_TWO_REVIEWERS, render(two))
+
+    def test_ordinal_2_is_the_name_and_ordinal_in_each_place_the_view_names_a_reviewer(self):
+        lines = render(two_change_runs()).split("\n")
+        self.assertIn("- R1 change — 1.5 *Roles by name* — \"you\" in a table cell (also change 2)", lines)
+        self.assertIn("- R1 change 2 — 1.5 *Roles by name* — \"you\" in a table cell", lines)
+        self.assertTrue(any(l.startswith("- R1 cost: ") and "; change 2 40k, 70%" in l for l in lines), lines)
+        fixed = [l for l in lines if "from a fix to" in l][0]
+        self.assertIn("(from a fix to R1 change 2)", fixed)
+
+    def test_a_fix_to_a_finding_both_made_names_each_with_its_ordinal(self):
+        rec = two_change_runs()
+        f = rec.rounds[0].findings
+        rec = replace(rec, rounds=(replace(rec.rounds[0], findings=(*f[:3], replace(f[3], caused_by="R1-2"))),))
+        self.assertIn("(from a fix to R1 change, change 2)", render(rec))
+
+    def test_a_record_with_an_ordinal_2_reads_back_from_its_body_and_a_hand_edit_of_its_line_is_refused(self):
+        rec = two_change_runs()
+        body = body_with(rec)
+        self.assertEqual(rec, read(body))
+        self.assertEqual([], problems(body))
+        edited = body.replace("- R1 change 2 —", "- R1 change —")
+        self.assertNotEqual(body, edited)
+        self.assertEqual(1, len(problems(edited)))
+        self.assertIn("edited by hand", problems(edited)[0])
