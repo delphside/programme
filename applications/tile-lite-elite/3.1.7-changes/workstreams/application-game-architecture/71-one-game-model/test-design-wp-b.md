@@ -41,6 +41,7 @@ rules without reading the client.
 | R28 | The client words each move itself, from its record (71-05b *Structured descriptions*) |
 | R29 | DEL-5: a player who has left a game may hide it before it ends |
 | R30 | A finished game shows its player what it did to their rating, once its last move is drawn, and nothing where it changed none (design authority, 2026-12-23) |
+| R31 | The client says when the server is away, busy or failing, and asks again by itself only where 4.4.3 *What the web client does when the server is away, busy or failing* says |
 
 ## 2. Conditions, grouped into dimensions
 
@@ -88,6 +89,7 @@ rules without reading the client.
 | O16 | The mark is visible beside the name, with at least two pixels of picture to each one shown |
 | O17 | The client opens no further socket for that game |
 | O18 | The rating before and after the game shows, with the difference |
+| O19 | The page says that the server is away or busy, and asks again until it answers |
 
 ## 4. Matrix
 
@@ -120,7 +122,8 @@ rules without reading the client.
 | *open* | S13 | S13 |
 | *yours* | n/a | S12 |
 | *spent* | U8 | S12 |
-| *aborted, started, unknown* | U8 | U8 |
+| *aborted, started* | U8, S43 | U8, S43 |
+| *unknown* | U8 | U8 |
 
 ## 5. Scenarios
 
@@ -161,6 +164,17 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S30 | Decline an invitation with its game open. The game closes with no error | D8.1, D10.1 | O4 |
 | S31 | A player who has left a game still being played removes it from their list | D8.7 | O10 |
 | S32 | A waiting game with one seat held and one declined. Start is not offered, and the page says a game needs two seats | D1.1, D8.5 | O6 |
+| S33 | With a word staged, Enter on a letter for a blank chooses it, and Enter on the player's other rack shows that rack. The word is not played | D6.3, D7.1 | O1, O10 |
+| S34 | Play a word, open another game, and the play is refused. The refusal is not shown there, and the word still waits in its own game | D2.3, D10.2 | O1, O3 |
+| S35 | Press Start, open another game, and the start is refused. The refusal is not shown there | D1.1, D2.3, D10.2 | O3 |
+| S36 | Send chat, type more and open another game; the chat is refused as busy. Both parts wait in the first game's box, and the other game keeps its own | D2.3, D10.3 | O3 |
+| S37 | Ask for a password reset link while the server is busy: the form says so and promises nothing. Ask again, and it says that the link is on its way | D2.1, D10.3, D10.1 | O11 |
+| S38 | The game ends with the Resign dialog open. The dialog goes | D3.7 | O3 |
+| S39 | Reload with the stored session's check held, and sign in as somebody else. The answer comes, and they stay signed in. Again, signing out first: nobody is signed in | D2.1 | O3 |
+| S40 | Reload with the server away, then busy. The form says the session is still being checked, and the player is signed in once the server answers | D2.1 | O19 |
+| S41 | Follow a link with the server away, then busy. The page says it is busy, and shows the invitation once the server answers | D9.1 | O19 |
+| S42 | Follow a link with the server busy, sign in, and dismiss it. The page stops asking | D9.1 | O10 |
+| S43 | Follow a link to a game that was aborted, and to one that has started, signed out and then signed in. The page says why, and Dismiss closes it | D9.4, D9.5 | O11 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
@@ -198,6 +212,17 @@ client:
 | S30 | client: the one before the review |
 | S31 | client: the one before the review |
 | S32 | stub: the declined seat is claimed |
+| S33 | client: the one before the fix |
+| S34 | client: the one before the fix |
+| S35 | client: the one before the fix |
+| S36 | client: the one before the fix |
+| S37 | client: the one before the fix |
+| S38 | client: the one before the fix |
+| S39 | client: the one before the fix |
+| S40 | client: the one before the fix |
+| S41 | client: the one before the fix |
+| S42 | client: the one before the fix |
+| S43 | stub: the game is still waiting |
 
 ## 6. Refusals and successes
 
@@ -216,20 +241,21 @@ client:
 | Rule | Scenarios | Rule | Scenarios |
 | --- | --- | --- | --- |
 | R1 | S3, S4, S7, U1 | R15 | S11 |
-| R2 | S2, S3, S17, U2, S23, S26, S27, S29 | R16 | S11, U6, S32 |
+| R2 | S2, S3, S17, U2, S23, S26, S27, S29, S34, S35, S36, S38, S39 | R16 | S11, U6, S32 |
 | R3 | S1, S2, S3, S9, U3 | R17 | S12, S13, S28, S30 |
 | R4 | S4, S5, U3, S19, S20, S21 | R18 | S11, U7 |
-| R5 | S4, S10, U6 | R19 | S12, S13, U8 |
+| R5 | S4, S10, U6 | R19 | S12, S13, U8, S43 |
 | R6 | S5, U6 | R20 | S14 |
 | R7 | S4, S8, S9, U5 | R21 | S15, U6 |
 | R8 | S8, S9, U4, S18 | R22 | S15 |
-| R9 | U4 | R23 | S6, S13, S14, U6, S22, S25 |
+| R9 | U4 | R23 | S6, S13, S14, U6, S22, S25, S33, S34, S35, S36 |
 | R10 | S7, S8, U4, S18 | R24 | S1, U7 |
 | R11 | S8, U6 | R25 | S16 |
 | R12 | S8, S9, U5 | R26 | S7, S17, U9 |
 | R13 | S10, U2, S24 | R27 | S4, S5, U3 |
 | R14 | S10, U7 | R28 | U7 |
 | R29 | S31 | R30 | S9, U10 |
+| R31 | S37, S40, S41, S42 | | |
 
 | Scenario | Rules | Scenario | Rules |
 | --- | --- | --- | --- |
@@ -254,7 +280,16 @@ client:
 | S24 | R13 | S32 | R16 |
 | S25 | R23 | | |
 
-S18 to S32 came from the change's review.
+| Scenario | Rules | Scenario | Rules |
+| --- | --- | --- | --- |
+| S33 | R23 | S39 | R2 |
+| S34 | R2, R23 | S40 | R31 |
+| S35 | R2, R23 | S41 | R31 |
+| S36 | R2, R23 | S42 | R31 |
+| S37 | R31 | S43 | R19 |
+| S38 | R2 | | |
+
+S18 to S43 came from the change's review.
 
 ## 8. Approach
 
@@ -275,9 +310,9 @@ S18 to S32 came from the change's review.
 
 ## 9. Test names
 
-**Browser**, in `e2e/tests/`: S1 and S2 in `ui-state.spec.ts`, S3 to S10 and S18
-to S27 in `stub-play.spec.ts`, S11 to S17 and S28 to S32 in
-`stub-seats.spec.ts`.
+**Browser**, in `e2e/tests/`: S1 and S2 in `ui-state.spec.ts`, S3 to S10, S18
+to S27, S33, S34 and S36 to S40 in `stub-play.spec.ts`, and S11 to S17, S28 to
+S32, S35 and S41 to S43 in `stub-seats.spec.ts`.
 
 | ID | Test |
 | --- | --- |
@@ -313,9 +348,21 @@ to S27 in `stub-play.spec.ts`, S11 to S17 and S28 to S32 in
 | S30 | `an invitation turned down closes its game without a complaint` |
 | S31 | `a player who has left a game may take it off their list` |
 | S32 | `a game left with too few seats says so and cannot start` |
+| S33 | `Enter on the other rack or a blank's letter does that and plays nothing` |
+| S34 | `a refusal that comes late is not shown over another game` |
+| S35 | `a Start refused late is not shown over another game` |
+| S36 | `chat the server refuses is there to send again, in its own game` |
+| S37 | `a reset link that could not be asked for is not promised` |
+| S38 | `the Resign dialog goes when the game ends` |
+| S39 | `a stored session answered late leaves whoever has signed in alone` |
+| S40 | `a stored session outlasts a server that is away, then busy` |
+| S41 | `a link read while the server is away, then busy, is read again` |
+| S42 | `one page reads a waiting link at a time` |
+| S43 | `a link to a game that is … says so` |
 
 S13's five tests are four with that name, one for each answer and one for
 closing the page, and `a link somebody else claims first is refused in words`.
+S43 is a test for each of the two statuses.
 
 **Unit**, in `crates/ui/src/`:
 
