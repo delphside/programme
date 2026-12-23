@@ -36,8 +36,8 @@ Source: [model.mmd](model.mmd).
 | Change | a pull request, or a commit straight to `main` | `ref`; `owes`: `rounds`, or `none` with a reason; `holder`: the Change holding its Review where that is another |
 | Document | a document or code file the Change changes | `path`; `type` and `kind`, Claude's judgment; `words`, `lines` and `places`, measured from git; `last_review`; `terms_added` |
 | Round | one round, 0 for the `reference-reviewer` | `n`, its Runs and Findings |
-| Run | one reviewer's work in the round | `reviewer` (`reader`, `truth`, `change` or `reference`); `scope`, a Document or the whole Review; `tokens` and `runs`, as reported; `estimate`, none for `reference` |
-| Finding | a material finding; a minor one is not recorded | `reviewers`, a set; `rule`; `text`; `document`, or none for the whole Review; `count`; `caused_by`, a Finding or the owner; `on_resume`; `missed_in` |
+| Run | one reviewer's work in the round | `reviewer` (`reader`, `truth`, `change` or `reference`); `ordinal`, 1, or 2 and on for a second, independent reviewer of the same kind and scope; `scope`, a Document or the whole Review; `tokens` and `runs`, as reported; `estimate`, none for `reference` |
+| Finding | a material finding; a minor one is not recorded | `reviewers`, a set of Runs' reviewer and ordinal; `rule`; `text`; `document`, or none for the whole Review; `count`; `caused_by`, a Finding or the owner; `on_resume`; `missed_in` |
 | OwnerResult | the owner's result, last | `not reviewed`, `reviewed, none`, or his Findings, each with an `after_merge` date where it came after the merge |
 
 ### How each of today's cases follows from the model
@@ -47,6 +47,7 @@ Source: [model.mmd](model.mmd).
 | `(also <reviewer>)`, `R1 reader and R1 truth`, an `also` inside another marker | a Finding's `reviewers` is a set |
 | `Recorded on owner/repo#N`, with or without lines of its own | one Review covering several Changes; the others name its `holder`; a Document belongs to one Change, so the digest counts it once |
 | cost lines per heading, before the first heading, written twice | `tokens` is on the Run, whose `scope` is a Document or the whole Review; a Run is written once |
+| two change reviewers over the same scope, as 1.1's *anything hard to undo* row gives (R12) | two Runs of the same `reviewer` and `scope`, `ordinal` 1 and 2, each with its own cost and estimate; a Finding names each by reviewer and ordinal |
 | the `reference` reviewer's round 0 | a Round with `n` 0 and one Run by `reference`, with no `estimate` |
 | `(count N)` | a Finding's `count` |
 | `(from a fix to …)`, `(on resume)`, `(missed in Rn)` | a Finding's `caused_by`, `on_resume` and `missed_in` |
@@ -63,7 +64,7 @@ hidden data block and a visible view rendered from it:
 ```text
 ## Review rounds
 
-<!-- review-record {"version": 1, "change": {...}, "holder": null, "changes": [...], "documents": [...], "rounds": [...], "owner": {...}} -->
+<!-- review-record {"version": 2, "change": {...}, "holder": null, "changes": [...], "documents": [...], "rounds": [...], "owner": {...}} -->
 
 <the view, rendered from the data>
 ```
@@ -142,6 +143,36 @@ SHA` for a change straight to `main`.
 | the reviewer agents' files | *How to report* ends with the block |
 | each pull request template | the section's opening block |
 | records/2.7 | `CI-3`'s record fixes and `CI-12`'s record format close, citing #372 |
+
+## A second, independent reviewer (R12)
+
+R12 adds a Run's `ordinal`, and makes the model version 2:
+
+- **Model.** A Run's `ordinal` is 1 for the first reviewer of its kind and
+  scope in a round, 2 for a second, independent one, and so on. A round's
+  Runs are unique by `reviewer`, `scope` and `ordinal`, and the ordinals of
+  one `reviewer` and `scope` run from 1 with no gap. A Finding's `reviewers`
+  is a sorted set of `[reviewer, ordinal]` pairs, each naming a Run of its
+  round, so a finding both change reviewers made is one Finding.
+- **View.** A reviewer of ordinal 1 is written by its name, as before; one of
+  ordinal 2 or more as its name and ordinal, such as `change 2`, in its
+  findings' lines, the `also` marker and the cost line.
+- **Digest.** Tokens and findings by reviewer are counted under the same
+  label, so `change 2` has its own figures. A fault from a fix is crossed
+  when no Run that made it made the finding fixed: the second change
+  reviewer is another reviewer. *Found by both* still means `reader` and
+  `truth`.
+- **Judgments.** A run takes an optional `ordinal`, 1 where it is left out.
+  A finding's `from` pair still names a reviewer and a report; the helper
+  takes the ordinal from the run that names that report, so a reviewer with
+  runs of two ordinals names each run's reports. A reviewer agent's findings
+  block is unchanged.
+- **Conversion.** Every tool reads only version 2 (decision 3). At the
+  delivery, `review-convert.py --upgrade` rewrites each open pull request's
+  version 1 record, and each note record in the week's digest draft, as
+  version 2: every Run gains `ordinal` 1 and every reviewer in a Finding
+  becomes the pair with 1. Nothing else changes, so every version 1 record
+  converts. The application pins move after it.
 
 ## Migration
 
