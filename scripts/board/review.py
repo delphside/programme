@@ -652,7 +652,6 @@ def not_for(record: Record, ref: str) -> str:
 # the helper's write commands: building the new record
 # --------------------------------------------------------------------------
 
-MAX_BODY = 65536          # GitHub's limit on a pull request body, in characters
 GRADES = ("material", "minor")
 EVIDENCE = ("verified", "inferred")
 
@@ -1093,10 +1092,6 @@ def splice_section(body: str | None, record: Record) -> str:
         raise RecordError("the section as written does not read back as the record (it holds a heading or fence the "
                           "record's text cannot sit in); nothing was written")
     return new
-
-
-def too_long(body: str) -> bool:
-    return len(body) > MAX_BODY
 
 
 def note_ref(line: str) -> str | None:

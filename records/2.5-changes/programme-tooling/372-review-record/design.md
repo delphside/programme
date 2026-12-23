@@ -111,8 +111,8 @@ Source: [flow.mmd](flow.mmd).
 3. The helper measures `words`, `lines` and `places` from the change's diff
    (R9), adds the Round to the Review and writes the section through the
    REST API (R8). It refuses, and writes nothing, where a report's block is
-   malformed, a judgment names a finding no report holds, or the body would
-   pass GitHub's limit.
+   malformed, a judgment names a finding no report holds, or GitHub refuses
+   the body.
 4. The owner's result is added the same way, after the merge too.
 5. The required check and `board-digest.py` read the section through
    `review.py`.

@@ -12,10 +12,11 @@
 # checkout: each application's copy of this workflow runs it from the head of
 # `main`, whose review model the weekly digest reads with, and here a change to
 # the model is judged by the model it brings. It is given the pull request's own
-# reference, and refuses a record written for another change. The body comes from the
-# event's file, because Linux refuses a step an environment variable of 128 KiB
-# and a body can be longer. The changed files come from the REST API, which the
-# token's `pull-requests: read` allows; `PROGRAMME_CONFIG` names the programme file at the checkout's top.
+# reference, and refuses a record written for another change. The body comes
+# from the event's file, because Linux refuses an environment variable of
+# 128 KiB and a body can be longer. The changed files come from the REST API,
+# which the token's `pull-requests: read` allows; `PROGRAMME_CONFIG` names the
+# programme file at the checkout's top.
 # The workflow does only the mechanics: the rules are in the script. A pull
 # request a bot opened owes no record, and is skipped; a required check treats
 # a skipped job as passing.
