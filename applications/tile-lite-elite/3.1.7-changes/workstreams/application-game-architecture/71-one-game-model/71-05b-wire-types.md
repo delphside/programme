@@ -277,11 +277,14 @@ means nothing without its edition. Both types carry it, as `edition: String`,
 the game's `variant` as stored in `rating_history.edition`:
 
 - `RatingPointDto` gains `edition`: the edition the point was rated in;
+- `RatingPointDto` gains `rating_before`: the player's rating in that edition
+  before the game, so a client shows what a finished game changed by reading its
+  one point. It is absent only from an older server's answer;
 - `PlayerStatsDto` gains `edition`: the edition of its single `rating`, the one
   last rated.
 
 `GET /players/{player_id}/rating-history` returns every edition's points, oldest
-first, and a client groups or picks. Both changes are additive on api 3.0.
+first, and a client groups or picks. All three are additive on api 3.0.
 
 ## The envelope
 
