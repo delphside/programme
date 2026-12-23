@@ -1,0 +1,345 @@
+# Test design specification: WP B, the core client UI
+
+Project: `delphside/tile-lite-elite#269` *#71 WP B: Core Client UI* ·
+type of change: functional · route: Production Release · release: 1.0.0
+
+The layers, and the acceptance boxes this answers, are in
+[`71-test-wp-b.md`](71-test-wp-b.md). The conditions were derived from the
+rules without reading the client.
+
+## 1. Rules
+
+| ID | Rule |
+| --- | --- |
+| R1 | The cache has one writer. The same game's state applies only at a higher version (71-07 *How updates are centralised*) |
+| R2 | Every pane matches the selection, including no selection (71-07 *The model*; #152) |
+| R3 | A composition is live only while its game is selected and `Active` (71-07; D57, #157) |
+| R4 | A staged word ends when a tile lands in its cells or a tile it uses leaves the rack, and survives anything else (71-07; #88) |
+| R5 | Composing does not need the turn; Play is offered only to the seat on turn (71-07) |
+| R6 | A staged word made illegal stays and is marked (71-07) |
+| R7 | Staged, just played and previously played tiles look different. *Just played* is the last turn shown; a `rack_adjustment` is not a turn (71-07, 71-05b) |
+| R8 | Every move is shown in order, each held for the interval, 600 ms (71-07 *Every move is shown*) |
+| R9 | At most 10 moves are unshown; beyond that, playback jumps to 10 behind (71-07) |
+| R10 | Selecting, reconnecting or receiving fewer moves shows everything at once; the viewer's own move is drawn at once (71-07) |
+| R11 | While playback is behind, the viewer cannot stage (71-07) |
+| R12 | A drawn score is the sum of `score_delta` up to the moves shown (71-07, 71-05b) |
+| R13 | GAME-4: a player may hold two seats; both racks show and the page says which seat is on turn |
+| R14 | GAME-14: each playing seat's tile count is public; only its holder sees the tiles |
+| R15 | GAME-9: a seat is invited as it is added, each independently; a spent seat stays spent and is replaced by a new one (71-02 *WP B*) |
+| R16 | GAME-3, GAME-9: a start needs no pending seat and at least two left; spent seats then drop |
+| R17 | INV-5: an invitation waits for its addressee to accept or decline. A link is claimed only by an answer; closing its page sends nothing (owner, 2026-12-23) |
+| R18 | INV-6: only the creator sees an invited address; others see an invited seat |
+| R19 | INV-7, INV-8: a used link shows its inviter and that it is unavailable, never who took it; for its own account it opens the invitation |
+| R20 | GAME-10: every signed-in player sees open seats; the first to accept takes one |
+| R21 | GAME-12: members chat in any state; the creator is shown even without a seat |
+| R22 | ACC-9: a rename reaches every game the player is in |
+| R23 | A refused message changes nothing; a client waits for each answer before sending again (71-03, U4.1) |
+| R24 | GAME-1: an abort ends the game at once, freezes its seats and cancels its invitations |
+| R25 | #313: the topbar shows the mark, a 96 px PNG |
+| R26 | After `game_removed` or close 4404 or 4403 the client stops; after 4500 or 1001 it reconnects (4.4.3 *WebSocket*) |
+| R27 | #88: the rack can be rearranged out of turn, and the order holds |
+| R28 | The client words each move itself, from its record (71-05b *Structured descriptions*) |
+| R29 | DEL-5: a player who has left a game may hide it before it ends |
+| R30 | A finished game shows its player what it did to their rating, once its last move is drawn, and nothing where it changed none (design authority, 2026-12-23) |
+
+## 2. Conditions, grouped into dimensions
+
+**D1 *game status*** (complete): **D1.1** Waiting · **D1.2** Active · **D1.3** Finished · **D1.4** Aborted
+
+**D2 *selection*** (complete): **D2.1** none · **D2.2** this game · **D2.3** another game · **D2.4** selected, not loaded
+
+**D3 *what arrives*** (not complete): **D3.1** chat or rename · **D3.2** pass · **D3.3** placement elsewhere · **D3.4** placement adjacent · **D3.5** placement in a staged cell · **D3.6** a staged tile leaves the rack · **D3.7** the game ends
+
+**D4 *version against the one held*** (complete): **D4.1** higher by one · **D4.2** higher by several · **D4.3** equal · **D4.4** lower
+
+**D5 *new moves in a state*** (complete): **D5.1** none · **D5.2** one · **D5.3** 2 to 10 · **D5.4** over 10 · **D5.5** fewer than shown
+
+**D6 *viewer's seats*** (complete): **D6.1** none, as creator · **D6.2** one · **D6.3** two
+
+**D7 *turn*** (complete): **D7.1** the viewer's · **D7.2** another's
+
+**D8 *seat state*** (complete): **D8.1** invited by name · **D8.2** by email · **D8.3** open · **D8.4** claimed · **D8.5** declined or withdrawn · **D8.6** playing · **D8.7** departed
+
+**D9 *link preview*** (complete): **D9.1** open · **D9.2** yours · **D9.3** spent · **D9.4** aborted · **D9.5** started · **D9.6** unknown (404)
+
+**D10 *answer to a message*** (not complete): **D10.1** accepted · **D10.2** refused, 4xx · **D10.3** not saved, 503
+
+**D11 *socket*** (complete): **D11.1** open · **D11.2** dropped then reopened · **D11.3** closed for good
+
+## 3. Outcomes
+
+| ID | Outcome |
+| --- | --- |
+| O1 | The staged tiles are on the board in the staged style |
+| O2 | No staged tile is on the board, and the rack shows those tiles again |
+| O3 | Board, rack, scores and seats all show the selected game |
+| O4 | Board and rack are empty and no game is selected |
+| O5 | The staged word is marked as not legal |
+| O6 | Play is offered, or not, as stated |
+| O7 | New moves appear in order, never two within one interval, and the scores and *just played* mark move with them |
+| O8 | All moves are drawn at once |
+| O9 | A click on an empty cell, then a rack tile, stages nothing |
+| O10 | The stub records exactly the stated message and no other |
+| O11 | The refusal's sentence is shown and the game is unchanged |
+| O12 | The page names the seat on turn |
+| O13 | The seat line shows the stated text and no address or name the viewer may not see |
+| O14 | The link's page names the inviter and says the invitation is no longer available |
+| O15 | The invitation opens with its answers offered, and nothing has been sent |
+| O16 | The mark is visible beside the name, with at least two pixels of picture to each one shown |
+| O17 | The client opens no further socket for that game |
+| O18 | The rating before and after the game shows, with the difference |
+
+## 4. Matrix
+
+### Composition (rows: what arrives, D3) by status (D1)
+
+| | *D1.2 Active* | *D1.3 / D1.4 over* | *D1.1 Waiting* |
+| --- | --- | --- | --- |
+| *D3.1 chat, rename* | stays: S4, U3 | already ended: U3 | n/a, no rack |
+| *D3.2 pass* | stays: S4 | n/a | n/a |
+| *D3.3 elsewhere* | stays: S4 | n/a | n/a |
+| *D3.4 adjacent* | stays, marked: S5 | n/a | n/a |
+| *D3.5 in its cell* | ends: S5 | n/a | n/a |
+| *D3.6 tile leaves rack* | ends: U3 | n/a | n/a |
+| *D3.7 game ends* | n/a | ends: S1, S9 | n/a |
+
+### Playback: new moves (D5) by how they arrive
+
+| | *open socket* | *select or reconnect* | *viewer's own answer* |
+| --- | --- | --- | --- |
+| *D5.1 none* | unchanged: U4 | all: U4 | unchanged: U4 |
+| *D5.2 one* | shown: S4 | all: U4 | at once: S4, U4 |
+| *D5.3 2 to 10* | stepped: S8 | all: S7 | own at once, rest stepped: U4 |
+| *D5.4 over 10* | jump, then stepped: U4 | all: U4 | U4 |
+| *D5.5 fewer* | all: U4 | all: U4 | n/a until undo (WP E) |
+
+### Link page: preview (D9) by session
+
+| | *signed out* | *signed in* |
+| --- | --- | --- |
+| *open* | S13 | S13 |
+| *yours* | n/a | S12 |
+| *spent* | U8 | S12 |
+| *aborted, started, unknown* | U8 | U8 |
+
+## 5. Scenarios
+
+Sn is a browser scenario; Un is a table of cases in a unit test, listed in
+[section 9](#9-test-names).
+
+| ID | Scenario | Conditions | Outcomes |
+| --- | --- | --- | --- |
+| S1 | Stage a word, abort the game. The word is gone and the played tiles remain. | D1.2, D1.4, D3.7 | O2, O3 |
+| S2 | From there, Remove the game. Nothing is left on board or rack. | D2.1, D1.4 | O4 |
+| S3 | Stage in game A and post a chat whose answer is held. Select B: only B shows. Release A's answer: B still shows. Return to A: the word is back | D2.2, D2.3 | O1, O3 |
+| S4 | Three seats, not the viewer's turn. Rearrange the rack and stage a word; Play is not offered. A chat, a pass and a play elsewhere arrive; word and order hold. Now on turn, play it. The word is drawn once as *just played*, though the socket repeats the same version | D3.1 to D3.3, D4.3, D7, D10.1 | O1, O6, O10 |
+| S5 | Stage a word while waiting. An adjacent play makes it illegal: it stays, marked. The next play takes one of its cells: every tile returns to the rack in the player's order | D3.4, D3.5 | O5, then O2 |
+| S6 | Play with the answer held, then click and press Enter again: one message is sent. The answer is a refusal: its sentence shows and the word stays. Change the word and play it: accepted | D10.2, D10.1 | O10, O11 |
+| S7 | The socket drops and reopens three moves later: all three show at once. A late frame with a lower version changes nothing | D4.2, D4.4, D11.2, D5.3 | O8, O3 |
+| S8 | Open a game with history: all shown at once. One frame brings three moves: they appear one by one with their scores and mark, and staging does nothing until the last is drawn. Then staging works | D5.3, D11.1 | O8, O7, O9, O1 |
+| S9 | With a word staged, one frame brings two moves, the second ending the game, and two rack adjustments. The word ends. The moves then the adjustments step through to the final scores, with the mark still on the last placement. The rating change then shows, for this game and not another | D1.3, D3.7, D5.3 | O2, O7, O18 |
+| S10 | The viewer holds seats 0 and 2, a bot seat 1. Both racks show, and seat 1 shows a count only. The page says seat 0 is on turn. Play for seat 0; the bot replies; the page says seat 2 | D6.3, D7 | O12, O13, O10 |
+| S11 | The creator adds a named seat and an email seat; each is invited by one message. The named player declines, and Start is not offered. The creator adds an open seat; both pending seats are accepted; Start is offered and works. The spent seat is gone | D8.1 to D8.5, D1.1 | O10, O13, O6 |
+| S12 | Follow a used link as another account: inviter and *no longer available*, nothing sent. Sign in as its own account and follow it again: the invitation opens. Accept it | D9.3, D9.2 | O14, O15, O10 |
+| S13 | Follow an unclaimed link signed out: the sign-in form names the inviter. Sign in: the invitation shows and nothing has been sent. Accept claims, then accepts; Decline claims, then declines; Decide later claims only, and it waits in the list; closing the page sends nothing. With somebody first to it, the claim is refused in words | D9.1, D10.1, D10.2 | O10, O11, O15 |
+| S14 | The open-seats list shows two games. Take the first: refused, and it leaves the list. Take the second: seated, and it leaves the list | D8.3, D10.2 | O11, O10 |
+| S15 | A finished game whose creator holds no seat still names the creator. The viewer posts a chat and it appears. The creator is renamed: seat list and chat show the new name | D1.3, D6.1, D3.1 | O3, O10 |
+| S16 | The mark shows in the topbar beside the name | none | O16 |
+| S17 | The watched game is deleted. The client stops, and the game leaves the list | D11.3 | O17 |
+| S18 | Three moves arrive while the viewer's own play is held. Their own move is drawn at once and held as long as any other | D5.3, D10.1 | O7 |
+| S19 | Play a word with the answer held, and stage the next one. The answer comes: the next word stays | D10.1, D4.1 | O1 |
+| S20 | Stage a word and pass: it stays. Choose tiles and exchange them: the choice ends | D3.2, D10.1 | O1, O2 |
+| S21 | A staged word ends, and the rack is given the same letters again. The word does not come back | D3.6 | O2 |
+| S22 | Play a word, with the list refused as busy. The word is drawn and no error shows | D10.1 | O10 |
+| S23 | A selected game is asked for again and the server is busy. The game stays open, and the player is told | D11.1 | O3, O11 |
+| S24 | Two seats: ask to resign the one not next to play. A move arrives and changes the seat shown. The dialog and the message still name the first | D6.3, D7.2 | O10, O12 |
+| S25 | With a word staged, Enter on Cancel closes the Resign dialog and Enter on Pass passes. The word is not played | D7.1 | O10 |
+| S26 | Alice leaves a play unanswered, a form and a chat half written, and logs out. Bob signs in: none of it is there, and nothing waits | D2.1 | O3 |
+| S27 | Sign in while the open seats cannot be read. The latest game opens, and the player is told | D2.4 | O3, O11 |
+| S28 | A link to one of two seats held for the visitor. Its first answer fails, the second is sent, and both name the link's own seat | D9.2, D10.3 | O10, O15 |
+| S29 | Sign out with a claim unanswered. The answer comes and opens nothing | D2.1, D9.1 | O3 |
+| S30 | Decline an invitation with its game open. The game closes with no error | D8.1, D10.1 | O4 |
+| S31 | A player who has left a game still being played removes it from their list | D8.7 | O10 |
+| S32 | A waiting game with one seat held and one declined. Start is not offered, and the page says a game needs two seats | D1.1, D8.5 | O6 |
+
+S1 and S2 failed before this change, and were parked as `test.fixme` for it.
+Each of the others was shown to fail once, by changing the stub's script or the
+client:
+
+| ID | What was broken |
+| --- | --- |
+| S3 | client: apply any state whatever the selection |
+| S4 | stub: the play elsewhere takes the staged square |
+| S5 | stub: the second play is off the staged square |
+| S6 | client: end the composition on any answer |
+| S7 | client: apply any version |
+| S8 | client: draw every move of a state at once |
+| S9 | stub: no `rack_adjustment` records; the rating point is another game's |
+| S10 | stub: seat 2 is another player's |
+| S11 | stub: one seat stays invited, so Start is not offered |
+| S12 | stub: the link belongs to neither account |
+| S13 | client: closing the page claims the link |
+| S14 | stub: the taken seat stays in the list |
+| S15 | stub: the rename comes at the version already held |
+| S16 | client: the picture is `favicon.ico` |
+| S17 | stub: the socket closes with 1001, and the game stays |
+| S18 | client: a hold cut to 0 |
+| S19 | client: the one before the review |
+| S20 | client: an exchange leaves the choice |
+| S21 | client: ended words are kept |
+| S22 | client: the one before the review |
+| S23 | client: the one before the review |
+| S24 | client: the one before the fix |
+| S25 | client: the one before the fix |
+| S26 | client: the one before the fix |
+| S27 | client: the one before the fix |
+| S28 | client: the one before the review |
+| S29 | client: the one before the review |
+| S30 | client: the one before the review |
+| S31 | client: the one before the review |
+| S32 | stub: the declined seat is claimed |
+
+## 6. Refusals and successes
+
+| Refused | Then succeeds |
+| --- | --- |
+| S4: Play not offered off turn | offered on turn, and accepted |
+| S6: `MOVE_REFUSED` | a changed word is accepted |
+| S8: staging while behind | staging once caught up |
+| S11: Start with a seat pending | Start once every seat is answered |
+| S12: a spent link | the same link for its own account |
+| S13: a claim that lost the race | the same page, first to it |
+| S14: a seat already taken | a seat still open |
+
+## 7. Coverage, both ways
+
+| Rule | Scenarios | Rule | Scenarios |
+| --- | --- | --- | --- |
+| R1 | S3, S4, S7, U1 | R15 | S11 |
+| R2 | S2, S3, S17, U2, S23, S26, S27, S29 | R16 | S11, U6, S32 |
+| R3 | S1, S2, S3, S9, U3 | R17 | S12, S13, S28, S30 |
+| R4 | S4, S5, U3, S19, S20, S21 | R18 | S11, U7 |
+| R5 | S4, S10, U6 | R19 | S12, S13, U8 |
+| R6 | S5, U6 | R20 | S14 |
+| R7 | S4, S8, S9, U5 | R21 | S15, U6 |
+| R8 | S8, S9, U4, S18 | R22 | S15 |
+| R9 | U4 | R23 | S6, S13, S14, U6, S22, S25 |
+| R10 | S7, S8, U4, S18 | R24 | S1, U7 |
+| R11 | S8, U6 | R25 | S16 |
+| R12 | S8, S9, U5 | R26 | S7, S17, U9 |
+| R13 | S10, U2, S24 | R27 | S4, S5, U3 |
+| R14 | S10, U7 | R28 | U7 |
+| R29 | S31 | R30 | S9, U10 |
+
+| Scenario | Rules | Scenario | Rules |
+| --- | --- | --- | --- |
+| S1 | R3, R24 | S10 | R5, R13, R14 |
+| S2 | R2, R3 | S11 | R15, R16, R18 |
+| S3 | R1, R2, R3 | S12 | R17, R19 |
+| S4 | R1, R4, R5, R7, R27 | S13 | R17, R19, R23 |
+| S5 | R4, R6, R27 | S14 | R20, R23 |
+| S6 | R23 | S15 | R21, R22 |
+| S7 | R1, R10, R26 | S16 | R25 |
+| S8 | R7, R8, R10, R11, R12 | S17 | R2, R26 |
+| S9 | R3, R7, R8, R12, R30 | | |
+
+| Scenario | Rules | Scenario | Rules |
+| --- | --- | --- | --- |
+| S18 | R8, R10 | S26 | R2 |
+| S19 | R4 | S27 | R2 |
+| S20 | R4 | S28 | R17 |
+| S21 | R4 | S29 | R2 |
+| S22 | R23 | S30 | R17 |
+| S23 | R2 | S31 | R29 |
+| S24 | R13 | S32 | R16 |
+| S25 | R23 | | |
+
+S18 to S32 came from the change's review.
+
+## 8. Approach
+
+- **What runs, and where**: the unit tables run in `crates/ui`. The browser
+  scenarios run in Playwright, each on a desktop and a phone form factor,
+  locally and in CI against the preview images. S1 and S2 run against the real
+  server.
+- **What is real, and what is stubbed**: the client is the built one, over real
+  HTTP and WebSockets. The server is `crates/stub-server`, which says only what
+  a test scripts, and builds each state through `game-wire`'s own conversions,
+  so a script cannot send a board or a score that disagrees with its moves. A
+  request nobody scripted fails the test.
+- **How time is manipulated**: it is not. Playback's hold is 600 ms, and a
+  scenario records every different picture of the board as it is drawn, then
+  asserts the sequence, so nothing depends on looking at the right moment.
+- **What state each test starts from**: a *world* of its own in the stub, with
+  no accounts, games or links but the ones it makes.
+
+## 9. Test names
+
+**Browser**, in `e2e/tests/`: S1 and S2 in `ui-state.spec.ts`, S3 to S10 and S18
+to S27 in `stub-play.spec.ts`, S11 to S17 and S28 to S32 in
+`stub-seats.spec.ts`.
+
+| ID | Test |
+| --- | --- |
+| S1 | `aborting a game clears the move being composed` |
+| S2 | `Remove after composing a move leaves nothing behind` |
+| S3 | `a half-built word waits in its own game while another is open` |
+| S4 | `a word staged while waiting survives other turns and can then be played` |
+| S5 | `a staged word is marked when illegal and returned when its cell is taken` |
+| S6 | `a refused play keeps the word and is sent once` |
+| S7 | `a reconnect shows every missed move at once and ignores a late older state` |
+| S8 | `moves arriving together are shown one at a time before staging is allowed` |
+| S9 | `a game that ends is played out to its final scores` |
+| S10 | `a player with two seats sees both racks and which seat is on turn` |
+| S11 | `a creator fills and replaces seats one by one, then starts` |
+| S12 | `a used link is unavailable to others and opens for its own account` |
+| S13 | `a link is claimed only by an answer: …` |
+| S14 | `an open seat can be taken once and leaves the list` |
+| S15 | `chat and a rename reach a finished game whose creator holds no seat` |
+| S16 | `the topbar shows the brand mark` |
+| S17 | `a deleted game is dropped and not reconnected to` |
+| S18 | `the player's own move is held as long as any, whatever was being shown` |
+| S19 | `a word started before the last one is answered is kept` |
+| S20 | `a pass keeps the word on the board and an exchange ends the choice` |
+| S21 | `a word that ended does not come back with the same letters` |
+| S22 | `a play stands when the list cannot be read after it` |
+| S23 | `a game the server is too busy to send again stays open` |
+| S24 | `resigning gives up the seat it was asked for, whatever moves meanwhile` |
+| S25 | `Enter presses the button it is on rather than playing the word` |
+| S26 | `the next account finds nothing of the last one, nor waits for it` |
+| S27 | `the latest game opens though the open seats cannot be read` |
+| S28 | `a link answers its own seat, and answers again where the first try failed` |
+| S29 | `an answer that comes after signing out opens nothing` |
+| S30 | `an invitation turned down closes its game without a complaint` |
+| S31 | `a player who has left a game may take it off their list` |
+| S32 | `a game left with too few seats says so and cannot start` |
+
+S13's five tests are four with that name, one for each answer and one for
+closing the page, and `a link somebody else claims first is refused in words`.
+
+**Unit**, in `crates/ui/src/`:
+
+| ID | Covers | File | Tests |
+| --- | --- | --- | --- |
+| U1 | which state is applied | `state.rs` | `only_a_newer_state_of_the_selected_game_replaces_the_one_held` |
+| U2 | the key, and which seat acts | `state.rs` | `the_key_names_the_selected_game_and_the_acting_seat`, `a_player_with_two_seats_acts_for_the_next_one_until_they_pick` |
+| U3 | which composition is live | `state.rs` | `a_composition_lives_while_its_game_cells_and_tiles_do`, `each_seat_and_game_keeps_its_own_composition` |
+| U4 | the playback step and its cap | `state.rs` | `playback_steps_one_move_at_a_time_within_the_cap`, `a_step_draws_one_move_and_a_rack_adjustment_is_one` |
+| U5 | what is drawn | `state.rs` | `the_board_and_scores_are_those_of_the_moves_shown`, `a_seat_leaving_keeps_the_mark_and_an_abort_shows_at_once` |
+| U6 | what is offered | `state.rs`, `seats.rs` | `a_screen_says_what_the_player_may_do`, `the_start_waits_for_every_seat_and_for_enough_of_them` |
+| U7 | the seat line, and each move in words | `seats.rs` | `a_seat_shows_who_it_is_for_as_far_as_the_viewer_may_know`, `a_seat_in_play_shows_its_score_and_how_many_tiles_it_holds`, `every_kind_of_move_is_said_in_words` |
+| U8 | each kind of link | `views/invitation.rs` | `a_link_that_cannot_be_followed_says_why_and_never_who` |
+| U9 | each close code | `link.rs` | `a_close_code_says_whether_to_come_back` |
+| U10 | which rating change is shown | `views/home.rs` | `a_rating_change_is_this_games_and_says_both_ratings` |
+
+`compose.rs` holds the composer's own tests: typing, the cursor, dragging,
+blanks and the preview.
+
+## 10. Gaps
+
+| Gap | What would make the missing test fail | What it would take to close it | Why it is acceptable for now |
+| --- | --- | --- | --- |
+| Composing for both seats at once | one seat's word is sent for the other, or is lost on switching | a step in S10 | `each_seat_and_game_keeps_its_own_composition` covers what is held; the browser part is one click |
+| A 503 on a play | the word is lost, or sent again in a loop | a scenario beside S6 | S6 covers a refusal, which keeps the word by the same path |
+| A real hidden tab, whose timers the browser slows | playback falls more than 10 moves behind | a manual check on Preview | U4 covers the cap itself |
+| The mark's sharpness on a 2x display | it looks blurred | the owner's look on Preview | S16 checks that the picture has pixels enough |

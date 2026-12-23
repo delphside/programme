@@ -7,7 +7,8 @@ in [`71-02-overview.md`](71-02-overview.md), *Work packages*.
 ## What it proves
 
 The client half: one writer of the server cache, and a composition that
-survives what it should and nothing else.
+survives what it should and nothing else. The conditions and scenarios are in
+[`test-design-wp-b.md`](test-design-wp-b.md).
 
 ## Which layers it uses
 
