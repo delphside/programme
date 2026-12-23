@@ -53,14 +53,14 @@ flowchart TD
   d1 -- yes --> v4{"Server: still not verified by another account?<br/>the first to verify keeps it<br/>Q5"}
   v4 -- no --> t2["Server: email Pending → None for this account,<br/>which stays not yet active<br/>Q5"]
   t2 --> p3
-  v4 -- yes --> t3["Server: email Pending → Live, account active<br/>other accounts lose it as pending<br/>open invitations to it Open → Passed, including one<br/>whose link was followed before registering<br/>INV-2, INV-4"]
+  v4 -- yes --> t3["Server: email Pending → Live, account active<br/>other accounts lose it as pending<br/>open invitations to it Open → Passed<br/>one registered through its link to accept: accepted<br/>INV-2, INV-4"]
   d0 -- yes --> p2["Player: signs in with User ID or verified email,<br/>and password, and chooses whether<br/>the device stays logged in<br/>ACC-2, ACC-4"]
   t3 --> p2
   p2 --> v3{"Server: the credentials right?<br/>ACC-4"}
   v3 -- no --> r3["refused, with one answer for an unknown<br/>User ID or email and a wrong password"]
   v3 -- yes --> t4["Server: session starts, to end at 10 days<br/>or after 48 hours unused (no transition)<br/>ACC-1"]
-  t4 --> d2{"Player: an existing account, arrived by an invitation link?"}
-  d2 -- yes --> t5["Server: invitation Open → Passed to this account<br/>INV-2, INV-3"]
+  t4 --> d2{"Player: signing in to accept an invitation link?"}
+  d2 -- yes --> t5["Client: sends the accept, as in<br/>Accept or decline an invitation<br/>INV-2, INV-3"]
 ```
 
 ### U1.2 Change my details
@@ -207,7 +207,18 @@ Journeys:
 
 ```mermaid
 flowchart TD
-  s0((start)) --> p1["Player: sees an invitation addressed to them (reads)<br/>INV-1, INV-2, INV-5"]
+  s0((start)) --> d0{"Player: how did it reach them?"}
+  d0 -- "in their list" --> p1["Player: sees an invitation addressed to them (reads)<br/>INV-1, INV-2, INV-5"]
+  d0 -- "an emailed link" --> p2["Player: follows the link, signed in or not, and sees<br/>who invited them and the address invited (reads)<br/>INV-2, INV-6"]
+  p2 --> d2{"Player: accepts, declines<br/>or decides later?<br/>INV-2"}
+  d2 -- later --> r2["nothing changes, the link still works"]
+  d2 -- accept --> p3["Player: chooses the account, signing in<br/>or registering where they need to<br/>INV-2"]
+  p3 --> v3{"Server: the game still Not Started,<br/>and the link not yet answered?<br/>INV-3, INV-7"}
+  d2 -- "decline, with no account" --> v4{"Server: the same checks"}
+  v3 -- no --> r1
+  v4 -- no --> r1
+  v3 -- yes --> t1
+  v4 -- yes --> t2
   p1 --> d1{"Player: accepts?"}
   d1 -- yes --> v1{"Server: the game still Not Started,<br/>and the invitation associated with this player?<br/>INV-5, INV-7"}
   d1 -- no --> v2{"Server: the same checks"}

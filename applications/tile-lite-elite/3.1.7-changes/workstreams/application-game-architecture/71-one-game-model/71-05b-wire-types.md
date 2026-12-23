@@ -34,7 +34,7 @@ pub enum SeatRackDto {
 pub enum SeatStateDto {
     Invited  { invitation: InvitationDto },   // never the invitation's ID
     Claimed,
-    Declined,
+    Declined { address: Option<String> },     // an emailed seat's, for the creator alone
     Withdrawn,
     Playing,                                  // rack and score are the seat's
     Departed { how: DepartureDto },
@@ -128,7 +128,6 @@ pub enum GameEventDto {
     // Before the start, a seat is named by its id (SeatId), because a
     // swap or the start renumbers it (71-04-seats.md, The seat).
     Created,
-    InvitationPassed   { seat: u32 },
     InvitationAccepted { seat: u32 },
     InvitationDeclined { seat: u32 },
     SeatWithdrawn { seat: u32 },
@@ -247,8 +246,9 @@ never reused, as a `Reason` is.
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum InvitationPreviewDto {
     Open    { inviter: String, game_id: String, variant: String,
-              seats_filled: u8, seats_total: u8 },   // the link is unclaimed
-    Yours   { game_id: String, seat: u32 },   // signed in as its addressee (INV-8)
+              seats_filled: u8, seats_total: u8,
+              invited_email: Option<String> },   // an emailed seat's; never logged
+    Yours   { game_id: String, seat: u32 },   // signed in as its holder or addressee (INV-8)
     Spent   { inviter: String },        // never who took it
     Aborted { inviter: String },
     Started { inviter: String },        // the game has left Waiting (INV-7)
@@ -266,9 +266,16 @@ pub struct OpenSeatDto {
 }
 ```
 
-The claim, `POST /invitations/{invitation_id}/claim`, has no body and answers
-with `AcceptedDto`; its refusals are `ErrorDto`
-([*The routes*](71-05-wire.md#the-routes)).
+```rust
+/// The 200 answer to POST /invitations/{invitation_id}/accept.
+pub struct LinkAcceptedDto {
+    pub game: GameStateDto,
+    pub seat: u32,                    // the seat's ID: an account may hold several
+}
+```
+
+Neither answer to a link has a body, a decline is answered with none, and the
+refusals are `ErrorDto` ([*The routes*](71-05-wire.md#the-routes)).
 
 ## The rating types
 

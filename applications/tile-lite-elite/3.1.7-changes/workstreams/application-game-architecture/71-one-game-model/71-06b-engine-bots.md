@@ -96,7 +96,7 @@ sequenceDiagram
   P-->>GS: published
   GS->>BT: ensure_bot, for a bot seat with no task running
   BT->>NB: create the object for the seat
-  Note over BT: runs updates_for over the seat's game; its first yield is the game's view, no cause
+  Note over BT: runs updates_for over the seat's game, and its first yield is the game's view, no cause
   BT--)NB: the state, for that seat
 ```
 

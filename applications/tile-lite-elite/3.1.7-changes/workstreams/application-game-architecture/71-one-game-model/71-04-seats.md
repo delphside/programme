@@ -65,7 +65,7 @@ withdrawn: both are terminal, and its invitation is never sent again. A seat is
 
 A seat's invitation state moves onto the seat. `game_invitations` remains the
 record of who was asked and when, and of the invitation ID, which an emailed
-link carries and a claim presents. The seat carries where it has got to.
+link carries and its answer presents. The seat carries where it has got to.
 Altering a seat is then altering the game, which is why the version moves.
 
 ```rust
@@ -78,9 +78,9 @@ pub enum Invitation {
 }
 
 pub enum SeatState {
-    Invited   { id: InvitationId, addressee: Option<PlayerId> }, // None until a link or a verified address names one
+    Invited   { id: InvitationId, addressee: Option<PlayerId> }, // None on an emailed seat until a verified address names one
     Claimed   { player: PlayerId },
-    Declined  { player: PlayerId },                             // terminal
+    Declined  { player: Option<PlayerId> },                     // terminal; None if declined by its link
     Withdrawn { player: Option<PlayerId> },                     // terminal; None if withdrawn before anyone was named
     Playing   { player: PlayerId, rack: SeatRack, score: i32 },
     Departed  { player: PlayerId, score: i32, how: Departure },
@@ -200,9 +200,9 @@ included, adds a new seat.
 
 **A seat has one invitation, for its whole life** (owner, 2026-11-16). The
 seat's `Invitation` and its invitation ID are fixed when the seat is added and
-never change; a link claim or a verification sets only its addressee (INV-2,
-INV-4). A seat never gets a second invitation, meaning a new ID or a new
-`game_invitations` row: inviting again, such as the same person after they
+never change; a verification sets only its addressee (INV-2, INV-4). A seat
+never gets a second invitation, meaning a new ID or a new `game_invitations`
+row: inviting again, such as the same person after they
 declined, takes a new seat. A reminder of an invitation still unanswered would
 be the same invitation on the same seat; none is built or required today. So
 today's `POST /games/{game_id}/invite`, which sends or resends to an existing
@@ -246,7 +246,9 @@ read one remaining seat as everybody else having left.
 Who declined is not lost. `game_invitations` keeps the record of who was asked
 and what they said, which is what DEL-2 reads: an account that turned down a
 game still cannot be deleted while that game exists, even though the seat has
-gone. `Declined`, `Withdrawn` and every state from `Claimed` on name a player.
+gone. Every state from `Claimed` on names a player, and so do `Declined` and
+`Withdrawn` where one was known. A link's decline names nobody, so it protects
+no account, and the creator is shown the address instead (INV-6).
 `Invitation::ByEmail` names no account at all, so nothing is protected, and the
 link keeps working whether or not anybody has registered.
 
@@ -309,7 +311,7 @@ case. The owner confirmed them on 2026-10-14 under D72.[^d72]
    read its inbox, grants anything tied to it. A pending address grants
    nothing and blocks nobody: several accounts may hold it pending, and the
    first to verify keeps it.
-4. **A link is a bearer credential.** It works once, the first claim wins, and
+4. **A link is a bearer credential.** It works once, the first answer wins, and
    following it never verifies an address.
 5. **One crossing.** Verification is the only event that carries the account
    side into the invitation side.
@@ -329,14 +331,14 @@ two #439 rows and the DEL-2 row are still open.
 
 | Point | Principle | Answer |
 | --- | --- | --- |
-| a link's invitation, once passed: accepted or held | 7 | held for acceptance |
+| an invitation once its address is verified: accepted or held | 7 | held for acceptance, unless its player registered through the link to accept it |
 | what a closed link's page shows | 1 | the inviter and that it is closed, never who took it |
 | who sees the invited address | 1 | the creator only |
 | inviting your own address, or a seated player's | 1 | no special case, since a different answer would reveal the holder |
 | recovery answering the same whether or not the address is known (#439) | 1 | the same answer |
 | registering a held address says "not available" (#439) | 1 | an exception as it stands: it reveals that an address is held, though not by whom. The usual cure is to answer "check your email" every time and tell the holder by email instead |
-| a spent link followed by the account it passed to | 6 | it opens the invitation, since that account is already the named player |
-| who can see which account claimed a link | 1 | support, to answer someone surprised that their address's invitation was taken; never the creator or other players |
+| a spent link followed by the account named on its seat | 6 | it opens the invitation, or the game once accepted |
+| who can see which account accepted by a link | 1 | support, to answer someone surprised that their address's invitation was taken; never the creator or other players |
 | closing an account while a passed invitation names it, refused by DEL-2 | 9 | acceptable: RET-3 ends it, and the player can decline |
 | how the verifier hears of a passed invitation | 3 | by email linking to the application, not the invitation, when they are not signed in (INV-2) |
 
@@ -355,25 +357,36 @@ This is how the seat carries them.
   `Invited { addressee: Some(player) }`, and the email is a notification
   linking to the application, not the invitation (INV-1). Otherwise the
   addressee is `None` and the email carries the link (INV-2).
-- **A link followed.** The person signs in, or registers and activates, and
-  only then does the server apply `InvitationPassed { seat, to }` for that
-  account. The seat stays `Invited`, now with an addressee, and the link is
-  spent, because a link can only claim a seat whose addressee is `None`
-  (INV-2, INV-3). The game's own lock makes the claim atomic: of two at once,
-  the second finds an addressee and is refused with `InvitationNotAvailable`.
-- **An address verified.** The account service finds the open invitations to
-  that address with no addressee and applies `InvitationPassed` to each game in
-  turn, through the same handler, so a link claimed a moment earlier wins and
-  the pass is a no-op for that seat (INV-2, INV-3).
+- **A link followed.** Its page opens the invitation with nobody asked to sign
+  in
+  ([71-07](71-07-client.md#the-page-behind-an-invitation-link)). Following it
+  changes nothing; answering it does (owner, 2026-12-23):
+  - *Accept* needs a signed-in account. The server applies
+    `LinkAccepted { seat, by }`, which takes the seat from `Invited` to
+    `Claimed` in one change, one version and one log row.
+  - *Decline* needs no account, because holding the link is the authority. The
+    server applies `LinkDeclined { seat }`, and the seat is `Declined`, naming
+    nobody.
+- **One answer wins.** A link answers only a seat still `Invited` with no
+  addressee, or accepts for the addressee themselves. The game's own lock makes
+  the answer atomic: of two at once, the second is refused with
+  `InvitationNotAvailable` (INV-3).
+- **An address verified**, which #439 *Player interactions* adds. The account
+  service finds the open invitations to that address with no addressee and names
+  the account as addressee in each game in turn, through the same handler, so a
+  link answered a moment earlier wins (INV-2, INV-3). Where the account was
+  registered through a link to accept it, verifying accepts that invitation
+  instead, because its player has already chosen to. #439 brings the message
+  that names an addressee; until then an emailed seat has none.
 - **Accepting.** A seat with an addressee can be accepted or declined only by
-  that player, and passing never accepts for them (INV-5). `Open` seats are
+  that player, and naming them never accepts for them (INV-5). `Open` seats are
   unchanged: any signed-in player takes one with `InvitationAccepted { seat }`.
-  `InvitationPassed` on an open seat is refused with `InvitationNotAvailable`:
-  only an emailed link can be passed.
+  The ID of an open or a named seat's invitation is not a link, and an answer by
+  it is refused with `InvitationNotAvailable`.
 
 **The addressee is the creator's blind spot until it accepts.** The creator
-sees the address they typed; other players see an invited seat; the event for
-`InvitationPassed` names the seat and nobody else. Inviting answers the same
+sees the address they typed, and so does whoever holds the link while it can
+still be answered; other players see an invited seat. Inviting answers the same
 whether the address matched a player or not, the creator's own address and a
 seated player's included (INV-6). Support can see the addressee, so someone
 surprised that an invitation to their address was taken can raise it with the
@@ -381,14 +394,14 @@ creator and then with support.
 
 **A spent link says so, and shows nothing else** (INV-8). Its page shows who
 sent the invitation and that it is no longer available. Followed by the account
-it passed to, signed in, it opens the invitation instead, which covers the
-player whose verification passed it before they used the link.
+that accepted it, signed in, it opens the game. Followed by an account that
+verifying the address made its addressee, it opens the invitation.
 
 **An invitation to an aborted game says the game was aborted** (owner,
-2026-11-16). Accepting, declining or claiming a seat of an `Aborted` game is
+2026-11-16). Accepting or declining a seat of an `Aborted` game is
 refused with `GameAborted`, and the invitation's page and the accept answer tell
 the player the game was aborted. The abort is checked first: a seat already
-declined or withdrawn, or a link already claimed by someone else, still answers
+declined or withdrawn, or a link already answered by someone else, still answers
 `GameAborted` once its game is aborted. Only the #71 *MAIN PROJECT: One Game
 Model* flow does this; today's code is not changed for it.
 
@@ -400,10 +413,10 @@ closes the invitation and kills its link; RET-3 does the same for a whole game
 about a player, not an address. If the addressee later changes address the
 invitation stays theirs, and whoever takes the old address gets nothing.
 
-**Signing in as the wrong one of your own accounts passes the invitation to
-that account.** That is the price of INV-2 passing at sign-in rather than at
-acceptance, and it is accepted: the account is still the person's, and they
-can decline there.
+**Accepting as the wrong one of your own accounts seats that account.** The page
+names the account before it accepts and offers another
+([71-07](71-07-client.md#the-page-behind-an-invitation-link)). A person who
+still picks the wrong one withdraws, which spends the seat (GAME-9).
 
 **Every rule holds at the API.** Third-party clients are allowed, so nothing
 here lives in a client; a client can only offer what the API permits.
@@ -472,7 +485,7 @@ from the server's [model](#the-model):
 pub enum SeatState {
     Invited(Invitation),          // never the invitation's ID
     Claimed,
-    Declined,                     // terminal
+    Declined { address: Option<String> },  // terminal; an emailed seat's address, for the creator
     Withdrawn,                    // terminal
     Playing { rack: SeatRack, score: i32 },
     Departed { score: i32, how: Departure },
