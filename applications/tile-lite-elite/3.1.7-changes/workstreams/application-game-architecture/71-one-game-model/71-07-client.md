@@ -552,8 +552,9 @@ sent to, and offers:
 - Abandoning the sign-in dialog returns to the invitation, unanswered.
 - Where an accept's answer is lost, the client sends it again
   ([*The routes*](71-05-wire.md#the-routes)).
-- A link its visitor has accepted opens the game. Signed out, that visitor is
-  told that the invitation is no longer available, as anybody is, and is offered
+- A link its visitor has accepted opens the game at once, with no page between,
+  unless their seat has since been withdrawn. Signed out, that visitor is told
+  that the invitation is no longer available, as anybody is, and is offered
   sign-in (INV-8).
 - Once #439 *Player interactions* adds verification, registering accepts when the
   address is verified, and an invitation that verifying associated with the
