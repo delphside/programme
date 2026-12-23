@@ -253,7 +253,8 @@ pub enum SystemMessage {
     TimeOut { seat: u8 },
     AdminForceEnd,
     ReminderSent { seat: u8 },
-    InvitationPassed { seat: SeatId, to: PlayerId },  // on a followed link or a verified address
+    LinkAccepted { seat: SeatId, by: PlayerId },  // an emailed link's accept
+    LinkDeclined { seat: SeatId },                // an emailed link's decline, by nobody named
     AccountDeleted { player: PlayerId },          // a sweep after DEL-2
     UpdateUserDetails { player: PlayerId },       // on a rename
 }
@@ -336,16 +337,16 @@ carried in `Applied.info`. The message route's `authorise` still runs first, so
 one from anyone but the creator is refused before it.
 
 **A seat message, a keep or a start on a game that is not `Waiting` is answered
-according to the game's state** (owner, 2026-11-16, for accept, decline and
-claim; design authority, 2026-12-13 and 2026-12-14, for the rest but a keep
-after the start, attributed under *A keep after the start, and a second
-`Start`*):
+according to the game's state**, an answer by a link included (owner,
+2026-11-16, for accept and decline; design authority, 2026-12-13 and
+2026-12-14, for the rest but a keep after the start, attributed under *A keep
+after the start, and a second `Start`*):
 
 | Message | Game state | Answer |
 | --- | --- | --- |
-| keep, start, accept, decline or claim | `Aborted` | 400 `GameAborted` |
+| keep, start, accept or decline | `Aborted` | 400 `GameAborted` |
 | add, withdraw or swap | `Active`, `Finished` or `Aborted` | 400 `GameNotWaiting` (`SeatChangeAfterStart`) |
-| accept, decline or claim | `Active` or `Finished` | 400 `GameNotWaiting` (`SeatChangeAfterStart`) |
+| accept or decline | `Active` or `Finished` | 400 `GameNotWaiting` (`SeatChangeAfterStart`) |
 | keep or start | `Active` or `Finished` | 200 with `GameAlreadyStarted` |
 
 `SeatChangeAfterStart` keeps the wire code `GameNotWaiting`; the built
@@ -484,7 +485,7 @@ not a description.
 | a pass | ✓ | ✓ |
 | an exchange | ✓ | ✓ |
 | a chat message | ✓ | — |
-| an invitation passed, accepted, declined | ✓ | — |
+| an invitation accepted or declined | ✓ | — |
 | a keep asked for before the start | ✓ | — |
 | a rename (`UpdateUserDetails`) | ✓ | — |
 | a deleted account's seats released (`AccountDeleted`, logging `PlayerReleased`) | ✓ | — |
@@ -559,9 +560,9 @@ pub enum ApplyError {
     SeatNotPlaying { seat: u8 },
     GameNotActive,
     GameOver,                  // an abort or force-end of a game already Finished or Aborted (GAME-1, GAME-11)
-    SeatChangeAfterStart(SeatChange),  // a seat message once the game has left `Waiting`; `SeatChange`, an enum in `apply.rs`, names its kind: Add, Withdraw, Reorder (a swap) or Invitation (accept, decline, claim); wire code `GameNotWaiting`
-    GameAborted,               // an accept, decline, claim, keep or start on an aborted game: the player is told why
-    InvitationNotAvailable,    // a link claimed after its seat found an addressee (INV-2)
+    SeatChangeAfterStart(SeatChange),  // a seat message once the game has left `Waiting`; `SeatChange`, an enum in `apply.rs`, names its kind: Add, Withdraw, Reorder (a swap) or Invitation (accept or decline, by message or by link); wire code `GameNotWaiting`
+    GameAborted,               // an accept, decline, keep or start on an aborted game: the player is told why
+    InvitationNotAvailable,    // a link answered after its seat was answered or found another addressee (INV-3)
     IllegalMove(rules_shared::MoveError),
     Unknown(String),
 }
@@ -586,7 +587,7 @@ checked where it is known:
   `NotYourSeat`);
 - an in-process bot sends only for its own seats, which its glue checks
   (`require_own_engine_seat`, `bots.rs`);
-- every other caller, such as the invitation claim, the scheduler's sweeps, the
+- every other caller, such as a link's answer, the scheduler's sweeps, the
   admin force-end, the admin's account deletion and a rename, reaches `apply`
   through the same submit functions and sends a `SystemMessage`, which only
   `server-game` can build, so it has no sender to check against the table;
@@ -611,7 +612,7 @@ checked where it is known:
 For those three rows `apply` refuses:
 
 - an accept of a seat that has an addressee, by anyone else, and an accept of
-  an emailed seat whose link nobody has claimed, which has no addressee
+  an emailed seat with no addressee, which only its link answers
   (`ApplyError::NotYourInvitation`); an `Open` seat accepts any signed-in
   player;
 - a decline by anyone but the seat's addressee, so a seat with no addressee
@@ -619,10 +620,11 @@ For those three rows `apply` refuses:
 - a chat message from a caller who holds no seat that may chat
   (`ApplyError::NotSeated`).
 
-A link with no addressee is claimed through `InvitationPassed`, the server's
-own message, and accepts nothing; only then may its new addressee accept or
-decline ([*Who may accept*](71-04-seats.md#who-may-accept); INV-2, INV-5). The
-claim is a `POST` ([*The routes*](71-05-wire.md#the-routes)).
+An emailed link is answered through `LinkAccepted` and `LinkDeclined`, the
+server's own messages, because the link and not the caller is the authority
+([*Who may accept*](71-04-seats.md#who-may-accept); INV-2). They log
+`InvitationAccepted` and `InvitationDeclined`, as the players' messages do, and
+each is a `POST` ([*The routes*](71-05-wire.md#the-routes)).
 
 `apply` also uses the sender to decide a withdrawal's and a creator hide's
 effect. The command's `sender` is the log row's `actor_id`; a `SystemMessage`

@@ -185,8 +185,8 @@ stateDiagram-v2
             [*] --> Open: invited, account use not Live
             Open: Open, the link is the credential
             Passed: Passed, waiting for its addressee
-            Open --> Passed: link claimed, or email verified
-            Open --> Closed: withdrawn, or the game goes
+            Open --> Passed: email verified
+            Open --> Closed: link accepted or declined, withdrawn, or the game goes
             Passed --> Closed: accepted, declined, withdrawn, or the game goes
             Closed --> [*]
         }
@@ -202,7 +202,8 @@ invitation event ever changes the account use.
 | invitation event | account use None | account use Pending | account use Live |
 | --- | --- | --- | --- |
 | creator invites the email | an Open invitation, sent to the email address with a link (INV-2) | the same: a pending email passes nothing (INV-4) | an in-game invitation to the holder, notified with no link (INV-1) |
-| link claimed | Passed to the account that signs in or activates (INV-2, INV-3) | the same, even when that account is not the pending one (INV-4) | cannot happen: no invitation is Open once the email is Live |
+| link accepted | Closed, the seat claimed by the accepting account, whatever its own email (INV-2, INV-3) | the same, even when that account is not the pending one (INV-4) | cannot happen: no invitation is Open once the email is Live |
+| link declined | Closed, seat spent, naming nobody (INV-2, GAME-9) | the same | cannot happen, as above |
 | withdrawn, or the game goes | Closed, seat spent, link dead (INV-7, GAME-9) | the same | the same |
 | a Passed invitation accepted or declined | nothing for the email; the seat moves on | the same | the same |
 
@@ -213,13 +214,13 @@ the only account event that reaches an invitation.
 | --- | --- | --- | --- |
 | registered, or changed to (None to Pending, or another account joins Pending) | stays Open | unchanged | nothing |
 | registering or changing to a Live email | refused ([Q5](71-journey-questions.md#q5-the-email-rules-are-not-in-docs10)), so no event | | |
-| verified first (Pending to Live), by its link or a reset link | Passed to the verifier, link dead (INV-4) | unchanged: a claimed link won | nothing |
+| verified first (Pending to Live), by its link or a reset link | Passed to the verifier, link dead (INV-4); accepted at once if they registered through its link (INV-2) | unchanged | nothing: an answered link won |
 | every account holding it picks another, or is removed unverified (Pending to None) | stays Open | unchanged | nothing |
 | changed away, or account closed (Live to None) | cannot exist while Live | unchanged: the addressee keeps it | nothing |
 
 Two consequences. Open invitations and a Live email never coexist, because
 going Live passes every Open one. And an email lapsing or being released
-never touches an invitation: only a claimed link, a verification, a withdrawal
+never touches an invitation: only an answered link, a verification, a withdrawal
 or the game going does.
 
 [^d72f]: Decision #479 (D72), the owner's design of 2026-10-04 and 2026-10-11.

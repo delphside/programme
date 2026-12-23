@@ -249,7 +249,7 @@ becomes one:
 
 ```rust
 /// The only function that writes `cache`. Every answer that carries a game's
-/// state (an `AcceptedDto.game`, a message's or a claim's) and every socket
+/// state (an `AcceptedDto.game`, or a link's accept's) and every socket
 /// frame arrives here.
 fn on_server_state(&mut self, incoming: GameView, because: Option<GameEventDto>) {
     if self.selected_game.peek().as_ref() != Some(&incoming.game_id) { return; }
@@ -536,21 +536,28 @@ Lifecycle, so moves are never left unpaced.
 
 ## The page behind an invitation link
 
-The page names the inviter and the game, and offers a signed-in visitor three
-answers on an unclaimed link (owner, 2026-12-23):
+The link opens the invitation as its own dialog, with no sign-in first (owner,
+2026-12-23). It names the inviter, the game and the address the invitation was
+sent to, and offers:
 
-| Button | What the client sends |
-| --- | --- |
-| Accept | the claim, then `invitation_accepted` for the seat |
-| Decline | the claim, then `invitation_declined` for the seat |
-| Decide later | the claim; the invitation waits in the player's list (INV-5) |
+| Button | Shown | What it does |
+| --- | --- | --- |
+| Accept as *name* | signed in | sends the accept |
+| Accept, or Accept as another account when signed in | always | shows the standard sign-in dialog, signing out first; signing in or registering there sends the accept |
+| Decline | always | sends the decline, which needs no account |
+| Decide later | always | closes the dialog and sends nothing; the link still works |
 
-- Leaving the page sends nothing, so a visitor signed in to the wrong account
-  can back out.
-- Where the claim succeeds and the answer after it fails, the invitation is the
-  player's, and the page still offers Accept and Decline.
-- Followed again by the account it is associated with, the link offers Accept
-  and Decline alone (INV-8).
+- An invitation left for later is in nobody's games list, because it is
+  associated with no account (INV-5). The email is the way back to it.
+- Abandoning the sign-in dialog returns to the invitation, unanswered.
+- Where an accept's answer is lost, the client sends it again
+  ([*The routes*](71-05-wire.md#the-routes)).
+- A link its visitor has accepted opens the game. Signed out, that visitor is
+  told that the invitation is no longer available, as anybody is, and is offered
+  sign-in (INV-8).
+- Once #439 *Player interactions* adds verification, registering accepts when the
+  address is verified, and an invitation that verifying associated with the
+  visitor offers Accept and Decline as one in the games list does.
 
 ## This is delivered in Core Client UI
 

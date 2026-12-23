@@ -46,9 +46,9 @@ the life of any entity here and is left out.
 | E2 | the server stops | — |
 | E3 | a game is created, with its seats | U2.1 |
 | E4 | a seat is added: a bot's `Claimed`, any other `Invited` | U2.2 |
-| E5 | an invitation is passed to a claimant or a verifier | INV-2, INV-4 |
-| E6 | an invitation is accepted, or an open seat taken | U3.1, U3.2 |
-| E7 | an invitation is declined | U3.1 |
+| E5 | an invitation is passed to the account that verifies its address (#439 *Player interactions*) | INV-2, INV-4 |
+| E6 | an invitation is accepted, in the application or by its link, or an open seat taken | U3.1, U3.2 |
+| E7 | an invitation is declined, in the application or by its link | U3.1 |
 | E8 | a seat is withdrawn | U2.2, U3.3 |
 | E9 | two seats are swapped | U2.2 |
 | E10 | the game starts: spent seats dropped, the rest renumbered, racks dealt | U2.1 |
@@ -120,7 +120,7 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell, and
 | E3 | C | C, as the game is inserted (`open_feed`) | U, each subscribed account whose seats it adds, addressees included (G3) | U, joins the game for each subscribed account it seats (#10) | — | — | — | — |
 | E4 | U | U | U, the seat's player's or addressee's, if it has one and is subscribed (G3) | U, joins the game if it is new to the account (#10) | U, sends a frame | — | — | — |
 | E5 | U | U | U, the addressee's, if subscribed: a pass names one where there was none (G3) | U | U | — | — | — |
-| E6 | U | U | U, the claimant's for an open seat; — on accepting (G3) | U | U | — | — | — |
+| E6 | U | U | U, the accepting account's for an open seat or a link; — on accepting as its addressee (G3) | U | U | — | — | — |
 | E7 | U | U | — (the seat stays until E10) | U | U | — | — | — |
 | E8 | U | U | — (the seat stays until E10) | U | U | — | — | — |
 | E9 | U | U | — (a swap alters no `SeatRef`, G1) | U | U | — | — | — |
