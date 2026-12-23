@@ -14,9 +14,10 @@ switches them on (Tile Lite Elite's does). It:
 - changes things only by branch and pull request, never by pushing to `main`;
 - takes `main` into its branch by merge, redoing its edit on `main`'s text
   where both changed it, and has the parts that came out different reviewed
-  again; before landing, folds the branch onto `main` and force-pushes, with a
-  lease, only a branch of its own (owner, 2026-11-23 and 2026-12-23; docs/1.2
-  *When `main` moves under a branch*);
+  again; before landing, folds the branch onto `main` (or rebases one that
+  never took `main` in) and force-pushes, with a lease, only a branch of its
+  own (owner, 2026-11-23 and 2026-12-23; docs/1.2 *When `main` moves under a
+  branch*);
 - merges its own pull request once the required checks pass and its review
   rounds find nothing material, except an application change, which waits for
   the owner's review (docs/1.2 §2.2); a new or changed rule is agreed with him
