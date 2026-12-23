@@ -35,7 +35,7 @@ A pull request's section is rewritten through the same path as above, every othe
 note file is written in place. It reads the version 1 JSON directly, as `review.load` refuses it;
 a block that does not then load as version 2 is reported and left untouched. A version 2 record is
 left alone, so a second run changes nothing. This script goes with step 5 of the design's
-*Migration*, when no open pull request holds an old record.
+*Migration*, when no open pull request holds an old or version 1 record.
 
 Without `--write` it prints each new section and changes nothing; with it, the body is
 replaced through `sources.rest_patch`, every byte outside the section kept. An old record the
@@ -57,6 +57,7 @@ read or a write, or there is no such pull request; 64 a bad flag; 70 unexpected 
 from __future__ import annotations
 
 import argparse
+import os
 import collections
 import json
 import re
@@ -1202,13 +1203,15 @@ def open_bodies() -> dict[str, str]:
     return out
 
 
-def merged_bodies(since: str) -> dict[str, str]:
+def merged_bodies(since: str) -> tuple[dict[str, str], tuple[str, ...]]:
     """The body of every pull request merged on or after `since` into any base, in the repositories the
-    digest reads: the digest's own source for the week's merged pull requests."""
-    return {f"{p.repository}#{p.number}": p.body for p in merged_pull_requests(since)}
+    digest reads (the digest's own source for the week's merged pull requests), and the repositories
+    that could not be read."""
+    found = merged_pull_requests(since)
+    return {f"{p.repository}#{p.number}": p.body for p in found}, tuple(getattr(found, "unread", ()))
 
 
-def report(outcome: Outcome, write: bool, bodies: dict[str, str], patch: bool = True) -> None:
+def report(outcome: Outcome, write: bool, bodies: dict[str, str], patch: bool = True, upgrade: bool = False) -> None:
     ref = outcome.ref
     if outcome.status == "converted":
         print(f"== {ref}: {'converted' if write else 'would convert'}")
@@ -1217,7 +1220,7 @@ def report(outcome: Outcome, write: bool, bodies: dict[str, str], patch: bool = 
             owner, name, number = PR_REF.fullmatch(ref).groups()
             rest_patch(f"repos/{owner}/{name}/pulls/{number}", {"body": outcome.body})
     elif outcome.status == "untouched":
-        print(f"== {ref}: left untouched, not fully readable")
+        print(f"== {ref}: left untouched" + ("" if upgrade else ", not fully readable"))
         for reason in outcome.reasons:
             print(f"   - {reason}")
     elif outcome.status == "already":
@@ -1237,14 +1240,17 @@ def upgrade_main(args) -> int:
                 return 2
             new, outcomes = upgrade_note(old)
             for outcome in outcomes:
-                report(outcome, args.write, {}, patch=False)
+                report(outcome, args.write, {}, patch=False, upgrade=True)
             if args.write and new != old:
-                path.write_text(new)
+                spare = path.with_name(path.name + ".upgrade-tmp")
+                spare.write_text(new)
+                os.replace(spare, path)      # the file is the old text or the new, never half of it
             return 0
+        unread: tuple[str, ...] = ()
         if args.open:
             bodies = open_bodies()
         elif args.merged_since is not None:
-            bodies = merged_bodies(args.merged_since)
+            bodies, unread = merged_bodies(args.merged_since)
         else:
             owner, name, number = PR_REF.fullmatch(args.pr).groups()
             data = rest_get(f"repos/{owner}/{name}/pulls/{number}")
@@ -1254,7 +1260,11 @@ def upgrade_main(args) -> int:
             bodies = {args.pr: data.get("body") or ""}
         for ref, body in bodies.items():
             outcome = upgrade_one(ref, body)
-            report(outcome, args.write, bodies)
+            report(outcome, args.write, bodies, upgrade=True)
+        if unread:
+            print(f"review-convert.py: could not read every merged pull request: {', '.join(map(str, unread))}; "
+                  "run it again", file=sys.stderr)
+            return 2
     except Unavailable as exc:
         print(f"review-convert.py: {exc}", file=sys.stderr)
         return EX_TEMPFAIL if exc.transient else 2

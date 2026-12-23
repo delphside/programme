@@ -3,7 +3,7 @@
 The design of
 [delphside/programme#372](https://github.com/delphside/programme/issues/372)
 *Review record: one structured form, written by a helper*, whose requirements
-R1 to R11, decisions and test approach are in its body. It replaces the
+R1 to R12, decisions and test approach are in its body. It replaces the
 review record that
 [1.1 *The review record*](../../../../docs/1.1-programme-tooling.md#the-review-record)
 defines today, and the older forms
@@ -46,8 +46,8 @@ Source: [model.mmd](model.mmd).
 | --- | --- |
 | `(also <reviewer>)`, `R1 reader and R1 truth`, an `also` inside another marker | a Finding's `reviewers` is a set |
 | `Recorded on owner/repo#N`, with or without lines of its own | one Review covering several Changes; the others name its `holder`; a Document belongs to one Change, so the digest counts it once |
-| cost lines per heading, before the first heading, written twice | `tokens` is on the Run, whose `scope` is a Document or the whole Review; a Run is written once |
-| two change reviewers over the same scope, as 1.1's *anything hard to undo* row gives (R12) | two Runs of the same `reviewer` and `scope`, `ordinal` 1 and 2, each with its own cost and estimate; a Finding names each by reviewer and ordinal |
+| cost lines per heading, before the first heading, written twice | `tokens` is on the Run, whose `scope` is a Document or the whole Review; a Run is written once for its reviewer, scope and ordinal |
+| a second, independent reviewer of the same `reviewer` and scope, as 1.1's *anything hard to undo* row can give (R12) | two Runs of the same `reviewer` and `scope`, `ordinal` 1 and 2, each with its own cost and estimate; a Finding names each by reviewer and ordinal |
 | the `reference` reviewer's round 0 | a Round with `n` 0 and one Run by `reference`, with no `estimate` |
 | `(count N)` | a Finding's `count` |
 | `(from a fix to …)`, `(on resume)`, `(missed in Rn)` | a Finding's `caused_by`, `on_resume` and `missed_in` |
@@ -148,12 +148,11 @@ SHA` for a change straight to `main`.
 
 R12 adds a Run's `ordinal`, and makes the model version 2:
 
-- **Model.** A Run's `ordinal` is 1 for the first reviewer of its `reviewer`
-  and scope in a round, counting up with no gap for each further, independent
-  one; round 0's run has ordinal 1. A round's Runs are unique by `reviewer`,
-  `scope` and `ordinal`. A Finding's `reviewers`
-  is a sorted set of `[reviewer, ordinal]` pairs, each naming a Run of its
-  round, so a finding both change reviewers made is one Finding.
+- **Model.** A Run's `ordinal` is as *The model* gives; round 0's run has
+  ordinal 1. A round's Runs are unique by `reviewer`, `scope` and `ordinal`.
+  A Finding's `reviewers` is a sorted set of `[reviewer, ordinal]` pairs,
+  each naming a Run of its round, so a finding both change reviewers made is
+  one Finding.
 - **View.** A reviewer of ordinal 1 is written by its name, as before; one of
   ordinal 2 or more as its name and ordinal, such as `change 2`, in its
   findings' lines, the `also` marker, the `from a fix to` marker and the cost
@@ -171,13 +170,17 @@ R12 adds a Run's `ordinal`, and makes the model version 2:
   ordinals names each run's reports. A reviewer agent's findings
   block is unchanged.
 - **Conversion.** Every tool reads only version 2 (decision 3). At the
-  delivery, `review-convert.py --upgrade` rewrites a version 1 record as
-  version 2, in the pull request `--pr` names, in every open one with
-  `--open`, in each one merged since the last digest was written, into any
-  base, with `--merged-since`, and in each note record of a file with
-  `--note`: every Run gains `ordinal` 1 and every reviewer in a Finding
-  becomes the pair with 1. Nothing else changes, not a byte outside the
-  record's JSON, so every version 1 record converts. Every application's open
+  delivery, Claude runs `review-convert.py --upgrade --write`, which rewrites
+  a version 1 record as version 2:
+  - in the pull request `--pr` names;
+  - in every open pull request, with `--open`;
+  - in each pull request merged since the last digest was written, into any
+    base, with `--merged-since`;
+  - in each note record of a file, with `--note`.
+
+  Every Run gains `ordinal` 1 and every reviewer in a Finding becomes the
+  pair with 1. Only the record's JSON changes, so every version 1 record
+  converts; without `--write` it prints only. Every application's open
   records are upgraded in the same run, because each application's
   `review-record.yml` runs the check from the programme's `main`; Claude then
   moves each application's pin.
@@ -210,6 +213,6 @@ cut-over. The steps:
    whose change is another pull request's; the programme's workflow passes it
    from the start.
 5. `review-convert.py` and its tests are removed once no open pull request
-   holds an old record.
+   holds an old or version 1 record.
 
 The next digest reads only the new form.

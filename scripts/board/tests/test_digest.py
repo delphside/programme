@@ -534,8 +534,8 @@ class TheDigestReadsRecordsOnlyThroughTheModel(Cases):
                     "found by the owner afterwards: 3" in text and "found by the owner afterwards: 6" not in text)
 
     def test_a_data_block_of_another_version_is_unparsed_and_not_counted(self):
-        v2 = body_with(record()).replace('"version":2', '"version":1')
-        prs = [MergedPullRequest("delphside/programme", 5, "t", v2)]
+        v1 = body_with(record()).replace('"version":2', '"version":1')
+        prs = [MergedPullRequest("delphside/programme", 5, "t", v1)]
         self.expect("not a review", [], review_rounds(prs))
         found = unparsed(prs)
         self.expect("unparsed with the first reason", ([("delphside/programme", 5)], True),
@@ -548,8 +548,8 @@ class TheDigestReadsRecordsOnlyThroughTheModel(Cases):
 
     def test_a_pull_request_whose_record_was_not_read_has_its_own_heading_saying_so(self):
         # docs/1.11: "the summary under the pull request's own heading says the record was not read"
-        v2 = body_with(record()).replace('"version":2', '"version":1')
-        text = week(MergedPullRequest("delphside/programme", 5, "a change of mine", v2))
+        v1 = body_with(record()).replace('"version":2', '"version":1')
+        text = week(MergedPullRequest("delphside/programme", 5, "a change of mine", v1))
         lines = text.splitlines()
         at = lines.index("#### delphside/programme#5 a change of mine")
         self.assertIn("record was not read", lines[at + 2])

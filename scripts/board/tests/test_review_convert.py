@@ -672,6 +672,15 @@ class TheUpgradeCommand(Cases):
         self.expect("printed only", (0, 0, True), (done.code, s.patch.call_count, "would convert" in done.out))
         self.assertFalse(hasattr(rc, "merged_since"))
 
+    def test_merged_since_with_a_repository_unread_exits_2_and_names_it(self):
+        from board.sources import MergedPullRequest, MergedPullRequests
+        found = MergedPullRequests((MergedPullRequest("delphside/programme", 400, "t", v1_body(a_record())),))
+        found.unread = ("delphside/dark-portal",)
+        with Stubs({}) as s, mock.patch.object(rc, "merged_pull_requests", lambda since: found):
+            done = s.run("--upgrade", "--merged-since", "2026-12-14")
+        self.expect("not complete", 2, done.code)
+        self.assertIn("delphside/dark-portal", done.err)
+
     def test_a_bad_date_is_refused(self):
         with Stubs({}) as s, self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             s.run("--upgrade", "--merged-since", "14 Dec")
