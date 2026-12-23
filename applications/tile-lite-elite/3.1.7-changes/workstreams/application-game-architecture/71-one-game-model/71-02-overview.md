@@ -6,7 +6,7 @@ before code. This file follows [`71-01-as-is.md`](71-01-as-is.md) and is
 followed by [`71-03-version.md`](71-03-version.md).
 
 The design is one file per subject. The functional set comes first, then the
-technical design, 71-01 to 71-12, of which this file is the second:
+technical design, 71-01 to 71-13, of which this file is the second:
 
 | File | What it holds |
 | --- | --- |
@@ -27,6 +27,7 @@ technical design, 71-01 to 71-12, of which this file is the second:
 | [`71-10-documents-changed.md`](71-10-documents-changed.md) | the documents this changes, and the two diagrams that move into 1.2 |
 | [`71-11-additional-lifecycle.md`](71-11-additional-lifecycle.md) | WP C: the countdown on a game that never started, the child-friendly game, deleting a set of accounts with their games |
 | [`71-12-notifications.md`](71-12-notifications.md) | WP C: the Web Push technology, who is told of what, sending, subscriptions and the client's half |
+| [`71-13-undo.md`](71-13-undo.md) | WP E's undo and redo: the rules proposed, the steps a game keeps, the messages, the view, bots and the client |
 | [`71-life-histories.md`](71-life-histories.md) | WP A's entity and event matrix, the runtime state tables, and the gaps they found, G1 to G7 |
 
 Every file in this folder stays under about 25 KB (owner, 2026-11-11), and a
@@ -34,8 +35,8 @@ topic that would not fit is split in reading order, as 71-06 and 71-06b are.
 
 **The documents run top-down, one file per stage.**[^d71]
 The functional set is the use case diagram, the journeys and the lifecycles.
-The files 71-01 to 71-10 are the technical design: the as-is, then this
-overview with a section scoping each work package, then the topic files.
+The files 71-01 to 71-13 are the technical design: the as-is, then this overview
+with a section scoping each work package, then the topic files.
 How it is proved is
 [`71-test-approach.md`](71-test-approach.md), with one test file per package
 written to fit it.
@@ -68,11 +69,11 @@ never hears that a game changed. Each part's as-is sets out its own:
 
 ## What this makes possible
 
-**Undo.** With one sequence covering every change, the history is keyed and
-undo becomes "return the game to the state it held at version N", published as
-a new higher version. The events already exist in substance; what they lack is
-a key that orders *every* change rather than only the ones that write a row.
-Undo is not in this change, but this change is what it waits for.
+**Undo.** With one sequence covering every change, undo becomes "return the game
+to the state it held before the last play", published as a new higher version.
+The events already exist in substance; what they lack is a key that orders
+*every* change rather than only the ones that write a row. Undo waits for this
+change.
 
 **A benchmark and a load generator over the real path**, once an engine can
 run as an external client, and the option of running bots off the server
@@ -159,7 +160,7 @@ acted on a seat beyond the seat itself.
 
 ## Work packages
 
-The design in 71-01 to 71-10 is delivered in six packages (D56, #442), and a
+The design in 71-01 to 71-13 is delivered in six packages (D56, #442), and a
 seventh, WP G, ships ahead of them. Each section
 says what the package takes from the design, and what it waits on. A package's
 requirements are on its issue; its tests are in its own test file.
@@ -266,16 +267,17 @@ built together they agree that file's order. Its tests:
 
 ### WP E, #272 Undo and Redo
 
-**Takes**: [*What this makes possible*](#what-this-makes-possible), undo — a
-new, higher version whose content is an earlier state, with `turn` walking back.
+**Takes**: undo and redo, server and client, designed in
+[`71-13-undo.md`](71-13-undo.md): a new, higher version whose content is an
+earlier state, with `turn` walking back.
 
 **Schema needs**: no table or column. The snapshot gains
-[what each turn changed](71-09-open-questions.md#open-questions), a new schema
+[what each play changed](71-13-undo.md#where-the-steps-are-kept), a new schema
 version of `snapshot_json`; undo and redo are new messages and events in columns
 that hold JSON.
 
-**Waits on**: WP A, whose snapshot, `turn` and `last_scoring_turn` it builds on.
-Its tests:
+**Waits on**: WP A, whose snapshot, `turn` and `last_scoring_turn` it builds on,
+and WP B, whose client carries its buttons. Its tests:
 [`71-test-wp-e.md`](71-test-wp-e.md).
 
 ### WP F, #290 dioxus 0.7

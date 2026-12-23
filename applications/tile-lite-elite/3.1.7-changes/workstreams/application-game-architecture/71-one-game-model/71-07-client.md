@@ -508,11 +508,12 @@ the `positions` it filled:
 - A viewer's own move is drawn at once: `shown_moves` jumps to it, past any move
   still waiting before it.
 - Selecting a game, or reconnecting, sets `shown_moves` to the full count: a
-  game opened after the fact shows where it stands rather than replaying it.
-  A state with fewer moves than are shown, as an undo would send, does the
-  same. A reconnect is the first frame of a new socket. `because` is absent
-  there, and also when states were skipped on a socket still open, whose moves
-  are played back.
+  game opened after the fact shows where it stands rather than replaying it. A
+  state with fewer moves than are shown, as an undo would send, does the same,
+  until WP E compares [the moves two states share](71-13-undo.md#the-client). A
+  reconnect is the first frame of a new socket. `because` is absent there, and
+  also when states were skipped on a socket still open, whose moves are played
+  back.
 - A finished game's result, final racks and rack adjustments, like the move
   list, wait until playback reaches them, so the last move is seen before the
   result. An abort shows at once, and draws every move with it.

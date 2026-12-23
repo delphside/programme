@@ -2,9 +2,8 @@
 
 **How #71 is built and tested.** The design is in
 [`71-01-as-is.md`](71-01-as-is.md) to
-[`71-10-documents-changed.md`](71-10-documents-changed.md), and this file
-follows it; this says how it is proved. Agreed
-with the owner on 2026-08-28.
+[`71-13-undo.md`](71-13-undo.md). This file follows it, and says how it is
+proved. Agreed with the owner on 2026-08-28.
 
 **Each side is tested alone, then the two together.** Owner, 2026-08-28: *"maybe
 we do the server first, and stub the client for testing. Then develop the real

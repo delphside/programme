@@ -21,7 +21,7 @@
 </g>
 <g id="clust4" class="cluster">
 <title>cluster_act</title>
-<path fill="#f7f7fb" stroke="#7b68c9" d="M442,-248C442,-248 569,-248 569,-248 575,-248 581,-254 581,-260 581,-260 581,-429 581,-429 581,-435 575,-441 569,-441 569,-441 442,-441 442,-441 436,-441 430,-435 430,-429 430,-429 430,-260 430,-260 430,-254 436,-248 442,-248"/>
+<path fill="#f7f7fb" stroke="#7b68c9" d="M442,-248C442,-248 683,-248 683,-248 689,-248 695,-254 695,-260 695,-260 695,-429 695,-429 695,-435 689,-441 683,-441 683,-441 442,-441 442,-441 436,-441 430,-435 430,-429 430,-429 430,-260 430,-260 430,-254 436,-248 442,-248"/>
 <text text-anchor="middle" x="478.5" y="-427.4" font-family="Helvetica,sans-Serif" font-size="12.00">Game: Active</text>
 </g>
 <g id="clust5" class="cluster">
@@ -45,7 +45,7 @@
 <ellipse fill="#333333" stroke="#333333" stroke-width="1.2" cx="187" cy="-772" rx="5" ry="5"/>
 </g>
 <!-- start&#45;&gt;ns_start -->
-<g id="edge14" class="edge">
+<g id="edge15" class="edge">
 <title>start&#45;&gt;ns_start</title>
 <path fill="none" stroke="#333333" d="M187,-844.93C187,-838.59 187,-827.62 187,-816.13"/>
 <polygon fill="#333333" stroke="#333333" points="190.5,-816 187,-806 183.5,-816 190.5,-816"/>
@@ -152,7 +152,7 @@
 <text text-anchor="middle" x="682" y="-512.2" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#58151c">(GAME&#45;1)</text>
 </g>
 <!-- Claimed&#45;&gt;AB_Invited -->
-<g id="edge15" class="edge">
+<g id="edge16" class="edge">
 <title>Claimed&#45;&gt;AB_Invited</title>
 <path fill="none" stroke="#333333" d="M422,-527C484.55,-527 547.1,-527 609.66,-527"/>
 <polygon fill="#333333" stroke="#333333" points="602,-530.5 612,-527 602,-523.5 602,-530.5"/>
@@ -167,7 +167,7 @@
 <text text-anchor="middle" x="466" y="-391.2" font-family="Helvetica,sans-Serif" font-size="11.00">Playing</text>
 </g>
 <!-- Claimed&#45;&gt;Playing -->
-<g id="edge16" class="edge">
+<g id="edge17" class="edge">
 <title>Claimed&#45;&gt;Playing</title>
 <path fill="none" stroke="#333333" d="M279.75,-516.07C317.32,-502.93 381.59,-477.15 428,-441 435.4,-435.23 442.32,-427.79 448.17,-420.58"/>
 <polygon fill="#333333" stroke="#333333" points="451.19,-422.39 454.52,-412.33 445.65,-418.12 451.19,-422.39"/>
@@ -176,7 +176,7 @@
 <text text-anchor="start" x="415" y="-453.5" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">spent seats drop)</text>
 </g>
 <!-- Declined&#45;&gt;end -->
-<g id="edge19" class="edge">
+<g id="edge20" class="edge">
 <title>Declined&#45;&gt;end:w</title>
 <path fill="none" stroke="#333333" d="M48,-368C48,-356.87 48,-345.69 48,-335 48,-335 48,-335 48,-120 48,-40.44 245.75,-19.11 372.84,-18.04"/>
 <polygon fill="#333333" stroke="#333333" points="373.01,-21.54 383,-18 372.99,-14.54 373.01,-21.54"/>
@@ -197,7 +197,7 @@
 </g>
 <!-- AB_Claimed&#45;&gt;AB_Spent -->
 <!-- AB_Spent&#45;&gt;end -->
-<g id="edge20" class="edge">
+<g id="edge21" class="edge">
 <title>AB_Spent&#45;&gt;end:e</title>
 <path fill="none" stroke="#333333" d="M975,-497C975,-470.45 975,-430.08 975,-395 975,-395 975,-395 975,-120 975,-98.89 968.61,-90.66 951,-79 865.49,-22.38 601.42,-18.21 489.07,-18.01"/>
 <polygon fill="#333333" stroke="#333333" points="489,-14.51 479,-18 489,-21.51 489,-14.51"/>
@@ -206,18 +206,27 @@
 <!-- Departed -->
 <g id="node12" class="node">
 <title>Departed</title>
-<path fill="#fff3cd" stroke="#b8860b" stroke-width="1.2" d="M494,-292C494,-292 450,-292 450,-292 444,-292 438,-286 438,-280 438,-280 438,-268 438,-268 438,-262 444,-256 450,-256 450,-256 494,-256 494,-256 500,-256 506,-262 506,-268 506,-268 506,-280 506,-280 506,-286 500,-292 494,-292"/>
-<text text-anchor="middle" x="472" y="-271.2" font-family="Helvetica,sans-Serif" font-size="11.00">Departed</text>
+<path fill="#fff3cd" stroke="#b8860b" stroke-width="1.2" d="M535,-292C535,-292 491,-292 491,-292 485,-292 479,-286 479,-280 479,-280 479,-268 479,-268 479,-262 485,-256 491,-256 491,-256 535,-256 535,-256 541,-256 547,-262 547,-268 547,-268 547,-280 547,-280 547,-286 541,-292 535,-292"/>
+<text text-anchor="middle" x="513" y="-271.2" font-family="Helvetica,sans-Serif" font-size="11.00">Departed</text>
 </g>
 <!-- Playing&#45;&gt;Departed -->
 <g id="edge10" class="edge">
 <title>Playing&#45;&gt;Departed</title>
-<path fill="none" stroke="#333333" d="M466.87,-375.84C467.85,-356.53 469.46,-324.89 470.62,-302.2"/>
-<polygon fill="#333333" stroke="#333333" points="474.11,-302.34 471.13,-292.18 467.12,-301.99 474.11,-302.34"/>
-<text text-anchor="start" x="470" y="-348" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">leaves by</text>
-<text text-anchor="start" x="470" y="-337" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• resigning</text>
-<text text-anchor="start" x="470" y="-326" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• being force&#45;resigned</text>
-<text text-anchor="start" x="470" y="-315" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• timing out</text>
+<path fill="none" stroke="#333333" d="M460.42,-375.84C455.89,-358.69 451.77,-332.07 462,-312 464.52,-307.07 468.03,-302.64 472.05,-298.71"/>
+<polygon fill="#333333" stroke="#333333" points="474.39,-301.32 479.73,-292.17 469.85,-295.99 474.39,-301.32"/>
+<text text-anchor="start" x="462" y="-348" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">leaves by</text>
+<text text-anchor="start" x="462" y="-337" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• resigning</text>
+<text text-anchor="start" x="462" y="-326" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• being force&#45;resigned</text>
+<text text-anchor="start" x="462" y="-315" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• timing out</text>
+</g>
+<!-- Departed&#45;&gt;Playing -->
+<g id="edge11" class="edge">
+<title>Departed&#45;&gt;Playing</title>
+<path fill="none" stroke="#333333" d="M547.22,-287.8C557.71,-293.52 568.04,-301.42 574,-312 583.59,-329.04 585.37,-340.09 574,-356 558.27,-378.01 528.61,-387.07 504.35,-390.73"/>
+<polygon fill="#333333" stroke="#333333" points="503.82,-387.27 494.34,-391.99 504.69,-394.21 503.82,-387.27"/>
+<text text-anchor="start" x="581" y="-342.5" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">an undo returns</text>
+<text text-anchor="start" x="581" y="-331.5" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">the seat to play</text>
+<text text-anchor="start" x="581" y="-320.5" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">(WP E, GAME&#45;17)</text>
 </g>
 <!-- AI_Playing -->
 <g id="node13" class="node">
@@ -226,13 +235,13 @@
 <text text-anchor="middle" x="114" y="-118.2" font-family="Helvetica,sans-Serif" font-size="11.00">Playing</text>
 </g>
 <!-- Departed&#45;&gt;AI_Playing -->
-<g id="edge17" class="edge">
+<g id="edge18" class="edge">
 <title>Departed&#45;&gt;AI_Playing</title>
-<path fill="none" stroke="#333333" d="M430,-266.43C371,-255.86 261.66,-231.3 180,-184 175.15,-181.19 170.37,-177.96 165.74,-174.49"/>
-<polygon fill="#333333" stroke="#333333" points="167.58,-171.48 157.57,-168 163.22,-176.96 167.58,-171.48"/>
-<text text-anchor="start" x="302" y="-222.5" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">aborted by</text>
-<text text-anchor="start" x="302" y="-211.5" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• the creator</text>
-<text text-anchor="start" x="302" y="-200.5" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• an administrator</text>
+<path fill="none" stroke="#333333" d="M430,-262.41C359.91,-250.84 258.69,-227.77 180,-184 174.91,-181.17 169.91,-177.86 165.09,-174.27"/>
+<polygon fill="#333333" stroke="#333333" points="167.16,-171.44 157.14,-168 162.82,-176.94 167.16,-171.44"/>
+<text text-anchor="start" x="301" y="-222.5" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">aborted by</text>
+<text text-anchor="start" x="301" y="-211.5" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• the creator</text>
+<text text-anchor="start" x="301" y="-200.5" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• an administrator</text>
 </g>
 <!-- W_Defeated -->
 <g id="node16" class="node">
@@ -242,14 +251,14 @@
 <text text-anchor="middle" x="555" y="-112.2" font-family="Helvetica,sans-Serif" font-size="11.00">ranked next, by score</text>
 </g>
 <!-- Departed&#45;&gt;W_Defeated -->
-<g id="edge18" class="edge">
+<g id="edge19" class="edge">
 <title>Departed&#45;&gt;W_Defeated</title>
-<path fill="none" stroke="#333333" d="M485.74,-248C494.07,-232.85 505.15,-212.69 516.01,-192.94"/>
-<polygon fill="#333333" stroke="#333333" points="519.17,-194.45 520.92,-184 513.04,-191.08 519.17,-194.45"/>
-<text text-anchor="start" x="515" y="-228" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">played to the end</text>
-<text text-anchor="start" x="515" y="-217" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• a player goes out</text>
-<text text-anchor="start" x="515" y="-206" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• the scoreless&#45;turn limit</text>
-<text text-anchor="start" x="515" y="-195" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• one seat left playing (GAME&#45;2)</text>
+<path fill="none" stroke="#333333" d="M519.95,-248C524.1,-233.09 529.6,-213.32 535.01,-193.87"/>
+<polygon fill="#333333" stroke="#333333" points="538.45,-194.57 537.76,-184 531.7,-192.7 538.45,-194.57"/>
+<text text-anchor="start" x="535" y="-228" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">played to the end</text>
+<text text-anchor="start" x="535" y="-217" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• a player goes out</text>
+<text text-anchor="start" x="535" y="-206" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• the scoreless&#45;turn limit</text>
+<text text-anchor="start" x="535" y="-195" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#333333">• one seat left playing (GAME&#45;2)</text>
 </g>
 <!-- AI_Departed -->
 <g id="node14" class="node">
@@ -259,7 +268,7 @@
 </g>
 <!-- AI_Playing&#45;&gt;AI_Departed -->
 <!-- AI_Departed&#45;&gt;end -->
-<g id="edge21" class="edge">
+<g id="edge22" class="edge">
 <title>AI_Departed&#45;&gt;end</title>
 <path fill="none" stroke="#333333" d="M266.21,-95C275.54,-89.51 285.52,-83.88 295,-79 322.26,-64.95 353.51,-51.02 379.18,-40.12"/>
 <polygon fill="#333333" stroke="#333333" points="380.87,-43.21 388.72,-36.1 378.15,-36.76 380.87,-43.21"/>
@@ -276,7 +285,7 @@
 <!-- AI_Departed&#45;&gt;W_Winner -->
 <!-- W_Winner&#45;&gt;W_Defeated -->
 <!-- W_Defeated&#45;&gt;end -->
-<g id="edge22" class="edge">
+<g id="edge23" class="edge">
 <title>W_Defeated&#45;&gt;end</title>
 <path fill="none" stroke="#333333" d="M504.67,-79C489.5,-66.65 473.37,-53.51 460.08,-42.68"/>
 <polygon fill="#333333" stroke="#333333" points="462.1,-39.82 452.14,-36.22 457.68,-45.25 462.1,-39.82"/>

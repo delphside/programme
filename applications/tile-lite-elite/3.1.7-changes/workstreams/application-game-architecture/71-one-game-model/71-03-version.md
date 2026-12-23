@@ -490,7 +490,7 @@ not a description.
 | a deleted account's seats released (`AccountDeleted`, logging `PlayerReleased`) | ✓ | — |
 | a resignation, force-resign, timeout | ✓ | — |
 | a start, an abort, an administrator's force-end | ✓ | — |
-| undo, redo | ✓ | ✓ back / ✓ forward |
+| an undo, a redo | ✓ | ✓ back or forward by the placements, passes and exchanges it moves; — for a departure alone |
 | a seat added, withdrawn or swapped | ✓ | — |
 | a seat hidden, a reminder sent | — | — |
 
