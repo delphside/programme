@@ -486,14 +486,14 @@ class WhatItRefuses(Fixture):
                 self.refused(*self.round_args(judgments=judgments), why="")
         self.refused(*self.round_args(0), why="round 0 is the reference reviewer's")
 
-    def test_a_body_past_the_limit(self):
-        padding = "x" * 65000
+    def test_a_long_body_is_written_whole(self):
+        """The helper sets no length of its own: GitHub refuses a body it finds too long."""
+        padding = "x" * 200_000
         self.world.pulls[(REPO, 7)]["body"] = BODY + padding
-        before = self.body()
         code, _, err = self.run_cmd(*self.round_args())
-        self.assertEqual(1, code)
-        self.assertIn("past GitHub's limit of 65536", err)
-        self.assertEqual((before, []), (self.body(), self.writes()))
+        self.assertEqual((0, 1), (code, len(self.writes())), err)
+        self.assertIn(padding, self.body())
+        self.assertEqual(1, len(review.read(self.body()).rounds))
 
     def test_an_unreadable_judgments_file(self):
         self.refused("round", "--pr", PR, "--round", "1", "--reports", *self.reports(READER),

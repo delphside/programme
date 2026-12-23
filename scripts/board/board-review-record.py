@@ -240,10 +240,7 @@ class Place:
                 else review.current_note(raw, self.commit, view=view))
 
     def put(self, raw: str, record) -> str:
-        new = review.splice_section(raw, record) if self.pr is not None else review.splice_note(raw, self.commit, record)
-        if self.pr is not None and review.too_long(new):
-            raise review.RecordError(f"the body would be {len(new)} characters, past GitHub's limit of {review.MAX_BODY}")
-        return new
+        return review.splice_section(raw, record) if self.pr is not None else review.splice_note(raw, self.commit, record)
 
     def write(self, text: str) -> None:
         if self.pr is not None:
