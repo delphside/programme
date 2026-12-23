@@ -551,7 +551,9 @@ sent to, and offers:
   associated with no account (INV-5). The email is the way back to it.
 - Abandoning the sign-in dialog returns to the invitation, unanswered.
 - Where an accept's answer is lost, the client sends it again
-  ([*The routes*](71-05-wire.md#the-routes)).
+  ([*The routes*](71-05-wire.md#the-routes)). Where an accept is refused, it
+  reads the preview again and shows what that says, which for a visitor who
+  already holds the seat is the game.
 - A link its visitor has accepted opens the game at once, with no page between,
   unless their seat has since been withdrawn. Signed out, that visitor is told
   that the invitation is no longer available, as anybody is, and is offered
