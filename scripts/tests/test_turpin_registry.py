@@ -323,7 +323,10 @@ FAKE_TOOL = textwrap.dedent('''\
         if entry.get("when", "") in line and entry.get("times", 1) != 0:
             if entry.get("times", 1) is not None:
                 entry["times"] = entry.get("times", 1) - 1
-            json.dump(entries, open(path, "w"))
+                # Replaced whole: a call killed at its timeout leaves an answers file the next can read.
+                with open(path + ".new", "w") as new:
+                    json.dump(entries, new)
+                os.replace(path + ".new", path)
             if "spawn" in entry:    # a grandchild in this process group, which outlives a plain kill
                 import subprocess
                 subprocess.Popen([sys.executable, "-c", "import time; time.sleep(2); open(%r, 'w').close()" % entry["spawn"]])
@@ -427,7 +430,7 @@ class BottomLayer(FakeTools):
 
     def test_a_call_past_its_timeout_is_stopped_and_retried_as_a_blip(self):  # S83
         self.answers("skopeo", {"when": "inspect", "times": None, "sleep": 5})
-        result = failing(self, TechnicalError, api.inspect_raw, self.gateway(timeout=0.3), "docker://x")
+        result = failing(self, TechnicalError, api.inspect_raw, self.gateway(timeout=1), "docker://x")
         self.assertEqual(3, len(self.calls_made("skopeo")))
         self.assertEqual([2, 4], self.sleeps)
         self.assertEqual(("TIMEOUT", True), (result.reason, result.blip))
