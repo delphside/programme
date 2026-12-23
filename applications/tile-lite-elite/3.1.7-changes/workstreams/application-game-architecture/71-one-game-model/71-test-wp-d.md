@@ -6,8 +6,7 @@ in [`71-02-overview.md`](71-02-overview.md), *Work packages*.
 
 ## What it proves
 
-To be written when the package is scoped. It holds the client side of WP C,
-and issues #84, #146 and #239.
+To be written when the package is scoped. It holds issues #84, #146 and #239.
 
 ## Which layers it uses
 

@@ -7,10 +7,9 @@ What #71 changes in the design map, as entries on Tile Lite Elite's
 
 *Prototype.* WP A is complete: every component of the game server it changes,
 adds or removes is an entry. The test client is not drawn, because it is a
-development tool outside the deployed server. WP C is still a sketch, drawing
-its notifications component and the push system only. WP B and WP D change the
-client and are not drawn, because the map does not draw the client's
-components yet. WP E and WP F have no entries. Proposed artefact paths are
+development tool outside the deployed server. WP C is complete for the server.
+WP B, WP D and WP C's client half change the client and are not drawn, because the
+map does not draw the client's components yet. WP E and WP F have no entries. Proposed artefact paths are
 marked as proposed; the work package settles them.
 
 After any edit here, regenerate the drawing from a Tile Lite Elite checkout
@@ -56,7 +55,11 @@ wire) converts it to and from the DTOs, which stay in `crates/api`.
 
 ### WP C, #270 Additional Game Lifecycle
 
-A notifications component reports each event to the players' browsers.
+The Game service hands each saved change to a Notifications component, which
+sends it by Web Push to the devices of the players NOTE-1 says to tell
+([71-12](71-12-notifications.md)). The Scheduler gains RET-3's countdown, and
+the Game service the deletion of a waiting game and of a set of accounts' games
+([71-11](71-11-additional-lifecycle.md)).
 
 ## The extension
 
@@ -152,10 +155,11 @@ workspace extends model.dsl {
                     "artefact" "crates/game-wire"
                 }
             }
-            notifications = component "Notifications" "NOTE-1's table, and sending a ping by Web Push." {
+            // 71-12-notifications.md, "The model".
+            notifications = component "Notifications" "Decides who is told of a change, as NOTE-1's table says, and sends it by Web Push." {
                 tags "new" "wp:270"
                 properties {
-                    "artefact" "crates/server-game/src/app/notifications.rs (proposed)"
+                    "artefact" "crates/server-game/src/app/notifications/ (proposed)"
                 }
             }
         }
@@ -339,13 +343,28 @@ workspace extends model.dsl {
             tags "new" "wp:268"
         }
 
-        tle.server.games -> tle.server.notifications "reports each event" {
+        // 71-12-notifications.md, "From a change to a notification", "Sending"
+        // and "Subscriptions".
+        tle.server.games -> tle.server.notifications "hands each saved change to" {
             tags "new" "wp:270"
         }
-        tle.server.notifications -> push "sends a ping" "HTTPS, VAPID" {
+        tle.server.notifications -> push "sends encrypted messages to" "HTTPS, VAPID" {
             tags "new" "wp:270"
         }
-        tle.server.notifications -> tle.server.store "subscriptions and preferences" {
+        tle.server.notifications -> tle.server.store "reads and writes subscriptions and preferences" {
+            tags "new" "wp:270"
+        }
+        tle.server.api -> tle.server.notifications "routes subscription and preference requests to" {
+            tags "new" "wp:270"
+        }
+        tle.server.events -> tle.server.notifications "says who is looking at a game to" {
+            tags "new" "wp:270"
+        }
+        // 71-11-additional-lifecycle.md, "The job" and "How it runs".
+        tle.server.scheduler -> tle.server.games "deletes unstarted games past their countdown through" {
+            tags "new" "wp:270"
+        }
+        tle.server.adminApi -> tle.server.games "deletes a set of accounts and their games through" {
             tags "new" "wp:270"
         }
     }

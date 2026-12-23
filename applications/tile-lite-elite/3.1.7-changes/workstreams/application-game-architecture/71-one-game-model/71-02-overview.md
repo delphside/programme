@@ -6,7 +6,7 @@ before code. This file follows [`71-01-as-is.md`](71-01-as-is.md) and is
 followed by [`71-03-version.md`](71-03-version.md).
 
 The design is one file per subject. The functional set comes first, then the
-technical design, 71-01 to 71-10, of which this file is the second:
+technical design, 71-01 to 71-12, of which this file is the second:
 
 | File | What it holds |
 | --- | --- |
@@ -25,6 +25,8 @@ technical design, 71-01 to 71-10, of which this file is the second:
 | [`71-08-storage.md`](71-08-storage.md) | storage: as-is, the model, the SQLite, sqlx and serde technologies, migration, the database schema and the modules that change |
 | [`71-09-open-questions.md`](71-09-open-questions.md) | the open questions, and the ones settled |
 | [`71-10-documents-changed.md`](71-10-documents-changed.md) | the documents this changes, and the two diagrams that move into 1.2 |
+| [`71-11-additional-lifecycle.md`](71-11-additional-lifecycle.md) | WP C: the countdown on a game that never started, the child-friendly game, deleting a set of accounts with their games |
+| [`71-12-notifications.md`](71-12-notifications.md) | WP C: the Web Push technology, who is told of what, sending, subscriptions and the client's half |
 | [`71-life-histories.md`](71-life-histories.md) | WP A's entity and event matrix, the runtime state tables, and the gaps they found, G1 to G7 |
 
 Every file in this folder stays under about 25 KB (owner, 2026-11-11), and a
@@ -79,7 +81,8 @@ entirely — which is the largest CPU cost the server currently carries.
 ## What does not change
 
 The rules engine, the dictionaries, the scoring, the rating algorithm, and how
-a move is validated. This design is about who holds the state, who is told when
+a move is validated, but for WP C's child-friendly game, which adds one check to
+the validation ([71-11](71-11-additional-lifecycle.md#the-one-word-check)). This design is about who holds the state, who is told when
 it changes, and how a turn reaches the thing that takes it.
 
 ## How the design will be known to work
@@ -144,7 +147,8 @@ counted from when its `engine_limit` permit (2, from the core count) is held;
 limit is the game's own setting. Request throttling is unchanged
 (`app/throttle.rs`).
 
-**Secrets and access.** No new secret. An external bot is an account with an
+**Secrets and access.** No new secret in Core; WP C adds the key that signs
+notifications ([71-12](71-12-notifications.md#settings)). An external bot is an account with an
 owner and authenticates as one, so a harness holds a session token like any
 client; how long that session lives is ACC-1's, with no exemption for bots
 (D66). The in-process bot holds no session: its link is built with the identity
@@ -226,48 +230,39 @@ meaning tested alone and merged into the 1.0.0 line (owner, 2026-12-13;
 
 ### WP C, #270 Additional Game Lifecycle
 
-**Takes**: the scheduled jobs that are not yet built — RET-3's countdown and a
-message reaching a player who is not looking — each through the one handler,
-as [*Arrows with no command*](71-functional.md#do-the-arrows-match-the-messages)
-requires.
+**Takes**, the server's side and the client's (owner, 2026-12-23):
 
-**A player who is not looking is reached by Web Push** (#87; owner,
-2026-10-17). It is the W3C Push API with VAPID (RFC 8292): the client's
-service worker subscribes, the server stores the subscription and sends to it
-when an event the player has chosen happens, and a send the push service
-answers with 404 or 410 removes the subscription, as RFC 8030 says it is gone.
-On iPhone it works only once the site is added to the home screen, which is
-the client's to explain (WP D). The VAPID key pair is a server secret, held
-like the others the server already has.
+- RET-3's countdown and its question, the child-friendly game (#690) and
+  deleting a set of accounts with their games (#251), in
+  [`71-11-additional-lifecycle.md`](71-11-additional-lifecycle.md);
+- telling a player who is not looking, by Web Push (#87; owner, 2026-10-17), as
+  NOTE-1's table says, in
+  [`71-12-notifications.md`](71-12-notifications.md).
+
+Each change to a game goes through the one handler, as
+[*Arrows with no command*](71-functional.md#do-the-arrows-match-the-messages)
+requires. The client's half is what a player sees of these: the question on the
+games list, the option when creating a game, and notifications
+([71-12](71-12-notifications.md#the-clients-half)).
 
 **Schema needs**: none of its own. The columns and tables it uses are added by
 WP A's later migrations, which [71-08](71-08-storage.md#database) lists
-(D64).
+(D64). What a game stores of it is in the next `schema_version` of its snapshot.
 
-Which events ping is data in `notification_preferences`, keyed by event kind, so
-choosing or adding one changes no schema. **Which events ping, and whether a
-player may change it, is NOTE-1's table** (4.1.0; owner, 2026-10-17), each cell
-Always, On, Off or Never. The server holds it in one Rust module of its own
-(owner, 2026-10-17): an event-kind enum and one exhaustive match giving each
-kind its email and notification values, so a missing event or an invalid value
-does not compile, and a unit test reads the table against NOTE-1's.
-`notification_preferences` stores only a player's departures from an On or Off;
-Always and Never have no row. The module gets a row in 4.4.1 when WP C builds
-it. RET-3's question to the creator is shown in the games list and not sent
-([4.2.4](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.2.4-persistence.md)),
-so it needs no marker.
-
-**Waits on**: WP A. Its tests: [`71-test-wp-c.md`](71-test-wp-c.md).
+**Waits on**: WP A, and WP B for the client's half.
+Its tests: [`71-test-wp-c.md`](71-test-wp-c.md).
 
 ### WP D, #271 Additional Client UI
 
-**Takes**: the client work WP C implies, and #84, #146 and #239.
+**Takes**: #84, #146 and #239.
 
 **Schema needs**: none of its own. #84's groups and counts derive from the games
 list and its "remove all" uses `hidden_by_player`; #146 is layout; #239 reads
 the move records already sent.
 
-**Waits on**: WP B and WP C. Its tests: [`71-test-wp-d.md`](71-test-wp-d.md).
+**Waits on**: WP B. #84 and WP C both change the games list, so where the two are
+built together they agree that file's order. Its tests:
+[`71-test-wp-d.md`](71-test-wp-d.md).
 
 ### WP E, #272 Undo and Redo
 
