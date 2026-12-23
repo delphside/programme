@@ -216,7 +216,7 @@ def main(argv=None) -> int:
 
         # Issue bodies over the size limit (the programme's docs/1.5), the
         # documents' measure applied to the board. A measure, so it never sets
-        # `failing`: the weekly document-review proposes the restructure.
+        # `failing`: the next document-review proposes the restructure.
         # Open issues only: a closed issue is history and is not edited.
         if not args.closed:
             bodies = [(r.title if r.title.startswith(f"#{r.number} ") else f"#{r.number} {r.title}",

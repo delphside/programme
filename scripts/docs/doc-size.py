@@ -11,7 +11,7 @@ generated documents an application names in its technical profile
 (`documents.generated`). The limit and the report are `board/size.py`'s, which
 `board-check.py` uses for issue bodies too.
 
-A measure, not a gate: always exits 0, and the weekly `document-review`
+A measure, not a gate: always exits 0, and the next `document-review`
 proposes a restructure for each document listed (docs/1.4).
 """
 
