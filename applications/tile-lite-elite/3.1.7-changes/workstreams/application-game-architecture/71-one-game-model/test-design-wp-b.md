@@ -144,7 +144,7 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S10 | The viewer holds seats 0 and 2, a bot seat 1. Both racks show, and seat 1 shows a count only. The page says seat 0 is on turn. Play for seat 0; the bot replies; the page says seat 2 | D6.3, D7 | O12, O13, O10 |
 | S11 | The creator adds a named seat and an email seat; each is invited by one message. The named player declines, and Start is not offered. The creator adds an open seat; both pending seats are accepted; Start is offered and works. The spent seat is gone | D8.1 to D8.5, D1.1 | O10, O13, O6 |
 | S12 | Follow a used link signed out: it is no longer available. Log in from the page as the account that accepted it: the game opens, with nothing more to press. Follow it again as another account: it is no longer available. Nothing is sent | D9.3, D9.2 | O14, O10, O3 |
-| S13 | Follow a link signed out: the invitation shows. Accept asks for an account, and logging in or registering there accepts as it and opens the game, with nothing sent before. Follow it signed in: Accept as that player opens the game. Decide later and the cross, signed out and in, send nothing, and the link opens again. With somebody first to it, the answer is refused in words | D9.1, D10.1, D10.2 | O10, O11, O15, O3 |
+| S13 | Follow a link signed out: the invitation shows. Accept asks for an account, and logging in or registering there accepts as it and opens the game, with nothing sent before. Follow it signed in: Accept as that player opens the game. Decide later and the cross, signed out and in, send nothing, and the link opens again. With somebody first to it, the accept or decline is refused and the page says that the invitation is no longer available. Refused with the link still open, the page gives the server's words | D9.1, D10.1, D10.2 | O10, O11, O15, O3 |
 | S14 | The open-seats list shows two games. Take the first: refused, and it leaves the list. Take the second: seated, and it leaves the list | D8.3, D10.2 | O11, O10 |
 | S15 | A finished game whose creator holds no seat still names the creator. The viewer posts a chat and it appears. The creator is renamed: seat list and chat show the new name | D1.3, D6.1, D3.1 | O3, O10 |
 | S16 | The mark shows in the topbar beside the name | none | O16 |
@@ -183,6 +183,7 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S49 | Follow a link to a game that has started, and log in from the page as the account that accepted it: the game opens, with nothing more to press | D9.5, D9.2 | O3 |
 | S50 | Follow a used link already signed in as the account that accepted it, whose latest game is another: the link's game opens, with nothing to press and nothing sent | D9.2, D2.3 | O3, O10 |
 | S51 | Accept a link, signed in and again by signing in from the page. The server is busy: the invitation stays, saying so, with Accept offered. Accept again: the game opens. Again signed in, with the accept taken and its answer lost | D9.1, D10.3, D10.1 | O3, O10 |
+| S52 | Accept a link that the same account has already accepted, in a game that has started since. The accept is refused, and the game opens with no error | D10.2, D9.2 | O3, O10 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
@@ -239,6 +240,7 @@ client:
 | S49 | stub: a started game is said to have started, whoever asks |
 | S50 | client: the page closes and opens no game |
 | S51 | client: accepting puts the invitation away before the answer |
+| S52 | client: the link is not read again after a refusal |
 
 ## 6. Refusals and successes
 
@@ -260,7 +262,7 @@ client:
 | R2 | S2, S3, S17, U2, S23, S26, S27, S29, S34, S35, S36, S38, S39 | R16 | S11, U6, S32 |
 | R3 | S1, S2, S3, S9, U3 | R17 | S13, S28, S30, S44, S45, S47, S51 |
 | R4 | S4, S5, U3, S19, S20, S21 | R18 | S11, U7 |
-| R5 | S4, S10, U6 | R19 | S12, S13, U8, S43, S46, S48, S49, S50 |
+| R5 | S4, S10, U6 | R19 | S12, S13, U8, S43, S46, S48, S49, S50, S52 |
 | R6 | S5, U6 | R20 | S14 |
 | R7 | S4, S8, S9, U5 | R21 | S15, U6 |
 | R8 | S8, S9, U4, S18 | R22 | S15 |
@@ -307,10 +309,11 @@ client:
 | S45 | R17, R31 | S46 | R19 |
 | S47 | R17 | S48 | R19 |
 | S49 | R19 | S50 | R19 |
-| S51 | R17 | | |
+| S51 | R17 | S52 | R19 |
 
-S18 to S43 came from the change's review. S44 to S51 came with the emailed
-link's own page (owner, 2026-12-23), its review and the test manager's check.
+S18 to S43 came from the change's review. S44 to S52 came with the emailed
+link's own page (owner, 2026-12-23), its review, and the checks of the
+test manager and the design authority.
 
 ## 8. Approach
 
@@ -333,7 +336,7 @@ link's own page (owner, 2026-12-23), its review and the test manager's check.
 
 **Browser**, in `e2e/tests/`: S1 and S2 in `ui-state.spec.ts`, S3 to S10, S18
 to S27, S33, S34 and S36 to S40 in `stub-play.spec.ts`, and S11 to S17, S28 to
-S32, S35 and S41 to S51 in `stub-seats.spec.ts`.
+S32, S35 and S41 to S52 in `stub-seats.spec.ts`.
 
 | ID | Test |
 | --- | --- |
@@ -388,12 +391,13 @@ S32, S35 and S41 to S51 in `stub-seats.spec.ts`.
 | S49 | `a link opens the game for the account that accepted it, once started` |
 | S50 | `a link opens its game, and not the latest, for the player who accepted it` |
 | S51 | `a link whose accept fails … can be accepted again`, `a link whose accept is taken but not answered can be accepted again` |
+| S52 | `an accept refused because it was taken before the start opens the game` |
 
 S13's eight tests are two with that name, one for logging in and one for
 registering; `a link is accepted as the player signed in`; four named
 `… sends nothing and leaves the link as it was, …`, for each way of closing the
-page, signed out and signed in; and `a link somebody else answers first is
-refused in words`. S28 is a test signed out and one signed in, and so is S51's first name.
+page, signed out and signed in; and `an answer refused shows what was
+said, and then what the link has become`. S28 is a test signed out and one signed in, and so is S51's first name.
 S43 is a test for each of the two statuses.
 
 **Unit**, in `crates/ui/src/`:
