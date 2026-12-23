@@ -394,8 +394,9 @@ creator and then with support.
 
 **A spent link says so, and shows nothing else** (INV-8). Its page shows who
 sent the invitation and that it is no longer available. Followed by the account
-that accepted it, signed in, it opens the game. Followed by an account that
-verifying the address made its addressee, it opens the invitation.
+that accepted it, signed in, it opens the game, unless that seat has since been
+withdrawn (GAME-9). Followed by an account that verifying the address made its
+addressee, it opens the invitation.
 
 **An invitation to an aborted game says the game was aborted** (owner,
 2026-11-16). Accepting or declining a seat of an `Aborted` game is
