@@ -22,7 +22,7 @@ say which `programme` documents are generic and which are records; the programme
 lists the generic assets and their instances.
 
 Generated documents belong to neither: they are built from whichever branch
-they are on, and regenerated there after the rebase that precedes a merge. Pure:
+they are on, and regenerated there after the last merge of `main` before landing. Pure:
 paths in, answers out; the lists are the application's, in its technical profile.
 """
 
@@ -69,7 +69,7 @@ def refused_on_branch(paths: Iterable[str]) -> list[str]:
     which cannot push to `main`, carries it in a pull request instead (the
     programme's docs/1.1, *Two kinds of tooling*); refusing it on a branch left
     that session no way to move the pin. Staged with anything else, it is still
-    refused: a project branch takes a pin move by rebase.
+    refused: a project branch takes a pin move when it merges `main` in.
     """
     paths = [p for p in paths if p]
     found = of_kind(PROGRAMME, paths)
