@@ -1207,7 +1207,7 @@ class SeveralReportsOfOneRun(Fixture):
 
 
 class TwoIndependentChangeReviewers(Fixture):
-    """R12: a second, independent reviewer of the same kind and scope is a run of ordinal 2, whose findings
+    """R12: a second, independent reviewer of the same reviewer and scope is a run of ordinal 2, whose findings
     take the ordinal of the run naming their report."""
     FIRST = findings_block("change", 80, [finding("1", document=None, text="both made it"),
                                           finding("2", document=None, text="only the first")])
@@ -1264,6 +1264,7 @@ class TwoIndependentChangeReviewers(Fixture):
         self.assertIn("a run says which", err)
         code, _, err = self.go(runs=runs, reports=("c1.md",))
         self.assertEqual(1, code, err)
+        self.assertIn("is named by two runs", err)
         self.assertEqual([], self.writes())
 
     def test_a_report_the_runs_name_no_run_for_is_refused(self):
@@ -1274,7 +1275,7 @@ class TwoIndependentChangeReviewers(Fixture):
     def test_the_helpers_text_describes_the_ordinal(self):
         text = _command().__doc__
         self.assertIn("`ordinal`", text)
-        self.assertIn("second, independent reviewer of the same kind and scope", text)
+        self.assertIn("second, independent reviewer of the same reviewer and scope", text)
 
 
 class Repairing(Fixture):

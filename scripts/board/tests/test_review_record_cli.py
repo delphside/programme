@@ -257,12 +257,8 @@ class ReadingAPullRequest(unittest.TestCase):
         self.assertEqual(2, self.call(missing, "--pr", "o/r#7")[0])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TheOrdinalsOfRuns(unittest.TestCase):
-    """R12: the check on a record with a second, independent reviewer of the same kind and scope."""
+    """R12: the check on a record with a second, independent reviewer of the same reviewer and scope."""
 
     @staticmethod
     def body_of(data, rec):
@@ -317,3 +313,7 @@ class TheOrdinalsOfRuns(unittest.TestCase):
         data["version"] = 1
         self.assertIn("only version 2 is read", self.refused(self.body_of(data, two_change_runs()), "version 1"))
         self.passes(body_with(two_change_runs()), "version 2")
+
+
+if __name__ == "__main__":
+    unittest.main()

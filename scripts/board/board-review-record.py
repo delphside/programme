@@ -26,7 +26,7 @@ work; it exits 3 where an error follows its pivot (below). `round`:
   judgments file is JSON, `{"documents": [...], "runs": [...], "findings": [...]}`: `documents`
   the first time a path appears (`path`, `change`, `type`, `kind`, `last_review`, `terms_added`),
   `runs` (`reviewer`, `scope`, `tokens` as a whole number, `runs`, `ordinal` where the run is a
-  second, independent reviewer of the same kind and scope (2, then 3; 1 where left out), and
+  second, independent reviewer of the same reviewer and scope (2, then 3; 1 where left out), and
   `report`, a report's file name or a list of them, the first the reviewer's own and the rest its
   resumed checks, where the reviewer has several: `runs` is then at least the number of reports;
   a finding's reviewer takes the ordinal of the run naming the report it is from, so a reviewer
@@ -544,7 +544,7 @@ def _write_parser(command: str) -> Parser:
     if command == "round":
         ap.add_argument("--round", type=int, required=True, metavar="N", help="the round's number, 0 for the reference reviewer")
         ap.add_argument("--reports", nargs="+", required=True, metavar="FILE", help="each reviewer's report, one for each")
-        ap.add_argument("--judgments", required=True, metavar="FILE", help="Claude's judgments, JSON (a run may carry an `ordinal`, 1 by default, for a second, independent reviewer of the same kind and scope)")
+        ap.add_argument("--judgments", required=True, metavar="FILE", help="Claude's judgments, JSON (a run may carry an `ordinal`, 1 by default, for a second, independent reviewer of the same reviewer and scope)")
         ap.add_argument("--repo-root", action="append", default=[], metavar="OWNER/REPO=PATH",
                         help="the checkout of another repository, for its documents' sizes")
         ap.add_argument("--base", metavar="REV", help="default: the merge base with origin/main, or SHA^ with --commit")
