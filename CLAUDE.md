@@ -297,7 +297,9 @@ docs/1.6 records the app it works through.
 - **A change freeze holds a repository's `main` while a release candidate's
   branch runs its landing tests**, declared and lifted by the release manager
   (owner, 2026-12-23; docs/1.2 *When `main` moves under a branch*): a release
-  works with the commit its tests ran, which need not be `main`'s tip.
+  works with the commit its tests ran, which need not be `main`'s tip, so a
+  change the release does not use may still land, and the tested commit then
+  joins `main` by one merge commit.
 - **After deploying, run the application's verification and trust its exit
   status**, not its output; its CLAUDE.md names it and what a deploy does.
 - **A change to production is the owner's to run, except a release and its
