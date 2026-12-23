@@ -169,8 +169,8 @@ ship separately. Two rules draw the line between Core and Additional:
   a second migration over the same tables, so it is Core's; deferring #68 or #87
   costs nothing, so they are Additional's.
 - **Every schema change belongs in Core**, because a migration is expensive to
-  repeat and risky to interleave.[^d64] Undo's history table is laid down in
-  Core even though undo itself is WP E.
+  repeat and risky to interleave.[^d64] The event log is laid down in Core for
+  the same reason.
 
 What Core does not take falls to the others: Additional Game Lifecycle takes
 every other server change apart from undo and redo, and Additional Client UI
@@ -274,11 +274,13 @@ the move records already sent.
 **Takes**: [*What this makes possible*](#what-this-makes-possible), undo — a
 new, higher version whose content is an earlier state, with `turn` walking back.
 
-**Schema needs**: none of its own. It reads the snapshot's `version`, `turn`,
-`last_scoring_turn` and schema version, and `game_events`, all WP A's; undo and
-redo are new messages and events in columns that hold JSON.
+**Schema needs**: no table or column. The snapshot gains
+[what each turn changed](71-09-open-questions.md#open-questions), a new schema
+version of `snapshot_json`; undo and redo are new messages and events in columns
+that hold JSON.
 
-**Waits on**: WP A, which writes the history it reads (D61). Its tests:
+**Waits on**: WP A, whose snapshot, `turn` and `last_scoring_turn` it builds on.
+Its tests:
 [`71-test-wp-e.md`](71-test-wp-e.md).
 
 ### WP F, #290 dioxus 0.7
