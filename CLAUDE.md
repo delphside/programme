@@ -16,8 +16,9 @@ switches them on (Tile Lite Elite's does). It:
   where both changed it, and has what came out different reviewed again
   (owner, 2026-11-23 and 2026-12-23; docs/1.2 *When `main` moves under a
   branch*);
-- folds its branch onto `main` before landing, and force-pushes, with a lease,
-  only a branch of its own (docs/1.2 *When `main` moves under a branch*);
+- folds its branch onto `main` before landing, or rebases one that never took
+  `main` in, and force-pushes, with a lease, only a branch of its own (docs/1.2
+  *When `main` moves under a branch*);
 - merges its own pull request once the required checks pass and its review
   rounds find nothing material, except an application change, which waits for
   the owner's review (docs/1.2 §2.2); a new or changed rule is agreed with him
@@ -170,7 +171,8 @@ docs/1.6 records the app it works through.
   requested, and what is deliberately left out** (owner, 2026-09-17): the
   review surface, restating nothing the issue or documents hold. Where his
   review is owed (docs/1.2 §2.2), add the owner as reviewer at creation and ask
-  in the chat; he approves, and Claude lands it by fold and fast-forward.
+  in the chat; he approves, and Claude lands it by fast-forward, a project
+  branch folded first.
 - **Where the owner's review is owed, an approval is of a commit and covers the
   branch's own changes: a new edit of the branch's own returns the pull request
   to him; a merge, rebase or redo bringing in newer text of its base or `main`
@@ -292,6 +294,10 @@ docs/1.6 records the app it works through.
   - it joins this release only for a good reason the owner accepts, and the
     regression then runs again;
   - a change that cannot wait for the next release is an emergency.
+- **A change freeze holds a repository's `main` while a release candidate's
+  branch runs its landing tests**, declared and lifted by the release manager
+  (owner, 2026-12-23; docs/1.2 *When `main` moves under a branch*): a release
+  works with the commit its tests ran, which need not be `main`'s tip.
 - **After deploying, run the application's verification and trust its exit
   status**, not its output; its CLAUDE.md names it and what a deploy does.
 - **A change to production is the owner's to run, except a release and its
