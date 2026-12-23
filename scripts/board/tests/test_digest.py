@@ -28,7 +28,7 @@ from pathlib import Path
 from board import owes, review
 from board.digest import (CONCLUDE, MEASURED_AT, Counts, DRAFT, Digest, Window, below, document_rows, draft, in_window, issue_lessons,
                           lessons_in_notes, note_records, note_reviews, notes_for_write, notes_of, register_rows,
-                          render, review_rounds, short_ref, unlessoned_projects, unparsed, unrecorded, with_conclusions)
+                          TO_WRITE, page, render, review_rounds, short_ref, unlessoned_projects, unparsed, unrecorded, with_conclusions)
 from board.model import RawIssue, section
 from board.sources import MergedPullRequest
 
@@ -224,6 +224,8 @@ class TheReview(Cases):
         rows = register_rows(REGISTERS, "The continual improvement register")
         for r in rows:
             r["state"] = r.get("state", "").replace("done", "Done")
+        self.expect("so does dropped", False, "finished work" in render(digest(initiatives=[
+            {**r, "state": "dropped by the owner"} for r in rows if "finished work" in r.values()])))
         self.expect("Done counts as done", False, "finished work" in render(digest(initiatives=rows)))
 
     def test_there_is_no_memory_section(self):
@@ -238,6 +240,7 @@ class ReviewAndNotes(Cases):
     def test_a_report_ends_with_a_box_for_each_review(self):
         text = render(digest())
         self.expect("Claude's weekly review", True, "- [ ] **Claude** — weekly review" in text)
+        self.expect("which covers the page", True, "and the page written" in text)
         self.expect("the owner's monthly review", True, "- [ ] **owner** — monthly review" in text)
         self.expect("and they are last", True, text.rstrip().endswith("the report is fixed once ticked"))
 
@@ -279,6 +282,9 @@ class Conclusions(Cases):
                     with_conclusions("Anything noticed during the week.\n- one\n- two").count(CONCLUDE))
         self.expect("the placeholder is dropped before real notes", "- one",
                     notes_of("## Notes\n\nAnything noticed during the week, for the review.\n- one\n"))
+        self.expect("a heading or a fenced comment in a note ends nothing", "- one\n\n## Two\n- two",
+                    notes_of("# Draft\n\n## Notes\n\n- one\n\n## Two\n- two\n"))
+        self.expect("the Notes heading is found at any level and case", "- one", notes_of("###  notes\n\n- one\n"))
         self.expect("a bullet that only names a change holds a review record and takes none", 0,
                     with_conclusions(f"- {SHA}\n  <!-- a record -->").count(CONCLUDE))
         self.expect("no notes, nothing to conclude", "", with_conclusions(""))
@@ -293,13 +299,46 @@ class Conclusions(Cases):
                     "Claude ticks this when the owner says it is done" in render(digest()))
 
 
+class TheOwnersPage(Cases):
+    """The programme's docs/1.11 *What the digest is*: one page, five parts."""
+
+    def test_it_has_the_five_parts_in_order(self):
+        text = page(digest(), "D_2026_W53")
+        self.expect("the parts", ["The week in one line", "Themes", "How our measures are working",
+                                  "Does an area need a rethink?",
+                                  "What I decided that you might have decided differently"],
+                    [line[3:] for line in text.splitlines() if line.startswith("## ")])
+
+    def test_it_asks_the_five_questions_once_each(self):
+        rows = [line.split(" | ")[0][2:] for line in page(digest(), "D_2026_W53").splitlines()
+                if line.startswith("| ")][2:]
+        self.expect("the questions", ["Are we delivering?", "Is the effort in the right place?", "Can we afford it?",
+                                      "Are agreed rules followed?", "Do reviews pay?"], rows)
+
+    def test_an_unfilled_part_says_it_is_to_be_written(self):
+        text = page(digest(), "D_2026_W53")
+        for part in ("The week in one line", "Themes", "Does an area need a rethink?"):
+            self.expect(part, True, f"## {part}\n\n{TO_WRITE}\n" in text)
+        self.expect("and two cells of each question", 10, sum(line.count(TO_WRITE) for line in text.splitlines()
+                                                              if line.startswith("| ")))
+
+    def test_it_holds_no_incident_or_list(self):
+        text = page(digest(landed=[("abc1234", "a commit")], waiting=[(407, "Programme BAU", "tick R3")],
+                           raised=[(9, "an incident")]), "D_2026_W53")
+        for part in ("a commit", "Programme BAU", "an incident"):
+            self.expect(part, False, part in text)
+
+
 class WhatIsNotDerived(Cases):
     def test_an_unwritten_judgement_says_so_and_never_claims_nothing(self):
-        self.expect("an unwritten section says so", True, "was not written" in render(digest()))
-        self.expect("and does not claim there was nothing", False, "nothing to report" in render(digest()))
-        written = render(digest(), ["I left status.sh alone"])
-        self.expect("a supplied judgement is shown", True, "I left status.sh alone" in written)
-        self.expect("and the disclaimer goes away", False, "was not written" in written)
+        plain = page(digest(), "D_2026_W53")
+        self.expect("an unwritten section says so", True, "Not written." in plain)
+        self.expect("and does not claim there was nothing", True, "does not mean there was nothing" in plain)
+        written = page(digest(), "D_2026_W53", ["I left status.sh alone"])
+        self.expect("a supplied judgement is shown", True, "- I left status.sh alone" in written)
+        self.expect("and the disclaimer goes away", False, "Not written." in written)
+        self.expect("it is the page's, not the companion file's", False,
+                    "decided differently" in render(digest()))
 
     # D54: "removing tooling is as much in scope as adding it", so a week that
     # removed nothing must say so.

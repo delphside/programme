@@ -395,7 +395,8 @@ docs/1.6 records the app it works through.
   work package has none.
 - **A report the programme produces on a cadence is one file per period, in a
   folder named for the report, and the next one does not supersede it** (owner,
-  2026-09-22; docs/1.2 §2.4). It may be regenerated until the owner has
+  2026-09-22; docs/1.2 §2.4); the weekly digest is a page and its companion
+  file (docs/1.11). A report may be regenerated until the owner has
   reviewed it (owner, 2026-09-27), and is afterwards corrected but never
   reworked (owner, 2026-10-27).
 - **Templates live together in `docs/templates/`, and the numbered document that

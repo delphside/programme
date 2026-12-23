@@ -11,9 +11,16 @@ a week; since 2026-09-27 it is a report file, the `weekly-digest` activity in
 the programme's docs/1.4, whose report docs/1.11 defines, under CLAUDE.md's rule for reports the programme produces on a
 cadence. Owner: the file, not the comment, so the series outlives #382.
 
-Three of the four parts are derived from git and the board. The fourth is a
-judgement about someone else's preferences, so `--decided` supplies it and an
-empty one says it was not written rather than that there was nothing.
+`--write` writes that report, the companion file, which holds the evidence;
+`<code>_PAGE.md`, the one page the owner reads, with its headings for Claude to
+fill in (docs/1.11 *What the digest is*); and next week's draft, where there is
+none. A page Claude has written on is left as it is, and a line on stderr says so.
+Without `--write`, the page is printed first and then the companion file.
+
+The companion file's counts and lists are derived from git and the board. The
+page is Claude's to write. Its last part is a judgement about someone else's
+preferences, so `--decided` supplies it and an empty one says it was not written
+rather than that there was nothing.
 
 A digest starts where the last report, the one before this ISO week's, says it
 stopped reading, its `Read to` line: that moment for issues and pull requests,
@@ -53,7 +60,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from board import profile, records, repo  # noqa: E402
 from board.claims import against  # noqa: E402
 from board.digest import (ReadTo, build, draft, elsewhere, notes_for_write, read_to, render, report_before,  # noqa: E402
-                          report_code, resolve, understood, window_start, without_section)
+                          page, page_code, report_code, resolve, understood, unfilled, window_start,
+                          without_section)
 from board.sources import (Unavailable, changed_files, fetch, merged_pull_requests, open_pull_requests,  # noqa: E402
                            open_pulls, removed_files, stamp, visibility)
 
@@ -193,7 +201,6 @@ def main(argv=None) -> int:
                    changed_unread=changed_unread,
                    private_repositories=private,
                    unread_repositories=merged.unread if merged is not None else ())
-    text = render(digest, args.decided)
 
     if args.write:
         # Named for the ISO week it closes, like a capacity plan names its month.
@@ -202,13 +209,22 @@ def main(argv=None) -> int:
         path = reports / f"{code}.md"
         notes = notes_for_write(path.read_text() if path.exists() else None)
         if notes is None:
-            print(f"board-digest: {path.relative_to(records.live())} is written; "
-                  "delete it to regenerate one still in review", file=sys.stderr)
+            print(f"board-digest: {path.relative_to(records.live())} is written; to regenerate "
+                  "one still in review, first undo it as docs/1.11 'Notes between digests' says", file=sys.stderr)
             return 1
-        text = render(digest, args.decided, notes)
+        text = render(digest, notes)
         path.parent.mkdir(parents=True, exist_ok=True)
         heading, rest = text.split("\n", 1)
-        path.write_text(f"{heading}\n\n`{code}`\n{rest}\n")
+        path.write_text(f"{heading}\n\n`{code}`, the evidence for [the page]({page_code(code)}.md).\n{rest}\n")
+        ppath = reports / f"{page_code(code)}.md"
+        started = page(digest, code, args.decided) + "\n"
+        if ppath.exists() and not unfilled(ppath.read_text(), started, page(digest, code)):
+            print(f"board-digest: {ppath.relative_to(records.live())} is already there and left as it is: "
+                  "correct its dates and figures by hand"
+                  + (", and add what --decided gave" if args.decided else ""), file=sys.stderr)
+        else:
+            ppath.write_text(started)
+            print(ppath.relative_to(records.live()))
         # And next week's draft, for the notes (the programme's docs/1.11).
         ncode = report_code(today + timedelta(days=7))
         npath = reports / f"{ncode}.md"
@@ -220,7 +236,9 @@ def main(argv=None) -> int:
             print(line, file=sys.stderr)
         return 0
 
-    print(text)
+    print(page(digest, report_code(now.date()), args.decided))
+    print()
+    print(render(digest))
     return 0
 
 

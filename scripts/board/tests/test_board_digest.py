@@ -15,7 +15,7 @@ from unittest import mock
 
 from board import profile, sources
 from board.claims import Pull
-from board.digest import ReadTo, draft, read_to, report_code
+from board.digest import Digest, ReadTo, draft, page as started_page, read_to, report_code
 from board.sources import MergedPullRequest, MergedPullRequests
 
 from .cases import Cases
@@ -68,6 +68,7 @@ class TheDigestScript(Cases):
              mock.patch.object(bd, "changed_files", return_value=(({("o/own", 1): ("records/a.md",)}), (("o/other", 2),))) as changed, \
              mock.patch.object(bd, "open_pull_requests", return_value=()), \
              mock.patch.object(bd, "build", side_effect=lambda *a, **kw: calls.update(kw)), \
+             mock.patch.object(bd, "page", return_value=""), \
              mock.patch.object(bd, "render", return_value=""):
             code = bd.main(["--since", "2026-10-19"])
         self.expect("exit", 0, code)
@@ -90,7 +91,8 @@ class WritingTheReport(Cases):
     """`--write` warns of an open pull request of the programme's repository that
     names or changes the report it writes, and writes it all the same."""
 
-    def run_write(self, pulls, existing=None, argv=("--write",), last=None, merged=MergedPullRequests([])):
+    def run_write(self, pulls, existing=None, argv=("--write",), last=None, merged=MergedPullRequests([]),
+                  page=None, next_draft=None):
         """Run `--write` in a temporary live checkout with `pulls` open (or the
         exception to raise instead). Returns the exit status, stderr and the
         report's path. `last` is an earlier week's report to put beside it."""
@@ -105,6 +107,12 @@ class WritingTheReport(Cases):
         if last is not None:
             reports.mkdir(parents=True, exist_ok=True)
             (reports / f"{report_code(date.today() - timedelta(days=7))}.md").write_text(last)
+        if next_draft is not None:
+            reports.mkdir(parents=True, exist_ok=True)
+            (reports / f"{report_code(date.today() + timedelta(days=7))}.md").write_text(next_draft)
+        if page is not None:
+            reports.mkdir(parents=True, exist_ok=True)
+            (reports / f"{report_code(date.today())}_PAGE.md").write_text(page)
         registers = mock.Mock()
         registers.read_text.return_value = ""
         programme = mock.Mock()
@@ -154,8 +162,9 @@ class WritingTheReport(Cases):
              mock.patch.object(bd, "changed_files", return_value=({}, ())), \
              mock.patch.object(bd, "open_pull_requests", return_value=()), \
              mock.patch.object(bd, "open_pulls", side_effect=listing), \
-             contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+             contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()) as printed:
             code = bd.main(list(argv))
+        self.printed = printed.getvalue()
         self.asked, self.search, self.fetch = asked, search, fetch
         return code, err.getvalue(), reports / f"{report_code(date.today())}.md"
 
@@ -223,6 +232,64 @@ class WritingTheReport(Cases):
     def test_a_since_that_is_nothing_known_is_refused(self):
         with self.assertRaises(SystemExit):
             self.run_write([], argv=("--write", "--since", "no-such-tag"))
+
+    def page_of(self, path):
+        return path.with_name(f"{path.stem}_PAGE.md")
+
+    def test_the_page_is_started_beside_its_companion_file_and_each_links_the_other(self):
+        code, _, path = self.run_write([], argv=("--write", "--decided", "I kept the check"))
+        text = self.page_of(path).read_text()
+        self.expect("exit", 0, code)
+        self.assertIn(f"]({path.name})", text)
+        self.assertIn(f"]({self.page_of(path).name})", path.read_text())
+        self.assertIn("- I kept the check", text)
+        self.assertNotIn("I kept the check", path.read_text())
+
+    def test_a_page_already_there_is_left_as_it_is_and_said(self):
+        _, err, path = self.run_write([], page="Claude wrote this", argv=("--write", "--decided", "I kept the check"))
+        self.expect("kept", "Claude wrote this", self.page_of(path).read_text())
+        self.assertIn("left as it is", err)
+        self.assertIn("--decided", err)
+        self.assertTrue(path.exists(), "the companion file is written")
+
+    def test_a_page_not_yet_written_on_is_started_again(self):
+        fresh = started_page(Digest("2026-01-01T00:00:00Z", "2026-01-08"), report_code(date.today()))
+        _, err, path = self.run_write([], page=fresh, argv=("--write", "--decided", "I kept the check"))
+        self.assertIn("- I kept the check", self.page_of(path).read_text())
+        self.assertNotIn("left as it is", err)
+        written = fresh.replace("## Themes\n\n*To be written.*", "## Themes\n\n1. A theme")
+        _, _, path = self.run_write([], page=written)
+        self.expect("one part written is enough to keep it", written, self.page_of(path).read_text())
+
+    def test_next_weeks_draft_is_never_overwritten(self):
+        *_, path = self.run_write([], next_draft="## Notes\n\n- a note\n")
+        after = path.parent / f"{report_code(date.today() + timedelta(days=7))}.md"
+        self.expect("next week's draft is as it was", "## Notes\n\n- a note\n", after.read_text())
+
+    def test_a_page_holding_only_a_judgement_is_kept(self):
+        judged = started_page(Digest("2026-01-01T00:00:00Z", "2026-01-08"), report_code(date.today()), ["I kept it"])
+        _, err, path = self.run_write([], page=judged)
+        self.expect("kept", judged, self.page_of(path).read_text())
+        self.assertIn("left as it is", err)
+        _, err, path = self.run_write([], page=judged, argv=("--write", "--decided", "I kept it"))
+        self.expect("the same one given again starts the page again", False, "left as it is" in err)
+
+    def test_without_write_the_page_is_printed_first_with_its_judgement(self):
+        self.run_write([], argv=("--decided", "I kept the check"))
+        code = report_code(date.today())
+        self.assertIn(f"`{code}_PAGE`", self.printed)
+        self.assertLess(self.printed.index("- I kept the check"), self.printed.index("# Weekly digest companion file"))
+
+    def test_a_drafts_notes_are_kept(self):
+        existing = draft(report_code(date.today()), "2026-12-21").replace(
+            "Anything noticed during the week, for the review.", "- the watcher lied twice")
+        _, _, path = self.run_write([], existing=existing)
+        self.assertIn("- the watcher lied twice", path.read_text())
+
+    def test_a_refused_report_starts_no_page(self):
+        code, _, path = self.run_write([], existing="# A written report")
+        self.expect("refused", 1, code)
+        self.assertFalse(self.page_of(path).exists())
 
     def test_next_weeks_draft_starts_on_the_day_of_the_run(self):
         _, _, path = self.run_write([])

@@ -186,7 +186,7 @@ class TheReadToLine(Cases):
         stops = ReadTo(STOP, "o/own", SHA)
         with mock.patch.object(dg.repo, "_git", return_value=""):
             text = render(build(sources.Snapshot((), 0, 0, 0, True), None, since="2026-12-18", stops=stops))
-        self.expect("the days in the heading", "# Weekly digest, 2026-12-18 to 2026-12-21", text.splitlines()[0])
+        self.expect("the days in the heading", "# Weekly digest companion file, 2026-12-18 to 2026-12-21", text.splitlines()[0])
         self.expect("read back", stops, read_to(text))
 
     def test_a_line_whose_time_is_in_another_form_does_not_count(self):
@@ -199,7 +199,8 @@ class TheReadToLine(Cases):
         with tempfile.TemporaryDirectory() as tmp:
             top = Path(tmp)
             for code, text in (("D_2026_W51", "x"), ("D_2026_W52", "x"), ("D_2026_W53", draft("D", "2026-12-21")),
-                               ("D_2027_W01", "x"), ("AN_OLD_2026_W39", "x")):
+                               ("D_2027_W01", "x"), ("AN_OLD_2026_W39", "x"),
+                               ("D_2026_W52_PAGE", "x"), ("D_2026_W51_PAGE", "x")):
                 (top / f"{code}.md").write_text(text)
             self.assertIn(DRAFT, (top / "D_2026_W53.md").read_text())
             self.expect("past a draft and this week's", "D_2026_W52", report_before(top, "D_2027_W01").stem)
