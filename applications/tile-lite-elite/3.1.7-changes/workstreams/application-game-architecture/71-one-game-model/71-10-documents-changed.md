@@ -211,3 +211,17 @@ gains what this settles:
   2026-12-17)
 
 Undo's rules wait for the undo work itself.
+
+## What WP C changes
+
+| Document | What changes |
+| --- | --- |
+| [4.1.0 Rules](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.1.0-rules.md) | RET-3 loses its *not built* note and names its settings; what the owner agrees of the rules [71-11](71-11-additional-lifecycle.md#rules-the-owner-is-asked-to-agree) and [71-12](71-12-notifications.md#rules-the-owner-is-asked-to-agree) propose |
+| [4.2.4 Persistence](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.2.4-persistence.md) | the waiting game's row in its retention table is built |
+| [4.2.5 Authentication](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.2.5-authentication.md) | the difference rows for NOTE-1's phone notifications and TIME-4 go; ending sessions ends subscriptions |
+| [4.3.4 Production Environment](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.4-production-environment.md) | `users delete --force` |
+| [4.4.1 Configuration](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.1-configuration.md) | the VAPID variables, the countdown's and notifications' settings, NOTE-1's table in code |
+| [4.4.2 Database Schema](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.2-database-schema.md) | `push_subscriptions` and `notification_preferences` gain their readers |
+| [4.4.3 API Schema](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.3-api-schema.md) | the new routes, fields and reason, the client's `looking` frame, a minor api version |
+| [4.4.4 snapshot_json](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.4-snapshot-json-schema.md) | the next `schema_version` |
+| [4.4.5 Data Dictionary](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.5-data-dictionary.md) | the new fields |

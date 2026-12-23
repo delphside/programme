@@ -8,7 +8,7 @@ Green is new, yellow changed, red removed. A relationship's label starts with
 its state too. Each work package is drawn alone: the packages it builds on are
 not applied.
 
-Sources hash: `b77d83d4123403957b68e86fe3827bcd50c70ec7efab718b128421dac20ba362`.
+Sources hash: `318f4465b29d7f73eb79a48c23e1e1651e3a51cad49b2fdb0e849d3bec8d9847`.
 
 ## WP A, #268 Core Game Lifecycle
 
@@ -25,25 +25,29 @@ graph TB
       subgraph 10 ["Game server"]
         style 10 fill:#ffffff,stroke:#8c959f,color:#8c959f
 
-        102["<div style='font-weight: bold'>In-process bot</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>An engine seat as a client of<br />the game: one bot object per<br />seat, over the glue and the<br />in-process link.</div>"]
-        style 102 fill:#dafbe1,stroke:#1a7f37,color:#0a3622
-        103["<div style='font-weight: bold'>In-process glue</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>The in-process transport: the<br />bot's two calls without a<br />socket.</div>"]
-        style 103 fill:#dafbe1,stroke:#1a7f37,color:#0a3622
-        104["<div style='font-weight: bold'>Game wire</div><div style='font-size: 70%; margin-top: 0px'>[Component: Rust crate]</div><div style='font-size: 80%; margin-top:10px'>GameView, GameLink, Bot and<br />take_turn, and GameView's<br />conversion to and from the<br />DTOs.</div>"]
-        style 104 fill:#dafbe1,stroke:#1a7f37,color:#0a3622
+        105["<div style='font-weight: bold'>In-process bot</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>An engine seat as a client of<br />the game: one bot object per<br />seat, over the glue and the<br />in-process link.</div>"]
+        style 105 fill:#dafbe1,stroke:#1a7f37,color:#0a3622
+        106["<div style='font-weight: bold'>In-process glue</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>The in-process transport: the<br />bot's two calls without a<br />socket.</div>"]
+        style 106 fill:#dafbe1,stroke:#1a7f37,color:#0a3622
+        107["<div style='font-weight: bold'>Game wire</div><div style='font-size: 70%; margin-top: 0px'>[Component: Rust crate]</div><div style='font-size: 80%; margin-top:10px'>GameView, GameLink, Bot and<br />take_turn, and GameView's<br />conversion to and from the<br />DTOs.</div>"]
+        style 107 fill:#dafbe1,stroke:#1a7f37,color:#0a3622
+        11["<div style='font-weight: bold'>Transport API</div><div style='font-size: 70%; margin-top: 0px'>[Component: Axum]</div><div style='font-size: 80%; margin-top:10px'>The routes, the functions<br />that say who is calling, and<br />the error responses.</div>"]
+        style 11 fill:#f6f8fa,stroke:#8c959f,color:#1f2328
         13["<div style='font-weight: bold'>Accounts</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>Registration, sign-in,<br />sessions, passwords, player<br />details and player search.</div>"]
         style 13 fill:#fff8c5,stroke:#9a6700,color:#4d2d00
-        14["<div style='font-weight: bold'>Game service</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>Creates and lists games, and<br />sends each action as a<br />GameMessage to apply.</div>"]
+        14["<div style='font-weight: bold'>Game service</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>Creates and lists games, and<br />submits each action through<br />one sequence that applies,<br />saves, logs and publishes it.</div>"]
         style 14 fill:#fff8c5,stroke:#9a6700,color:#4d2d00
         15["<div style='font-weight: bold'>Roster</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>Seats before the start,<br />force-resigning a seat, and<br />aborting a game.</div>"]
-        style 15 fill:#fff8c5,stroke:#9a6700,color:#4d2d00
+        style 15 fill:#ffebe9,stroke:#cf222e,color:#6e0a12
         16["<div style='font-weight: bold'>Invitations</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>Open and emailed invitations<br />to a seat.</div>"]
         style 16 fill:#fff8c5,stroke:#9a6700,color:#4d2d00
-        17["<div style='font-weight: bold'>Event stream</div><div style='font-size: 70%; margin-top: 0px'>[Component: WebSocket]</div><div style='font-size: 80%; margin-top:10px'>Pushes the game's latest state,<br />with its cause, to its players<br />over a watch channel per game.</div>"]
+        17["<div style='font-weight: bold'>Event stream</div><div style='font-size: 70%; margin-top: 0px'>[Component: WebSocket]</div><div style='font-size: 80%; margin-top:10px'>Pushes the game's latest<br />state, with its cause, to its<br />players over a watch channel<br />per game.</div>"]
         style 17 fill:#fff8c5,stroke:#9a6700,color:#4d2d00
+        19["<div style='font-weight: bold'>Ratings</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>Ratings, statistics and<br />rating history, for players<br />and engines.</div>"]
+        style 19 fill:#f6f8fa,stroke:#8c959f,color:#1f2328
         20["<div style='font-weight: bold'>Admin endpoints</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>The loopback-only /admin<br />routes.</div>"]
         style 20 fill:#fff8c5,stroke:#9a6700,color:#4d2d00
-        21["<div style='font-weight: bold'>Scheduler</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>Periodic jobs: overdue turns,<br />move-time reminders and<br />stalled-job checks and, when<br />configured, the support-mail<br />poll.</div>"]
+        21["<div style='font-weight: bold'>Scheduler</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>Periodic jobs: overdue turns,<br />move-time reminders,<br />stalled-job checks and, when<br />configured, the support-mail<br />poll.</div>"]
         style 21 fill:#fff8c5,stroke:#9a6700,color:#4d2d00
         22["<div style='font-weight: bold'>Game model</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>GameSession: one game's<br />authoritative state, and<br />apply, the one method that<br />changes it.</div>"]
         style 22 fill:#fff8c5,stroke:#9a6700,color:#4d2d00
@@ -60,29 +64,28 @@ graph TB
     end
 
     14-. "<div>new: sends each action as a<br />GameMessage to apply</div><div style='font-size: 70%'></div>" .->22
-    15-. "<div>new: submits seat messages through</div><div style='font-size: 70%'></div>" .->14
+    11-. "<div>new: routes seat requests, as<br />messages, to</div><div style='font-size: 70%'></div>" .->14
     16-. "<div>new: submits invitation messages<br />through</div><div style='font-size: 70%'></div>" .->14
     21-. "<div>new: submits due messages through</div><div style='font-size: 70%'></div>" .->14
-    20-. "<div>new: submits force-end messages<br />through</div><div style='font-size: 70%'></div>" .->14
+    20-. "<div>new: submits force-end and<br />account-deletion messages<br />through</div><div style='font-size: 70%'></div>" .->14
     14-. "<div>new: deletes expired sessions,<br />records the database size</div><div style='font-size: 70%'></div>" .->26
     14-. "<div>new: publishes the game's state,<br />with its cause, and deletes<br />old games through</div><div style='font-size: 70%'></div>" .->17
-    102-. "<div>new: hears of each change through,<br />and submits its move through</div><div style='font-size: 70%'></div>" .->103
-    102-. "<div>new: searches with, holding no<br />lock</div><div style='font-size: 70%'></div>" .->24
-    102-. "<div>new: uses GameView, GameLink, Bot<br />and take_turn from</div><div style='font-size: 70%'></div>" .->104
-    103-. "<div>new: hears of its games' changes<br />and new seats through<br />updates_for, which the<br />WebSocket also uses, from</div><div style='font-size: 70%'></div>" .->17
-    103-. "<div>new: submits the bot's GameMessage<br />to, as the bot's account</div><div style='font-size: 70%'></div>" .->14
-    13-. "<div>new: submits UpdateUserDetails, for<br />each game the player is in,<br />through</div><div style='font-size: 70%'></div>" .->14
+    105-. "<div>new: hears of each change through,<br />and submits its move through</div><div style='font-size: 70%'></div>" .->106
+    105-. "<div>new: searches with, holding no<br />lock</div><div style='font-size: 70%'></div>" .->24
+    105-. "<div>new: uses GameView, GameLink, Bot<br />and take_turn from</div><div style='font-size: 70%'></div>" .->107
+    106-. "<div>new: hears of its seat's game's<br />changes through updates_for,<br />which the WebSocket also<br />uses, from</div><div style='font-size: 70%'></div>" .->17
+    106-. "<div>new: submits the bot's GameMessage<br />to, as the bot's account</div><div style='font-size: 70%'></div>" .->14
+    13-. "<div>new: submits UpdateUserDetails,<br />for each game the player is<br />in, through</div><div style='font-size: 70%'></div>" .->14
     14-. "<div>new: saves each applied change and<br />appends it to the game log</div><div style='font-size: 70%'></div>" .->26
     14-. "<div>new: clears its unsaved flag, or<br />replaces it with the stored<br />row</div><div style='font-size: 70%'></div>" .->22
-    15-. "<div>new: updates invitation rows</div><div style='font-size: 70%'></div>" .->26
     16-. "<div>new: writes invitation rows</div><div style='font-size: 70%'></div>" .->26
     21-. "<div>new: reads player rows</div><div style='font-size: 70%'></div>" .->26
-    14-. "<div>new: converts each GameView to a<br />GameStateDto and reads each<br />MoveCandidateDto with</div><div style='font-size: 70%'></div>" .->104
-    15-. "<div>new: converts each GameView to a<br />GameStateDto with</div><div style='font-size: 70%'></div>" .->104
-    16-. "<div>new: converts each GameView to a<br />GameStateDto with</div><div style='font-size: 70%'></div>" .->104
-    20-. "<div>new: converts each GameView to a<br />GameStateDto with</div><div style='font-size: 70%'></div>" .->104
-    17-. "<div>new: converts each connection's<br />GameView to a GameStateDto<br />with</div><div style='font-size: 70%'></div>" .->104
-    104-. "<div>new: converts to and from the<br />domain types of</div><div style='font-size: 70%'></div>" .->25
+    14-. "<div>new: converts each GameView to a<br />GameStateDto and reads each<br />MoveCandidateDto with</div><div style='font-size: 70%'></div>" .->107
+    16-. "<div>new: converts each GameView to a<br />GameStateDto with</div><div style='font-size: 70%'></div>" .->107
+    20-. "<div>new: converts each GameView to a<br />GameStateDto with</div><div style='font-size: 70%'></div>" .->107
+    17-. "<div>new: converts each connection's<br />GameView to a GameStateDto<br />with</div><div style='font-size: 70%'></div>" .->107
+    107-. "<div>new: converts to and from the<br />domain types of</div><div style='font-size: 70%'></div>" .->25
+    11-. "<div>removed: routes seat requests</div><div style='font-size: 70%'></div>" .->15
     14-. "<div>removed: applies the move to the<br />GameSession</div><div style='font-size: 70%'></div>" .->22
     14-. "<div>removed: runs engine turns with</div><div style='font-size: 70%'></div>" .->23
     15-. "<div>removed: changes the seats of the<br />GameSession</div><div style='font-size: 70%'></div>" .->22
@@ -100,6 +103,7 @@ graph TB
     15-. "<div>removed: saves the GameSession,<br />updates invitation rows</div><div style='font-size: 70%'></div>" .->26
     16-. "<div>removed: saves the GameSession and<br />invitation rows</div><div style='font-size: 70%'></div>" .->26
     21-. "<div>removed: saves the GameSession, reads<br />player rows</div><div style='font-size: 70%'></div>" .->26
+    15-. "<div>removed: attaches ratings to the<br />GameStateDto</div><div style='font-size: 70%'></div>" .->19
 
   end
   linkStyle 0 stroke:#1a7f37,stroke-width:2px
@@ -124,13 +128,13 @@ graph TB
   linkStyle 19 stroke:#1a7f37,stroke-width:2px
   linkStyle 20 stroke:#1a7f37,stroke-width:2px
   linkStyle 21 stroke:#1a7f37,stroke-width:2px
-  linkStyle 22 stroke:#1a7f37,stroke-width:2px
-  linkStyle 23 stroke:#1a7f37,stroke-width:2px
-  linkStyle 24 stroke:#1a7f37,stroke-width:2px
-  linkStyle 25 stroke:#1a7f37,stroke-width:2px
-  linkStyle 26 stroke:#1a7f37,stroke-width:2px
-  linkStyle 27 stroke:#1a7f37,stroke-width:2px
-  linkStyle 28 stroke:#1a7f37,stroke-width:2px
+  linkStyle 22 stroke:#cf222e,stroke-width:2px
+  linkStyle 23 stroke:#cf222e,stroke-width:2px
+  linkStyle 24 stroke:#cf222e,stroke-width:2px
+  linkStyle 25 stroke:#cf222e,stroke-width:2px
+  linkStyle 26 stroke:#cf222e,stroke-width:2px
+  linkStyle 27 stroke:#cf222e,stroke-width:2px
+  linkStyle 28 stroke:#cf222e,stroke-width:2px
   linkStyle 29 stroke:#cf222e,stroke-width:2px
   linkStyle 30 stroke:#cf222e,stroke-width:2px
   linkStyle 31 stroke:#cf222e,stroke-width:2px
@@ -143,11 +147,6 @@ graph TB
   linkStyle 38 stroke:#cf222e,stroke-width:2px
   linkStyle 39 stroke:#cf222e,stroke-width:2px
   linkStyle 40 stroke:#cf222e,stroke-width:2px
-  linkStyle 41 stroke:#cf222e,stroke-width:2px
-  linkStyle 42 stroke:#cf222e,stroke-width:2px
-  linkStyle 43 stroke:#cf222e,stroke-width:2px
-  linkStyle 44 stroke:#cf222e,stroke-width:2px
-  linkStyle 45 stroke:#cf222e,stroke-width:2px
 ```
 
 ## WP C, #270 Additional Game Lifecycle
@@ -159,8 +158,8 @@ graph TB
   subgraph diagram ["Component View: Tile Lite Elite - Game server"]
     style diagram fill:#ffffff,stroke:#ffffff
 
-    103["<div style='font-weight: bold'>Push services</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>The browsers' Web Push<br />services.</div>"]
-    style 103 fill:#dafbe1,stroke:#1a7f37,color:#0a3622
+    106["<div style='font-weight: bold'>Push services</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>The browsers' Web Push<br />services.</div>"]
+    style 106 fill:#dafbe1,stroke:#1a7f37,color:#0a3622
 
     subgraph 5 ["Tile Lite Elite"]
       style 5 fill:#ffffff,stroke:#8c959f,color:#8c959f
@@ -168,22 +167,38 @@ graph TB
       subgraph 10 ["Game server"]
         style 10 fill:#ffffff,stroke:#8c959f,color:#8c959f
 
-        102["<div style='font-weight: bold'>Notifications</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>NOTE-1's table, and sending a<br />ping by Web Push.</div>"]
-        style 102 fill:#dafbe1,stroke:#1a7f37,color:#0a3622
+        105["<div style='font-weight: bold'>Notifications</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>Decides who is told of a<br />change, as NOTE-1's table<br />says, and sends it by Web<br />Push.</div>"]
+        style 105 fill:#dafbe1,stroke:#1a7f37,color:#0a3622
+        11["<div style='font-weight: bold'>Transport API</div><div style='font-size: 70%; margin-top: 0px'>[Component: Axum]</div><div style='font-size: 80%; margin-top:10px'>The routes, the functions<br />that say who is calling, and<br />the error responses.</div>"]
+        style 11 fill:#f6f8fa,stroke:#8c959f,color:#1f2328
         14["<div style='font-weight: bold'>Game service</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>Creates and lists games, and<br />applies every move.</div>"]
         style 14 fill:#f6f8fa,stroke:#8c959f,color:#1f2328
+        17["<div style='font-weight: bold'>Event stream</div><div style='font-size: 70%; margin-top: 0px'>[Component: WebSocket]</div><div style='font-size: 80%; margin-top:10px'>Pushes each game's state to<br />its players.</div>"]
+        style 17 fill:#f6f8fa,stroke:#8c959f,color:#1f2328
+        20["<div style='font-weight: bold'>Admin endpoints</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>The loopback-only /admin<br />routes.</div>"]
+        style 20 fill:#f6f8fa,stroke:#8c959f,color:#1f2328
+        21["<div style='font-weight: bold'>Scheduler</div><div style='font-size: 70%; margin-top: 0px'>[Component]</div><div style='font-size: 80%; margin-top:10px'>Periodic jobs: overdue turns,<br />move-time reminders,<br />stalled-job checks and, when<br />configured, the support-mail<br />poll.</div>"]
+        style 21 fill:#f6f8fa,stroke:#8c959f,color:#1f2328
         26["<div style='font-weight: bold'>Persistence</div><div style='font-size: 70%; margin-top: 0px'>[Component: sqlx]</div><div style='font-size: 80%; margin-top:10px'>Reads and writes games,<br />accounts, sessions,<br />invitations and the<br />database-size history.</div>"]
         style 26 fill:#f6f8fa,stroke:#8c959f,color:#1f2328
       end
 
     end
 
-    14-. "<div>new: reports each event</div><div style='font-size: 70%'></div>" .->102
-    102-. "<div>new: sends a ping</div><div style='font-size: 70%'>[HTTPS, VAPID]</div>" .->103
-    102-. "<div>new: subscriptions and preferences</div><div style='font-size: 70%'></div>" .->26
+    14-. "<div>new: hands each saved change to</div><div style='font-size: 70%'></div>" .->105
+    105-. "<div>new: sends encrypted messages to</div><div style='font-size: 70%'>[HTTPS, VAPID]</div>" .->106
+    105-. "<div>new: reads and writes<br />subscriptions and preferences</div><div style='font-size: 70%'></div>" .->26
+    11-. "<div>new: routes subscription and<br />preference requests to</div><div style='font-size: 70%'></div>" .->105
+    17-. "<div>new: says who is looking at a game<br />to</div><div style='font-size: 70%'></div>" .->105
+    21-. "<div>new: deletes unstarted games past<br />their countdown through</div><div style='font-size: 70%'></div>" .->14
+    20-. "<div>new: deletes a set of accounts and<br />their games through</div><div style='font-size: 70%'></div>" .->14
 
   end
   linkStyle 0 stroke:#1a7f37,stroke-width:2px
   linkStyle 1 stroke:#1a7f37,stroke-width:2px
   linkStyle 2 stroke:#1a7f37,stroke-width:2px
+  linkStyle 3 stroke:#1a7f37,stroke-width:2px
+  linkStyle 4 stroke:#1a7f37,stroke-width:2px
+  linkStyle 5 stroke:#1a7f37,stroke-width:2px
+  linkStyle 6 stroke:#1a7f37,stroke-width:2px
 ```
