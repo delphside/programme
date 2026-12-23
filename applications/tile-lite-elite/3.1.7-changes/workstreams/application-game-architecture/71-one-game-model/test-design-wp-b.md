@@ -123,7 +123,7 @@ rules without reading the client.
 | *yours* | n/a | S12 |
 | *spent* | S12, U8 | S12, U8 |
 | *aborted, started* | U8, S43 | U8 |
-| *unknown* | U8 | U8 |
+| *unknown* | S46 | as signed out |
 
 ## 5. Scenarios
 
@@ -177,6 +177,9 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S43 | Follow a link to a game that was aborted, and to one that has started. The page says why, and Close closes it | D9.4, D9.5 | O11 |
 | S44 | Follow a link signed in, and accept as another account: the player is signed out and the login form shows. Go back to the invitation, choose Accept again and sign in as somebody else: it is accepted as them | D9.1, D10.1 | O10, O15 |
 | S45 | Follow a link with a stored session the server cannot check yet. The page says so and offers no answer until it knows who is signed in | D9.1 | O19 |
+| S46 | Follow a link that names no invitation. The page says so and offers no answer | D9.6 | O11 |
+| S47 | Follow a link while the server is slow to say that it is up. The link is read once | D9.1 | O15 |
+| S48 | Follow a link signed in, and choose another account after somebody else has accepted. The login form says that the invitation is no longer available | D9.3 | O14 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
@@ -227,6 +230,9 @@ client:
 | S43 | client: the page names only the inviter |
 | S44 | client: choosing another account does not sign out |
 | S45 | client: the link is read before the session is checked |
+| S46 | client: the page does not say why |
+| S47 | client: the one before the fix |
+| S48 | client: the login form says only how to accept |
 
 ## 6. Refusals and successes
 
@@ -246,9 +252,9 @@ client:
 | --- | --- | --- | --- |
 | R1 | S3, S4, S7, U1 | R15 | S11 |
 | R2 | S2, S3, S17, U2, S23, S26, S27, S29, S34, S35, S36, S38, S39 | R16 | S11, U6, S32 |
-| R3 | S1, S2, S3, S9, U3 | R17 | S13, S28, S30, S44, S45 |
+| R3 | S1, S2, S3, S9, U3 | R17 | S13, S28, S30, S44, S45, S47 |
 | R4 | S4, S5, U3, S19, S20, S21 | R18 | S11, U7 |
-| R5 | S4, S10, U6 | R19 | S12, S13, U8, S43 |
+| R5 | S4, S10, U6 | R19 | S12, S13, U8, S43, S46, S48 |
 | R6 | S5, U6 | R20 | S14 |
 | R7 | S4, S8, S9, U5 | R21 | S15, U6 |
 | R8 | S8, S9, U4, S18 | R22 | S15 |
@@ -292,10 +298,11 @@ client:
 | S36 | R2, R23 | S42 | R31 |
 | S37 | R31 | S43 | R19 |
 | S38 | R2 | S44 | R17 |
-| S45 | R17, R31 | | |
+| S45 | R17, R31 | S46 | R19 |
+| S47 | R17 | S48 | R19 |
 
-S18 to S43 came from the change's review. S44 and S45 came with the emailed
-link's own page (owner, 2026-12-23).
+S18 to S43 came from the change's review. S44 to S48 came with the emailed
+link's own page (owner, 2026-12-23) and its review.
 
 ## 8. Approach
 
@@ -318,7 +325,7 @@ link's own page (owner, 2026-12-23).
 
 **Browser**, in `e2e/tests/`: S1 and S2 in `ui-state.spec.ts`, S3 to S10, S18
 to S27, S33, S34 and S36 to S40 in `stub-play.spec.ts`, and S11 to S17, S28 to
-S32, S35 and S41 to S45 in `stub-seats.spec.ts`.
+S32, S35 and S41 to S48 in `stub-seats.spec.ts`.
 
 | ID | Test |
 | --- | --- |
@@ -367,6 +374,9 @@ S32, S35 and S41 to S45 in `stub-seats.spec.ts`.
 | S43 | `a link to a game that is … says so` |
 | S44 | `a link is accepted as another account, once that has signed in` |
 | S45 | `a link waits to know who is signed in before it offers an answer` |
+| S46 | `a link that names no invitation says so` |
+| S47 | `a link is read once, however long the server takes to say it is up` |
+| S48 | `the login form says that the invitation has gone meanwhile` |
 
 S13's eight tests are two with that name, one for logging in and one for
 registering; `a link is accepted as the player signed in`; four named
