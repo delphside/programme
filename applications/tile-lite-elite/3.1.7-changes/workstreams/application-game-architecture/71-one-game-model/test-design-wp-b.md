@@ -27,9 +27,9 @@ rules without reading the client.
 | R14 | GAME-14: each playing seat's tile count is public; only its holder sees the tiles |
 | R15 | GAME-9: a seat is invited as it is added, each independently; a spent seat stays spent and is replaced by a new one (71-02 *WP B*) |
 | R16 | GAME-3, GAME-9: a start needs no pending seat and at least two left; spent seats then drop |
-| R17 | INV-5: an invitation waits for its addressee to accept or decline. A link is claimed only by an answer; closing its page sends nothing (owner, 2026-12-23) |
+| R17 | INV-2, INV-3: a link opens its invitation with nobody asked to sign in, naming its inviter and the address invited. Accepting takes an account, the one signed in or another; declining takes none and names nobody; leaving it sends nothing. It is answered once |
 | R18 | INV-6: only the creator sees an invited address; others see an invited seat |
-| R19 | INV-7, INV-8: a used link shows its inviter and that it is unavailable, never who took it; for its own account it opens the invitation |
+| R19 | INV-7, INV-8: a used link shows its inviter and that it is unavailable, never the address or who answered it; for the account that accepted it, signed in, it opens the game |
 | R20 | GAME-10: every signed-in player sees open seats; the first to accept takes one |
 | R21 | GAME-12: members chat in any state; the creator is shown even without a seat |
 | R22 | ACC-9: a rename reaches every game the player is in |
@@ -84,8 +84,8 @@ rules without reading the client.
 | O11 | The refusal's sentence is shown and the game is unchanged |
 | O12 | The page names the seat on turn |
 | O13 | The seat line shows the stated text and no address or name the viewer may not see |
-| O14 | The link's page names the inviter and says the invitation is no longer available |
-| O15 | The invitation opens with its answers offered, and nothing has been sent |
+| O14 | The link's page names the inviter and says the invitation is no longer available, offers no answer and shows no address |
+| O15 | The invitation opens before any login form, naming its inviter and the address invited, with its answers offered, and nothing has been sent |
 | O16 | The mark is visible beside the name, with at least two pixels of picture to each one shown |
 | O17 | The client opens no further socket for that game |
 | O18 | The rating before and after the game shows, with the difference |
@@ -119,10 +119,10 @@ rules without reading the client.
 
 | | *signed out* | *signed in* |
 | --- | --- | --- |
-| *open* | S13 | S13 |
+| *open* | S13, S28 | S13, S28, S44 |
 | *yours* | n/a | S12 |
-| *spent* | U8 | S12 |
-| *aborted, started* | U8, S43 | U8, S43 |
+| *spent* | S12, U8 | S12, U8 |
+| *aborted, started* | U8, S43 | U8 |
 | *unknown* | U8 | U8 |
 
 ## 5. Scenarios
@@ -143,8 +143,8 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S9 | With a word staged, one frame brings two moves, the second ending the game, and two rack adjustments. The word ends. The moves then the adjustments step through to the final scores, with the mark still on the last placement. The rating change then shows, for this game and not another | D1.3, D3.7, D5.3 | O2, O7, O18 |
 | S10 | The viewer holds seats 0 and 2, a bot seat 1. Both racks show, and seat 1 shows a count only. The page says seat 0 is on turn. Play for seat 0; the bot replies; the page says seat 2 | D6.3, D7 | O12, O13, O10 |
 | S11 | The creator adds a named seat and an email seat; each is invited by one message. The named player declines, and Start is not offered. The creator adds an open seat; both pending seats are accepted; Start is offered and works. The spent seat is gone | D8.1 to D8.5, D1.1 | O10, O13, O6 |
-| S12 | Follow a used link as another account: inviter and *no longer available*, nothing sent. Sign in as its own account and follow it again: the invitation opens. Accept it | D9.3, D9.2 | O14, O15, O10 |
-| S13 | Follow an unclaimed link signed out: the sign-in form names the inviter. Sign in: the invitation shows and nothing has been sent. Accept claims, then accepts; Decline claims, then declines; Decide later claims only, and it waits in the list; closing the page sends nothing. With somebody first to it, the claim is refused in words | D9.1, D10.1, D10.2 | O10, O11, O15 |
+| S12 | Follow a used link signed out: it is no longer available. Log in from the page as the account that accepted it: the page opens the game. Follow it again as another account: it is no longer available. Nothing is sent | D9.3, D9.2 | O14, O10 |
+| S13 | Follow a link signed out: the invitation shows. Accept asks for an account, and logging in or registering there accepts as it and opens the game, with nothing sent before. Follow it signed in: Accept as that player opens the game. Decide later and the cross, signed out and in, send nothing, and the link opens again. With somebody first to it, the answer is refused in words | D9.1, D10.1, D10.2 | O10, O11, O15 |
 | S14 | The open-seats list shows two games. Take the first: refused, and it leaves the list. Take the second: seated, and it leaves the list | D8.3, D10.2 | O11, O10 |
 | S15 | A finished game whose creator holds no seat still names the creator. The viewer posts a chat and it appears. The creator is renamed: seat list and chat show the new name | D1.3, D6.1, D3.1 | O3, O10 |
 | S16 | The mark shows in the topbar beside the name | none | O16 |
@@ -159,8 +159,8 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S25 | With a word staged, Enter on Cancel closes the Resign dialog and Enter on Pass passes. The word is not played | D7.1 | O10 |
 | S26 | Alice leaves a play unanswered, a form and a chat half written, and logs out. Bob signs in: none of it is there, and nothing waits | D2.1 | O3 |
 | S27 | Sign in while the open seats cannot be read. The latest game opens, and the player is told | D2.4 | O3, O11 |
-| S28 | A link to one of two seats held for the visitor. Its first answer fails, the second is sent, and both name the link's own seat | D9.2, D10.3 | O10, O15 |
-| S29 | Sign out with a claim unanswered. The answer comes and opens nothing | D2.1, D9.1 | O3 |
+| S28 | Decline a link, signed out and signed in. The first try fails, the second is taken, and neither says who declined | D9.1, D10.3, D10.1 | O10, O15 |
+| S29 | Sign out with an acceptance unanswered. The answer comes and opens nothing | D2.1, D9.1 | O3 |
 | S30 | Decline an invitation with its game open. The game closes with no error | D8.1, D10.1 | O4 |
 | S31 | A player who has left a game still being played removes it from their list | D8.7 | O10 |
 | S32 | A waiting game with one seat held and one declined. Start is not offered, and the page says a game needs two seats | D1.1, D8.5 | O6 |
@@ -173,8 +173,10 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S39 | Reload with the stored session's check held, and sign in as somebody else. The answer comes, and they stay signed in. Again, signing out first: nobody is signed in | D2.1 | O3 |
 | S40 | Reload with the server away, then busy. The form says the session is still being checked, and the player is signed in once the server answers | D2.1 | O19 |
 | S41 | Follow a link with the server away, then busy. The page says it is busy, and shows the invitation once the server answers | D9.1 | O19 |
-| S42 | Follow a link with the server busy, sign in, and dismiss it. The page stops asking | D9.1 | O10 |
-| S43 | Follow a link to a game that was aborted, and to one that has started, signed out and then signed in. The page says why, and Dismiss closes it | D9.4, D9.5 | O11 |
+| S42 | Follow a link with the server busy, and close it. The page stops asking | D9.1 | O10 |
+| S43 | Follow a link to a game that was aborted, and to one that has started. The page says why, and Close closes it | D9.4, D9.5 | O11 |
+| S44 | Follow a link signed in, and accept as another account: the player is signed out and the login form shows. Go back to the invitation, choose Accept again and sign in as somebody else: it is accepted as them | D9.1, D10.1 | O10, O15 |
+| S45 | Follow a link with a stored session the server cannot check yet. The page says so and offers no answer until it knows who is signed in | D9.1 | O19 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
@@ -191,8 +193,8 @@ client:
 | S9 | stub: no `rack_adjustment` records; the rating point is another game's |
 | S10 | stub: seat 2 is another player's |
 | S11 | stub: one seat stays invited, so Start is not offered |
-| S12 | stub: the link belongs to neither account |
-| S13 | client: closing the page claims the link |
+| S12 | client: a link of one's own is unavailable |
+| S13 | client: signing in accepts nothing; an accepted game is not opened; the address bar keeps the link; an error is not shown |
 | S14 | stub: the taken seat stays in the list |
 | S15 | stub: the rename comes at the version already held |
 | S16 | client: the picture is `favicon.ico` |
@@ -207,7 +209,7 @@ client:
 | S25 | client: the one before the fix |
 | S26 | client: the one before the fix |
 | S27 | client: the one before the fix |
-| S28 | client: the one before the review |
+| S28 | client: declining sends the session; an error is not shown |
 | S29 | client: the one before the review |
 | S30 | client: the one before the review |
 | S31 | client: the one before the review |
@@ -220,9 +222,11 @@ client:
 | S38 | client: the one before the fix |
 | S39 | client: the one before the fix |
 | S40 | client: the one before the fix |
-| S41 | client: the one before the fix |
-| S42 | client: the one before the fix |
-| S43 | stub: the game is still waiting |
+| S41 | client: a second reading is not shown |
+| S42 | client: closing the page goes on reading |
+| S43 | client: the page names only the inviter |
+| S44 | client: choosing another account does not sign out |
+| S45 | client: the link is read before the session is checked |
 
 ## 6. Refusals and successes
 
@@ -232,8 +236,8 @@ client:
 | S6: `MOVE_REFUSED` | a changed word is accepted |
 | S8: staging while behind | staging once caught up |
 | S11: Start with a seat pending | Start once every seat is answered |
-| S12: a spent link | the same link for its own account |
-| S13: a claim that lost the race | the same page, first to it |
+| S12: a used link | the same link for the account that accepted it |
+| S13: an answer that lost the race | the same page, first to it |
 | S14: a seat already taken | a seat still open |
 
 ## 7. Coverage, both ways
@@ -242,7 +246,7 @@ client:
 | --- | --- | --- | --- |
 | R1 | S3, S4, S7, U1 | R15 | S11 |
 | R2 | S2, S3, S17, U2, S23, S26, S27, S29, S34, S35, S36, S38, S39 | R16 | S11, U6, S32 |
-| R3 | S1, S2, S3, S9, U3 | R17 | S12, S13, S28, S30 |
+| R3 | S1, S2, S3, S9, U3 | R17 | S13, S28, S30, S44, S45 |
 | R4 | S4, S5, U3, S19, S20, S21 | R18 | S11, U7 |
 | R5 | S4, S10, U6 | R19 | S12, S13, U8, S43 |
 | R6 | S5, U6 | R20 | S14 |
@@ -255,13 +259,13 @@ client:
 | R13 | S10, U2, S24 | R27 | S4, S5, U3 |
 | R14 | S10, U7 | R28 | U7 |
 | R29 | S31 | R30 | S9, U10 |
-| R31 | S37, S40, S41, S42 | | |
+| R31 | S37, S40, S41, S42, S45 | | |
 
 | Scenario | Rules | Scenario | Rules |
 | --- | --- | --- | --- |
 | S1 | R3, R24 | S10 | R5, R13, R14 |
 | S2 | R2, R3 | S11 | R15, R16, R18 |
-| S3 | R1, R2, R3 | S12 | R17, R19 |
+| S3 | R1, R2, R3 | S12 | R19 |
 | S4 | R1, R4, R5, R7, R27 | S13 | R17, R19, R23 |
 | S5 | R4, R6, R27 | S14 | R20, R23 |
 | S6 | R23 | S15 | R21, R22 |
@@ -287,9 +291,11 @@ client:
 | S35 | R2, R23 | S41 | R31 |
 | S36 | R2, R23 | S42 | R31 |
 | S37 | R31 | S43 | R19 |
-| S38 | R2 | | |
+| S38 | R2 | S44 | R17 |
+| S45 | R17, R31 | | |
 
-S18 to S43 came from the change's review.
+S18 to S43 came from the change's review. S44 and S45 came with the emailed
+link's own page (owner, 2026-12-23).
 
 ## 8. Approach
 
@@ -312,7 +318,7 @@ S18 to S43 came from the change's review.
 
 **Browser**, in `e2e/tests/`: S1 and S2 in `ui-state.spec.ts`, S3 to S10, S18
 to S27, S33, S34 and S36 to S40 in `stub-play.spec.ts`, and S11 to S17, S28 to
-S32, S35 and S41 to S43 in `stub-seats.spec.ts`.
+S32, S35 and S41 to S45 in `stub-seats.spec.ts`.
 
 | ID | Test |
 | --- | --- |
@@ -327,8 +333,8 @@ S32, S35 and S41 to S43 in `stub-seats.spec.ts`.
 | S9 | `a game that ends is played out to its final scores` |
 | S10 | `a player with two seats sees both racks and which seat is on turn` |
 | S11 | `a creator fills and replaces seats one by one, then starts` |
-| S12 | `a used link is unavailable to others and opens for its own account` |
-| S13 | `a link is claimed only by an answer: …` |
+| S12 | `a used link says so at once, and opens for the account that accepted it` |
+| S13 | `a link opens before any login, and accepts on: …` |
 | S14 | `an open seat can be taken once and leaves the list` |
 | S15 | `chat and a rename reach a finished game whose creator holds no seat` |
 | S16 | `the topbar shows the brand mark` |
@@ -343,7 +349,7 @@ S32, S35 and S41 to S43 in `stub-seats.spec.ts`.
 | S25 | `Enter presses the button it is on rather than playing the word` |
 | S26 | `the next account finds nothing of the last one, nor waits for it` |
 | S27 | `the latest game opens though the open seats cannot be read` |
-| S28 | `a link answers its own seat, and answers again where the first try failed` |
+| S28 | `a link is declined with no account named, …` |
 | S29 | `an answer that comes after signing out opens nothing` |
 | S30 | `an invitation turned down closes its game without a complaint` |
 | S31 | `a player who has left a game may take it off their list` |
@@ -359,9 +365,14 @@ S32, S35 and S41 to S43 in `stub-seats.spec.ts`.
 | S41 | `a link read while the server is away, then busy, is read again` |
 | S42 | `one page reads a waiting link at a time` |
 | S43 | `a link to a game that is … says so` |
+| S44 | `a link is accepted as another account, once that has signed in` |
+| S45 | `a link waits to know who is signed in before it offers an answer` |
 
-S13's five tests are four with that name, one for each answer and one for
-closing the page, and `a link somebody else claims first is refused in words`.
+S13's eight tests are two with that name, one for logging in and one for
+registering; `a link is accepted as the player signed in`; four named
+`… sends nothing and leaves the link as it was, …`, for each way of closing the
+page, signed out and signed in; and `a link somebody else answers first is
+refused in words`. S28 is a test signed out and one signed in.
 S43 is a test for each of the two statuses.
 
 **Unit**, in `crates/ui/src/`:
@@ -375,7 +386,7 @@ S43 is a test for each of the two statuses.
 | U5 | what is drawn | `state.rs` | `the_board_and_scores_are_those_of_the_moves_shown`, `a_seat_leaving_keeps_the_mark_and_an_abort_shows_at_once` |
 | U6 | what is offered | `state.rs`, `seats.rs` | `a_screen_says_what_the_player_may_do`, `the_start_waits_for_every_seat_and_for_enough_of_them` |
 | U7 | the seat line, and each move in words | `seats.rs` | `a_seat_shows_who_it_is_for_as_far_as_the_viewer_may_know`, `a_seat_in_play_shows_its_score_and_how_many_tiles_it_holds`, `every_kind_of_move_is_said_in_words` |
-| U8 | each kind of link | `views/invitation.rs` | `a_link_that_cannot_be_followed_says_why_and_never_who` |
+| U8 | each kind of link | `views/invitation.rs` | `an_offer_names_the_inviter_and_the_invited_address`, `a_link_that_cannot_be_answered_says_why_and_never_who` |
 | U9 | each close code | `link.rs` | `a_close_code_says_whether_to_come_back` |
 | U10 | which rating change is shown | `views/home.rs` | `a_rating_change_is_this_games_and_says_both_ratings` |
 
