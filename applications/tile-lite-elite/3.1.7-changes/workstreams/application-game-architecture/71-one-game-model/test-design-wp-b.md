@@ -393,11 +393,15 @@ S32, S35 and S41 to S52 in `stub-seats.spec.ts`.
 | S51 | `a link whose accept fails … can be accepted again`, `a link whose accept is taken but not answered can be accepted again` |
 | S52 | `an accept refused because it was taken before the start opens the game` |
 
-S13's eight tests are two with that name, one for logging in and one for
+S13's twelve tests are two with that name, one for logging in and one for
 registering; `a link is accepted as the player signed in`; four named
 `… sends nothing and leaves the link as it was, …`, for each way of closing the
-page, signed out and signed in; and `an answer refused shows what was
-said, and then what the link has become`. S28 is a test signed out and one signed in, and so is S51's first name.
+page, signed out and signed in; and, for an answer that is refused, `an
+answer refused shows what was said, and then what the link has become`, `an
+offer stays when reading it again after a refusal fails too`, `a decline taken
+while the link is being read again stays declined`, `a refused answer is not
+still shown after going to the login form and back` and `an answer refused after
+its page is closed is said on the main screen`. S28 is a test signed out and one signed in, and so is S51's first name.
 S43 is a test for each of the two statuses.
 
 **Unit**, in `crates/ui/src/`:
