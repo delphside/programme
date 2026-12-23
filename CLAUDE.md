@@ -320,10 +320,10 @@ docs/1.6 records the app it works through.
 - **Reading jobs with a defined file set, and a work package's change, go to an
   agent; triage, decisions and anything touching production stay with Claude.**
   An agent runs on the model its file sets; a review runs in rounds until one
-  finds nothing material (owner, 2026-10-14; docs/1.1). A document change is
-  reviewed against docs/1.5 by `document-reviewer-reader` and
-  `document-reviewer-truth`, a pull request carrying code by `change-reviewer`
-  whoever wrote the code, and a bot's pull request owes no rounds.
+  finds nothing material (owner, 2026-10-14; docs/1.1, which also says what owes
+  no rounds). A document change is reviewed against docs/1.5 by
+  `document-reviewer-reader` and `document-reviewer-truth`, and a pull request
+  carrying code by `change-reviewer`, whoever wrote the code.
 - **Test conditions derive from stated rules, not from the code**: an
   application's in its documents, the programme tooling's in the numbered ones.
 - **A gate refuses and work stops; a check reports and a person decides.** A

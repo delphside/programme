@@ -5,7 +5,7 @@ its one implementation (docs/1.10 *One place for each rule*): the documents'
 measure, `scripts/docs/doc-size.py`, and `board-check.py`'s section on issue
 bodies both ask here, so the two cannot disagree about the number.
 
-A measure, not a gate: an oversized document is reported, and the weekly
+A measure, not a gate: an oversized document is reported, and the next
 `document-review` proposes how to split it (docs/1.4). Pure: paths and sizes
 in, findings out.
 """
@@ -70,7 +70,7 @@ def render(found: Sequence[Oversized], what: str, colour: bool = True) -> str:
     yellow = (lambda s: f"\033[33m{s}\033[0m") if colour else (lambda s: s)
     green = (lambda s: f"\033[32m{s}\033[0m") if colour else (lambda s: s)
 
-    out = [f"{bold('SIZE')}  {dim(f'{what} over {kb(LIMIT_BYTES)}: restructure at the weekly document-review')}"]
+    out = [f"{bold('SIZE')}  {dim(f'{what} over {kb(LIMIT_BYTES)}: restructure at the next document-review')}"]
     if not found:
         out.append(f"  {green('ok')} {dim(f'no {what} over the limit')}")
         return "\n".join(out)
