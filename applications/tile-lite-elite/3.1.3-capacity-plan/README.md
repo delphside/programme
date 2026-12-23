@@ -13,11 +13,27 @@ activity in [1.4](../../../docs/1.4-programme-activities.md) and its last run in
 
 ## Where the numbers come from
 
-Every figure is read each month, except the two deploy rows. The host rows are
-production reads, which Claude makes where it can reach production (the
-programme's [`CLAUDE.md`](../../../CLAUDE.md)); the two deploy rows are read on
-rehearsal at a deploy, until a production deploy is read; the rest are read
-from the providers.
+Every figure is read each month, except the two deploy rows and, until the game
+is publicised, the rows the owner reads. The host rows are production reads,
+which Claude makes where it can reach production (the programme's
+[`CLAUDE.md`](../../../CLAUDE.md)); the two deploy rows are read on rehearsal at
+a deploy, until a production deploy is read; the rest are read from the
+providers.
+
+**The owner's rows wait until the game is publicised** (owner, 2026-12-23):
+the Resend email quota, and the Oracle registry, Object Storage and cost.
+Almost nobody plays the game yet, so their figures say little and cost the
+owner his time. Until then:
+
+- each plan carries these rows with *not read until the game is publicised*
+  under *Consumed*;
+- Claude still reads CPU, memory, disk and the other rows it can reach, every
+  month;
+- the budget in
+  [Infrastructure's 3.3.2](../../infrastructure/3.3.2-artefacts.md#oracle-cloud-and-the-domain)
+  alerts the owner if the Oracle account's cost reaches £1 in a month.
+
+The first plan after the owner says the game is publicised reads every row.
 
 | Rows | Source | Who | Command |
 | --- | --- | --- | --- |
@@ -52,7 +68,7 @@ from the providers.
 | **Resend email quota**: sent and received alike, the game's email and the service desk's | | 100 a day, 3,000 a month (free plan) | |
 | **GitHub Actions minutes**: private repositories | | 2,000 min a month (GitHub Free) | |
 | **Oracle registry and Object Storage** | | 20 GB Object Storage (Always Free) | |
-| **Oracle cost** | | none set until the owner sets a budget | |
+| **Oracle cost** | | £1 a month, the account's budget in [Infrastructure's 3.3.2](../../infrastructure/3.3.2-artefacts.md#oracle-cloud-and-the-domain) | |
 
 ## How the disk and journal rows are measured
 
