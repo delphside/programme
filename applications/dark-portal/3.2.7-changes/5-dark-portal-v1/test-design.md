@@ -1824,11 +1824,10 @@ rules:
 - TT9 (E5): a wrong client secret exits 2; a Blizzard outage past the retry
   window exits 75 with the hour recorded as a gap.
 - TT10 (E6) *changed*: deploy by the rehearsal path of delphside/dark-portal#11
-  *Development, release and environments* from production's level, and the next
-  hourly run lands. Then, with *H* the hour
-  whose :35 run is missed, around the kernel reboot of
-  delphside/infrastructure#53 *Reboot Dark Portal hosts onto kernel
-  7.0.0-1021*:
+  *MAIN PROJECT: Development, release and environments* from production's
+  level, and the next hourly run lands. Then, with *H* the hour whose :35 run
+  is missed, around the kernel reboot of delphside/infrastructure#53 *Reboot
+  Dark Portal hosts onto kernel 7.0.0-1021*:
   1. Claude stops the hourly timer before *H*:35 and leaves it enabled.
   2. The owner reboots the host between *H*+1:01 and *H*+1:12, and the boot
      starts the timer again.
@@ -1840,11 +1839,11 @@ rules:
   - neither hour has a gap recorded (S57).
 
   Where the reboot falls at another minute, Claude starts the timer by hand
-  between *H*+1:01 and *H*+1:12 instead of step 2. TT10 then passes on the same
-  conditions, the run started by hand standing for the one started by the boot,
-  with the first hourly run after the reboot also exiting 0; the result records
-  that a start during the boot was not shown (test manager, 2026-12-24, on
-  delphside/dark-portal#7).
+  between *H*+1:01 and *H*+1:12, in place of the boot starting it, and TT10
+  passes where:
+  - the run started by hand meets the three conditions above;
+  - the first hourly run after the reboot exits 0;
+  - the result records that a start during the boot was not shown.
 - TT11 (E5) *changed*, the units (U1): `systemctl list-timers 'dp-*'` shows
   three timers, the hourly and daily with the :35 and 00:50 UTC starts and
   persistence, and the probe's at 12:05 UTC, not persistent (its timer's
