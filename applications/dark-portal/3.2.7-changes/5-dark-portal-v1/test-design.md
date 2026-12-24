@@ -40,9 +40,9 @@ at 1128431 (app 0.1.0) set the caps of delphside/dark-portal#65 *Manage low
 memory on the Dark Portal hosts* and its decision 7, the session's
 `memory_limit` at 60% of its cap. That changed H7, which leaves the memory
 values to 5.4.1; O113 and TT15; and D62.4 and its TT15 item, which run inside
-the slice. The test manager's ruling of 2026-12-24 on delphside/dark-portal#7
-changed TT10 from its reboot on, and its rulings of the same day changed TT2 and
-TT3's memory criterion.
+the slice. The test manager's rulings of 2026-12-24 on delphside/dark-portal#7
+changed TT10 from its reboot on, TT2, C6's rate, and TT3's memory criterion and
+its session's memory limit.
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ TT3's memory criterion.
 | C3 | `GET …commodities?namespace=dynamic-eu`. If `last-modified`'s hour is before the current hour, wait the poll interval (2 min) and repeat until the retry window closes (:25 past the next hour); the hour is then a gap, recorded by `dp transform`. If it is the hour after the current one, Blizzard has moved on: the current hour is a gap, exit `75`. If it is later still, the host's clock is wrong: exit `2`. | 5.2.1 steps 3–4; 5.4.1 |
 | C4 | The snapshot is parsed as a stream and written under a temporary name; `dp collect` then takes the lock and renames it to `bronze/commodities/eu/YYYY-MM-DDTHH.parquet`, with 5.4.2's columns. | 5.2.1 step 5; 5.4.2 |
 | C5 | *changed*: a field in a listing, in its `item` object or at the body's top level beside `auctions` (`_links` is known) that the parser does not know is ignored, whatever it holds, and the hour collected. The warning is `SNAPSHOT_FIELD_NEW`, with `hour` and `fields`: each name once, an `item` field as `item.<name>`, a top-level one as `$.<name>`. | 5.2.5 *When Blizzard's response changes* |
-| C6 | *changed*: `dp items` fetches each item ID in bronze's snapshot files with no response in bronze's item files (`static-eu`, `en_GB`), at 50 a second, and writes one `bronze/items/YYYY-MM-DDTHHMMSS.parquet` per run that fetched any, renamed into place under the lock, with `status`. A blip (C8) pauses the whole fetch for the backoff or the `Retry-After` and puts the item at the back of the queue; an item is asked at most 3 times in a run (item attempts), then left to the next run. A 401 takes a new token once and asks again, then is left to the next run; a 400, 403, 408, 500, other status or unreadable body is left to the next run; each of these gives the step exit `3`. A 404 is data, not an error: written with status 404 and no body, logged as a warning, and asked again only by `dp daily`. The profile shows the item's ID until it has a response. Run alone, `dp items` has a pivot of its own, its first request: a failure before it, such as bronze unreadable, stops it with that error's exit, and after it each item is a unit of work the run carries on past. | 5.2.1 *Item data*, *When it fails*; 5.4.1; 5.4.2; 5.4.5 |
+| C6 | *changed*: `dp items` fetches each item ID in bronze's snapshot files with no response in bronze's item files (`static-eu`, `en_GB`), at no more than 50 a second, and writes one `bronze/items/YYYY-MM-DDTHHMMSS.parquet` per run that fetched any, renamed into place under the lock, with `status`. A blip (C8) pauses the whole fetch for the backoff or the `Retry-After` and puts the item at the back of the queue; an item is asked at most 3 times in a run (item attempts), then left to the next run. A 401 takes a new token once and asks again, then is left to the next run; a 400, 403, 408, 500, other status or unreadable body is left to the next run; each of these gives the step exit `3`. A 404 is data, not an error: written with status 404 and no body, logged as a warning, and asked again only by `dp daily`. The profile shows the item's ID until it has a response. Run alone, `dp items` has a pivot of its own, its first request: a failure before it, such as bronze unreadable, stops it with that error's exit, and after it each item is a unit of work the run carries on past. | 5.2.1 *Item data*, *When it fails*; 5.4.1; 5.4.2; 5.4.5 |
 | C7 | Requests stay within Blizzard's 36,000 an hour and 100 a second. | 5.2.1 *Limits* |
 | C8 | *changed*: a blip is 1.10's: a timeout, an unreachable Blizzard, or a 429, 502, 503 or 504. It is retried with backoff from 30 s, doubling to 5 min, or after the response's `Retry-After`. Any other status, 408 and 500 included, is unexpected. Timeouts are 60 s for the snapshot and 10 s otherwise. | 5.2.1; 5.4.1; 1.10 |
 | C9 | *changed*: the hourly timer starts at :35 and the daily at 00:50 UTC, both persistent. The probe timer is PR3's and U1's. | 5.4.1; 5.3.2 *What a host holds*, *Prepare a host for an environment*; 5.1.1 *Restarts and recovery* |
@@ -1785,32 +1785,36 @@ rules:
 
 - TT1 (E5): 72 hours hourly with E5's own Blizzard client, at :35: every hour
   processed or recorded as a gap.
-- TT2 (E5) *changed*: the first `dp items` fetches every item in the snapshot,
-  at no more than 50 a second, with no 429, and ends before the item fetch's end
-  (:25). It asks for one item at a time, so 50 a second is a ceiling, and a
-  first fetch takes about 11 to 14 min. On production, the first fetch is a
-  post-deployment check with the same pass, an item not fetched being fetched by
-  the next run.
-- TT3 (E5, load) *changed*: over TT1's 72 hours, with an ad hoc session open
-  beside the load for two of the 72 hours, a query of it spilling: passes where
-  every hourly run's `transform` and `export` together, with the run's own work
-  shared across its hours, finish inside 5.4.1's hourly processing bound (5 min,
-  H10), and *changed*: every hourly and daily run's container peak is under
-  1 GiB, with no run reporting `OUT_OF_MEMORY` (H7; 5.2.7 allows 2 GiB for the
-  two jobs together on that measure), measured one figure per run over at least
-  six ordinary hourly runs and one daily, and every run makes the copy of the
-  catalog (`adhoc_seconds`, AH1), and in each of the two hours, with the
-  session's `DP_ADHOC_MEMORY_LIMIT` at 200MB so that it spills without pressing
-  the host, the `transform` and
-  `export` of the hourly run take no more than 25% longer, together, than their
-  median over the hours without the session (H1; delphside/dark-portal#5
-  estimates the steps at 5 to 10 s an hour, so a margin of seconds would say
-  nothing, and 25% leaves room for timing noise and the session's CPU weight),
-  and fails otherwise. Beside it, reported, not judged: the spread of those
-  steps over the session-free hours (their maximum divided by their median), so
-  that a fail can be told from noise; per hour, `price_level_hour` and
-  `listing_record` rows and bytes, projected to 4 weeks and a year against
-  delphside/dark-portal#5's figures and the capacity plan, and every job's
+- TT2 (E5) *changed*: the first `dp items` asks for every item in the snapshot,
+  at no more than 50 a second, with no 429, and ends by :25, the item fetch's
+  end (C6, C7). An item Blizzard answers badly is left to the next run, which
+  fetches it (C6). The fetch asks for one item at a time, so 50 a second is a
+  ceiling, and a first fetch takes about 11 to 14 min. On production, the first
+  fetch is a post-deployment check that passes on the same terms.
+- TT3 (E5, load) *changed*: over TT1's 72 hours. For two of those hours an ad
+  hoc session is open beside the load, with its `DP_ADHOC_MEMORY_LIMIT` at
+  `200MB` so that a query of it spills without pressing the host. It passes
+  where:
+  - every hourly run's `transform` and `export` together, with the run's own
+    work shared across its hours, finish inside 5.4.1's hourly processing bound
+    (5 min, H10);
+  - each hourly and daily run's container peak, one figure per run, is under
+    1 GiB, with no run reporting `OUT_OF_MEMORY`, over at least six hourly runs
+    outside the session's two hours and one daily. This is the job's container,
+    not DuckDB's 1 GB `memory_limit` of H7: 5.2.7 *Ad hoc session bounds*
+    allows 2 GiB for the two jobs together on that measure;
+  - every run makes the copy of the catalog (`adhoc_seconds`, AH1);
+  - in each of the session's two hours, the hourly run's `transform` and
+    `export` together take no more than 25% longer than their median over the
+    hours without the session (H1; delphside/dark-portal#5 estimates the steps
+    at 5 to 10 s an hour, so a margin of seconds would say nothing, and 25%
+    leaves room for timing noise and the session's CPU weight).
+
+  Beside it, reported, not judged: the spread of those steps over the
+  session-free hours (their maximum divided by their median), so that a fail
+  can be told from noise; per hour, `price_level_hour` and `listing_record`
+  rows and bytes, projected to 4 weeks and a year against
+  delphside/dark-portal#5's figures and the capacity plan; and every job's
   `total_seconds` and step seconds (TM), read against the hourly bound, the
   daily deadline and the two run time limits.
 - TT4 (E5): kill a run after the bronze file and before the commit: the next run
