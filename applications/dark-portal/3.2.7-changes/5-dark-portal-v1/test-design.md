@@ -1795,14 +1795,15 @@ rules:
   deploy.
 - TT3 (E5, load) *changed*: runs over TT1's 72 hours. For two of those hours
   an ad hoc session is open beside the load, with its `DP_ADHOC_MEMORY_LIMIT`
-  (H7) at `200MB` so that a query of it spills without pressing the host. The test
-  passes where:
+  (H7) at `200MB` so that a query of it spills without pressing the host. The
+  test passes where:
   - every hourly run's `transform` and `export` together, with the run's own
     work shared across its hours, finish inside 5.4.1's hourly processing bound
     (5 min, H10);
   - the container peak of each of at least six hourly runs outside the
-    session's two hours, and of one daily run, is under 1 GiB; it is the measure on which 5.2.7 *Ad hoc session bounds* allows
-    2 GiB for the two jobs together;
+    session's two hours, and of one daily run, is under 1 GiB; it is the
+    measure on which 5.2.7 *Ad hoc session bounds* allows 2 GiB for the two
+    jobs together;
   - no run in the 72 hours reports `OUT_OF_MEMORY`;
   - every run makes the copy of the catalog (`adhoc_seconds`, AH1);
   - in each of the session's two hours, the hourly run's `transform` and
