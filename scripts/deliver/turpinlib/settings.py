@@ -51,6 +51,7 @@ PROFILE_FILE = "app-profile.toml"
 # production deploy whose check passed and by a production rollback, never read as a release tag. It sits in
 # its own folder, `deployed/`, which `gitrepo.fetch_tags` and `board/pin.py` rely on.
 DEPLOYED_TAG = "deployed/production"
+WITHDRAWN_TAGS = "withdrawn/"      # the prefix of the tag recording a release as withdrawn, before its version
 
 # An environment's name, in the profile and for an ephemeral one: a path component of its state folder, its run
 # folder and a host file's destination, so it holds no `/` or `..`. `lib/common.sh`'s `ENV_NAME_PATTERN` is the

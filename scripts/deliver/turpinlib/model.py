@@ -173,6 +173,10 @@ class Reason(enum.Enum):
     PRODUCTION_RECORD_MISSING = "PRODUCTION_RECORD_MISSING"
     PRODUCTION_RECORD_NOT_IN_RELEASES = "PRODUCTION_RECORD_NOT_IN_RELEASES"
     REHEARSAL_OFF_LEVEL = "REHEARSAL_OFF_LEVEL"
+    PRODUCTION_NOT_CONTAINED = "PRODUCTION_NOT_CONTAINED"
+    RELEASE_WITHDRAWN = "RELEASE_WITHDRAWN"
+    WITHDRAWN_NOT_RECORDED = "WITHDRAWN_NOT_RECORDED"
+    WITHDRAW_NEEDS_REASON = "WITHDRAW_NEEDS_REASON"
     OVERRIDE_WRONG_ROLE = "OVERRIDE_WRONG_ROLE"
     HOST_FILES_CONFLICT = "HOST_FILES_CONFLICT"
     COPY_TO_RELEASES_FAILED = "COPY_TO_RELEASES_FAILED"
@@ -264,6 +268,7 @@ class ProgrammeError(Exception):
 
     kind: ErrorType
     after_interruption = False      # a host call ended in this error after the operator pressed Ctrl+C, once the host held its lock
+    pressed = False                 # a host call ended in this error after the operator pressed Ctrl+C, whatever ended it
     outcome_unseen = False          # a host call ended in this error and what the host did is not known: no @result was read, or a repeat ended in something else after a blip
 
     def __init__(self, result: Result):

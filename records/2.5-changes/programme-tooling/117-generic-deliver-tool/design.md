@@ -85,7 +85,7 @@ There are four components:
 
 | Component | Responsibility | Commands it runs |
 | --- | --- | --- |
-| controller | decides what ships, and is the only component that changes `main`, git tags and the board | `turpin release`, `deploy`, `settle`, `rollback`, `status`, `list`, `env list`, `prune`, `login`, `host-install` |
+| controller | decides what ships, and is the only component that changes `main`, git tags and the board | `turpin release`, `deploy`, `settle`, `rollback`, `status`, `list`, `env list`, `prune`, `login`, `host-install`, `withdraw` |
 | builder | builds each commit once, and owns the candidates | `turpin build`; `turpin remove`, which `prune` sends it |
 | release copier | writes releases | `turpin promote`, which `release` and `deploy --unrecorded` send it |
 | deployer | changes one application environment, by one locked, restorable path | `turpin-host deploy`, `rollback`, `status`, `allowlist`, `env`, `root-ops`; `turpin env create`, `destroy`, typed on the environment's host |
@@ -182,7 +182,7 @@ what it carries.
 flowchart TB
   OWN(["<i>owner</i><br>[Person]"])
   TIMER(["<i>timer</i><br>[Software System: systemd timer]<br>Dark Portal's"])
-  CTL["<i>controller</i><br>[Component]<br>turpin release, deploy, settle, rollback,<br>status, list, env list, prune, login, host-install"]
+  CTL["<i>controller</i><br>[Component]<br>turpin release, deploy, settle, rollback,<br>status, list, env list, prune, login, host-install,<br>withdraw"]
   BLD["<i>builder</i><br>[Component]<br>turpin build;<br>turpin remove"]
   COPY["<i>release copier</i><br>[Component]<br>turpin promote"]
   DEP["<i>deployer</i><br>[Component]<br>turpin-host deploy, rollback, status,<br>allowlist, env, root-ops;<br>turpin env create, destroy"]
@@ -208,7 +208,7 @@ flowchart TB
   REL -->|"pull: production"| DEP
   CTL -->|"tag, bump main (git)"| GH
   GH -->|"read: the record (tag message)"| CTL
-  OWN -->|"turpin release, deploy, settle, rollback,<br>status, list, prune, login, host-install<br>[shell]"| CTL
+  OWN -->|"turpin release, deploy, settle, rollback,<br>status, list, prune, login, host-install,<br>withdraw [shell]"| CTL
   OWN -->|"turpin build REF<br>[shell]"| BLD
   TIMER -->|"turpin build<br>[systemd unit]"| BLD
   classDef unchanged    fill:#f6f8fa,stroke:#8c959f,color:#1f2328
@@ -369,7 +369,9 @@ sequenceDiagram
    the images from releases by digest and runs the same steps.
 7. **Settle.** The controller settles the board from the record
    ([§12](#12-settling)); a failure leaves the deploy standing, since it is
-   past the deploy's [pivot](#errors-results-and-the-pivot), exit 3.
+   past the deploy's [pivot](#errors-results-and-the-pivot), exit 3. On
+   production, the releases the deploy took out are then recorded as
+   [withdrawn](#valid-releases).
    `post-deploy` follows ([§9](#9-gates-and-checks)), then the production
    tag moves where the `post-deploy` check passed or the commit has none
    ([§9](#the-production-tag)).
@@ -1279,7 +1281,8 @@ repository is `TURPIN_GH_REPO` or the origin URL's.
   (checked 2026-12-11 on tile-lite-elite, programme, dark-portal,
   infrastructure and advent-of-code, organisation rulesets included). Where
   the owner adds a tag ruleset, it allows `refs/tags/deployed/*` to be
-  updated.
+  updated and `refs/tags/withdrawn/*` ([§9](#valid-releases)) to be made and
+  deleted.
 
 ## 5. Components
 
@@ -1396,6 +1399,7 @@ reading the profile with `tomllib` (hence Python 3.11 or later; 3.11.4 for the t
 | `gates.py` | the [§9](#9-gates-and-checks) gates that are not the board model's |
 | `hooks.py` | running the application's hooks, with their environment and exit 75 |
 | `deployed.py` | the production tag's message, its run-log events, its warning and the message of an interruption ([§9](#the-production-tag)) |
+| `validity.py` | which releases are valid: those a commit contains or leaves out, those a change of production takes out, and the tag that records a withdrawn one ([§9](#valid-releases)) |
 | `gitrepo.py` | fetching, the release tags and the ancestry gates read, the tag a release pushes, the move of the production tag ([§9](#the-production-tag)), the bump of `main`; `record_of_tag`, which calls the board model's `repo.tag_record`, the one parser of a record ([§10](#10-the-release-and-its-record)) |
 | `hosts.py` | `turpin-host`, on this machine or by `ssh`: the requests, and `Deployed` from `status`; it logs each call's duration, maps `ssh`'s 255 for itself and for `remote.py`, and retries `ssh`'s blips where a retry is safe ([interruption](#interruption)) |
 | `remote.py` | a `turpin` command on another component's machine, by `ssh`: `build`, `promote`, `remove` and `login` passed on (the calling side); and, on the called side, reading its request, the end of its input as the caller's interruption, and the data a login reads |
@@ -1405,7 +1409,7 @@ reading the profile with `tomllib` (hence Python 3.11 or later; 3.11.4 for the t
 | `payload.py` | assembling the payload and its `profile.json` |
 | `board.py` | the board model's `release` module, imported from `scripts/board/`; before calling it, sets what `board-release.py`'s `_environment()` sets: `BOARD_REPOSITORY` from `TURPIN_GH_REPO` or the origin URL, and `PROGRAMME_CONFIG` where it is unset; `calling`, which turns what the model raises into a result and holds a Ctrl+C until the call returns; `no_new_calls`, which `settle` runs inside, so a held Ctrl+C lets the action under way finish and starts no other |
 | `registry/` | the registry port and the `OCIR` adapter ([the registry adapter](#the-registry-adapter)); `connect.py`, the one place a command makes the port for a component's credentials |
-| `commands/` | one module per command: `build`, `deploy` (and `rollback`), `release`, `settle`, `status`, `list`, `prune`, `promote`, `remove`, `login`, `host_install`, `env` |
+| `commands/` | one module per command: `build`, `deploy` (and `rollback`), `release`, `settle`, `status`, `list`, `prune`, `promote`, `remove`, `login`, `host_install`, `env`, `withdraw` |
 
 `turpin-host` is one Bash script whose front end calls each subcommand's
 function (`cmd_deploy`, `cmd_status` and so on). It and the payload source
@@ -1548,8 +1552,8 @@ message naming the command that reruns what failed.
 
 | Command | Pivot | Before it | After it |
 | --- | --- | --- | --- |
-| `deploy` | step 10 ([§11](#11-on-the-host)), once `smoke` has passed: one write of `state.json` moves `current` and `previous` and marks the state `finished`, after writing `current.env`. `compose up` from `pending` (a `jobs` workload's check of its images instead) comes before it, so a `smoke` failure still restores | a failure from `save-state` on restores `current`, the last finished deploy; one earlier has changed nothing that runs | the host's prune of images and folders, which the next deploy repeats; on production, `settle` ([§12](#12-settling)), rerun by `turpin settle VERSION`; `post-deploy`, a check, whose failure is a warning; on production, the move of the production tag, a warning on failure ([§9](#the-production-tag)); the run folder's `state` write ([The run folder](#the-run-folder)) |
-| `rollback` | the write that ends it ([§11](#11-on-the-host)): at step 5, after writing `current.env`, one write of `state.json` makes `previous` current, clears `pending` and `target` and marks the state `restored`; at the end of a restore it runs, one write clears `pending` and `target`, keeps `current` and marks the state `restored`, or marks a first deploy's `failed, no previous deploy` | its earlier steps are not undone, an exception to [docs/1.10](../../../../docs/1.10-development-standards.md#when-an-error-stops-the-run)'s rule: a failure leaves `changing: rollback STEP`, which `turpin rollback` resumes at STEP, except: `restore-state`'s exit 1 undoes step 1's write by writing the state back and ends `refused`; a failed restore ends `failed: the restore did not complete`; a failure of step 1's write of `state` leaves the state as found | the run folder's `state` write at the pivot, from a state that holds jobs off to one that lets jobs run ([The run folder](#the-run-folder)); on production, the move of the production tag, a warning on failure ([§9](#the-production-tag)) |
+| `deploy` | step 10 ([§11](#11-on-the-host)), once `smoke` has passed: one write of `state.json` moves `current` and `previous` and marks the state `finished`, after writing `current.env`. `compose up` from `pending` (a `jobs` workload's check of its images instead) comes before it, so a `smoke` failure still restores | a failure from `save-state` on restores `current`, the last finished deploy; one earlier has changed nothing that runs | the host's prune of images and folders, which the next deploy repeats; on production, `settle` ([§12](#12-settling)), rerun by `turpin settle VERSION`; on production, the record of each [withdrawn](#valid-releases) release, a warning on failure; `post-deploy`, a check, whose failure is a warning; on production, the move of the production tag, a warning on failure ([§9](#the-production-tag)); the run folder's `state` write ([The run folder](#the-run-folder)) |
+| `rollback` | the write that ends it ([§11](#11-on-the-host)): at step 5, after writing `current.env`, one write of `state.json` makes `previous` current, clears `pending` and `target` and marks the state `restored`; at the end of a restore it runs, one write clears `pending` and `target`, keeps `current` and marks the state `restored`, or marks a first deploy's `failed, no previous deploy` | its earlier steps are not undone, an exception to [docs/1.10](../../../../docs/1.10-development-standards.md#when-an-error-stops-the-run)'s rule: a failure leaves `changing: rollback STEP`, which `turpin rollback` resumes at STEP, except: `restore-state`'s exit 1 undoes step 1's write by writing the state back and ends `refused`; a failed restore ends `failed: the restore did not complete`; a failure of step 1's write of `state` leaves the state as found | the run folder's `state` write at the pivot, from a state that holds jobs off to one that lets jobs run ([The run folder](#the-run-folder)); on production, the record of each [withdrawn](#valid-releases) release, then the move of the production tag, a warning on failure ([§9](#the-production-tag)) |
 | `release` | the push of the tag `vVERSION` ([§10](#10-the-release-and-its-record), step 4), where the version is spent | the images and `VERSION-record` already copied stay in releases, which nothing deletes from, for the rerun to reuse | the GitHub Release, the bump of `main` and the next milestone, rerun by `turpin release`, which resumes |
 | `settle` | none: each action skips what is done, so a rerun retries only what failed | a failure before any action, such as the record unread, stops, exit by type | each failed action an error, the others carried on, rerun by `turpin settle VERSION` |
 | `prune` | none: each delete is independent of the others | a failure while choosing (a host's state or the registry unread) stops, exit by type, nothing removed | each failed delete an error, the others carried on, rerun by `turpin prune` |
@@ -1632,6 +1636,8 @@ Then, on a Ctrl+C:
    the `ssh` connection, still open. Once every call has returned, `turpin`
    exits 130, except where a call's own outcome decides the exit. Then the
    exit is:
+   - 130 all the same, for the reads of production's state that
+     [Valid releases](#valid-releases) names;
    - the error's, where a call ends in an error: the host's own, an `ssh` error
      that is not retried, or a blip whose retries run out;
    - the host's result, for a rollback that held the lock (step 3);
@@ -1716,10 +1722,11 @@ JSON request on standard input.
 | Command | Component | Called by | What | Privileges |
 | --- | --- | --- | --- | --- |
 | `turpin build [REF] [--local]` | builder | owner; timer; controller by `ssh` | builds REF (default `HEAD`) once, pushes to candidates; non-interactive. The `build` hook writes each image as an OCI image layout ([§8](#8-profile-and-hooks); the default runs `docker buildx bake` with OCI output per target), and the [registry adapter](#the-registry-adapter) pushes it, once its labels `org.opencontainers.image.revision` (SHA), `.version` (from the version file) and `.created`, which the hook sets, are checked; prints digests (an index digest for a multi-arch build). `--local` (preview only): the hook, given `TURPIN_LOCAL=1`, loads the images into local Docker (the default with `--load`), no push; identified by image id and revision label, not `RepoDigests` | builder: its `skopeo` login (read and push candidates), the machine's git login (fetch) |
-| `turpin deploy ENV REF [--wait[=MIN]] [--check] [--set-aside GATE REASON] [--unrecorded REASON] [--off-level REASON]` | controller | owner | preview, test, rehearsal: REF is a SHA (full or short; ambiguous refuses) or version, resolved to candidates' digests. Production: a version with a record | controller: its `skopeo` login (read), the owner's `ssh` key and on production the owner's git login (the production tag). Deployer: the machine user's `docker` login (pull candidates, or releases for production); the deploy user and *root-ops* |
+| `turpin deploy ENV REF [--wait[=MIN]] [--check] [--set-aside GATE REASON] [--unrecorded REASON] [--off-level REASON] [--downgrade REASON]` | controller | owner | preview, test, rehearsal: REF is a SHA (full or short; ambiguous refuses) or version, resolved to candidates' digests. Production: a version with a record | controller: its `skopeo` login (read), the owner's `ssh` key and on production the owner's git login (the production tag and the `withdrawn/` tags). Deployer: the machine user's `docker` login (pull candidates, or releases for production); the deploy user and *root-ops* |
 | `turpin release [--expect VERSION] [--commit REF] [--emergency REASON] [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N]... [--check]` | controller; `turpin promote` on the copier | owner | releases the commit rehearsal runs; `--commit REF` names another commit instead, as `--skip-rehearsal` needs. Shows version (from the version file at that commit), commit, digests, last passing rehearsal deploy; the owner types the version to confirm (`--expect` if non-interactive), and, without `--expect`, answers for each open issue in the milestone that no commit names (`--confirm N`, repeatable, answers it without a terminal). Gates [§9](#9-gates-and-checks), steps [§10](#10-the-release-and-its-record) | controller: its `skopeo` login (read), the owner's `gh` login (through the board model), the owner's git login (push `main`, by admin bypass, and the tag), the owner's `ssh` key to the copier's machine. Copier: its `skopeo` login (write releases) |
 | `turpin settle VERSION` | controller | owner | the board to what the record says shipped ([§12](#12-settling)); safe to rerun | controller: the owner's `gh` login, through the board model |
-| `turpin rollback ENV` | controller | owner | `turpin-host rollback`: ENV's previous deploy ([§11](#11-on-the-host)) | controller: the owner's `ssh` key, and on production the owner's git login (the production tag). Deployer: as for `deploy` |
+| `turpin rollback ENV` | controller | owner | `turpin-host rollback`: ENV's previous deploy ([§11](#11-on-the-host)) | controller: the owner's `ssh` key, and on production the owner's git login (the production tag and the `withdrawn/` tags). Deployer: as for `deploy` |
+| `turpin withdraw VERSION REASON` | controller | owner | records a release that is to be replaced or abandoned as [withdrawn](#valid-releases); refuses a version with no tag and an empty reason; safe to rerun | controller: the owner's git login (push the tag) |
 | `turpin status ENV`, `list [ENV]` | controller | owner | digests ENV runs (`RepoDigests`; for a `jobs` workload, the digests of `current`'s images that are on the host), their record, each deploy's [source](#a-builds-source), the `workload`, deploy state, the run folder's `state`, whether it lags and whether a request is running or died part-way, host files against the payload's (a check); `list` gives each released version one line however many tags carry it, its record read from the release prefix's tag, else each history prefix's in turn; `list ENV`: the records beside what ENV runs; `list` with no ENV: every released version with the environments that run it, each environment's host read once, then, by name, a line for each environment that runs no listed release (with its commit and [source](#a-builds-source)), has nothing deployed or has a host that cannot be read; `list ENV` ends with the same line for ENV where ENV runs a build that is no listed release; an unread host is an error (exit 3), and the others are still listed; `--resync` re-syncs ENV's run folder ([The run folder](#the-run-folder)) | controller: its `skopeo` login (read), the owner's `ssh` key; for `list` with no ENV, the owner's `ssh` key to each environment's host |
 | `turpin prune [--dry-run]` | controller; `turpin remove` on the builder | owner | the controller picks the unneeded candidates, reading every environment's state and the registry with its own login, and sends the list to the builder (`[turpin.build].on`), with the digests releases holds as its keep list; the builder's removal credential removes them; never releases. `--dry-run` lists and sends nothing. A candidate the builder fails to remove is an error, and the rest are removed, exit 3 ([the pivot](#errors-results-and-the-pivot)) | controller: its `skopeo` login (read), `ssh` to every host and the builder. Builder: its `skopeo` login (read candidates) and its [removal credential](#logins) (remove candidates, through the Artifacts API) |
 | `turpin login COMPONENT` | controller; on the component's machine, `turpin login` (builder, copier) or `turpin-host login` (an environment) | owner | the owner's one `docker-config` login for `controller`, `builder`, `copier` or an environment (its deployer): asks for the registry user, reads the token at a hidden prompt, and sends both on standard input to the component's machine ([§3](#3-oci-registry-integration) says which login each makes). Prints nothing of the token | the owner's `ssh` key to the component's machine; writes only that component's login |
@@ -1898,9 +1905,10 @@ is one and always in the run log:
 
 | Flag | Sets aside |
 | --- | --- |
-| `--emergency REASON` (release) | the commit being on `main` |
+| `--emergency REASON` (release) | the commit being on `main`, and its containing every valid release |
 | `--skip-rehearsal REASON` (release) | rehearsal having passed this commit; raises the retrospective issue ([§10](#10-the-release-and-its-record)) |
 | `--unrecorded REASON` (production deploy) | the need for a record: REF is a full SHA, copied to releases by the release copier as `SHA-IMAGE` (no-op where the same digests are present; another digest refuses); no version spent, nothing to settle |
+| `--downgrade REASON` (production deploy) | the release containing what production runs, and so its being [valid](#valid-releases); a withdrawn release that contains it is refused all the same |
 | `--off-level REASON` (rehearsal deploy) | a cycle starting from production's level |
 | `--set-aside GATE REASON` | a gate in `[release].overridable`: a hook's name, or `milestone` |
 | `--confirm N` (release; repeatable) | not a gate set aside: answers, for issue N, the question the milestone gate asks of an open issue that no commit names; the record keeps N as confirmed |
@@ -2501,16 +2509,19 @@ production deploy, an error after the deploy's
 | release | what rehearsal passed | rehearsal runs this commit's digests, last deploy finished, `smoke` passed, owner confirms the version | gate | `--skip-rehearsal` |
 | release | ships `main` | commit on `origin/main` | gate | `--emergency` |
 | release | emergency ships nothing unreleased | with `--emergency`, commit descends from the tag of the release production runs ([Which release production runs](#which-release-production-runs)), none of its later commits on `main` | gate | — |
+| release | contains releases | commit contains every [valid release](#valid-releases) with a lower version, and the release production runs | gate | `--emergency`; `turpin withdraw` for a release to be replaced or abandoned, other than the one production runs |
 | release | tests passed | every work package in milestone VERSION has a *Functional user tests* or a *Technical tests* heading, and every box under the headings it has is ticked (`release.outstanding`); a package with neither heading refuses | gate; a check with `--emergency` | `--emergency` |
 | release | CI passed | every `required_checks` check concludes `success` on the commit in the source `[release.verdict]` names (the `checks` row) | gate | — |
 | release | version spent once | no tag for it; a `VERSION-record` in releases is reused if it has this commit and digests; above the newest release tag of any prefix | gate | — |
 | release | shipping list | open issues in milestone VERSION evidenced by commits in the release or confirmed by a person; Production Release work packages the commits name in it or an undeployed release's ([The milestone gate](#the-milestone-gate)) | gate | `--set-aside milestone REASON` |
 | release | no unmilestoned mention | an open issue with no milestone that a commit in the range names, parents aside, is reported as a note ([The milestone gate](#the-milestone-gate)) | check | — |
 | release | no silent drop | an item an earlier release in the range carried and this drops: `#N is in X but not carried by Y` ([§10](#10-the-release-and-its-record)) | check | — |
+| production deploy | valid release | VERSION contains the commit production runs, and is not withdrawn ([Valid releases](#valid-releases)). Runs before `--unrecorded` copies anything | gate | `--downgrade`, to go back to a release that does not contain it, withdrawn or not |
 | production deploy | made releases only | a record exists for VERSION; digests pulled from releases | gate | `--unrecorded` |
 | after production deploy | board is current | `settle` ([§12](#12-settling)); failure reported, exit 3, deploy stands | check | — |
 | after deploy | application's view | `post-deploy` hook, from the commit's hooks, run on the controller after a deploy finishes (on production, after settle), never under `--check` | check | — |
 | after production deploy, after production rollback | the tag follows production | moved or left as [The production tag](#the-production-tag) says | check | — |
+| after production deploy, after production rollback | withdrawn releases recorded | each release it took out of production is recorded, as [Valid releases](#valid-releases) says | check | — |
 | any time | release's host files | `turpin status`: host files, `{env}` expanded, against the payload | check | — |
 
 ### The milestone gate
@@ -2553,22 +2564,22 @@ production deploy, an error after the deploy's
 
 ### Which release production runs
 
-For rehearsal's level, the release's carried range and the emergency gate, it is
-the record in production's host state, read over ssh, and the commit that record
-names. Where production's host has no `current` at all (a production deployed
-before the tool), the rehearsal-level gate refuses and needs `--off-level`, and
-does not read `/health`; the release reads it, through `[versions].deployed` and
-the environment's `url`, for the carried range as for the emergency gate, and
-does not refuse: `/health` reports `VERSION+SHA`, the version and the commit
-production runs. A `current` with no record (`--unrecorded`), or a `/health` that
-cannot be read, makes the release refuse, and a `current` with no record makes
-the rehearsal-level gate refuse.
+For rehearsal's level, the release's carried range, its *contains releases* gate
+and the emergency gate, it is the record in production's host state, read over
+ssh, and the commit that record names. Where production's host has no `current`
+at all (a production deployed before the tool), the rehearsal-level gate refuses
+and needs `--off-level`, and does not read `/health`; the release reads it,
+through `[versions].deployed` and the environment's `url`, for the other three,
+and does not refuse: `/health` reports `VERSION+SHA`, the version and the commit
+production runs. A `current` with no record (`--unrecorded`), or a `/health`
+that cannot be read, makes the release refuse, and a `current` with no record
+makes the rehearsal-level gate refuse.
 
 The release's tag for that version is the one naming that commit, so where two
 tags carry one version (Tile Lite Elite's `prod-0.10.1` names the commit
-production runs and `v0.10.1` one that diverged from `main`) the range starts at the
-right one. Where a commit is reported and no tag of its version names it, the
-release refuses, naming each tag and its commit, even where the version has
+production runs and `v0.10.1` one that diverged from `main`) the range starts at
+the right one. Where a commit is reported and no tag of its version names it,
+the release refuses, naming each tag and its commit, even where the version has
 only one tag. With no commit to go by, the first by prefix order is taken: the
 release prefix, then each history prefix.
 
@@ -2811,11 +2822,14 @@ tests tie to the setting. The run log records:
     - where the call may have reached the host;
     - after the deploy went live;
     - during settle;
+    - while it records the releases [taken out](#valid-releases);
     - during the check.
 
     The commands are the deployed commit's, and step 1 of the hand commands
     says when to run them;
-  - for `turpin rollback`, one during the read of the host's state, which the
+  - for `turpin rollback`, one while it records the withdrawn
+    releases, whose commands carry the commit; and one during the read of the
+    host's state after the rollback, which the
     rollback holds until the read returns and then honours: the tag is not
     moved, and the message says the rollback is done and carries the
     placeholder `COMMIT` in its commands. A read retried after a blip ends by
@@ -2845,6 +2859,90 @@ tests tie to the setting. The run log records:
   row). `scripts/board/pin.py` excludes
   `deployed/*` from the tags that keep a pin on purpose
   ([docs/1.1](../../../../docs/1.1-programme-tooling.md#two-kinds-of-tooling)).
+
+### Valid releases
+
+The rule is
+[docs/1.2](../../../../docs/1.2-change-lifecycle.md#making-a-release-then-deploying-it)'s
+third: no release loses an earlier one. `validity.py` answers it from git
+alone.
+
+- **Contained**: a commit contains a version where any tag of that version, of
+  the release prefix or a history prefix, is the commit or its ancestor. One
+  of a version's two tags is enough: Tile Lite Elite's `v0.10.1` is off `main`
+  and its `prod-0.10.1` is on it.
+- **Live**: the releases that the commit production runs contains. The commit
+  may be a build with no record.
+- **Withdrawn**: the one state recorded. A withdrawn release has an annotated
+  tag `withdrawn/VERSION` on `origin`, at the release's commit, whose message
+  holds `withdrawn` (the version), `declared` (the time, UTC, ISO 8601) and
+  `reason`. The release's own tag and record stay as they were made. Turpin
+  never removes the tag. Whoever makes the application's releases
+  ([docs/1.7](../../../../docs/1.7-roles-and-responsibilities.md#when-the-owner-does-not-answer))
+  undoes one made by mistake with
+  `git push origin :refs/tags/withdrawn/VERSION`, and `fetch_tags` then drops it
+  from each checkout.
+- **Valid**: a release that contains the commit production runs, and so every
+  live release, and is not withdrawn. This is worked out each time.
+
+A release is withdrawn in one of two ways:
+
+| When | Which releases | Recorded by |
+| --- | --- | --- |
+| production goes back, by a rollback or `--downgrade` | every release contained in the commit production ran and not in the one it runs now, including one that shipped only inside a later release | `turpin deploy`, after settle and before the `post-deploy` check, whatever either gives; `turpin rollback`, where it is *done* or *done with errors* |
+| whoever makes the application's releases decides to replace or abandon it | the one named | `turpin withdraw VERSION REASON` |
+
+Validity is judged by containment and not by version, because an emergency's
+version is above every release made before it (the *version spent once* gate).
+For example, where 0.12.0 waits and the emergency 0.12.1 is deployed, 0.12.0
+does not contain 0.12.1, so it is not valid. Where 0.12.1 is then rolled back,
+0.12.1 is withdrawn and 0.12.0 is valid again.
+
+| Case | What happens |
+| --- | --- |
+| a deploy goes forward, to a commit that contains what production ran | nothing is withdrawn, and `origin` is not asked |
+| a deploy failed and was restored, or a rollback ends one that was killed part-way | nothing is withdrawn, because production runs what it ran |
+| a rollback's restore failed | nothing is withdrawn until the rollback that ends the restore |
+| an emergency waits, and a release that waited with it is deployed in its place | the emergency is not valid while that release is live |
+| `--downgrade` is given for a withdrawn release | it passes where the release does not contain what production runs, because that goes back; otherwise the deploy's gate refuses it |
+| a release that waits contains a rolled-back one | it stays valid, because it can carry the fix |
+| the running release is itself withdrawn, as after a rollback onto it | `turpin release` still requires it, by its commit, because the deploy's gate would refuse a release without it |
+| a withdrawn release's commit is wanted in production | it goes by its full SHA with `--unrecorded REASON` |
+| the previous deploy is a withdrawn release | `turpin rollback` goes to it all the same: a rollback has no *valid release* gate |
+| production has no `current` | for a deploy nothing is live, so every release is valid unless withdrawn; `turpin release` takes the release that `/health` reports as running ([which release production runs](#which-release-production-runs)) |
+| this checkout lacks the commit production runs | the deploy's gate refuses without `--downgrade`, because containment cannot be told |
+| a second deploy starts while the first waits for the lock | the gate reads production once, before the lock, so the second is not seen |
+| a release is resumed after its tag was pushed | the *contains releases* gate passes, because it passed before the tag |
+| the tags cannot be fetched from `origin` | a release and a production deploy go on by this checkout's tags, and say so |
+
+`turpin rollback` reads the host's state before the rollback, for the commit
+that production is leaving, and says so first, because a host that does not
+answer holds it up for the read's three attempts
+([interruption](#interruption)). Where that read fails, the rollback goes ahead.
+
+A Ctrl+C during a read of production's state ends the command with nothing
+changed, however the read ends:
+
+- in `turpin rollback`, before the rollback is sent;
+- in `turpin deploy`, at the *valid release* gate.
+
+**A failure to record is a warning**, because the deploy or rollback has
+already happened. The tags are fetched first, and a fetch that fails is such a
+failure. The warning names each release left and the `turpin withdraw`
+command that records it, or `VERSION` in place of the release where the
+releases are not known. Until it is run, nothing refuses a deploy of a
+rolled-back release.
+
+These cases also give the `turpin withdraw` command to run:
+
+- a Ctrl+C while recording, which exits 130 and names the releases as the
+  warning does;
+- a production deploy that takes a release out, interrupted after it went live
+  or during settle, or whose outcome was not seen: it names the releases as the
+  warning does, and the last says to run the command only where production runs
+  the new commit;
+- a production rollback interrupted after it began, or whose outcome was not
+  seen, which gives `VERSION` in place of the releases.
 
 ## 10. The release and its record
 
@@ -3531,7 +3629,8 @@ under way finish, starts none, and names the rerun.
   exit 3; a release resumes
   ([§10](#10-the-release-and-its-record)); a failure to move the production
   tag is a warning that gives the commands to move it by hand
-  ([§9](#the-production-tag)); a registry call is validated,
+  ([§9](#the-production-tag)), and so is one to record a release as
+  withdrawn ([§9](#valid-releases)); a registry call is validated,
   translated and retried as [validation and errors](#validation-and-errors)
   says.
 - **Limits and timeouts.** `pull_timeout` per environment, set from a pull
@@ -3562,11 +3661,12 @@ under way finish, starts none, and names the rerun.
   least access, and a token reaches `turpin login` at a hidden prompt, then
   standard input only. Nothing secret
   reaches a profile, record, tag or log. The production tag's push adds no
-  credential: it uses the git credential of
-  [§4's *Credentials used*](#credentials-used).
-  Reading production's host state or `/health` (the emergency gate, where
-  production has no `turpin` state; rehearsal's level reads host state only)
-  is a scripted, bounded, read-only check each application's CLAUDE.md names.
+  credential, and nor does a `withdrawn/` tag's: they use the git credential
+  of [§4's *Credentials used*](#credentials-used).
+  Reading production's host state or `/health` (the release's gates, where
+  production has no `turpin` state; rehearsal's level, a production deploy's
+  *valid release* gate and a rollback read host state only) is a scripted,
+  bounded, read-only check each application's CLAUDE.md names.
 
 ## 14. Moving Tile Lite Elite to it
 

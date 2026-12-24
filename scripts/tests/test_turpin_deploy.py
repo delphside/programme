@@ -22,7 +22,7 @@ from unittest import mock
 from .test_turpin_core import PROFILE
 from .test_turpin_hosts import UUID4, Stubbed
 
-from turpinlib import board, commands, gates, gitrepo, hosts, model, profile, settings  # noqa: E402
+from turpinlib import board, commands, gates, gitrepo, hosts, model, profile, settings, validity  # noqa: E402
 from turpinlib.commands import deploy, settle  # noqa: E402
 from turpinlib.model import (BusinessError, Digest, ErrorType, Outcome, Reason, ReleaseRecord, Result,  # noqa: E402
                              TechnicalError, Version, exit_status)
@@ -118,6 +118,10 @@ class Deploying(Stubbed):
                 mock.patch.object(deploy, "open_registry", lambda prof, log: self.registry),
                 mock.patch.object(deploy, "copy_unrecorded", lambda prof, log, resolved: self.copies.append(resolved.commit)),
                 mock.patch.object(settle, "settle_version", self.settle_version),
+                # which releases are valid is test_turpin_validity.py's
+                mock.patch.object(gates, "valid_release",
+                                  lambda log, *a, **k: log.gate("valid-release", "passed", "not under test")),
+                mock.patch.object(validity, "after_change", lambda *a: None),
                 mock.patch.object(deploy, "post_deploy", lambda *a: None)):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -431,7 +435,8 @@ class ProductionRecordGate(Deploying):
         self.untouched()
 
     def test_a_flag_for_another_role_is_refused(self):
-        for env, flags in (("rehearsal", ("--unrecorded", "x")), ("production", ("--off-level", "x"))):
+        for env, flags in (("rehearsal", ("--unrecorded", "x")), ("production", ("--off-level", "x")),
+                           ("rehearsal", ("--downgrade", "x"))):
             with self.subTest(env, flags=flags):
                 code, _, err = self.deploy(env, SHA, *flags)
                 self.assertEqual(1, code)
@@ -682,7 +687,7 @@ class AfterTheHost(Deploying):
     def test_the_run_log_names_the_controllers_gates_and_the_hosts(self):
         self.host_ok()
         self.deploy("production", "0.10.2")
-        self.assertEqual(["ref", "production-record", "lock", "state", "digests", "hooks-present", "allowed-host-files", "pre-deploy", "smoke"],
+        self.assertEqual(["ref", "valid-release", "production-record", "lock", "state", "digests", "hooks-present", "allowed-host-files", "pre-deploy", "smoke"],
                          [e["name"] for e in self.gate_events()])
 
 

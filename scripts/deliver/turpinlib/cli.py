@@ -28,10 +28,11 @@ from .runlog import RunLog
 USAGE = """\
 usage: turpin build [REF] [--local]
        turpin deploy ENV REF [--wait[=MIN]] [--check] [--set-aside GATE REASON]
-                             [--unrecorded REASON] [--off-level REASON]
+                             [--unrecorded REASON] [--off-level REASON] [--downgrade REASON]
        turpin release [--expect VERSION] [--commit REF] [--emergency REASON]
                       [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N]... [--check]
        turpin settle VERSION       turpin rollback ENV      turpin status ENV
+       turpin withdraw VERSION REASON
        turpin list [ENV]           turpin prune [--dry-run]
        turpin login COMPONENT      (controller, builder, copier, or an ENV)
        turpin env create|destroy NAME   turpin env list
@@ -46,7 +47,7 @@ errors; 64 usage; 70 unexpected; 75 try again later; 130 interrupted
 # The flags that set a gate aside (design §6): each takes a reason, and
 # `--set-aside` a gate and then a reason.
 GATE_FLAGS = {"--emergency": 1, "--skip-rehearsal": 1, "--unrecorded": 1,
-              "--off-level": 1, "--set-aside": 2}
+              "--off-level": 1, "--downgrade": 1, "--set-aside": 2}
 
 
 class UsageError(Exception):

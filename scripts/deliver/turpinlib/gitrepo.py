@@ -90,9 +90,11 @@ def show(repo: Path | str, sha: str, path: str) -> str:
 def fetch_tags(repo: Path | str) -> None:
     """`git fetch --tags`, before a tag is read (design §10). The production tag is moved, which a plain
     `fetch --tags` refuses (`would clobber existing tag`) and then fails on every run, so its namespace is
-    fetched first with force (design §9, *The production tag*)."""
+    fetched first with force (design §9, *The production tag*). A withdrawn release's tag deleted on `origin`
+    (*Valid releases*) is pruned here, as `fetch --tags` leaves it."""
     folder = settings.DEPLOYED_TAG.rpartition("/")[0]
     git(repo, "fetch", "--quiet", "origin", f"+refs/tags/{folder}/*:refs/tags/{folder}/*")
+    git(repo, "fetch", "--quiet", "--prune", "origin", f"+refs/tags/{settings.WITHDRAWN_TAGS}*:refs/tags/{settings.WITHDRAWN_TAGS}*")
     git(repo, "fetch", "--tags", "--quiet", "origin")
 
 

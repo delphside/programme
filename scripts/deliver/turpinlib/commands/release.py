@@ -4,9 +4,10 @@ REASON] [--set-aside GATE REASON] [--check]`: release the commit rehearsal runs 
 
 The gates, in order (§9): the commit rehearsal ran and passed (`rehearsal-passed`), on
 `origin/main` (`on-main`) or, with `--emergency`, cut from the release production runs
-(`emergency-descent`), CI green (`ci-passed`), the version new and higher (`version-spent-once`),
-then the board model's, called in-process: the tests ticked (`tests-passed`) and the milestone a
-shipping list (`milestone`), and the application's `release-check` hook. Then the owner types the
+(`emergency-descent`), containing every valid release before it (`contains-releases`; an emergency
+aside), CI green (`ci-passed`), the version new and higher (`version-spent-once`), then the board
+model's, called in-process: the tests ticked (`tests-passed`) and the milestone a shipping list
+(`milestone`), and the application's `release-check` hook. Then the owner types the
 version, or `--expect` gives it. `--check` stops there.
 
 The steps (§10), what cannot be undone last:
@@ -35,7 +36,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from .. import board, gates, gitrepo, hooks, hosts, payload, profile, remote, runlog
+from .. import board, gates, gitrepo, hooks, hosts, payload, profile, remote, runlog, validity
 from ..cli import Args, Context
 from ..model import (BusinessError, ComponentKind, Digest, Environment, FormError, ProgrammeError, Reason,
                      ReleaseRecord, Repository, RepositoryKind, Result, Role, TechnicalError, Version)
@@ -156,6 +157,8 @@ class Release:
             gitrepo.fetch_tags(self.repo)
         except TechnicalError as exc:
             self.log.event("fetch-failed", reason=exc.result.reason)    # a stale view decides at the gates
+            print("turpin: the tags could not be fetched from origin: a release another checkout made or recorded as "
+                  "withdrawn is not known here", file=sys.stderr)
 
     def commit(self) -> None:
         """The commit: what rehearsal runs, unless `--commit` names one."""
@@ -277,6 +280,33 @@ class Release:
         log.gate("emergency-descent", PASSED, f"cut from {start}")
         plan.carry_from = plan.prev = start
         plan.range, plan.main_range = f"{start}..{plan.sha}", f"{start}..origin/main"
+
+    def contains_releases(self) -> None:
+        """Every valid release with a lower version is behind this one (§9, *Valid releases*), so none is lost
+        when it ships: an emergency's fix that was never merged back into `main` would be. An emergency
+        contains what production runs (`emergency-descent`) and may leave out a release that waits; once it is
+        deployed, that one is not valid and need not be contained. What production runs counts though it is
+        recorded as withdrawn, as after a rollback onto it: the deploy would refuse. A resumed release passed
+        before its tag was pushed."""
+        plan, log = self.plan, self.log
+        if self.emergency:
+            log.gate("contains-releases", PASSED, "emergency: contains the release production runs")
+            return
+        if self.tag in gitrepo.release_tags(self.repo, self.prefixes):
+            log.gate("contains-releases", PASSED, f"{plan.version} is already tagged")
+            return
+        running = f"{plan.carry_from}^{{commit}}" if plan.carry_from else None
+        needed = set(validity.left_out(self.repo, self.prof, plan.sha, plan.version, running))
+        runs = gitrepo.tag_version(plan.carry_from, self.prefixes) if plan.carry_from else None
+        if runs is not None and running and not gitrepo.is_ancestor(self.repo, running, plan.sha):
+            needed.add(runs)        # judged by the commit it runs, as the deploy's gate judges it
+        missing = [str(v) for v in sorted(needed)]
+        if missing:
+            raise refused(log, "contains-releases", f"{plan.version} does not contain {', '.join(missing)}: merge each "
+                          f"one's tag into main (never rebase or cherry-pick), then build and rehearse the new commit; "
+                          f"or, where one that production does not run is to be replaced, turpin withdraw VERSION REASON",
+                          releases=missing)
+        log.gate("contains-releases", PASSED, "contains every valid release before it")
 
     def production_tag(self, running, gate: str) -> str | None:
         """The tag of the release production runs, at the commit it runs; the gate refuses where the
@@ -597,6 +627,7 @@ class Release:
         self.candidate_digests()
         self.rehearsal_passed()
         self.history()
+        self.contains_releases()
         self.ci_passed()
         self.version_spent_once()
         self.shipping()

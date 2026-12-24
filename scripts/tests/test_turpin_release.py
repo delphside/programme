@@ -391,6 +391,86 @@ class Gates(World):
         self.assertEqual(1, code)
         self.assertIn("refused at gate emergency-descent: cannot tell which release production runs", err)
 
+    def two_lines(self):
+        """0.10.0 released on main; the emergency 0.10.1 cut from it, not merged back; main moved on to 0.10.2."""
+        self.text_tag("v0.10.0", self.sha)
+        self.git("checkout", "-q", "-b", "emergency", cwd=self.work)
+        self.fix = self.commit("emergency fix", branch="emergency", version="0.10.1")
+        self.text_tag("v0.10.1", self.fix)
+        self.git("checkout", "-q", "main", cwd=self.work)
+        return self.commit("work on main", version="0.10.2")
+
+    def test_a_release_without_an_earlier_emergency_is_refused_until_it_is_merged_back(self):
+        tip = self.two_lines()
+        self.production_runs("0.10.1", self.fix)
+        self.rehearse(tip)
+        code, _, err = self.release("--expect", "0.10.2")
+        self.assertEqual(1, code)
+        self.assertIn("refused at gate contains-releases: 0.10.2 does not contain 0.10.1", err)
+        self.assertNotIn("0.10.0", err)
+        self.nothing_changed()
+        self.git("merge", "-q", "-s", "ours", "-m", "merge the fix back", "emergency", cwd=self.work)
+        merged = self.commit("after the merge")
+        self.rehearse(merged)
+        code, _, err = self.release("--expect", "0.10.2")
+        self.assertEqual(0, code, err)
+        self.assertEqual("passed", self.gates()["contains-releases"])
+
+    def test_a_release_with_two_tags_is_contained_where_either_is(self):
+        """0.10.1 was tagged on a commit a rebase replaced, and `prod-0.10.1` on the one main holds."""
+        tip = self.two_lines()
+        self.text_tag("prod-0.10.1", self.sha)
+        self.production_runs("0.10.1", self.sha)
+        self.rehearse(tip)
+        code, _, err = self.release("--expect", "0.10.2")
+        self.assertEqual(0, code, err)
+
+    def test_the_release_production_runs_is_judged_by_the_commit_it_runs(self):
+        """One of its two tags is behind the release, but production runs the other, which the deploy would refuse."""
+        tip = self.two_lines()
+        self.text_tag("prod-0.10.1", self.sha)
+        self.production_runs("0.10.1", self.fix)
+        self.rehearse(tip)
+        code, _, err = self.release("--expect", "0.10.2")
+        self.assertEqual(1, code)
+        self.assertIn("0.10.2 does not contain 0.10.1", err)
+        self.nothing_changed()
+
+    def test_tags_that_cannot_be_fetched_are_said_and_do_not_stop_it(self):
+        away = TechnicalError.make(Reason.HOST_STATUS_UNREADABLE, "origin is away")
+        with mock.patch.object(gitrepo, "fetch_tags", side_effect=away):
+            code, _, err = self.release("--check")
+        self.assertEqual(0, code, err)
+        self.assertIn("the tags could not be fetched from origin", err)
+
+    def test_a_release_need_not_contain_a_withdrawn_one(self):
+        tip = self.two_lines()
+        self.production_runs("0.10.0", self.sha)            # 0.10.1 was rolled back
+        self.git("tag", "-a", "-m", "rolled back", "withdrawn/0.10.1", self.fix, cwd=self.work)
+        self.git("push", "-q", "origin", "refs/tags/withdrawn/0.10.1", cwd=self.work)
+        self.rehearse(tip)
+        code, _, err = self.release("--expect", "0.10.2")
+        self.assertEqual(0, code, err)
+
+    def test_a_release_contains_the_one_production_runs_though_it_is_withdrawn(self):
+        tip = self.two_lines()
+        self.production_runs("0.10.1", self.fix)
+        self.git("tag", "-a", "-m", "to be replaced", "withdrawn/0.10.1", self.fix, cwd=self.work)
+        self.git("push", "-q", "origin", "refs/tags/withdrawn/0.10.1", cwd=self.work)
+        self.rehearse(tip)
+        code, _, err = self.release("--expect", "0.10.2")
+        self.assertEqual(1, code)
+        self.assertIn("0.10.2 does not contain 0.10.1", err)
+        self.nothing_changed()
+
+    def test_an_emergency_may_leave_out_a_release_production_does_not_run(self):
+        """A release made and not deployed, or rolled back, is not in an emergency cut from what runs."""
+        emergency, *_ = self.emergency_history()       # production runs 0.10.0; v0.10.1 is not in it
+        self.rehearse(emergency)
+        code, _, err = self.release("--expect", "0.10.2", "--commit", emergency, "--emergency", "outage")
+        self.assertEqual(0, code, err)
+        self.assertEqual("passed", self.gates()["contains-releases"])
+
     @staticmethod
     def curl_fails(real):
         def run(argv, *a, **kw):
@@ -729,7 +809,7 @@ class Gates(World):
         self.assertEqual(0, code, err)
         self.assertIn("nothing changed", out)
         self.nothing_changed()
-        self.assertEqual({"rehearsal-passed", "on-main", "emergency-descent", "ci-passed", "version-spent-once",
+        self.assertEqual({"rehearsal-passed", "on-main", "emergency-descent", "contains-releases", "ci-passed", "version-spent-once",
                           "tests-passed", "milestone", "release-check"}, set(self.gates()))
 
     def test_a_build_missing_from_candidates_refuses(self):

@@ -1,7 +1,7 @@
 """The gates of §9 that are not the board model's, as a deploy runs them on the controller:
-`ref` (what REF names, and that a build of it is stored), `production-record`,
-`rehearsal-level`, and the check that two environments do not remove each other's host
-files. The gates the host runs (`lock`, `state`, `digests`, `hooks-present`, `pre-deploy`,
+`ref` (what REF names, and that a build of it is stored), `valid-release`,
+`production-record`, `rehearsal-level`, and the check that two environments do not remove each
+other's host files. The gates the host runs (`lock`, `state`, `digests`, `hooks-present`, `pre-deploy`,
 `smoke`) reach the run log from `hosts.py`.
 
 A gate that refuses logs itself as refused and raises a business error whose message
@@ -14,11 +14,12 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
-from . import gitrepo, hosts, profile, settings
+from . import gitrepo, hosts, profile, settings, validity
 from .model import (CONTROLLER, BusinessError, Digest, Environment, Profile, ProfileError, Reason,
                     ReleaseRecord, Repository, RepositoryKind, Role, TechnicalError, Version, read_input)
 from .registry.port import BuildImage, RegistryPort, resolve_commit
@@ -50,9 +51,11 @@ def refuse(log: RunLog, gate: str, reason: Reason, message: str, **metadata) -> 
 
 # ---------------------------------------------------------------- the request's own checks
 
-def check_flags_for_role(log: RunLog, env: Environment, unrecorded: bool, off_level: bool) -> None:
-    """`--unrecorded` is for the production role, `--off-level` for the rehearsal's."""
-    for given, flag, role in ((unrecorded, "--unrecorded", Role.PRODUCTION), (off_level, "--off-level", Role.REHEARSAL)):
+def check_flags_for_role(log: RunLog, env: Environment, unrecorded: bool, off_level: bool,
+                         downgrade: bool) -> None:
+    """`--unrecorded` and `--downgrade` are for the production role, `--off-level` for the rehearsal's."""
+    for given, flag, role in ((unrecorded, "--unrecorded", Role.PRODUCTION), (downgrade, "--downgrade", Role.PRODUCTION),
+                              (off_level, "--off-level", Role.REHEARSAL)):
         if given and env.role is not role:
             raise BusinessError.make(Reason.OVERRIDE_WRONG_ROLE,
                                      f"{flag} is for the {role.value} role, and {env.name} is {env.role.value}: leave it out",
@@ -198,7 +201,10 @@ def resolve(log: RunLog, repo: Path, prof: Profile, env: Environment, ref: str, 
     try:
         gitrepo.fetch_tags(repo)
     except TechnicalError as exc:
-        log.event("fetch-tags-failed", reason=exc.result.reason)   # a stale view of the tags is all it costs
+        log.event("fetch-tags-failed", reason=exc.result.reason)
+        if role is Role.PRODUCTION:     # elsewhere a stale view of the tags is all it costs
+            print("turpin: the tags could not be fetched from origin: a release another checkout recorded as withdrawn "
+                  "is not known here", file=sys.stderr)
     resolved = _resolve_ref(log, repo, prof, env, ref, registry, unrecorded)
     log.gate("ref", PASSED, f"resolved {resolved.commit[:12]}" + (f" (version {resolved.version})" if resolved.version else ""))
     return resolved
@@ -255,6 +261,41 @@ def _resolve_ref(log: RunLog, repo: Path, prof: Profile, env: Environment, ref: 
     commit_profile = commit_profile_of(log, repo, commit)
     images = _stored_build(log, registry, prof, commit_profile, commit)
     return Resolved(commit, profile.version_in_commit(repo, commit), images, None, commit_profile)
+
+
+# ---------------------------------------------------------------- valid-release
+
+def valid_release(log: RunLog, repo: Path, prof: Profile, env: Environment, resolved: Resolved, *,
+                  downgrade_reason: str | None) -> str | None:
+    """A production deploy takes a valid release (§9, *Valid releases*): one that contains the commit
+    production runs, and so every live release, and is not withdrawn. `--downgrade` goes back on purpose, to a
+    commit that does not contain it, withdrawn or not. Production is read from its host state over `ssh`; one
+    with no `current` runs nothing the tool deployed. Returns the commit production runs."""
+    log.event("ssh-read", env=env.name, what="host state")
+    status = hosts.host_status(env.machine, prof.application, env.name, log=log, stop_on_interrupt=True)
+    if status.interrupted:      # the call held the Ctrl+C until it returned
+        raise KeyboardInterrupt
+    current = status.deployed.current
+    commit = None if current is None else current.build.commit
+    runs = "no turpin deploy" if current is None else f"{current.version or 'a build'} at {commit[:12]}"
+    known = commit is None or gitrepo.commit_present(repo, commit)
+    if known and (commit is None or gitrepo.is_ancestor(repo, commit, resolved.commit)):
+        version = None if resolved.record is None else resolved.record.version
+        if version is not None and version in validity.withdrawn(repo):
+            raise refuse(log, "valid-release", Reason.RELEASE_WITHDRAWN,
+                         f"{version} is withdrawn (git show {settings.WITHDRAWN_TAGS}{version} says why): release its "
+                         f"commit's work again under a new version, or deploy its full SHA with --unrecorded REASON",
+                         version=str(version))
+        log.gate("valid-release", PASSED, f"contains what {env.name} runs, {runs}" if commit else f"{env.name} has {runs}")
+        return commit
+    if downgrade_reason is not None:
+        log.gate("valid-release", SET_ASIDE, f"downgrade: {downgrade_reason}")
+        return commit
+    why = (f"{env.name} runs {runs}, which {resolved.version or resolved.commit[:12]} does not contain" if known else
+           f"{env.name} runs {runs}, which this checkout does not hold: fetch it")
+    raise refuse(log, "valid-release", Reason.PRODUCTION_NOT_CONTAINED,
+                 f"{why}. Deploy a release that contains it, or go back on purpose with turpin rollback "
+                 f"{env.name} or --downgrade REASON", running=commit)
 
 
 # ---------------------------------------------------------------- production-record
