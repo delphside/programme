@@ -58,6 +58,26 @@ hook() {   # <message> [CLAUDECODE value]: run the hook on it, in the scratch re
   hook "app 0.5.2 api 2.10: a real subject"; assert_success
 }
 
+# An application with no api of its own: its stamp is one version, group 2 of its
+# pattern is the rest of the subject, and its profile has no `versions.api`.
+@test "a stamp with no api version is checked on the app version alone" {
+  cat > "$BATS_TEST_TMPDIR/one-version.toml" <<'PROFILE'
+application = "gadget"
+[versions]
+stamp = '^gad ([0-9]+\.[0-9]+\.[0-9]+): (.+)'
+stamp_form = "gad <X.Y.Z>: <subject>"
+[versions.app]
+file = "Cargo.toml"
+pattern = '^version\s*=\s*"([^"]+)"'
+PROFILE
+  export PROGRAMME_PROFILE="$BATS_TEST_TMPDIR/one-version.toml"
+  hook "gad 0.5.2: a real subject"; assert_success
+  hook "gad 0.5.1: wrong version"; assert_failure
+  assert_output --partial "subject says app 0.5.1, Cargo.toml says 0.5.2"
+  hook "app 0.5.2: another application's stamp"; assert_failure
+  assert_output --partial "wanted: gad <X.Y.Z>: <subject>"
+}
+
 @test "it accepts the subjects git writes: merge, revert, fixup, squash" {
   hook "Merge branch 'x' into y"; assert_success
   hook 'Revert "app 0.5.2 api 2.10: x"'; assert_success
