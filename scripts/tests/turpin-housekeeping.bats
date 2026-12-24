@@ -31,7 +31,7 @@ setup() {
   hook_clear release-check
   run d release --expect 0.10.2; assert_success
   gates="$(run_log_gates release)"
-  for g in rehearsal-passed on-main emergency-descent ci-passed version-spent-once tests-passed milestone release-check; do
+  for g in rehearsal-passed on-main emergency-descent contains-releases ci-passed version-spent-once tests-passed milestone release-check; do
     assert_regex "$gates" "(^| )$g( |$)"
   done
   # the exit is in the log, and so are the arguments

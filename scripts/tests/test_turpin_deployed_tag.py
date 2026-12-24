@@ -24,7 +24,7 @@ from . import test_turpin_hosts as host_tests
 from .test_turpin_core import PROFILE
 
 from board import pin  # noqa: E402
-from turpinlib import deployed, gates, gitrepo, hosts, profile, settings  # noqa: E402
+from turpinlib import deployed, gates, gitrepo, hosts, profile, settings, validity  # noqa: E402
 from turpinlib.commands import deploy, rollback  # noqa: E402
 from turpinlib.model import Digest, Outcome, ProfileError, Reason, Result, TechnicalError  # noqa: E402
 from turpinlib.runlog import RunLog  # noqa: E402
@@ -868,9 +868,13 @@ class RollbackMovesIt(host_tests.CommandsBase):
     def setUp(self):
         super().setUp()
         self.moves = []
-        patcher = mock.patch.object(gitrepo, "move_tag", lambda repo, tag, sha, message: self.moves.append((tag, sha, message)))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for patcher in (
+                mock.patch.object(gitrepo, "move_tag", lambda repo, tag, sha, message: self.moves.append((tag, sha, message))),
+                # which releases a rollback withdraws is test_turpin_validity.py's
+                mock.patch.object(rollback, "what_runs", lambda *a: (None, "")),
+                mock.patch.object(validity, "after_change", lambda *a: None)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def status(self, current):
         meta = {"state": "restored", "pending": None, "last_request": None, "current": current, "previous": None,

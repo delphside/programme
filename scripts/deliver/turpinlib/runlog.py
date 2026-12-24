@@ -32,7 +32,7 @@ def expected_gates(command: str, role: Role | None = None, check: bool = False) 
     if command == "deploy":
         gates = ["ref"]
         if role is Role.PRODUCTION:
-            gates.append("production-record")
+            gates += ["valid-release", "production-record"]
         if role is Role.REHEARSAL:
             gates.append("rehearsal-level")
         gates += ["lock", "state", "digests", "hooks-present", "allowed-host-files", "pre-deploy"]
@@ -40,7 +40,7 @@ def expected_gates(command: str, role: Role | None = None, check: bool = False) 
     if command == "rollback":
         return ("lock", "rollback-target")
     if command == "release":
-        return ("rehearsal-passed", "on-main", "emergency-descent", "ci-passed",
+        return ("rehearsal-passed", "on-main", "emergency-descent", "contains-releases", "ci-passed",
                 "version-spent-once", "tests-passed", "milestone", "release-check")
     return ()
 

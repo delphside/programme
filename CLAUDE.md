@@ -284,9 +284,9 @@ docs/1.6 records the app it works through.
   a version.** Making it, once the test manager has checked the regression
   results and the owner judges rehearsal passed (Claude, for an application
   only he uses: docs/1.7), checks the milestone, writes its record, tags the
-  version and bumps `main` to the next patch; a deploy checks only the record,
-  the schema and a smoke test (docs/1.2 *Making a release, then deploying
-  it*).
+  version and bumps `main` to the next patch; a deploy checks only the
+  release's validity, its record, the schema and a smoke test (docs/1.2 *Making
+  a release, then deploying it*).
 - **A release milestone is a shipping list**: move out what is not shipping
   before the release is made (docs/1.2 §2.5).
 - **A change merged after the build for *rehearse the release* started waits

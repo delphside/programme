@@ -171,3 +171,62 @@ released() {
   assert_output --partial '"name":"pre-deploy"'
   refute_output --partial '"name":"smoke"'
 }
+
+@test "a_rollback_withdraws_the_release_and_a_deploy_of_it_is_refused (S195, R103, R105)" {
+  commit_change earlier; build_ok "$SHA"; local first="$SHA"
+  run d deploy production "$first" --unrecorded "a build from before the tool"
+  assert_success
+  released
+  run d deploy production 0.10.2
+  assert_success
+  assert_equal "$(git -C "$W/remote.git" tag -l 'withdrawn/*')" ""
+  run d rollback production
+  assert_success
+  assert_output --partial "0.10.2 is withdrawn"
+  assert_equal "$(git -C "$W/remote.git" rev-parse 'withdrawn/0.10.2^{commit}')" "$RSHA"
+  assert_equal "$(git -C "$W/remote.git" rev-parse 'deployed/production^{commit}')" "$first"
+  local before; before="$(snapshot)"
+  run d deploy production 0.10.2
+  assert_failure 1
+  assert_output --partial "refused at gate valid-release: 0.10.2 is withdrawn"
+  assert_equal "$(snapshot)" "$before"
+}
+
+@test "a_production_deploy_that_lacks_what_runs_is_refused_unless_it_says_downgrade (S195, R103)" {
+  released
+  # production runs a commit cut from before the release, such as an emergency's
+  git -C "$W/work" checkout -q -b emergency "$RSHA~1"
+  printf 'fix\n' > "$W/work/src.txt"; git -C "$W/work" commit -qam "emergency fix"; git -C "$W/work" push -q origin emergency
+  local fix; fix="$(git -C "$W/work" rev-parse HEAD)"
+  git -C "$W/work" checkout -q main
+  git -C "$W/work" tag -a -m "0.10.3" v0.10.3 "$fix"
+  # 0.10.4 waits, cut from the emergency; 0.10.5 waits, cut from 0.10.2
+  git -C "$W/work" tag -a -m "0.10.4" v0.10.4 "$(git -C "$W/work" commit-tree -p "$fix" -m next "$fix^{tree}")"
+  git -C "$W/work" tag -a -m "0.10.5" v0.10.5 "$(git -C "$W/work" commit-tree -p "$RSHA" -m next "$RSHA^{tree}")"
+  git -C "$W/work" push -q origin v0.10.3 v0.10.4 v0.10.5
+  fake_production 0.10.3 "$fix"
+  local before; before="$(snapshot)"
+  run d deploy production "$RSHA" --unrecorded "no record"
+  assert_failure 1
+  assert_output --partial "refused at gate valid-release: production runs 0.10.3"
+  assert_equal "$(snapshot)" "$before"
+  run d deploy production 0.10.2 --check
+  assert_failure 1
+  assert_output --partial "refused at gate valid-release: production runs 0.10.3"
+  run d deploy production 0.10.2 --downgrade "the fix is worse"
+  assert_success
+  run grep -h "the fix is worse" "$(run_log_latest deploy)"
+  assert_output --partial '"flag":"downgrade"'
+  # the release taken out is recorded; 0.10.4, which contains it, stays valid
+  assert_equal "$(git -C "$W/remote.git" tag -l 'withdrawn/*' | paste -sd' ')" "withdrawn/0.10.3"
+}
+
+@test "withdraw_records_a_release_to_be_replaced (S195, R105)" {
+  released
+  run d withdraw 0.10.2 "replaced: it drops a setting"
+  assert_success
+  assert_regex "$(git -C "$W/remote.git" tag -l --format='%(contents)' withdrawn/0.10.2)" "reason: replaced: it drops a setting"
+  run d deploy production 0.10.2
+  assert_failure 1
+  assert_output --partial "0.10.2 is withdrawn"
+}

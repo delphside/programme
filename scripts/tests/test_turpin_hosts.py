@@ -364,10 +364,12 @@ class RollbackCommand(CommandsBase):
 
     def setUp(self):
         super().setUp()
-        # the production tag has its own tests (`test_turpin_deployed_tag.py`): here the rollback's request is the subject
-        patcher = mock.patch.object(rollback, "move_tag", lambda *a: None)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        # the production tag and the releases a rollback withdraws have their own tests
+        # (`test_turpin_deployed_tag.py`, `test_turpin_validity.py`): here the rollback's request is the subject
+        for patcher in (mock.patch.object(rollback, "after_rollback", lambda *a: []),
+                        mock.patch.object(rollback, "what_runs", lambda *a: (None, ""))):
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def test_both_commands_are_registered(self):
         self.assertLessEqual({"status", "rollback"}, set(commands.COMMANDS))

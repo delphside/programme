@@ -9,4 +9,4 @@ parses against (`cli.parse_args`).
 COMMANDS: dict[str, str] = {"status": "status", "list": "list", "rollback": "rollback", "build": "build",
                             "promote": "promote", "remove": "remove", "prune": "prune", "login": "login",
                             "deploy": "deploy", "settle": "settle", "release": "release",
-                            "host-install": "host_install", "env": "env"}
+                            "host-install": "host_install", "env": "env", "withdraw": "withdraw"}

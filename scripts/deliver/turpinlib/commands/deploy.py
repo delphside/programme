@@ -1,10 +1,10 @@
 """`turpin deploy ENV REF`: a commit's or a release's images to an environment (design §6, §9, §11).
 
 The controller resolves REF (the `ref` gate), runs the gates that read the registry, the
-board's tags and the hosts' states (`production-record`, `rehearsal-level`), and sends the
-host one request, which the host answers by §11's steps. The request is an *idempotent
-receiver*'s: its `request_id` is made once here and kept across retries, and a retry sends
-`repeat` true, so the host answers it from its record and the deploy takes effect at most
+board's tags and the hosts' states (`valid-release`, `production-record`,
+`rehearsal-level`), and sends the host one request, which the host answers by §11's steps. The
+request is an *idempotent receiver*'s: its `request_id` is made once here and kept across
+retries, and a retry sends `repeat` true, so the host answers it from its record and the deploy takes effect at most
 once.
 
 The pivot is the host's step 10 (`finished`). Before it, an error stops the run by its
@@ -12,7 +12,8 @@ type and the host has undone what it changed. After it, a failure is an error, t
 that do not need it still run, and the exit is 3, the message naming what reruns it:
 the host's prune (the next deploy), `settle` on production (`turpin settle VERSION`), and
 `post-deploy`, a check whose failure is only a warning, and on production the move of the
-`deployed/production` tag, a warning too (design §9, *The production tag*).
+`deployed/production` tag and the record of the releases that are withdrawn, warnings too
+(design §9, *The production tag* and *Valid releases*).
 
 A Ctrl+C closes the host's input: before the pivot the host undoes the deploy, after it
 the change stays live. The message says which, and only says "nothing changed" where the
@@ -27,10 +28,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .. import deployed, gates, gitrepo, hooks, hosts, profile, remote, settings
+from .. import deployed, gates, gitrepo, hooks, hosts, profile, remote, settings, validity
 from ..cli import Args, Context
 from ..model import (ComponentKind, Environment, ErrorType, FormError, Outcome, Profile, ProgrammeError, Reason,
-                     Result, Role)
+                     Result, Role, Version)
 from ..registry import connect
 from ..registry.port import RegistryPort
 from ..runlog import RunLog, expected_gates, state_folder
@@ -38,11 +39,11 @@ from . import settle
 from .status import environment_of
 
 USAGE = ("usage: turpin deploy ENV REF [--wait[=MIN]] [--check] [--set-aside GATE REASON]\n"
-         "                         [--unrecorded REASON] [--off-level REASON]\n")
+         "                         [--unrecorded REASON] [--off-level REASON] [--downgrade REASON]\n")
 MIN_ARGS = MAX_ARGS = 2
 ENV_ARG = 0      # the environment's name is checked as the front end reads the arguments
 FLAGS = {"--wait": "optional", "--check": "switch"}
-GATE_FLAGS = ("--set-aside", "--unrecorded", "--off-level")
+GATE_FLAGS = ("--set-aside", "--unrecorded", "--off-level", "--downgrade")
 
 
 def wait_minutes(args: Args) -> int | None:
@@ -164,6 +165,8 @@ def run(args: Args, ctx: Context) -> Result:
     log.event("deploy", env=name, role=env.role.value, ref=ref)
     rerun = f"turpin deploy {name} {ref}"
     registry_port: list[RegistryPort] = []
+    was_running: str | None = None      # the commit production ran before this deploy
+    ends: list[Version] | None = []     # the releases this deploy takes out, until it has recorded them
     copied: list[str] = []      # set once the copy to releases (`--unrecorded`) has been started
 
     def registry() -> RegistryPort:
@@ -172,10 +175,14 @@ def run(args: Args, ctx: Context) -> Result:
         return registry_port[0]
 
     try:
-        gates.check_flags_for_role(log, env, "--unrecorded" in args.reasons, "--off-level" in args.reasons)
+        gates.check_flags_for_role(log, env, "--unrecorded" in args.reasons, "--off-level" in args.reasons,
+                                   "--downgrade" in args.reasons)
         resolved = gates.resolve(log, repo, prof, env, ref, registry=registry, unrecorded="--unrecorded" in args.reasons)
         gates.check_host_files(log, prof, env, [f.dest for f in resolved.commit_profile.host_files])
         if env.role is Role.PRODUCTION:
+            # before the record's gate, which copies the images under `--unrecorded`
+            was_running = gates.valid_release(log, repo, prof, env, resolved, downgrade_reason=args.reasons.get("--downgrade"))
+            ends = validity.would_take_out(repo, prof, was_running, resolved.commit)
             gates.production_record(
                 log, prof, resolved, registry, unrecorded_reason=args.reasons.get("--unrecorded"),
                 copy=None if check else lambda found: (copied.append(found.commit), copy_unrecorded(prof, log, found)))
@@ -200,12 +207,15 @@ def run(args: Args, ctx: Context) -> Result:
                 + (f", and run turpin settle {resolved.version} first where it shows the deploy live"
                    if settles else ""))
 
-    def tag_note(told: str, why: str) -> str:
+    def tag_note(told: str, why: str, may_be_live: bool = False) -> str:
         """An interruption keeps what an earlier step left to do; on production it also says that the
-        production tag was not moved, with the commands."""
+        production tag was not moved, and which releases were not recorded as withdrawn, with the commands."""
         told = "; ".join([told, *(r.message for r in errors)])
         if env.role is not Role.PRODUCTION or check:
             return told
+        unrecorded = validity.note(ends, f"where turpin status {name} shows it runs {resolved.commit}, "
+                                   if may_be_live else "")
+        told = "; ".join(filter(None, [told, unrecorded]))
         return deployed.interrupted(told, deployed.DEPLOY, why, resolved.commit, resolved.version or "",
                                     resolved.images)
 
@@ -223,7 +233,7 @@ def run(args: Args, ctx: Context) -> Result:
         # any other interruption, or the host's after a repeat: the call may have reached the host and gone past its pivot
         raise KeyboardInterrupt(tag_note(
             f"interrupted: the call may have reached the host; run turpin status {name} to see what it holds",
-            f"the deploy was interrupted and may not be live: {only_where_live()}")) from None
+            f"the deploy was interrupted and may not be live: {only_where_live()}", True)) from None
     except ProgrammeError as exc:
         if not exc.outcome_unseen or check or env.role is not Role.PRODUCTION:
             raise
@@ -231,7 +241,7 @@ def run(args: Args, ctx: Context) -> Result:
         # stand, with the tag's note
         raise type(exc)(replace(exc.result, message=tag_note(
             exc.result.message.rstrip("."),
-            f"the host's outcome was not seen and the deploy may be live: {only_where_live()}"))) from exc
+            f"the host's outcome was not seen and the deploy may be live: {only_where_live()}", True))) from exc
     if check:
         print("check: every gate passed; nothing changed")
         return Result.ok()
@@ -261,6 +271,16 @@ def run(args: Args, ctx: Context) -> Result:
                 "the deploy was interrupted")) from None
         if outcome.outcome is not Outcome.OK:
             errors.append(outcome)
+    if env.role is Role.PRODUCTION:
+        try:
+            unrecorded = validity.after_change(repo, prof, log, was_running, resolved.commit,
+                                               f"production went to {resolved.version or resolved.commit[:12]}")
+        except KeyboardInterrupt as stopped:
+            ends = []       # the message names those left
+            raise KeyboardInterrupt(tag_note(str(stopped), "the deploy was interrupted")) from None
+        ends = []           # recorded, or a warning says which are not
+        if unrecorded is not None:
+            errors.append(unrecorded)
     try:
         warning = post_deploy(repo, env, resolved, prof, log)
     except KeyboardInterrupt:

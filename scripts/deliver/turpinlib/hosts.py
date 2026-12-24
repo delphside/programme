@@ -212,6 +212,7 @@ def _run_once(machine: str, args: Sequence[str], *, line: str | None, data: str 
                 f"the call to {machine or 'this machine'} ran past {timeout:g} seconds: try again later",
                 blip=True, metadata={"seconds": timeout})
             timed_out.outcome_unseen = True
+            timed_out.pressed = call.interrupted
             raise timed_out from None
         except KeyboardInterrupt:
             # The host reads the end of its input as the interruption (§6, item 2); a
@@ -332,7 +333,8 @@ def call_host(machine: str, args: Sequence[str], *, log: RunLog,
               request: Mapping[str, Any] | Callable[[bool], Mapping[str, Any]] | None = None,
               data: str | None = None, retry: bool = False, timeout: float | None = None,
               echo_stdout: bool = True, where: str = "", program: str = HOST_COMMAND,
-              extra: Mapping[str, str] | None = None, note_earlier_attempt: bool = False) -> HostCall:
+              extra: Mapping[str, str] | None = None, note_earlier_attempt: bool = False,
+              stop_on_interrupt: bool = False) -> HostCall:
     """Run `PROGRAM ARGS` (`turpin-host`, or `turpin` for `remote.py`) on `machine` and return
     it if it ended well, else raise. `extra` is environment for the called program.
 
@@ -349,6 +351,8 @@ def call_host(machine: str, args: Sequence[str], *, log: RunLog,
     so what the host did is not known), which `HostInterrupted` then carries too. `note_earlier_attempt`, which
     `deploy` and `rollback` pass, has such an error, unless already unseen, say in its message that an earlier
     attempt may have reached the host; every other call keeps the error's message.
+    `stop_on_interrupt`, for a read that comes before a change, ends the call as a `KeyboardInterrupt` once an
+    attempt the operator pressed Ctrl+C in has failed, where it would else be retried or raise its error.
     """
     attempts = settings.RETRY_ATTEMPTS if retry else 1
     for attempt in range(attempts):
@@ -363,6 +367,7 @@ def call_host(machine: str, args: Sequence[str], *, log: RunLog,
                 try:
                     return raise_for(machine, call, program)
                 except ProgrammeError as failed:
+                    failed.pressed = call.interrupted
                     # set only where the host answered, and only once it held the lock (a refusal before it
                     # changed nothing): an ssh-level error says nothing of the run, whatever lines were read before it
                     ssh_level = call.code == 255 and machine not in (CONTROLLER, "")
@@ -371,6 +376,8 @@ def call_host(machine: str, args: Sequence[str], *, log: RunLog,
                                                  and not ssh_level)
                     raise
             except TechnicalError as exc:
+                if stop_on_interrupt and exc.pressed:
+                    raise KeyboardInterrupt from None
                 if not (exc.result.blip and exc.result.reason in _RETRIED):
                     raise
                 if attempt + 1 >= attempts:
@@ -385,6 +392,8 @@ def call_host(machine: str, args: Sequence[str], *, log: RunLog,
                           reason=exc.result.reason, wait=wait)
                 _sleep(wait)
         except (ProgrammeError, HostInterrupted) as ended:
+            if stop_on_interrupt and getattr(ended, "pressed", False):
+                raise KeyboardInterrupt from None
             if attempt == 0:
                 raise
             # a repeat's end (the host's interruption, a refusal, any error) does not tell what the first attempt did
@@ -487,10 +496,14 @@ def parse_status(text: str) -> HostStatus:
                                    metadata={"exception": str(exc)}) from exc
 
 
-def host_status(machine: str, app: str, env: str, *, log: RunLog, resync: bool = False) -> HostStatus:
+def host_status(machine: str, app: str, env: str, *, log: RunLog, resync: bool = False,
+                stop_on_interrupt: bool = False) -> HostStatus:
     """What `env` runs, read from its host: safe to repeat, so a blip is retried (§6). With `resync` the host
-    takes the lock and brings the run folder into step with `state.json` first, writing nothing else."""
+    takes the lock and brings the run folder into step with `state.json` first, writing nothing else.
+    `stop_on_interrupt` is `call_host`'s, for a read before a change."""
     call = call_host(machine, ["status", app, env, "--json", *(["--resync"] if resync else [])], log=log, retry=True,
                      timeout=settings.HOST_CALL_TIMEOUT, echo_stdout=False,
-                     where=f"run turpin status {env} to try again")
+                     where=f"run turpin status {env} to try again", stop_on_interrupt=stop_on_interrupt)
+    if stop_on_interrupt and call.interrupted:
+        raise KeyboardInterrupt     # before its output, which may not parse, is read
     return replace(parse_status(call.stdout), interrupted=call.interrupted)
