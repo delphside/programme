@@ -14,7 +14,7 @@ list of applications in [2.1](../../records/2.1-applications.md).
 
 | Record | Document |
 | --- | --- |
-| 3.2.1 | delivery log: none yet |
+| 3.2.1 | [delivery log](3.2.1-delivery-log.md) |
 | 3.2.2 | [artefact register](3.2.2-artefacts.md) |
 | 3.2.3 | [capacity plans](3.2.3-capacity-plan/README.md) |
 | 3.2.4 | [workstreams](3.2.4-workstreams.md) |
