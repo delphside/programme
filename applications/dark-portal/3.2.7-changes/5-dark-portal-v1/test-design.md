@@ -41,7 +41,8 @@ memory on the Dark Portal hosts* and its decision 7, the session's
 `memory_limit` at 60% of its cap. That changed H7, which leaves the memory
 values to 5.4.1; O113 and TT15; and D62.4 and its TT15 item, which run inside
 the slice. The test manager's ruling of 2026-12-24 on delphside/dark-portal#7
-changed TT10 from its reboot on.
+changed TT10 from its reboot on, and its rulings of the same day changed TT2 and
+TT3's memory criterion.
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -1784,15 +1785,23 @@ rules:
 
 - TT1 (E5): 72 hours hourly with E5's own Blizzard client, at :35: every hour
   processed or recorded as a gap.
-- TT2 (E5): the first `dp items` fetches about 10,500 items at 50 a second
-  (about 3.5 min) with no 429.
+- TT2 (E5) *changed*: the first `dp items` fetches every item in the snapshot,
+  at no more than 50 a second, with no 429, and ends before the item fetch's end
+  (:25). It asks for one item at a time, so 50 a second is a ceiling, and a
+  first fetch takes about 11 to 14 min. On production, the first fetch is a
+  post-deployment check with the same pass, an item not fetched being fetched by
+  the next run.
 - TT3 (E5, load) *changed*: over TT1's 72 hours, with an ad hoc session open
   beside the load for two of the 72 hours, a query of it spilling: passes where
   every hourly run's `transform` and `export` together, with the run's own work
   shared across its hours, finish inside 5.4.1's hourly processing bound (5 min,
-  H10), and the peak memory of every hourly and daily run stays inside its 1 GB
-  `memory_limit` (H7), and every run makes the copy of the catalog
-  (`adhoc_seconds`, AH1), and in each of the two hours the `transform` and
+  H10), and *changed*: every hourly and daily run's container peak is under
+  1 GiB, with no run reporting `OUT_OF_MEMORY` (H7; 5.2.7 allows 2 GiB for the
+  two jobs together on that measure), measured one figure per run over at least
+  six ordinary hourly runs and one daily, and every run makes the copy of the
+  catalog (`adhoc_seconds`, AH1), and in each of the two hours, with the
+  session's `DP_ADHOC_MEMORY_LIMIT` at 200MB so that it spills without pressing
+  the host, the `transform` and
   `export` of the hourly run take no more than 25% longer, together, than their
   median over the hours without the session (H1; delphside/dark-portal#5
   estimates the steps at 5 to 10 s an hour, so a margin of seconds would say
