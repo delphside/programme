@@ -8,8 +8,8 @@ Taken from the design documents at 4bf4255 (app 0.1.0),
 delphside/dark-portal#7's body and its Decisions table. The documents are drafts
 for delphside/dark-portal#7's design. The first version took them at 47c862a. A
 rule, condition, outcome or approach item marked *changed*, after its ID or
-label, took a new meaning from what the build settled; a new ID is one the build
-added; the earlier wording is in git history. Decision 13 of
+label, took a new meaning from what the build or a ruling settled; a new ID is
+one the build added; the earlier wording is in git history. Decision 13 of
 delphside/dark-portal#7 added R11, BC1 to BC8 and PR1 to PR3, and changed C5,
 C9, EV-5, H3, H11, REF, U1 and X4. The owner's answer of 2026-11-28 to G43 and
 G44 added BC9 to BC13 and changed H11, K6, X3 and X4; BC11 and BC12 are proposed
@@ -40,7 +40,8 @@ at 1128431 (app 0.1.0) set the caps of delphside/dark-portal#65 *Manage low
 memory on the Dark Portal hosts* and its decision 7, the session's
 `memory_limit` at 60% of its cap. That changed H7, which leaves the memory
 values to 5.4.1; O113 and TT15; and D62.4 and its TT15 item, which run inside
-the slice.
+the slice. The test manager's ruling of 2026-12-24 on delphside/dark-portal#7
+changed TT10's reboot item.
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -1822,15 +1823,22 @@ rules:
   the window closes nothing and exits 75 (H8, DL).
 - TT9 (E5): a wrong client secret exits 2; a Blizzard outage past the retry
   window exits 75 with the hour recorded as a gap.
-- TT10 (E6): deploy by delphside/dark-portal#11's rehearsal path from
-  production's level, and the next hourly run lands. *Changed*: stop E6's
-  hourly timer before *H*:35, without disabling it, and let the host's planned
-  reboot, between *H*+1:01 and *H*+1:12, start it again: the missed run starts
-  by itself during the boot, with no Docker or network error, exits 0 and
-  collects *H*; the *H*+1:35 run commits *H*+1, and neither hour is a gap
-  (S57). Where the reboot falls at another minute, the timer is started by hand
-  in that window instead, and the result says the boot was not shown (test
-  manager, delphside/dark-portal#7 issuecomment-8025517918).
+- TT10 (E6) *changed*: deploy by delphside/dark-portal#11's rehearsal path from
+  production's level, and the next hourly run lands. Then, with *H* the hour
+  whose :35 run is missed, around the kernel reboot of
+  delphside/infrastructure#53 *Reboot Dark Portal hosts onto kernel
+  7.0.0-1021*:
+  - the tester stops the hourly timer before *H*:35 and leaves it enabled;
+  - the owner reboots the host between *H*+1:01 and *H*+1:12, and the boot
+    starts the timer again.
+
+  It passes where the missed run starts by itself during the boot, with no
+  Docker or network error, exits 0 and collects *H*, and the *H*+1:35 run exits
+  0 and commits *H*+1, with no gap recorded for either hour (S57). Where the
+  reboot falls at another minute, the tester starts the timer by hand between
+  *H*+1:01 and *H*+1:12, the reboot's next hourly run is read beside it, and the
+  result says the boot was not shown (test manager, 2026-12-24, on
+  delphside/dark-portal#7).
 - TT11 (E5) *changed*, the units (U1): `systemctl list-timers 'dp-*'` shows
   three timers, the hourly and daily with the :35 and 00:50 UTC starts and
   persistence, and the probe's at 12:05 UTC, not persistent (its timer's
