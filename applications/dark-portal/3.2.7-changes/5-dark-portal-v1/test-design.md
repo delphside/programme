@@ -41,7 +41,7 @@ memory on the Dark Portal hosts* and its decision 7, the session's
 `memory_limit` at 60% of its cap. That changed H7, which leaves the memory
 values to 5.4.1; O113 and TT15; and D62.4 and its TT15 item, which run inside
 the slice. The test manager's ruling of 2026-12-24 on delphside/dark-portal#7
-changed TT10's reboot item.
+changed TT10 from its reboot on.
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -1823,21 +1823,27 @@ rules:
   the window closes nothing and exits 75 (H8, DL).
 - TT9 (E5): a wrong client secret exits 2; a Blizzard outage past the retry
   window exits 75 with the hour recorded as a gap.
-- TT10 (E6) *changed*: deploy by delphside/dark-portal#11's rehearsal path from
-  production's level, and the next hourly run lands. Then, with *H* the hour
+- TT10 (E6) *changed*: deploy by the rehearsal path of delphside/dark-portal#11
+  *Development, release and environments* from production's level, and the next
+  hourly run lands. Then, with *H* the hour
   whose :35 run is missed, around the kernel reboot of
   delphside/infrastructure#53 *Reboot Dark Portal hosts onto kernel
   7.0.0-1021*:
-  - the tester stops the hourly timer before *H*:35 and leaves it enabled;
-  - the owner reboots the host between *H*+1:01 and *H*+1:12, and the boot
-    starts the timer again.
+  1. Claude stops the hourly timer before *H*:35 and leaves it enabled.
+  2. The owner reboots the host between *H*+1:01 and *H*+1:12, and the boot
+     starts the timer again.
 
-  It passes where the missed run starts by itself during the boot, with no
-  Docker or network error, exits 0 and collects *H*, and the *H*+1:35 run exits
-  0 and commits *H*+1, with no gap recorded for either hour (S57). Where the
-  reboot falls at another minute, the tester starts the timer by hand between
-  *H*+1:01 and *H*+1:12, the reboot's next hourly run is read beside it, and the
-  result says the boot was not shown (test manager, 2026-12-24, on
+  It passes where:
+  - the missed run starts by itself during the boot, with no Docker or network
+    error, exits 0 and collects *H*;
+  - the *H*+1:35 run exits 0 and commits *H*+1;
+  - neither hour has a gap recorded (S57).
+
+  Where the reboot falls at another minute, Claude starts the timer by hand
+  between *H*+1:01 and *H*+1:12 instead of step 2. TT10 then passes on the same
+  conditions, the run started by hand standing for the one started by the boot,
+  with the first hourly run after the reboot also exiting 0; the result records
+  that a start during the boot was not shown (test manager, 2026-12-24, on
   delphside/dark-portal#7).
 - TT11 (E5) *changed*, the units (U1): `systemctl list-timers 'dp-*'` shows
   three timers, the hourly and daily with the :35 and 00:50 UTC starts and
