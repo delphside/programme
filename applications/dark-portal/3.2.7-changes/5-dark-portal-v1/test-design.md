@@ -1152,11 +1152,11 @@ The datasets are in part 8.
 | C3 | S17, S21, S52, S61 |
 | C4 | S18, S27, S58 |
 | C5 | S28, S78 |
-| C6 | S18, S29, S30, S54, S76, TT2 |
-| C7 | S30, TT2 |
+| C6 | S18, S29, S30, S54, S76; TT2 |
+| C7 | S30; TT2 |
 | C8 | S22, S23, S24, S29, S53, S76 |
 | C9 | TT1, TT8, TT10, S75, S91 |
-| C10 | S76, TT2 |
+| C10 | S76; TT2 |
 | BC1 | S78, S84, S90 |
 | BC2 | S79 |
 | BC3 | S79–S82 |
@@ -1787,19 +1787,21 @@ rules:
   processed or recorded as a gap.
 - TT2 (E5) *changed*: the first `dp items` asks for every item in the snapshot,
   at no more than 50 a second, with no 429, and ends by :25, the item fetch's
-  end (C6, C7, C10). An item C6 leaves to the next run is fetched by it. The
-  fetch asks for one item at a time, so a first fetch takes about 11 to 14 min. On production, the first
-  fetch is a post-deployment check that passes on the same terms.
+  end (C6, C7, C10). The next run fetches any item C6 leaves to it. The fetch
+  asks for one item at a time, each waiting for the last answer, so a first
+  fetch takes about 11 to 14 min. On production, the first fetch is a
+  post-deployment check: no 429, finished by :25, and any item left fetched by
+  the next run; a first run that exits `3` only for such items is not a failed
+  deploy.
 - TT3 (E5, load) *changed*: runs over TT1's 72 hours. For two of those hours
   an ad hoc session is open beside the load, with its `DP_ADHOC_MEMORY_LIMIT`
-  at `200MB` so that a query of it spills without pressing the host. The test
+  (H7) at `200MB` so that a query of it spills without pressing the host. The test
   passes where:
   - every hourly run's `transform` and `export` together, with the run's own
     work shared across its hours, finish inside 5.4.1's hourly processing bound
     (5 min, H10);
   - the container peak of each of at least six hourly runs outside the
-    session's two hours, and of one daily run, one figure per run, is under
-    1 GiB; it is the measure on which 5.2.7 *Ad hoc session bounds* allows
+    session's two hours, and of one daily run, is under 1 GiB; it is the measure on which 5.2.7 *Ad hoc session bounds* allows
     2 GiB for the two jobs together;
   - no run in the 72 hours reports `OUT_OF_MEMORY`;
   - every run makes the copy of the catalog (`adhoc_seconds`, AH1);
