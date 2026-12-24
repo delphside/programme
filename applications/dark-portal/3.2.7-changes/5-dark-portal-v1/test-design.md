@@ -1827,8 +1827,9 @@ rules:
 - TT6 (E5): rebuild silver and gold from a week of bronze copied from the
   bucket, and compare with an incremental run **from that week's first hour**
   (L4); a comparison with the long-running lake would differ at the first hour.
-- TT7 (E5): pull the export by rsync from another machine mid-run and read it
-  with DuckDB: every file whole; the notebook's numbers equal `dp`'s.
+- TT7 (E5): copy the export over SSH with `tar`, the notebook README's
+  command, to another machine mid-run and read it with DuckDB: every file
+  whole; the notebook's numbers equal `dp`'s.
 - TT8 (E5) *changed*: `dp daily` at 00:50: `item_day` written, aged rows and
   export files deleted, bronze and `daily/` pushed to a test bucket and host
   snapshot files deleted, item files kept; again with `DP_BUCKET` empty. Hold
