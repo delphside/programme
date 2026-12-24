@@ -1823,9 +1823,14 @@ rules:
 - TT9 (E5): a wrong client secret exits 2; a Blizzard outage past the retry
   window exits 75 with the hour recorded as a gap.
 - TT10 (E6): deploy by delphside/dark-portal#11's rehearsal path from
-  production's level, and the next hourly run lands. Reboot across :35, back
-  before :25 past the next hour: the timer runs the missed job when the host is
-  back and it collects the previous hour (S57).
+  production's level, and the next hourly run lands. *Changed*: stop E6's
+  hourly timer before *H*:35, without disabling it, and let the host's planned
+  reboot, between *H*+1:01 and *H*+1:12, start it again: the missed run starts
+  by itself during the boot, with no Docker or network error, exits 0 and
+  collects *H*; the *H*+1:35 run commits *H*+1, and neither hour is a gap
+  (S57). Where the reboot falls at another minute, the timer is started by hand
+  in that window instead, and the result says the boot was not shown (test
+  manager, delphside/dark-portal#7 issuecomment-8025517918).
 - TT11 (E5) *changed*, the units (U1): `systemctl list-timers 'dp-*'` shows
   three timers, the hourly and daily with the :35 and 00:50 UTC starts and
   persistence, and the probe's at 12:05 UTC, not persistent (its timer's
