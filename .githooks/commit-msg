@@ -39,17 +39,22 @@ if [[ ! "$SUBJECT" =~ $STAMP ]]; then
   echo "  got:    $SUBJECT" >&2
   echo "  wanted: $STAMP_FORM" >&2
   echo >&2
-  echo "  The colon after the api version is part of it, and is the one" >&2
-  echo "  people miss." >&2
+  echo "  The colon is part of it, and is the one people miss." >&2
   exit 1
 fi
 
 CLAIMED_APP="${BASH_REMATCH[1]}"
-CLAIMED_API="${BASH_REMATCH[2]}"
+# An application whose stamp carries no api version has no `versions.api` to ask
+# for: the form says so, as it does to `turpin release` (gitrepo.py's bump).
+CLAIMED_API=""
+[[ "$STAMP_FORM" != *"<M.N>"* ]] || CLAIMED_API="${BASH_REMATCH[2]}"
 
 # Empty when the tree holds no such version, which skips that comparison.
 ACTUAL_APP="$(python3 "$PROFILE" -C "$HERE" version app)" || exit 1
-ACTUAL_API="$(python3 "$PROFILE" -C "$HERE" version api)" || exit 1
+ACTUAL_API=""
+if [[ -n "$CLAIMED_API" ]]; then
+  ACTUAL_API="$(python3 "$PROFILE" -C "$HERE" version api)" || exit 1
+fi
 
 if [[ -n "$ACTUAL_APP" && "$CLAIMED_APP" != "$ACTUAL_APP" ]]; then
   echo "commit refused: subject says app $CLAIMED_APP, $(python3 "$PROFILE" -C "$HERE" get versions.app.file) says $ACTUAL_APP" >&2
