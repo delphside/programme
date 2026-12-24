@@ -1152,11 +1152,11 @@ The datasets are in part 8.
 | C3 | S17, S21, S52, S61 |
 | C4 | S18, S27, S58 |
 | C5 | S28, S78 |
-| C6 | S18, S29, S30, S54, S76 |
-| C7 | S30 |
+| C6 | S18, S29, S30, S54, S76, TT2 |
+| C7 | S30, TT2 |
 | C8 | S22, S23, S24, S29, S53, S76 |
 | C9 | TT1, TT8, TT10, S75, S91 |
-| C10 | S76 |
+| C10 | S76, TT2 |
 | BC1 | S78, S84, S90 |
 | BC2 | S79 |
 | BC3 | S79–S82 |
@@ -1787,22 +1787,21 @@ rules:
   processed or recorded as a gap.
 - TT2 (E5) *changed*: the first `dp items` asks for every item in the snapshot,
   at no more than 50 a second, with no 429, and ends by :25, the item fetch's
-  end (C6, C7). An item Blizzard answers badly is left to the next run, which
-  fetches it (C6). The fetch asks for one item at a time, so 50 a second is a
-  ceiling, and a first fetch takes about 11 to 14 min. On production, the first
+  end (C6, C7, C10). An item C6 leaves to the next run is fetched by it. The
+  fetch asks for one item at a time, so a first fetch takes about 11 to 14 min. On production, the first
   fetch is a post-deployment check that passes on the same terms.
-- TT3 (E5, load) *changed*: over TT1's 72 hours. For two of those hours an ad
-  hoc session is open beside the load, with its `DP_ADHOC_MEMORY_LIMIT` at
-  `200MB` so that a query of it spills without pressing the host. It passes
-  where:
+- TT3 (E5, load) *changed*: runs over TT1's 72 hours. For two of those hours
+  an ad hoc session is open beside the load, with its `DP_ADHOC_MEMORY_LIMIT`
+  at `200MB` so that a query of it spills without pressing the host. The test
+  passes where:
   - every hourly run's `transform` and `export` together, with the run's own
     work shared across its hours, finish inside 5.4.1's hourly processing bound
     (5 min, H10);
-  - each hourly and daily run's container peak, one figure per run, is under
-    1 GiB, with no run reporting `OUT_OF_MEMORY`, over at least six hourly runs
-    outside the session's two hours and one daily. This is the job's container,
-    not DuckDB's 1 GB `memory_limit` of H7: 5.2.7 *Ad hoc session bounds*
-    allows 2 GiB for the two jobs together on that measure;
+  - the container peak of each of at least six hourly runs outside the
+    session's two hours, and of one daily run, one figure per run, is under
+    1 GiB; it is the measure on which 5.2.7 *Ad hoc session bounds* allows
+    2 GiB for the two jobs together;
+  - no run in the 72 hours reports `OUT_OF_MEMORY`;
   - every run makes the copy of the catalog (`adhoc_seconds`, AH1);
   - in each of the session's two hours, the hourly run's `transform` and
     `export` together take no more than 25% longer than their median over the
