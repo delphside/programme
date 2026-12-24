@@ -125,7 +125,7 @@ PROFILE
   assert_output --partial "wanted: app <X.Y.Z> api <M.N>: <subject>"
   PROGRAMME_PROFILE="$FAKES/programme-other.toml" hook "docs: a bare scope prefix"
   assert_failure
-  assert_output --partial "wanted: v<N> / <M>: <subject>"
+  assert_output --partial "wanted: v<N> / <M.N>: <subject>"
 }
 
 @test "under another profile its stamp is accepted and the first one's is not" {
@@ -139,6 +139,9 @@ PROFILE
   PROGRAMME_PROFILE="$FAKES/programme-other.toml" hook "v6 / 8: wrong app"
   assert_failure
   assert_output --partial "subject says app 6, VERSION says 7"
+  PROGRAMME_PROFILE="$FAKES/programme-other.toml" hook "v7 / 9: wrong api"
+  assert_failure
+  assert_output --partial "subject says api 9, API says 8"
 }
 
 @test "a version the tree disagrees on names the profile's file" {

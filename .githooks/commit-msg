@@ -45,7 +45,8 @@ fi
 
 CLAIMED_APP="${BASH_REMATCH[1]}"
 # An application whose stamp carries no api version has no `versions.api` to ask
-# for: the form says so, as it does to `turpin release` (gitrepo.py's bump).
+# for: `<M.N>` in `versions.stamp_form` turns this check on, as it does for
+# `turpin release` (gitrepo.py's bump).
 CLAIMED_API=""
 [[ "$STAMP_FORM" != *"<M.N>"* ]] || CLAIMED_API="${BASH_REMATCH[2]}"
 

@@ -4,7 +4,7 @@ application = "widget"
 
 [versions]
 stamp = '^v([0-9]+) / ([0-9]+): (.+)'
-stamp_form = "v<N> / <M>: <subject>"
+stamp_form = "v<N> / <M.N>: <subject>"
 
 [versions.app]
 file = "VERSION"
