@@ -42,10 +42,9 @@ memory on the Dark Portal hosts* and its decision 7, the session's
 values to 5.4.1; O113 and TT15; and D62.4 and its TT15 item, which run inside
 the slice. The test manager's rulings of 2026-12-24 on delphside/dark-portal#7
 changed TT10 from its reboot on, TT2, C6's rate, and TT3's memory criterion and
-its session's memory limit. The design documents at 4b4e88b, for
-delphside/dark-portal#105 *#5 WP G Del 7 of 7: snapshot expiry by real time*,
-changed K1, D24.5 and TT12 for the release after 0.1.0; 0.1.0 ships the earlier
-wording, in git history.
+its session's memory limit. The design documents of
+delphside/dark-portal#105 *#5 WP G Del 7 of 7: snapshot expiry by real time*
+(the release after 0.1.0) changed K1, D24 and TT12.
 
 | ID | Rule | Source |
 | --- | --- | --- |
