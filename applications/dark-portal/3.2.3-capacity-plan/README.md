@@ -26,6 +26,7 @@ owner's whenever he chooses (the programme's
 | Rows | Source | How it is read |
 | --- | --- | --- |
 | the hourly job's and the analysis's memory, CPU, time and spill | the `sizing/` test, then `dark-portal` and `dark-portal-nonprod` | the `sizing/` scripts of [Dark Portal's repository](https://github.com/delphside/dark-portal/tree/main/sizing), then the job's own timings, to come with delphside/dark-portal#7 *#5 WP B Del 2 of 5: consumable profiles* |
+| the hourly run's transform and export time | `dark-portal` | [*How a session's effect on the hourly run is measured*](#how-a-sessions-effect-on-the-hourly-run-is-measured) |
 | stored data on the host | `dark-portal` | `du -sh` of the data directory, to be named with delphside/dark-portal#7 |
 | stored data in the bucket | the Oracle Cloud console | the bucket's size, read there |
 | Blizzard API quota | the request counts of the collector, which do not exist yet | to come with delphside/dark-portal#7 |
@@ -45,6 +46,7 @@ The memory limits are DuckDB's `memory_limit` setting.
 | **the hourly job's memory** | | `memory_limit` 1 GB, from delphside/dark-portal#12 *MAIN PROJECT: Production sizing* | |
 | **the hourly job's CPU** | | 1 OCPU through the hour | |
 | **the hourly job's time** | | 60 min to the next collection | |
+| **the hourly run's transform and export time**, its median, its slowest and its slowest beside a spilling ad hoc session | | 5 min, the [hourly processing bound](https://github.com/delphside/dark-portal/blob/main/docs/5.4.1-configuration.md#transform) | |
 | **ad-hoc analysis memory** (DuckDB, production) | | `memory_limit` 4 GB, from delphside/dark-portal#12 | |
 | **ad-hoc analysis spill** (production) | | 5 GB of the host's disk kept free for spill, proposed on delphside/dark-portal#12 | |
 | **stored data on the host** | | a few days of bronze (the source snapshots), a number not yet set, from delphside/dark-portal#5 *MAIN PROJECT: Dark Portal v1*; none set for silver and gold | |
@@ -76,3 +78,19 @@ df -h /
 docker system df
 vmstat 5 12   # the st column: steal, expected near zero on whole cores
 ```
+
+## How a session's effect on the hourly run is measured
+
+An ad hoc session shares the CPU and disk with the hourly run, so it may slow
+the run, but only within the hourly processing bound (owner, 2026-12-26,
+delphside/dark-portal#107 *Limit how far an ad hoc session slows the jobs*).
+Each plan reassesses whether that still holds:
+
+- The time is `transform_seconds` plus `export_seconds` in each hourly run's
+  final report, read from the journal of `dp-hourly@production` on
+  `dark-portal`.
+- The runs beside a session are the ones in the hours the owner says he had a
+  session open. If he had none that month, the plan says so and carries the
+  last figure forward with its date.
+- If the headroom is running out, the plan proposes a way to hold the session
+  back. The first to consider is pausing it while a job runs.
