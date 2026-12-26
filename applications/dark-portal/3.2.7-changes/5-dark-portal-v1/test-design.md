@@ -42,9 +42,11 @@ memory on the Dark Portal hosts* and its decision 7, the session's
 values to 5.4.1; O113 and TT15; and D62.4 and its TT15 item, which run inside
 the slice. The test manager's rulings of 2026-12-24 on delphside/dark-portal#7
 changed TT10 from its reboot on, TT2, C6's rate, and TT3's memory criterion and
-its session's memory limit. The design documents of
-delphside/dark-portal#105 *#5 WP G Del 7 of 7: snapshot expiry by real time*
-(the release after 0.1.0) changed K1, D24 and TT12.
+its session's memory limit. The ruling of 2026-12-26 replaced TT3's limit on
+how far the session slows the hourly run with the checks of R12, H1 and H10.
+The design documents of delphside/dark-portal#105 *#5 WP G Del 7 of 7:
+snapshot expiry by real time* (the release after 0.1.0) changed K1, D24 and
+TT12.
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -1131,7 +1133,7 @@ The datasets are in part 8.
 | R7 | S40, S41, S48; UT2; PD3 |
 | R8v | S1, S2, S41; UT3; PD4 |
 | R11 | S78–S90, S92–S96, S105–S110; TT13; PD7; TT14 as a report |
-| R12 | S32, S98, S104, S111; TT15 |
+| R12 | S32, S98, S104, S111; TT3, TT15 |
 | T1 | S17 |
 | T2 | S1, S11, S12, S14 |
 | TR | S1, S2 |
@@ -1193,7 +1195,7 @@ The datasets are in part 8.
 | AH8 | S104, S111; TT15 |
 | AH9 | S111, S112 |
 | H0 | S36, S67, S77, S80, S90, S98 |
-| H1 | S31, S32, S36, S44, S56, S58, S67, S103, S111 |
+| H1 | S31, S32, S36, S44, S56, S58, S67, S103, S111; TT3 |
 | H2 | S27, S29, S34, S36, S45 |
 | H3 | S11, S21, S33, S34, S61, S66, S86, S109; PD5 |
 | H4 | S35 |
@@ -1810,16 +1812,16 @@ rules:
     jobs together;
   - no run in the 72 hours reports `OUT_OF_MEMORY`;
   - every run makes the copy of the catalog (`adhoc_seconds`, AH1);
-  - in each of the session's two hours, the hourly run's `transform` and
-    `export` together take no more than 25% longer than their median over the
-    hours without the session (H1; delphside/dark-portal#5 estimates the steps
-    at 5 to 10 s an hour, so a margin of seconds would say nothing, and 25%
-    leaves room for timing noise and the session's CPU weight).
+  - in each of the session's two hours, the hourly run waits for no lock the
+    session holds, exits 0 and commits its hour (R12, H1), and its `transform`
+    and `export` together finish inside the hourly processing bound (H10).
+    Reported, not judged: those seconds against the median of the
+    session-free hours.
 
   Beside it, reported, not judged: the spread of those steps over the
-  session-free hours (their maximum divided by their median), so that a fail
-  can be told from noise; per hour, `price_level_hour` and `listing_record`
-  rows and bytes, projected to 4 weeks and a year against
+  session-free hours (their maximum divided by their median), so that the
+  session's slowdown can be told from noise; per hour, `price_level_hour` and
+  `listing_record` rows and bytes, projected to 4 weeks and a year against
   delphside/dark-portal#5's figures and the capacity plan; and every job's
   `total_seconds` and step seconds (TM), read against the hourly bound, the
   daily deadline and the two run time limits.
