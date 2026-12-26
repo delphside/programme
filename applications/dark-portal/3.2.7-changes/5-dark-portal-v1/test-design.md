@@ -42,7 +42,8 @@ memory on the Dark Portal hosts* and its decision 7, the session's
 values to 5.4.1; O113 and TT15; and D62.4 and its TT15 item, which run inside
 the slice. The test manager's rulings of 2026-12-24 on delphside/dark-portal#7
 changed TT10 from its reboot on, TT2, C6's rate, and TT3's memory criterion and
-its session's memory limit.
+its session's memory limit. Its ruling of 2026-12-26 replaced TT3's limit on
+how far the session slows the hourly run with R12, H1 and H10.
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -1127,7 +1128,7 @@ The datasets are in part 8.
 | R7 | S40, S41, S48; UT2; PD3 |
 | R8v | S1, S2, S41; UT3; PD4 |
 | R11 | S78–S90, S92–S96, S105–S110; TT13; PD7; TT14 as a report |
-| R12 | S32, S98, S104, S111; TT15 |
+| R12 | S32, S98, S104, S111; TT3, TT15 |
 | T1 | S17 |
 | T2 | S1, S11, S12, S14 |
 | TR | S1, S2 |
@@ -1189,7 +1190,7 @@ The datasets are in part 8.
 | AH8 | S104, S111; TT15 |
 | AH9 | S111, S112 |
 | H0 | S36, S67, S77, S80, S90, S98 |
-| H1 | S31, S32, S36, S44, S56, S58, S67, S103, S111 |
+| H1 | S31, S32, S36, S44, S56, S58, S67, S103, S111; TT3 |
 | H2 | S27, S29, S34, S36, S45 |
 | H3 | S11, S21, S33, S34, S61, S66, S86, S109; PD5 |
 | H4 | S35 |
