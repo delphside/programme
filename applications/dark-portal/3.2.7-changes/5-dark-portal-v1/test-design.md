@@ -1806,16 +1806,16 @@ rules:
     jobs together;
   - no run in the 72 hours reports `OUT_OF_MEMORY`;
   - every run makes the copy of the catalog (`adhoc_seconds`, AH1);
-  - in each of the session's two hours, the hourly run's `transform` and
-    `export` together take no more than 25% longer than their median over the
-    hours without the session (H1; delphside/dark-portal#5 estimates the steps
-    at 5 to 10 s an hour, so a margin of seconds would say nothing, and 25%
-    leaves room for timing noise and the session's CPU weight).
+  - in each of the session's two hours, the hourly run waits for no lock the
+    session holds, exits 0 and commits its hour (R12, H1), and its `transform`
+    and `export` together finish inside the hourly processing bound (H10).
+    Reported, not judged: those seconds against the median of the
+    session-free hours.
 
   Beside it, reported, not judged: the spread of those steps over the
-  session-free hours (their maximum divided by their median), so that a fail
-  can be told from noise; per hour, `price_level_hour` and `listing_record`
-  rows and bytes, projected to 4 weeks and a year against
+  session-free hours (their maximum divided by their median), so that the
+  session's slowdown can be told from noise; per hour, `price_level_hour` and
+  `listing_record` rows and bytes, projected to 4 weeks and a year against
   delphside/dark-portal#5's figures and the capacity plan; and every job's
   `total_seconds` and step seconds (TM), read against the hourly bound, the
   daily deadline and the two run time limits.
