@@ -42,8 +42,8 @@ memory on the Dark Portal hosts* and its decision 7, the session's
 values to 5.4.1; O113 and TT15; and D62.4 and its TT15 item, which run inside
 the slice. The test manager's rulings of 2026-12-24 on delphside/dark-portal#7
 changed TT10 from its reboot on, TT2, C6's rate, and TT3's memory criterion and
-its session's memory limit. Its ruling of 2026-12-26 replaced TT3's limit on
-how far the session slows the hourly run with R12, H1 and H10.
+its session's memory limit. The ruling of 2026-12-26 replaced TT3's limit on
+how far the session slows the hourly run with the checks of R12, H1 and H10.
 
 | ID | Rule | Source |
 | --- | --- | --- |
