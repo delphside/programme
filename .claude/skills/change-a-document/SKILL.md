@@ -54,8 +54,9 @@ procedure answers *where does this go?*
      The programme's own numbered documents have no map: search them as step 4
      says.
 3. **Read that section before writing.** Where the fact is already there,
-   whole or in part, the change is an edit. Text between `<!-- rule` comments is
-   filled from the rule register: change it there, as
+   whole or in part, the change is an edit. Text between `<!-- rule` comments,
+   and each file of `.claude/rules/`, is filled from the rule register: change
+   it there, as
    [1.5 *The rule register*](../../../docs/1.5-writing-documents.md#the-rule-register)
    says.
 4. **If you cannot find the section, search for it.** Search the documents

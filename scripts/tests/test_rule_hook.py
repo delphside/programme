@@ -168,7 +168,10 @@ class WhatACallFires(Case):
              "for i in 1 2; do turpin release; done", "while ! turpin release; do x; done",
              "turpin \\\n  release", "# don't stop\nturpin release", "x 2>&1 && turpin release",
              "cat > f <<'E'\nit's text\nE\nturpin release", "cat <<A <<-B\n1\nA\n2\n\tB\nturpin release",
-             "echo 'open", "{ turpin release; }"]
+             "echo 'open", "{ turpin release; }", 'x "$(y)" && turpin release', "x $(y (z)) ; turpin release",
+             "git add x && x -m \"$(cat <<'E'\ndon't (\nE\n)\" && turpin release", "x $(y # don't\n) && turpin release",
+             "x $'it\\'s' && turpin release", "x ) ; turpin release", "bash ./deliver/turpin release",
+             "ls | xargs -n1 turpin release", "nice turpin release"]
 
     def test_a_trigger_is_seen_wherever_the_shell_runs_it(self):                      # S4
         for i, form in enumerate(self.FORMS):
@@ -198,6 +201,21 @@ class WhatACallFires(Case):
         self.assertEqual(self.call("git push both", session="s2"), O2)
         self.assertNotIn("before a push", self.said)
         self.assertIn("Both rule three.", self.said)
+
+    def test_rules_too_long_for_one_refusal_come_in_the_next(self):
+        long = "".join(f'[long-{i}]\nrule = "{i} {"word " * 500}end."\nwhen = "{w}"\nlevel = "reminder"\n'
+                       for i, w in enumerate(("release", "release", "push", "both")))
+        self.register(TRIGGERS, RULES + long)
+        call, shown = "git push both && turpin release", []
+        for more in (True, False):
+            self.assertEqual(self.call(call), O2)
+            self.assertLess(len(self.said), 9000)
+            self.assertEqual("again for the rest" in self.said, more)
+            self.assertEqual("will now go through" in self.said, not more)
+            shown.append(self.said)
+        self.assertEqual(self.call(call), O1)
+        for i in range(4):
+            self.assertEqual(sum(f"{i} word" in s for s in shown), 1)
 
     def test_the_refusal_names_the_triggers_skill(self):                              # S15
         self.call("git push")
@@ -332,7 +350,7 @@ class WhenTheHookFails(Case):
             self.call(call, session=f"s{i}", PATH=f"{bin_}:{os.environ['PATH']}")
         lines = (self.tmp / "called").read_text().splitlines()
         self.assertEqual(len(lines), 1)
-        self.assertRegex(lines[0], r"^git -C \S+ status ")
+        self.assertRegex(lines[0], r"^git --no-optional-locks -C \S+ status ")
 
     def test_its_state_holds_no_text_from_the_call(self):                             # S13
         self.assertEqual(self.call("git push MARKER"), O2)
@@ -394,16 +412,18 @@ class TheRealTriggers(Case):
     TABLE = {
         "name-an-issue": (
             [("mcp__hearthbot__post_message", {"text": "x"}), github("add_issue_comment"), "gh issue comment 5 -b x",
+             "gh -R o/r issue comment 5 -b x", "gh issue reopen 5 -c x", "gh api graphql -f query='mutation {addComment(x)}'",
              API + "/issues/5/comments -f body=x", "gh api repos/o/r/issues/5/comments -F body=@f",
              'gh api "repos/$R/issues/$n/comments" -f body="a b"', API + "/pulls/5/comments/7/replies -f body=x",
              "git commit -m x"],
             ["gh issue view 5", "gh api repos/o/r/issues/5/comments", github("issue_read"),
              "gh api repos/o/r/issues/5/comments --jq '.[] | -f'"]),
         "raise-or-edit-an-issue": (
-            ["gh issue create -t x", "gh issue edit 5", API + "/issues -f title=x", "gh api repos/o/r/issues -f title=x",
+            ["gh api graphql -f query='mutation {updateIssue(x)}'", API + "/issues/5/sub_issues -F sub_issue_id=7",
+             API + "/issues/5/dependencies/blocked_by -F issue_id=7", "gh issue create -t x", "gh issue edit 5", API + "/issues -f title=x", "gh api repos/o/r/issues -f title=x",
              "gh api -X PATCH repos/o/r/issues/5 -F body=@f", "gh api repos/o/r/issues/5 --method PATCH -f state=closed",
              'gh api -X PATCH "repos/$REPO/issues/$N" -F body=@f', github("issue_write")],
-            ["gh api repos/o/r/issues/5", "gh api -X GET repos/o/r/issues -f state=open", github("list_issues"),
+            ["gh api graphql -f query='{issue(number: 5) {title}}'", "gh api repos/o/r/issues/5", "gh api -X GET repos/o/r/issues -f state=open", github("list_issues"),
              "gh api 'repos/o/r/issues?state=open'", API + "/issues/5/comments -f body=x"]),
         "record-a-decision": (
             [API + "/issues -f type=Decision", API + "/issues -f type='Decision'", "gh issue create --type Decision",
@@ -418,7 +438,8 @@ class TheRealTriggers(Case):
              API + '/issues --input - <<E\n{"type":"Project"}\nE', ("mcp__github__issue_write", {"type": "Project"})],
             [API + "/issues -f type=Requirement -f body='A Project'", API + "/issues --input requirement.json"]),
         "set-a-field-or-milestone": (
-            [STATE % '"Scope"', "gh api -X PATCH repos/o/r/issues/5 -F milestone=3"],
+            ["gh api graphql -f query='mutation($i: ID!) {setIssueFieldValue(input: {issueId: $i}) {x}}'",
+             STATE % '"Scope"', "gh api -X PATCH repos/o/r/issues/5 -F milestone=3"],
             ["gh api repos/o/r/issues/5/issue-field-values", "gh api -X PATCH repos/o/r/issues/5 -f title=x"]),
         "design-a-project": (
             [STATE % '"Design and Test Approach"', STATE % ' "Design and Test Approach"',
@@ -433,8 +454,9 @@ class TheRealTriggers(Case):
             ["turpin deploy preview abc", "ssh-add", "git remote add o ssh://h/r"]),
         "branch-or-push": (
             ["git switch -c x", "git switch -q -c x", "git checkout -b x", "git checkout -q -B x origin/main",
+             "git checkout -bx", "git switch --create=x", "git branch x", "git worktree add ../x -b x", "git pull origin main",
              "git merge main", "git push", "git -C /d push", "git -C /d -c a=b push -u origin x"],
-            ["git switch main", "git checkout -- b", "git stash push", "git merge-base a b", "git log"]),
+            ["git branch --show-current", "git branch", "git worktree list", "git switch main", "git checkout -- b", "git stash push", "git merge-base a b", "git log"]),
         "commit": (
             ["git commit", "git commit -qam x", "git -C /d commit"],
             ["git log --grep commit", "git commit-tree x"]),
@@ -442,6 +464,7 @@ class TheRealTriggers(Case):
             ["gh pr create", "gh pr merge 5", API + "/pulls -f title=x",
              "gh api -X PUT repos/o/r/pulls/5/merge -f merge_method=rebase",
              "gh api -X POST repos/o/r/pulls/5/ccr/ready_for_review", "programme/scripts/deliver/create-pr.sh x",
+             "bash programme/scripts/deliver/create-pr.sh x", "gh api graphql -f query='mutation {mergePullRequest(x)}'",
              github("create_pull_request"), github("merge_pull_request")],
             ["gh api repos/o/r/pulls/5", API + "/pulls/5/comments -f body=x", github("pull_request_read"),
              "gh pr view 5"]),
@@ -478,7 +501,21 @@ class TheRealTriggers(Case):
                     with self.subTest(name, call=call):
                         outcome = self.call(call, session=f"s{n}")
                         self.assertNotEqual(outcome, O3, self.said)
+                        self.assertLess(len(self.said), 9000, "Claude Code would cut it short")
                         self.assertEqual(words in self.said, expected)
+
+    def test_no_refusal_is_longer_than_claude_code_shows(self):
+        call = ("git -C doc commit && git -C test commit && git push && turpin deploy production x && "
+                + self.STATE % '"Design and Test Approach"' + "\n" + self.API + "/issues -f type=Project\n"
+                + self.API + "/pulls -f title=x")
+        for turn in range(9):
+            run = subprocess.run([sys.executable, str(self.prog / ".claude/hooks/rule-hook.py")],
+                                 input=self.payload(call), capture_output=True, text=True, env=self.env)
+            if not run.stdout:
+                break
+            self.assertLess(len(run.stdout), 10000)
+        self.assertGreater(turn, 1)
+        self.assertLess(turn, 8)
 
     def test_every_trigger_has_a_way_to_be_noticed_or_stays_in_claude_md(self):
         prompted = {n for n, t in self.real.items() if "fires-on" in t or "paths" in t}

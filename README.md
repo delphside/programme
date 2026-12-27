@@ -26,7 +26,7 @@ application's own tooling differs from the programme's.
 | [`.claude/skills/`](.claude/skills/) and [`.claude/agents/`](.claude/agents/) | the skills and agents every application uses |
 | [`.claude/agents-common.md`](.claude/agents-common.md) | what every agent reads first |
 | [`.claude/google-style-rules.md`](.claude/google-style-rules.md) | the Google style guide's rules `document-reviewer-reader` applies, with the guide's attribution |
-| [`.claude/hooks/`](.claude/hooks/) | the Claude Code hooks an application runs ([1.1](docs/1.1-programme-tooling.md) says how), and `application-root.sh`, which they source |
+| [`.claude/hooks/`](.claude/hooks/) | the Claude Code hooks an application runs ([1.1](docs/1.1-programme-tooling.md) says how), and `application-root.sh`, which the shell ones source |
 | [`.claude/rules/`](.claude/rules/) | the path rules, written by `rules.py` from the rule register ([1.5](docs/1.5-writing-documents.md#how-a-rule-reaches-claude)) |
 | [`.claude/settings.json`](.claude/settings.json) | runs the rule hook in a local session of this repository |
 | [`.claude/cloud-environment-setup.sh`](.claude/cloud-environment-setup.sh) | the setup script of the cloud environment |

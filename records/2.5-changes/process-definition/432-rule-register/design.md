@@ -143,15 +143,17 @@ lists:
 | `paths` | the files whose opening loads its path rule, and whose change `git commit` looks for |
 
 **A command's words count where the shell would run them**: at the start of a
-line, after `;`, `&&`, `|`, `(` or `<(`, and behind `env`, `sudo`, `timeout` or a
-variable's setting. Words in quotes, a comment or a heredoc are only mentioned,
-and stay silent. A value counts anywhere in the call that fired, and in the
-file that its `--input` or `@FILE` names.
+line, after `;`, `&&`, `|`, `(` or `<(`, and behind `env`, `sudo`, `timeout` or
+a variable's setting. Words in quotes, a comment or a heredoc are only
+mentioned, and stay silent. A value counts anywhere in the call that fired, and
+in the file that its `--input` or `@FILE` names.
 
-**A false alarm costs one repeated call, and a miss costs a forgotten rule**, so
-the patterns need not cover every form of shell. Known misses, each let through
-in silence: a command inside `bash -c` or a script, a value held in a variable,
-and a change to production by a tool of its own.
+**A false alarm costs one repeated call, and a miss costs a forgotten rule**,
+so the patterns need not cover every form of shell. Known misses, each let
+through in silence: a command inside `bash -c` or a script, a value held in a
+variable, a state set by GraphQL (which sends an option's id, so only the
+trigger for setting a field fires) and a change to production by a tool of its
+own.
 
 ### A rule block
 
@@ -202,7 +204,9 @@ again, where other hook text arrives after the call.
    call through and says nothing.
 2. Where this agent has not yet been shown one of them, the hook refuses the
    call. The one refusal carries the rules of each trigger not yet shown, names
-   its skill and says that the same call will now go through.
+   its skill and says that the same call will now go through. Claude Code shows
+   only the head of a hook's output over about 10,000 characters, so rules
+   beyond 8,000 wait for the repeat, which is refused with them.
 3. Every later call that fires only triggers already shown goes through in
    silence, whatever its text.
 4. After Claude Code summarises the main thread's session, its triggers are due
@@ -212,17 +216,17 @@ An *agent* is the main thread or one subagent, told apart by the session's id
 with the agent's: neither reads what another was shown. A resumed session keeps
 what it was shown, and a cleared one starts afresh.
 
-**`git commit` is the second chance for a path rule**, because a file changed by
-a shell command loads none, as the trial found. The hook looks at every changed
-file in the repository the command names, staged or not, since `git add` may be
-in the same command, and at every file the command itself names, since it may
-change one before it commits. A session that loaded the path rule as well sees those
-rules twice, at most once each.
+**`git commit` is the second chance for a path rule**, because a file changed
+by a shell command loads none, as the trial found. The hook looks at every
+changed file in the repository the command names, staged or not, since
+`git add` may be in the same command, and at every file the command itself
+names, since it may change one before it commits. A session that loaded the
+path rule as well sees those rules twice, at most once each.
 
 **Calls made side by side**: at least one is refused with the rules, and the
-other may go through. Where `comment-check.sh` refuses the same call, Claude Code
-passes on the reason of one hook and the added context of both, so each hook
-gives what it has to say as added context.
+other may go through. Where `comment-check.sh` refuses the same call, Claude
+Code passes on the reason of one hook and the added context of both, so each
+hook gives what it has to say as added context.
 
 **The hook judges no text.** A rule missed again though its reminder is shown
 moves up to a check, which is designed then for that rule (*Keeping it
@@ -267,16 +271,17 @@ the same turn (R6). The cases a new rule must answer are still listed first
 **The weekly review curates it** (owner, 2026-12-23), as a part of the
 `weekly-digest` activity:
 
-1. A thread that finds a rule missed notes it in the week's draft, as
-   [1.11](../../../../docs/1.11-continual-improvement.md#the-five-questions)
-   already asks, now with the rule's id.
+1. A thread that finds a rule missed notes it in the week's draft, with the
+   rule's id, as
+   [1.11](../../../../docs/1.11-continual-improvement.md#rules-that-were-missed)
+   asks.
 2. The review adds each note to `records/2.9-missed-rules.csv`: the date, the
    rule, its level then, whether it had been shown (`yes`, `no` or `unknown`),
    who noticed and where. The thread that notes the miss says whether it was
    shown, because the hook's state goes with its container. `P-13` links to the
    file.
-3. A rule missed twice at its present level is moved, and the count then starts
-   again:
+3. A rule missed twice at its present level is moved. The row records what was
+   done, so the count starts again:
    - a recall rule becomes a reminder;
    - a reminder missed though it was shown becomes a check, whose tests go to
      the test manager before it is built; where no script can tell, its wording

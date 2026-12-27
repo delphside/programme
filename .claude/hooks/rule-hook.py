@@ -48,9 +48,14 @@ from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parents[2] / "config" / "rules"
 MAIN = "main"
+# Claude Code shows only the head of a hook's output over about 10,000 characters.
+MOST = 8000
+ANSI = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.S)
+HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([^\s'\"<>|;&()]+)\1")
 # Words that stand before a command and run it, each with the pattern of what it takes first.
 BEFORE = re.compile(
-    r"(?:(?:if|then|elif|else|while|until|do|time|exec|command|nohup|!|\{) "
+    r"(?:(?:if|then|elif|else|while|until|do|time|exec|command|nohup|nice|!|\{) "
+    r"|(?:bash|sh|python3?) (?=[^-\s])|xargs (?:-\S+ )*"
     r"|[A-Za-z_]\w*=\S* "
     r"|env (?:-u \S+ |-\S+ )*|sudo (?:-[ugh] \S+ |-\S+ )*|timeout (?:-[sk] \S+ |-\S+ )*\S+ )+")
 
@@ -61,32 +66,23 @@ class Late(Exception):
 
 # --- reading a shell command -------------------------------------------------
 
-def inner(text, i):
-    """The text between the bracket before `i` and the one that closes it, and where it ends."""
-    depth, start, quote = 1, i, ""
-    while i < len(text):
-        c = text[i]
-        if c == "\\" and quote != "'":
-            i += 1
-        elif quote:
-            quote = "" if c == quote else quote
-        elif c in "'\"":
-            quote = c
-        elif c in "()":
-            depth += 1 if c == "(" else -1
-            if not depth:
-                break
-        i += 1
-    return text[start:i], i + 1
-
-
 def commands(text):
     """Each simple command the shell would run in `text`, as its list of words.
 
     It reads only what tells a command from text that mentions one, and never
     fails: what it cannot read becomes a word."""
-    words, word, heredocs, found = [], None, [], []
+    found = []
     i = 0
+    while i < len(text):        # again after a bracket that closes nothing
+        i = scan(text, i, found)
+    return found
+
+
+def scan(text, i, found):
+    """Read commands from `i` into `found`, to the bracket that closes this level or the end, and
+    say where that is. `$(…)` and `(…)` are each read by a scan of their own, so a quote, a comment
+    or a heredoc inside one is over when it is."""
+    words, word, heredocs = [], None, []
 
     def end_word():
         nonlocal word
@@ -106,6 +102,8 @@ def commands(text):
             if text[i + 1:i + 2] != "\n":
                 word = (word or "") + text[i + 1:i + 2]
             i += 2
+        elif m := ANSI.match(text, i):
+            word, i = (word or "") + m[1], m.end()
         elif c == "'":
             end = text.find("'", i + 1)
             end = len(text) if end < 0 else end
@@ -118,16 +116,14 @@ def commands(text):
                     word += text[i + 1:i + 2]
                     i += 2
                 elif text.startswith("$(", i):
-                    body, i = inner(text, i + 2)
-                    found += commands(body)
+                    i = scan(text, i + 2, found)
                     word += "$()"
                 else:
                     word += text[i]
                     i += 1
             i += 1
         elif text.startswith("$(", i):
-            body, i = inner(text, i + 2)
-            found += commands(body)
+            i = scan(text, i + 2, found)
             word = (word or "") + "$()"
         elif c == "`":
             end = text.find("`", i + 1)
@@ -140,7 +136,7 @@ def commands(text):
         elif text.startswith("<<<", i):
             end_word()
             i += 3
-        elif m := re.compile(r"<<-?[ \t]*(['\"]?)([^\s'\"<>|;&()]+)\1").match(text, i):
+        elif m := HEREDOC.match(text, i):
             end_word()
             heredocs.append(m[2].replace("\\", ""))
             i = m.end()
@@ -151,7 +147,13 @@ def commands(text):
                 close = re.compile(rf"^[ \t]*{re.escape(mark)}[ \t]*$", re.M).search(text, i)
                 i = close.end() if close else len(text)
             heredocs = []
-        elif c in ";&|()":
+        elif c == "(":
+            end_command()
+            i = scan(text, i + 1, found)
+        elif c == ")":
+            end_command()
+            return i + 1
+        elif c in ";&|":
             # `2>&1` and `&>` are redirections, not the end of a command.
             if c == "&" and (text[i - 1:i] in ("<", ">") or text[i + 1:i + 2] == ">"):
                 end_word()
@@ -165,7 +167,7 @@ def commands(text):
             word = (word or "") + c
             i += 1
     end_command()
-    return found
+    return i
 
 
 def line_of(words):
@@ -243,15 +245,16 @@ def fired(call, triggers):
 
 
 def glob(pattern):
-    """A path pattern as Claude Code's path rules read it: `**/` is any folders, `*` stays in one."""
+    """A path pattern as Claude Code's path rules read it: `**/` is any folders, `*` stays in one.
+    rules.py refuses the forms this does not know, braces and brackets."""
     parts = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
     return re.compile("".join(parts.get(p) or re.escape(p) for p in re.split(r"(\*\*/|\*\*|\*|\?)", pattern)))
 
 
 def changed(folder):
     """Each changed or new file of the repository, from its top; none where it is no repository."""
-    run = subprocess.run(["git", "-C", str(folder), "status", "--porcelain", "-z", "--untracked-files=all",
-                          "--no-renames"], capture_output=True, text=True, errors="replace")
+    run = subprocess.run(["git", "--no-optional-locks", "-C", str(folder), "status", "--porcelain", "-z",
+                          "--untracked-files=all", "--no-renames"], capture_output=True, text=True, errors="replace")
     return [entry[3:] for entry in run.stdout.split("\0") if entry] if run.returncode == 0 else []
 
 
@@ -265,6 +268,9 @@ class Shown:
         self.folder = root / safe(data.get("session_id") or os.getppid())
         self.agent = safe(data.get("agent_id") or MAIN)
         self.root = root
+
+    def has(self, name):
+        return (self.folder / self.agent / name).exists()
 
     def first(self, name):
         """Mark it as shown to this agent: true the first time only."""
@@ -295,7 +301,7 @@ WHY = "The rule hook held this call once, so that the rules for this step are re
 
 
 def told(names, triggers, rules):
-    out = [f"{WHY} Read them, and change the call where they ask. The same call will now go through."]
+    out = []
     for name in names:
         t = triggers[name]
         out.append(f"\nThese rules apply {t['means']}.")
@@ -332,11 +338,24 @@ def main():
         names = fired(Call(data), triggers)
         if names:
             rules = read("rules.toml")
-            told(names, triggers, rules)      # a register it cannot show leaves nothing marked
-            due = [n for n in names if shown.first(n)]
+            said = {n: told([n], triggers, rules) for n in names}
+            # From here the deadline is off: a trigger marked and not shown would be lost.
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            due, more, size = [], False, 0
+            for n in names:
+                if shown.has(n):
+                    continue
+                if due and size + len(said[n]) > MOST:
+                    more = True
+                elif shown.first(n):
+                    due.append(said[n])
+                    size += len(said[n])
             if due:
+                then = ("Make the same call again for the rest of its rules." if more
+                        else "The same call will now go through.")
                 say(permissionDecision="deny", permissionDecisionReason=f"{WHY} They are in this hook's added context.",
-                    additionalContext=told(due, triggers, rules))
+                    additionalContext="\n".join(
+                        [f"{WHY} Read them, and change the call where they ask. {then}", *due]))
     except Exception as e:      # whatever it is, the call goes through and the session is told
         signal.setitimer(signal.ITIMER_REAL, 0)
         try:
