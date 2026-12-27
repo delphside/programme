@@ -68,7 +68,7 @@ docs/1.6 records the app it works through.
 - **Triage is joint: the owner comments first, and Claude writes the triage comment and sets the fields from his.** ([1.2](docs/1.2-change-lifecycle.md#what-triage-asks))
   - Claude triages alone in Process Definition, Programme Tooling and each application's Delivery Tooling, and for type `tooling` or `documentation` in any workstream.
   - Claude triages a dependency advisory alone too, except whether it can wait, which goes to the owner.
-  - What the owner decides goes to him whatever the workstream: for example, a change reaching production, the product and its rules, and anything irreversible outside git.
+  - What the owner decides, listed in 1.7 *Owner*, goes to him whatever the workstream: for example, a change reaching production, the product and its rules, anything irreversible outside git and a new or changed rule.
 - **Whether to do something is a requirement; how to do it is a decision.** An idea not yet agreed is raised as a requirement. ([1.2](docs/1.2-change-lifecycle.md#decisions))
 - **Options live in the issue's body, numbered, each saying what it constrains.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
 - **A dependency is declared from both ends, `waits on` in one body and `is needed by` in the other, and as a GitHub dependency link.** `board-check.py` reports a line with no link behind it, within the issue's own repository. ([1.2](docs/1.2-change-lifecycle.md#where-a-dependency-is-recorded))
