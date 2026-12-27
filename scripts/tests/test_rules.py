@@ -196,7 +196,8 @@ class Filling(World):
 
     def test_a_hash_in_a_code_fence_is_no_heading(self):
         text = self.get("docs/1.5-writing.md")
-        for before, after in (("```bash", "```"), ("~~~", "~~~"), ("````markdown\n```sh", "```\n````"), ("````\n```", "````")):
+        for before, after in (("```bash", "```"), ("~~~", "~~~"), ("````markdown\n```sh", "```\n````"), ("````\n```", "````"),
+                              ("- ```sh", "  ```"), ("1. > ```sh", "   > ```")):
             self.swap("docs/1.5-writing.md", "## Who serves\n", f"## Who serves\n\n{before}\n# a comment\n{after}\n")
             self.assertEqual((0, ""), self.run_rules("--check"), before)
             self.put("docs/1.5-writing.md", text)

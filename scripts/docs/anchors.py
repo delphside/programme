@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import re
 
-FENCE = re.compile(r" {0,3}(```+(?!.*`)|~~~+)(.*)")
+# A fence may open on a list item's or a quote's own line.
+FENCE = re.compile(r" *(?:(?:[-*+>]|\d+[.)]) +)*(```+(?!.*`)|~~~+)(.*)")
 HEADING = re.compile(r"#{1,6} (.*)$")
 
 
