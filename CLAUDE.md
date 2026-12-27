@@ -166,7 +166,7 @@ them on (Tile Lite Elite's does).
 
 <!-- rules when: open-or-land-a-pull-request -->
 - **The pull request body says which part of the project's scope is being requested, and what is deliberately left out.** It restates nothing that the issue or the documents hold. ([1.2](docs/1.2-change-lifecycle.md#35-pull-requests-and-what-they-are-for-here))
-- **Where the owner's review is owed, Claude adds him as reviewer when it opens the pull request, and asks him in the chat.** He approves, and Claude lands the pull request. ([1.2](docs/1.2-change-lifecycle.md#35-pull-requests-and-what-they-are-for-here))
+- **Where the owner's review is owed, Claude adds him as reviewer when it opens the pull request, and asks him in the chat.** He approves, and Claude lands the pull request by fast-forward. ([1.2](docs/1.2-change-lifecycle.md#35-pull-requests-and-what-they-are-for-here))
 - **Where the owner's review is owed, an approval is of a commit and covers the branch's own changes.** ([1.2](docs/1.2-change-lifecycle.md#35-pull-requests-and-what-they-are-for-here))
   - A new edit of the branch's own returns the pull request to him.
   - A merge, rebase or redo that brings in newer text of its base or `main` keeps the approval, unless it substantially alters those changes.
@@ -189,7 +189,7 @@ them on (Tile Lite Elite's does).
 - **The route decides whether a delivery takes a milestone, a branch, a pull request and a row in the delivery log.** ([1.2](docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery))
   - Production Release always takes all four, and its milestone is a semver.
   - Application Tooling takes all four, and its milestone is a date.
-  - Other takes a date and a row, and host maintenance takes them in the infrastructure application.
+  - Other takes a date and a row, with no branch or pull request, and host maintenance takes them in the infrastructure application.
   - Docs and Programme Tooling takes none of them, and goes straight to `main`.
 - **A change to an application's own asset that reaches the image is a Production Release, and takes a new semver.** The application's artefact register (`3.n.2`) lists those assets. ([1.2](docs/1.2-change-lifecycle.md#route))
 - **Documentation that rides on a release is a pre-approved add-on, delivered with it under the release's semver.** It takes no milestone, pull request or delivery-log row of its own. ([1.2](docs/1.2-change-lifecycle.md#route))
@@ -206,7 +206,7 @@ them on (Tile Lite Elite's does).
   - An Application Tooling one takes none: its pull request and commit message are the record.
   - A Production Release one, whoever raised it, is a row in the release's dependency update project, with no project of its own.
   - A host change the owner decides on is host maintenance.
-- **Host maintenance (a host package, the container runtime, a kernel, a reboot or hand-set host configuration) is the infrastructure application's delivery, numbered by date.** What an application installs on its host is its own release: its scripts, its systemd units and the packages it needs. ([1.2](docs/1.2-change-lifecycle.md#host-maintenance-is-the-infrastructure-applications))
+- **Host maintenance (a host package, the container runtime, a kernel, a reboot or hand-set host configuration) is the infrastructure application's delivery, numbered by date.** What an application installs on its host (its scripts, its systemd units and the packages it needs) is part of the application's next release. ([1.2](docs/1.2-change-lifecycle.md#host-maintenance-is-the-infrastructure-applications))
 - **A release milestone is a shipping list: what is not shipping is moved out before the release is made.** ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
 - **A release is made once, at the end of regression, and deploying it is choosing a version.** ([1.2](docs/1.2-change-lifecycle.md#making-a-release-then-deploying-it))
   - It is made after the test manager has checked the regression results and the owner, or Claude for an application only he uses, judges rehearsal passed.
@@ -218,7 +218,7 @@ them on (Tile Lite Elite's does).
 ## Change or read production
 
 <!-- rules when: change-or-read-production -->
-- **A change to production is the owner's to run, except a release and its deploy of an application only he uses.** ([1.7](docs/1.7-roles-and-responsibilities.md#who-changes-production-and-who-reads-it))
+- **A change to production is the owner's to run, except a release and its deploy of an application only he uses, which are Claude's.** ([1.7](docs/1.7-roles-and-responsibilities.md#who-changes-production-and-who-reads-it))
   - A deploy, a database write, a restart and a configuration change are each a change.
   - Claude asks him for the change, and works from what comes back.
 - **A read of production is Claude's to run where it can reach production, and the owner's whenever he chooses.** ([1.7](docs/1.7-roles-and-responsibilities.md#who-changes-production-and-who-reads-it))
