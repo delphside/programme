@@ -16,3 +16,29 @@ description = "Find the section that owns a fact before adding it to a document,
 
 [name-an-issue]
 means = "before writing a message, a comment, an issue, a pull request or a commit that names an issue or pull request"
+
+[ask-the-owner]
+means = "when putting an ask to the owner, and while one waits for his answer"
+
+[raise-or-edit-an-issue]
+means = "before raising, retitling, triaging or editing an issue"
+skill = "triage"
+description = "Raise, title and triage any issue, whether requirement, project or decision. The minimum fields, how to write a short title that names the thing, what carries a milestone and when Claude triages alone. Use when raising or retitling an issue, or when sweeping the board for untriaged ones."
+
+[record-a-decision]
+means = "when a choice about the work is put, answered or applied"
+skill = "triage"
+
+[plan-a-project]
+means = "before raising a project, or deciding what goes in one and how it is delivered"
+skill = "raise-project"
+description = "Raise a project issue with the seven headings, set its fields and fold the requirements it takes. Use when a project is being raised, or a requirement is being converted into one."
+
+[design-a-project]
+means = "while a project is at `Design and Test Approach`"
+
+[set-a-field-or-milestone]
+means = "before moving an issue's state, or setting one of its fields or its milestone"
+
+[weekly-review]
+means = "when the weekly review of continual improvement proposes a change"

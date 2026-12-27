@@ -63,8 +63,9 @@ procedure answers *where does this go?*
    [diagnoses](#the-diagnoses) it is.
 5. **Act on the diagnosis, and say it in the commit message.** Documentation
    changes go on without the owner. Bring to him, in the chat, only what
-   `CLAUDE.md` *The work* lists: a new or changed rule, and a fact that still
-   cannot be placed, because that blocks the work.
+   [1.2](../../../docs/1.2-change-lifecycle.md#the-standing-pre-approval-for-process-changes)
+   lists: a new or changed rule, and a fact that still cannot be placed,
+   because that blocks the work.
 
    Writing the fact where you are is never the answer.
 
@@ -151,7 +152,8 @@ for a situation, and the fix keeps both intents only once both are known.
 
    Say in the commit message or the requirement where each side came from. A
    fix that changes a rule, or an application, goes to the owner as
-   `CLAUDE.md` *The work* says.
+   [1.2](../../../docs/1.2-change-lifecycle.md#the-standing-pre-approval-for-process-changes)
+   says.
 
 ## Traps
 

@@ -1,11 +1,26 @@
 ---
 name: raise-project
-description: Raise a project issue with the seven headings, set its fields and fold the requirements it takes. Use when a project is being raised, or a requirement is being converted into one.
+description: "Raise a project issue with the seven headings, set its fields and fold the requirements it takes. Use when a project is being raised, or a requirement is being converted into one."
 ---
 
 # Raise a project
 
-**What goes in the project is a judgement**, set by `CLAUDE.md` and
+<!-- rules when: plan-a-project -->
+- **Related change goes in one project, so it is designed once, with as little design as possible coordinated across projects.** ([1.2](../../../docs/1.2-change-lifecycle.md#related-change-belongs-in-the-same-project))
+  - A different route splits a delivery, not a project.
+  - Two projects are right only where deciding one does not constrain the other.
+- **A mechanism that several functions share is owned by one workstream, in a delivery project of its own, and the others design to it.** ([1.2](../../../docs/1.2-change-lifecycle.md#the-exception-a-shared-mechanism-is-owned-once-and-designed-to))
+  - Every use case is a customer of that project, and each workstream builds its own functionality on top, in its own project.
+  - A mechanism that would exist for only one caller belongs to that caller's project.
+- **A shared mechanism ships in the same release as its first customers.** It is scoped and designed independently, and scheduled jointly, on its first callers' milestone. ([1.2](../../../docs/1.2-change-lifecycle.md#the-exception-a-shared-mechanism-is-owned-once-and-designed-to))
+- **A project owns its requirements: whoever raises it folds its sources into it and closes them.** ([1.2](../../../docs/1.2-change-lifecycle.md#the-project-owns-the-requirements-so-its-sources-are-folded))
+- **A project's issue carries seven headings, each holding its content or a link to the document that holds it, never both.** A heading is never absent and never empty. ([1.2](../../../docs/1.2-change-lifecycle.md#2-the-rules))
+- **A work package is at most one delivery, and so one route.** ([1.2](../../../docs/1.2-change-lifecycle.md#the-model-and-the-four-cases-that-follow-from-it))
+  - A delivery may carry several work packages.
+  - Building a tool and running it are two packages.
+<!-- /rules -->
+
+**What goes in the project is a judgement**, made by these rules and
 [1.2](../../../docs/1.2-change-lifecycle.md) and agreed with the owner. This
 skill holds the mechanics, in this order:
 
@@ -20,10 +35,10 @@ skill holds the mechanics, in this order:
 
 ## Agree before raising
 
-**Triage follows `CLAUDE.md`**: joint with the owner, except where Claude
-triages alone. Where triage is joint and the grouping has not been agreed, ask
-the owner. Raising a project folds and closes requirements, which is hard to
-reverse.
+**Triage comes first**, by [1.2 *What triage
+asks*](../../../docs/1.2-change-lifecycle.md#what-triage-asks). Where triage is
+joint and the grouping has not been agreed, ask the owner. Raising a project
+folds and closes requirements, which is hard to reverse.
 
 **Straight to project is allowed** when the change certainly needs doing and how
 it is grouped or split into projects is decided: no requirement needs raising
@@ -52,8 +67,7 @@ headings:
 | Post-deployment checks | only for a requirement no single delivery satisfies | owns, because a check is answered per delivery |
 
 `board-check.py` asks each for what it owes, telling them apart by the parent
-link. Each heading holds the content or a link to the document that holds it,
-never both. The body follows this template:
+link. The body follows this template:
 
 ```markdown
 Raised from: <source>

@@ -1,10 +1,11 @@
 """What a merge into `main` moves on the board.
 
 When a project branch fast-forwards into `main`, its work package has left
-testing: the Phase table in CLAUDE.md puts a merged image change in
-*Deployment* (it waits for the release that ships it) and a merged repository
-change past it (the merge *was* its deployment). Owner, 2026-09-26: *"We need
-to indicate when a wp has moved beyond testing and been merged into main."*
+testing: the phase table in docs/1.2 *Who moves a project's state* puts a
+merged image change in *Deployment* (it waits for the release that ships it)
+and a merged repository change past it (the merge *was* its deployment). Owner,
+2026-09-26: *"We need to indicate when a wp has moved beyond testing and been
+merged into main."*
 
 Called from `.githooks/post-merge` by way of `programme/scripts/board/board-merged.py`. The
 decision is here, apart from git and GitHub, so it can be tested on its own.
