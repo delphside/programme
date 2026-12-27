@@ -6,7 +6,8 @@
 # the rule is retired, no other rule takes it.
 #
 #   rule         one sentence, the whole of what is asked
-#   cases        optional: exceptions and particular forms, a sentence each
+#   cases        optional: exceptions and particular forms, a sentence each; one alone
+#                is filled as a sentence after the rule
 #   when         a trigger in triggers.toml, or a list of them
 #   level        recall    CLAUDE.md holds it, and Claude recalls it
 #                reminder  it is shown when its trigger fires, as by a skill
@@ -22,17 +23,17 @@
 
 [one-fact-one-home]
 rule = "A fact is stated in the document that owns its subject, and every other mention links there."
-cases = [
-  "A rule that the rule register holds is changed there alone, and the register fills each place that states it.",
-  "The argument for a rule goes in its issue or the commit.",
-]
+cases = ["A rule that the rule register holds is changed there alone, and the register fills each place that states it."]
 when = "write-a-document"
 level = "reminder"
 agreed = 2026-12-27
 
 [one-document-one-scope]
 rule = "Each numbered document covers one scope, set by its number, and says what is true now with at most a line of reason."
-cases = ["History, argument and quotations go in the issue or the commit."]
+cases = [
+  "History, argument and quotations go in the issue or the commit.",
+  "Evidence that would be costly to acquire again, such as a measurement or a negative result, stays in the document.",
+]
 when = "write-a-document"
 level = "reminder"
 
@@ -79,7 +80,7 @@ level = "reminder"
 agreed = 2026-12-23
 
 [templates-together]
-rule = "Templates live together in `docs/templates/`, and the numbered document that owns the rule links to them."
+rule = "Templates live together in `docs/templates/`, each linked from the numbered document that owns the rule it serves."
 cases = [
   "A template carries the form and no argument.",
   "GitHub's issue and pull request forms stay in `.github/`, where it reads them.",
@@ -92,14 +93,14 @@ agreed = 2026-09-22
 rule = "Look up the industry's word before inventing one, and look inside the standard already adopted: ITIL, where it has the practice."
 cases = [
   "Take the standard's term and shape, and leave ceremony that needs more people than the programme has.",
-  "The document says which practice an answer came from.",
+  "The document that adopts an answer says which practice it came from.",
 ]
 when = "write-a-document"
 level = "reminder"
 agreed = 2026-09-22
 
 [standards-list-before-naming]
-rule = "Before naming anything, read the standard's own list, including its supplementary parts, then one neighbouring standard."
+rule = "Before naming anything, read the adopted standard's own list of terms, including its supplementary parts, then one neighbouring standard's."
 cases = ["*We named it ourselves* is never the reason to keep a name: one that only this repository knows costs every future reader."]
 when = "write-a-document"
 level = "reminder"
@@ -120,7 +121,8 @@ agreed = 2026-11-16
 [consult-the-owning-document]
 rule = "At a process step, consult the document that owns it."
 cases = [
-  "A process question with a choice still open is a `Decision` issue. Claude applies the answer to the one place that part of the process is documented, and the owner closes the issue once he has read the outcome.",
+  "A process question with a choice still open is a `Decision` issue.",
+  "Claude applies its answer to the one place that part of the process is documented, and the owner closes the issue after he has read the outcome.",
   "The process-definition glossary's D1 to D38 are history, and nothing is added to them.",
 ]
 when = "always"

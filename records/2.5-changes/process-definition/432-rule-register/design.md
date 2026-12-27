@@ -67,7 +67,7 @@ cases = [
   "A commit body writes `#N \"title\"`.",
   "A `Refs #N` trailer takes no title.",
 ]
-when = "post-a-message"
+when = "name-an-issue"
 level = "check"
 enforced-by = ["scripts/board/cite.py"]   # an example: no such script exists yet
 agreed = 2026-11-16
@@ -113,7 +113,7 @@ The 84 rules of `CLAUDE.md` fall under 19 triggers:
 | start a session | 1 | the start of a session | the inbox hook's to-do list |
 | write a document | 12 | opening a matching file | path rule |
 | write a test or a check | 2 | opening a matching file | path rule |
-| post a message | 1 | the chat, issue and pull request tools, and `gh` | hook |
+| name an issue | 1 | the chat, issue and pull request tools, and `gh` | hook |
 | raise or edit an issue | 6 | `gh api` writing an issue | hook, naming the triage skill |
 | set a field or a milestone | 5 | `gh api` writing either | hook, and `board-check.py` |
 | launch an agent | 1 | the `Agent` tool | hook |
