@@ -1,0 +1,18 @@
+# When rules apply: one table per trigger, named for what is being done.
+# Read by scripts/docs/rules.py, which says how the register works.
+#
+#   means        what is happening when the trigger fires
+#   skill        optional: the skill that shows the trigger's rules beside its procedure
+#   description  optional, one trigger to a skill: the skill's own `description`,
+#                which tells Claude when to use it
+
+[always]
+means = "any work, in any session"
+
+[write-a-document]
+means = "before writing to a numbered document, CLAUDE.md, a skill, an agent file or a README"
+skill = "change-a-document"
+description = "Find the section that owns a fact before adding it to a document, CLAUDE.md, a skill, an agent file or a README, so each fact has one home, and find how two documents, or a document and the code, came to disagree before fixing either. Use before writing to any of these, and when documents or code disagree."
+
+[name-an-issue]
+means = "before writing a message, a comment, an issue, a pull request or a commit that names an issue or pull request"

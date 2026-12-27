@@ -222,7 +222,8 @@ fi
 #
 # In the programme repository there is no application and so no map; the derived
 # document there is docs/1.6's vocabulary table, generated from the board's source,
-# and the same rule applies: a gate, fixed by `board-vocabulary.py --write`.
+# and the rules filled from the rule register; the same rule applies: a gate, fixed
+# by `board-vocabulary.py --write` and `rules.py --write`.
 echo
 bold "4. the document map"
 if (( PROGRAMME_ONLY )); then
@@ -231,6 +232,12 @@ if (( PROGRAMME_ONLY )); then
   # Exit 1 is stale and 2 could not judge; either fails, and it says which.
   if "$SELF/../board/board-vocabulary.py" --check "$HERE/docs/1.6-github-project-board.md"; then
     echo "  docs/1.6's vocabulary table is current"
+  else
+    FAILED=1
+  fi
+  # And every rule filled from the rule register, config/rules/ (rules.py).
+  if "$SELF/rules.py" --check; then
+    echo "  every rule the register holds is filled as it says"
   else
     FAILED=1
   fi

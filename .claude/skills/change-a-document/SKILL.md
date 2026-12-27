@@ -8,6 +8,36 @@ description: Find the section that owns a fact before adding it to a document, C
 *One fact, one home* needs every home known. With hundreds of sections, this
 procedure answers *where does this go?*
 
+## The rules
+
+<!-- rules when: write-a-document -->
+- **A fact is stated in the document that owns its subject, and every other mention links there.** ([1.5](../../../docs/1.5-writing-documents.md#one-fact-one-home))
+  - A rule's wording is changed in the rule register alone, which fills each place that states it.
+  - The argument for a rule goes in its issue.
+- **Each numbered document covers one scope, set by its number, and says what is true now with at most a line of reason.** ([1.5](../../../docs/1.5-writing-documents.md#each-range-covers-one-scope))
+  - History, argument and quotations go in the issue or the commit.
+- **Where two documents disagree, or a document and the code, read the commit history for how the disagreement came about before resolving it.** ([1.5](../../../docs/1.5-writing-documents.md#where-documents-or-code-disagree))
+- **Every setting an application has is listed in its configuration reference, (3+n).4.1.** ([1.5](../../../docs/1.5-writing-documents.md#where-an-applications-settings-are-listed))
+  - Deployment settings (addresses, keys, hosts) are environment variables.
+  - Product settings (defaults, rate limits, retention, time limits) are in one code module per area.
+- **When something changes, change the document, and leave a closed issue as it is.** ([1.2](../../../docs/1.2-change-lifecycle.md#the-documents-live-the-issues-expire))
+  - A closed issue is never cited as a rule's authority.
+  - A line added to a closed issue as it is superseded, pointing at what replaced it, is a record and is allowed.
+- **A change document lives in its parent project's folder, under its application's `3.n.7-changes/` or the programme's `records/2.5-changes/`.** ([1.2](../../../docs/1.2-change-lifecycle.md#which-document-goes-where))
+  - A work package has no folder of its own.
+- **A report the programme produces on a cadence is one file per period, in a folder named for the report, and the next one does not supersede it.** ([1.2](../../../docs/1.2-change-lifecycle.md#which-document-goes-where))
+  - The weekly digest is a page and its companion file.
+  - A report may be regenerated until the owner has reviewed it, and is afterwards corrected but never reworked.
+- **Templates live together in `docs/templates/`, and the numbered document that owns the rule links to them.** ([1.5](../../../docs/1.5-writing-documents.md#templates))
+  - A template carries the form and no argument.
+  - GitHub's issue and pull request forms stay in `.github/`, where it reads them.
+- **Look up the industry's word before inventing one, and look inside the standard already adopted: ITIL, where it has the practice.** ([1.2](../../../docs/1.2-change-lifecycle.md#look-it-up-before-naming-it))
+  - Take the standard's term and shape, and leave ceremony that needs more people than the programme has.
+  - Say which practice an answer came from.
+- **Before naming anything, read the standard's own list, including its supplementary parts, then one neighbouring standard.** ([1.2](../../../docs/1.2-change-lifecycle.md#look-it-up-before-naming-it))
+  - *We named it ourselves* is never the reason to keep a name: one that only this repository knows costs every future reader.
+<!-- /rules -->
+
 ## The procedure
 
 1. **Name the subject.** It is the *thing the sentence is about*, not the
