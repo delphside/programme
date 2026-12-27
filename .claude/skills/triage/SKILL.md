@@ -1,17 +1,27 @@
 ---
 name: triage
-description: Raise, title and triage any issue, whether requirement, project or decision. The minimum fields, how to write a short title that names the thing, what carries a milestone and when Claude triages alone. Use when raising or retitling an issue, or when sweeping the board for untriaged ones.
+description: "Raise, title and triage any issue, whether requirement, project or decision. The minimum fields, how to write a short title that names the thing, what carries a milestone and when Claude triages alone. Use when raising or retitling an issue, or when sweeping the board for untriaged ones."
 ---
 
 # Triage
 
-**Triage is joint, except where Claude triages alone.** By default the owner
-comments first, and Claude writes the triage comment and sets the fields from
-his ([1.2 *What triage asks*](../../../docs/1.2-change-lifecycle.md#what-triage-asks)).
-Raising a project folds and closes requirements, and setting a state or a
-milestone commits to a shape; none of that is cheap to reverse.
+<!-- rules when: raise-or-edit-an-issue -->
+- **Before raising an issue, look for a requirement or project that covers the area, and add the change to it.** A new issue is right where the subject is genuinely separate, or where widening a scoped one would reopen it. ([1.2](../../../docs/1.2-change-lifecycle.md#where-a-possible-change-goes))
+- **Triage is joint: the owner comments first, and Claude writes the triage comment and sets the fields from his.** ([1.2](../../../docs/1.2-change-lifecycle.md#what-triage-asks))
+  - Claude triages alone in Process Definition, Programme Tooling and each application's Delivery Tooling, and for type `tooling` or `documentation` in any workstream.
+  - Claude triages a dependency advisory alone too, except whether it can wait, which goes to the owner.
+  - Whatever the workstream, these go to him: anything reaching production, the product and its rules, anything irreversible outside git, a new or changed rule, and anything another role judges he would want to see.
+- **Whether to do something is a `Requirement`; how to do it is a `Decision`.** An idea not yet agreed is raised as a requirement. ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
+- **Options live in the issue's body, numbered, each saying what it constrains.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
+- **A dependency is declared from both ends, `waits on` in one body and `is needed by` in the other, and as a GitHub dependency link.** `board-check.py` reports a line with no link behind it, within the issue's own repository. ([1.2](../../../docs/1.2-change-lifecycle.md#where-a-dependency-is-recorded))
+- **Every checkbox names whose move it is, on the box itself: `- [ ] **owner** — run the browser tests` or `- [ ] **Claude** — write the tests`.** ([1.9](../../../docs/1.9-testing-standards.md#the-test-strategy))
+  - An unlabelled box waits on nobody, and `board-check.py` reports it.
+  - A check that needs a host a cloud session cannot reach is the local session's: its box reads `- [ ] **Claude** — (WSL) …` from the day it is written, and Claude asks for it on the application's notes issue that day.
+<!-- /rules -->
 
-The issue waits for him until either:
+Raising a project folds and closes requirements, and setting a state or a
+milestone commits to a shape; none of that is cheap to reverse. So, where
+triage is joint, the issue waits for the owner until either:
 
 - he comments;
 - for a new requirement, the period of
@@ -19,33 +29,29 @@ The issue waits for him until either:
   ends, which starts when Claude puts the ask to him in the chat.
 
 Once the period has ended, Claude triages the issue alone, unless 1.7 keeps it
-waiting.
+waiting. Where Claude triages alone, Claude classifies, scopes, groups, folds
+and closes. What a dependency advisory owes is in [1.2
+§2.2.1](../../../docs/1.2-change-lifecycle.md#221-business-as-usual-updates),
+the fields are in [1.6](../../../docs/1.6-github-project-board.md), and who
+decides is in [1.7](../../../docs/1.7-roles-and-responsibilities.md).
 
-**Claude triages alone**
-([1.7 *Who decides*](../../../docs/1.7-roles-and-responsibilities.md#who-decides)):
+## Decisions
 
-- in Process Definition;
-- in Programme Tooling;
-- in each application's Delivery Tooling;
-- for type `tooling` or `documentation`, in any workstream;
-- for a dependency advisory, except whether it can wait, which goes to the
-  owner
-  ([1.2 §2.2.1](../../../docs/1.2-change-lifecycle.md#221-business-as-usual-updates)).
+<!-- rules when: record-a-decision -->
+- **A decision is made on the requirement or project it decides, and takes a `Decision` issue of its own only where it spans several or its argument would bury the requirement.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
+- **A decision is worth an issue only while there is a choice to discuss, while anybody still has to be convinced.** A settled answer takes no issue and no `D` number: it goes to the rule register where the rule is new or already there, otherwise to its owning document and `CLAUDE.md`, with the argument in the commit message. ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
+- **A settled decision is never maintained: when the answer later changes, the document that carries it changes and the issue does not.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
+- **Claude applies a decision in the same commit that marks it answered, or raises an issue and names it in the decision.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
+- **A project's decisions are logged by link, in a *Decisions* table in the project's body.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
+  - The owner closes each decision after it is applied and he has read the outcome.
+  - Where the design states a decision's conclusion, it cites the decision in a footnote.
+- **A decision is not a change vehicle; it routes work: it raises a requirement, adds one to a project or updates a project.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
+  - It makes a pre-approved change (a document, a small tooling change, a closure) only where no suitable requirement or project exists.
+  - It takes no semver, no dated milestone and no row in the delivery log.
+<!-- /rules -->
 
-There, Claude classifies, scopes, groups, folds and closes, except what comes
-to the owner whatever its workstream
-([1.7 *Owner*](../../../docs/1.7-roles-and-responsibilities.md#owner)):
-
-- anything reaching production;
-- the product and its rules;
-- anything irreversible outside git;
-- a new or changed rule;
-- anything another role judges he would want to see.
-
-[`CLAUDE.md`](../../../CLAUDE.md) and
-[1.2](../../../docs/1.2-change-lifecycle.md) hold the rules, with
-[1.6](../../../docs/1.6-github-project-board.md) for the fields and
-[1.7](../../../docs/1.7-roles-and-responsibilities.md) for who decides.
+[1.2 *Decisions*](../../../docs/1.2-change-lifecycle.md#decisions) gives the
+parts of a `Decision` issue and its states.
 
 ## The three passes
 
@@ -163,7 +169,7 @@ and no row. Which deliveries need a sub-project issue is 1.2's table in
 
 ## Common mistakes
 
-**Triaging alone outside Claude's triage scope** (*Claude triages alone*).
+**Triaging alone outside the areas Claude triages alone.**
 This is the expensive mistake: check the workstream and the type first.
 
 **Setting a milestone on a folded requirement.** The `folded` label marks a

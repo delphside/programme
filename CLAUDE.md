@@ -39,119 +39,103 @@ switches them on (Tile Lite Elite's does). It:
 
 docs/1.6 records the app it works through.
 
-## The work
+## Rules that always apply
 
-- **The rules serve the project; the project does not serve the rules.** The
-  owner may set any rule aside for a reason; Claude says which, does what he
-  decided and records it on the issue, the delivery-log row or the commit. A
-  rule that is continually set aside suggests a defect in the rule: consider
-  changing it.
-- **A change that seems possible is raised quickly, as one or more of four
-  vehicles**: a pre-approved change, a `Requirement`, a project or a note in
-  the next weekly digest (docs/1.2 *Where a possible change goes* says when
-  each applies); discussion goes in comments, conclusions in the body, kept
-  current.
-- **Raise quickly, but into an existing requirement where one covers the area**
-  (owner, 2026-09-17). Look first. A new issue is right where the subject is
-  genuinely separate, or where widening a scoped one would reopen it.
-- **A decision belongs on what it decides**, with its own issue only where it
-  spans several or its argument would bury the requirement. Either way it is a
-  `Decision` issue, the GitHub issue type, whose `Decision State` and
-  `Agreed Decision` heading `board-check.py` reads.
-- **A decision is only worth an issue while there is a choice to discuss**,
-  while anybody still has to be convinced (owner, 2026-09-21); a settled answer
-  goes straight to the rule register where the rule is new or already there,
-  otherwise to its owning document and this page, the argument in the commit,
-  with no issue or `D` number.
-- **Whether to do something is a Requirement; how to do it is a Decision**
-  (owner, 2026-09-27), so an idea not yet agreed is raised as a requirement.
-- **A settled decision is never maintained; the document carrying it is** (see
-  *Documentation*).
-- **Options live in the body, numbered, each saying what it constrains**
-  (owner).
-- **Make a tooling change when something first needs it**; raise its
-  requirement at once.
-- **A change the weekly review proposes is a fix or an improvement** (owner,
-  2026-10-27; docs/1.11). A fix cites what went wrong and what it cost him, and
-  goes ahead as BAU or a project as its type decides; an improvement makes
-  something that works better, and waits for him to pick it at the monthly
-  `improvement-review`. A mistake is left to review the first time, and once
-  it recurs is a candidate for an automatic check.
-- **Documentation, process and tooling changes go on without the owner**
-  (owner, 2026-11-09; docs/1.2 §2.2, docs/1.11): they merge without his
-  review, and only these go to him, in the chat, never left in a document,
-  pull request or issue:
-  - a new or changed rule, for his agreement before it lands;
-  - an action or a question that blocks the work.
+<!-- rules when: always -->
+- **At a process step, consult the document that owns it.** ([1.2](docs/1.2-change-lifecycle.md#what-the-process-is-for))
+  - A process question with a choice still open is a `Decision` issue.
+  - Claude applies its answer to the one place that part of the process is documented, and the owner closes the issue after he has read the outcome.
+  - The process-definition glossary's D1 to D38 are history, and nothing is added to them.
+- **The rules serve the project; the project does not serve the rules.** ([1.2](docs/1.2-change-lifecycle.md#what-the-process-is-for))
+  - The owner may set any rule aside for a reason: Claude says which, does what he decided, and records it on the issue, the delivery-log row or the commit.
+  - A rule that is continually set aside suggests a defect in the rule: consider changing it.
+- **A change that seems possible is raised quickly, as one or more of four vehicles: a pre-approved change, a `Requirement`, a project, or a note in the next weekly digest.** Discussion goes in the issue's comments, and conclusions in its body, kept current. ([1.2](docs/1.2-change-lifecycle.md#where-a-possible-change-goes))
+- **Make a tooling change when something first needs it, and raise its requirement at once.** ([1.2](docs/1.2-change-lifecycle.md#make-tooling-changes-when-they-are-first-needed))
+- **Documentation, process and tooling changes merge without the owner's review, and only two things about them go to him, in the chat and never left in a document, pull request or issue.** ([1.2](docs/1.2-change-lifecycle.md#the-standing-pre-approval-for-process-changes))
+  - A new or changed rule goes to him for his agreement before it lands.
+  - An action or a question that blocks the work goes to him.
+  - A change to the application still takes his review.
+- **Claude sweeps, the owner reacts: Claude looks across every open item, brings the owner what needs him and moves the rest.** ([1.2](docs/1.2-change-lifecycle.md#224-whose-move-it-is-the-flow-and-the-daily-sweep))
+<!-- /rules -->
 
-  A change to the application still takes his review.
-- **An ask the owner has not answered in 2 days goes ahead by lazy
-  consensus, 1 day while he says he is away** (owner, 2026-12-20; docs/1.7
-  *When the owner does not answer*), except what that section keeps waiting
-  for him, such as a release to a production others use.
-- **Claude sweeps, the owner reacts**: Claude looks across every open item,
-  brings him what needs him and moves the rest.
-- **Triage is joint: the owner comments first, and Claude writes the triage
-  comment and sets the fields from his** (owner, 2026-11-04; docs/1.2 §2.17,
-  which also sets triage's minimum and outcomes):
-  - Claude triages alone in Process Definition, Programme Tooling and each
-    application's Delivery Tooling, and for type `tooling` or `documentation`
-    anywhere (delphside/tile-lite-elite#382
-    *[Decision]: D54 · Claude's triage scope*, 2026-09-17);
-  - of a dependency advisory, only whether it can wait goes to him (owner,
-    2026-11-03);
-  - anything reaching production, the product and its rules, and anything
-    irreversible outside git go to him whatever the workstream.
-- **Related change goes in one project, so it is designed once** (owner,
-  2026-09-21; docs/1.2 §2.23), with as little design as possible coordinated
-  across projects; a different route splits a delivery, not a project, and two
-  projects are right only where deciding one does not constrain the other.
-- **The exception is a shared mechanism**, owned by one workstream (docs/1.3)
-  and designed to by the others (owner, 2026-09-21): its own delivery project,
-  every use case a customer, each workstream building on top. One that would
-  exist for only one caller belongs to that caller's project.
-- **A mechanism ships in the same release as its first customers** (owner,
-  2026-09-21): scoped and designed independently, scheduled jointly on its
-  first callers' milestone.
-- **A project owns its requirements: whoever raises it folds its sources into
-  it and closes them.** Its issue carries the seven headings of docs/1.2 §2,
-  each holding the content or a link to the design document that holds it,
-  never both.
-- **Non-functional design is four questions and *none, because…* answers any
-  of them**: capacity, failure, limits and timeouts, secrets and access.
-- **A dependency is declared from both ends**, `waits on` and `is needed by`
-  in the two bodies, and as a GitHub link, which `board-check.py` checks
-  within the issue's own repository.
-- **A project moves through the `Project State` field**, in the field's own
-  words:
+## Asking the owner
 
-  | Phase | Done when |
-  | --- | --- |
-  | Scope | What the project does. Technical option chosen where it affects dependencies. |
-  | Q3, Q2, Q1 | The queue. Q1 is next off the blocks. |
-  | Design and Test Approach | Design option chosen. Design completed. Test Approach defined. |
-  | Development | Being built on its project delivery branch |
-  | User testing | On Preview for user functional testing. On Rehearsal for technical testing. Where the application has them: its profile (`3.n.6`) says which environments it has. |
-  | Deployment | Image: Prev->Reh->Prod. Repo-only: merge. Non-repo: by hand. |
-  | Post-deployment | Check it is working and giving the benefit expected. |
-  | Project Closedown | Lessons learnt completed. |
+<!-- rules when: ask-the-owner -->
+- **An ask the owner has not answered in 2 days goes ahead by *lazy consensus*, and in 1 day while he says he is away.** What always waits for him is the exception, such as a release to a production that people other than the owner use. ([1.7](docs/1.7-roles-and-responsibilities.md#when-the-owner-does-not-answer))
+<!-- /rules -->
 
-  - the test manager approves the test approach before Development (docs/1.9
-    *The test policy*);
-  - whoever holds a phase moves it on where no tool does: the design authority
-    at Scope and Design and Test Approach, the technical lead from Development
-    to closing (for a parent, its design authority);
-  - at each `board-sweep` (docs/1.4) Claude proposes moving a workstream's Q1
-    project to Design and Test Approach where it has none there, and the owner
-    agrees it (owner, 2026-11-04; docs/1.2 §2.22);
-  - the post-deployment check has one row per requirement.
-- **A problem found in testing is fixed on the branch, and the branch is
-  retested** (owner, 2026-09-26; docs/1.2 §2.1); one found after the merge
-  reopens the package or goes in a later one. A merge moves a Production
-  Release package to Deployment, a tooling-route one to Post-deployment.
-- **A work package is at most one delivery, and so one route** (owner,
-  2026-09-27); a delivery may carry several. Building and running a tool are
-  two packages.
+## Raising or editing an issue
+
+<!-- rules when: raise-or-edit-an-issue -->
+- **Before raising an issue, look for a requirement or project that covers the area, and add the change to it.** A new issue is right where the subject is genuinely separate, or where widening a scoped one would reopen it. ([1.2](docs/1.2-change-lifecycle.md#where-a-possible-change-goes))
+- **Triage is joint: the owner comments first, and Claude writes the triage comment and sets the fields from his.** ([1.2](docs/1.2-change-lifecycle.md#what-triage-asks))
+  - Claude triages alone in Process Definition, Programme Tooling and each application's Delivery Tooling, and for type `tooling` or `documentation` in any workstream.
+  - Claude triages a dependency advisory alone too, except whether it can wait, which goes to the owner.
+  - Whatever the workstream, these go to him: anything reaching production, the product and its rules, anything irreversible outside git, a new or changed rule, and anything another role judges he would want to see.
+- **Whether to do something is a `Requirement`; how to do it is a `Decision`.** An idea not yet agreed is raised as a requirement. ([1.2](docs/1.2-change-lifecycle.md#decisions))
+- **Options live in the issue's body, numbered, each saying what it constrains.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
+- **A dependency is declared from both ends, `waits on` in one body and `is needed by` in the other, and as a GitHub dependency link.** `board-check.py` reports a line with no link behind it, within the issue's own repository. ([1.2](docs/1.2-change-lifecycle.md#where-a-dependency-is-recorded))
+- **Every checkbox names whose move it is, on the box itself: `- [ ] **owner** — run the browser tests` or `- [ ] **Claude** — write the tests`.** ([1.9](docs/1.9-testing-standards.md#the-test-strategy))
+  - An unlabelled box waits on nobody, and `board-check.py` reports it.
+  - A check that needs a host a cloud session cannot reach is the local session's: its box reads `- [ ] **Claude** — (WSL) …` from the day it is written, and Claude asks for it on the application's notes issue that day.
+<!-- /rules -->
+
+## Recording a decision
+
+<!-- rules when: record-a-decision -->
+- **A decision is made on the requirement or project it decides, and takes a `Decision` issue of its own only where it spans several or its argument would bury the requirement.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
+- **A decision is worth an issue only while there is a choice to discuss, while anybody still has to be convinced.** A settled answer takes no issue and no `D` number: it goes to the rule register where the rule is new or already there, otherwise to its owning document and `CLAUDE.md`, with the argument in the commit message. ([1.2](docs/1.2-change-lifecycle.md#decisions))
+- **A settled decision is never maintained: when the answer later changes, the document that carries it changes and the issue does not.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
+- **Claude applies a decision in the same commit that marks it answered, or raises an issue and names it in the decision.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
+- **A project's decisions are logged by link, in a *Decisions* table in the project's body.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
+  - The owner closes each decision after it is applied and he has read the outcome.
+  - Where the design states a decision's conclusion, it cites the decision in a footnote.
+- **A decision is not a change vehicle; it routes work: it raises a requirement, adds one to a project or updates a project.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
+  - It makes a pre-approved change (a document, a small tooling change, a closure) only where no suitable requirement or project exists.
+  - It takes no semver, no dated milestone and no row in the delivery log.
+<!-- /rules -->
+
+## Planning a project
+
+<!-- rules when: plan-a-project -->
+- **Related change goes in one project, so it is designed once, with as little design as possible coordinated across projects.** ([1.2](docs/1.2-change-lifecycle.md#related-change-belongs-in-the-same-project))
+  - A different route splits a delivery, not a project.
+  - Two projects are right only where deciding one does not constrain the other.
+- **A mechanism that several functions share is owned by one workstream, in a delivery project of its own, and the others design to it.** ([1.2](docs/1.2-change-lifecycle.md#the-exception-a-shared-mechanism-is-owned-once-and-designed-to))
+  - Every use case is a customer of that project, and each workstream builds its own functionality on top, in its own project.
+  - A mechanism that would exist for only one caller belongs to that caller's project.
+- **A shared mechanism ships in the same release as its first customers.** It is scoped and designed independently, and scheduled jointly, on its first callers' milestone. ([1.2](docs/1.2-change-lifecycle.md#the-exception-a-shared-mechanism-is-owned-once-and-designed-to))
+- **A project owns its requirements: whoever raises it folds its sources into it and closes them.** ([1.2](docs/1.2-change-lifecycle.md#the-project-owns-the-requirements-so-its-sources-are-folded))
+- **A project's issue carries seven headings, each holding its content or a link to the document that holds it, never both.** A heading is never absent and never empty. ([1.2](docs/1.2-change-lifecycle.md#2-the-rules))
+- **A work package is at most one delivery, and so one route.** ([1.2](docs/1.2-change-lifecycle.md#the-model-and-the-four-cases-that-follow-from-it))
+  - A delivery may carry several work packages.
+  - Building a tool and running it are two packages.
+<!-- /rules -->
+
+## Designing a project
+
+<!-- rules when: design-a-project -->
+- **A project answers its decisions in order: the structure of its documents, then functional requirements, then technical decisions, with delivery planning last.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
+- **Non-functional design is four questions, and *none, because…* answers any of them: capacity, failure, limits and timeouts, secrets and access.** ([1.2](docs/1.2-change-lifecycle.md#non-functional-design-is-four-questions))
+- **The post-deployment checks have one row per requirement.** ([1.2](docs/1.2-change-lifecycle.md#answering-a-post-deployment-check))
+<!-- /rules -->
+
+## Setting a field or a milestone
+
+<!-- rules when: set-a-field-or-milestone -->
+- **A project moves through the `Project State` field, in the field's own words: `Scope`, `Q3`, `Q2`, `Q1`, `Design and Test Approach`, `Development`, `User testing`, `Deployment`, `Post-deployment`, `Project Closedown`.** Whoever holds a phase moves the project on where no tool does: the design authority at `Scope` and `Design and Test Approach`, the technical lead from `Development` to closing (for a parent, its design authority). ([1.2](docs/1.2-change-lifecycle.md#who-moves-a-projects-state))
+- **The test manager approves the test approach before a project or work package moves to `Development`.** ([1.9](docs/1.9-testing-standards.md#the-test-policy))
+- **At each `board-sweep`, Claude proposes moving a workstream's `Q1` project to `Design and Test Approach` where the workstream has none there, and the owner agrees it.** ([1.2](docs/1.2-change-lifecycle.md#222-triage-and-planning-are-separate-steps))
+<!-- /rules -->
+
+## Reviewing the week's improvements
+
+<!-- rules when: weekly-review -->
+- **A change the weekly review proposes is a fix or an improvement.** ([1.11](docs/1.11-continual-improvement.md#reviewing-the-registers-and-the-digest))
+  - A fix cites what went wrong and what it cost the owner, and goes ahead as business as usual or a project, as its type decides.
+  - An improvement makes something that works better, and waits for the owner to pick it at the monthly `improvement-review`.
+  - A mistake is left to review the first time, and once it recurs is a candidate for an automatic check.
+<!-- /rules -->
 
 ## Changes
 
@@ -190,6 +174,10 @@ docs/1.6 records the app it works through.
   keeps the approval unless it substantially alters those changes; after
   *changes requested*, fix and re-request the review** (owner, 2026-12-17;
   docs/1.2 §3.5).
+- **A problem found in testing is fixed on the branch, and the branch is
+  retested** (owner, 2026-09-26; docs/1.2 §2.1); one found after the merge
+  reopens the package or goes in a later one. A merge moves a Production
+  Release package to Deployment, a tooling-route one to Post-deployment.
 - **Commits and pull requests say `Refs #N`, never `Closes #N`** (owner,
   2026-10-26; docs/1.2 §2.5): no merge closes an issue, and GitHub's
   auto-close is off (docs/1.6). The deploy settles its milestone; the rest is
@@ -326,7 +314,7 @@ docs/1.6 records the app it works through.
     testing or a deployment rehearsal needs it: Claude's; elsewhere: the
     owner's, as it changes who can see it.
 
-## Tests, checks and decisions
+## Tests, checks and agents
 
 - **Reading jobs with a defined file set, and a work package's change, go to an
   agent; triage, decisions and anything touching production stay with Claude.**
@@ -339,26 +327,6 @@ docs/1.6 records the app it works through.
   application's in its documents, the programme tooling's in the numbered ones.
 - **A gate refuses and work stops; a check reports and a person decides.** A
   new check is shown to fail before it ships.
-- **Every checkbox names whose move it is**, on the box itself:
-  `- [ ] **owner** — run the browser tests` or `- [ ] **Claude** — write the
-  tests`. `board-check.py` reports an unlabelled box, which waits on nobody.
-  A check that needs a host a cloud session cannot reach is the local
-  session's, written `- [ ] **Claude** — (WSL) …`, and Claude asks for it on
-  the application's notes issue then (owner, 2026-12-18; docs/1.9).
-- **Claude applies a decision in the same commit that marks it answered**, or
-  raises an issue and names it in the decision.
-- **A project answers its decisions in order**: document structure, then
-  functional requirements, then technical decisions, delivery planning last
-  (docs/1.2 *Decisions*).
-- **A project's decisions are logged by link**: closed by the owner after they
-  are applied and he has read the outcome, cited in a footnote where the design
-  states the conclusion, and listed in a Decisions table in the project's body
-  (owner, 2026-09-29; docs/1.2).
-- **A decision is not a change vehicle; it routes work** (docs/1.2
-  *Decisions*): it raises a requirement, adds one to a project or updates a
-  project. It makes a pre-approved change (a document, a small tooling change,
-  a closure) only where no suitable requirement or project exists, so it takes
-  no semver and no dated milestone; it has no delivery-log row either.
 
 ## Documentation
 
@@ -396,15 +364,6 @@ docs/1.6 records the app it works through.
   - A project's or work package's title drops its own leading `#N`.
   - A line the tooling reads keeps its parsed form: a `Refs #N` trailer takes no title, and a dependency is one line, `**waits on #N** *title*: why` or `**is needed by #N** *title*: why`, its repository first where another's.
   - Text written before 2026-11-16 takes the form when next edited; records, closed issues and posted comments stay as they are.
-<!-- /rules -->
-
-## Rules that always apply
-
-<!-- rules when: always -->
-- **At a process step, consult the document that owns it.** ([1.2](docs/1.2-change-lifecycle.md#what-the-process-is-for))
-  - A process question with a choice still open is a `Decision` issue.
-  - Claude applies its answer to the one place that part of the process is documented, and the owner closes the issue after he has read the outcome.
-  - The process-definition glossary's D1 to D38 are history, and nothing is added to them.
 <!-- /rules -->
 
 ## Where the detail is
