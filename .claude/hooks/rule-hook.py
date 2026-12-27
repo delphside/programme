@@ -198,7 +198,7 @@ class Call:
         given = data.get("tool_input")
         given = given if isinstance(given, dict) else {}
         self.folder = Path(str(data.get("cwd") or os.getcwd()))
-        self.lines, self.commits = [], []
+        self.lines = []
         if self.tool == "Bash":
             self.text = str(given.get("command") or "")
             outer = []
