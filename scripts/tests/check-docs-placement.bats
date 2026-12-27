@@ -181,6 +181,7 @@ programme_repo() {
   printf '[be-kind]\nrule = "Be kind."\nwhen = "always"\nlevel = "recall"\n' > "$PGM/config/rules/rules.toml"
   printf '\n<!-- rule: be-kind -->\n<!-- /rule -->\n' >> "$PGM/docs/1.6-github-project-board.md"
   printf '# Rules\n\n<!-- rules when: always -->\n<!-- /rules -->\n' > "$PGM/CLAUDE.md"
+  head -1 "$BATS_TEST_DIRNAME/../../records/2.9-missed-rules.csv" > "$PGM/records/2.9-missed-rules.csv"
   git -C "$PGM" -c user.name=t -c user.email=t@t commit -q --allow-empty --no-verify -m x
   "$PGM/scripts/docs/rules.py" --write
   : > "$PGM/records/2.5-changes/README.md"
