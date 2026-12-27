@@ -105,10 +105,10 @@ def headings_answered(*headings: str) -> Callable[[Issue], bool]:
     nothing. That is why this is stricter than checking the heading exists —
     an empty heading is the same silence with a title on it.
 
-    `CLAUDE.md` adds *"the content or a link to the design document that holds
-    it, never both"*. The "never both" half is not checked: telling a summary
-    from a duplicate needs judgement, and a check that guesses at it would cry
-    wolf.
+    The rule `seven-headings` (`config/rules/rules.toml`) says a heading holds
+    its content or a link, never both. The "never both" half is not checked:
+    telling a summary from a duplicate needs judgement, and a check that
+    guesses at it would cry wolf.
     """
     def check(issue: Issue) -> bool:
         return all(
