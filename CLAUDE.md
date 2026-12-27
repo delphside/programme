@@ -166,7 +166,7 @@ them on (Tile Lite Elite's does).
 
 <!-- rules when: open-or-land-a-pull-request -->
 - **The pull request body says which part of the project's scope is being requested, and what is deliberately left out.** It restates nothing that the issue or the documents hold. ([1.2](docs/1.2-change-lifecycle.md#35-pull-requests-and-what-they-are-for-here))
-- **Where the owner's review is owed, Claude adds him as reviewer when it opens the pull request, and asks him in the chat.** He approves, and Claude lands the pull request by fast-forward. ([1.2](docs/1.2-change-lifecycle.md#35-pull-requests-and-what-they-are-for-here))
+- **Where the owner's review is owed, Claude adds him as reviewer when it opens the pull request, and asks him in the chat.** He approves, and Claude lands the pull request by fast-forward, or by the merge commit of a change freeze. ([1.2](docs/1.2-change-lifecycle.md#35-pull-requests-and-what-they-are-for-here))
 - **Where the owner's review is owed, an approval is of a commit and covers the branch's own changes.** ([1.2](docs/1.2-change-lifecycle.md#35-pull-requests-and-what-they-are-for-here))
   - A new edit of the branch's own returns the pull request to him.
   - A merge, rebase or redo that brings in newer text of its base or `main` keeps the approval, unless it substantially alters those changes.
