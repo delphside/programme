@@ -26,6 +26,7 @@ The project folders:
 | [206-how-we-use-github](process-definition/206-how-we-use-github/) | Process Definition | delphside/tile-lite-elite |
 | [303-owner-turn](process-definition/303-owner-turn/) | Process Definition | delphside/programme |
 | [427-documentation-by-type](process-definition/427-documentation-by-type/) | Process Definition | delphside/tile-lite-elite |
+| [432-rule-register](process-definition/432-rule-register/) | Process Definition | delphside/programme |
 | [515-support-desk](process-definition/515-support-desk/) | Process Definition | delphside/tile-lite-elite |
 | [117-generic-deliver-tool](programme-tooling/117-generic-deliver-tool/) | Delivery Tooling | delphside/programme |
 | [372-review-record](programme-tooling/372-review-record/) | Programme Tooling | delphside/programme |
