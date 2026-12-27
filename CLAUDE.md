@@ -1,9 +1,13 @@
 # The process on one page
 
-This page owns the rules. The numbered documents own the procedures and the
-reasons, and issues own the arguments. If this page and a document disagree,
-one of them has a defect: read how they came apart (the rule on disagreements
-under *Documentation*), then fix it; do not work around it. docs/1.2 §1's key
+The rule register, `config/rules/rules.toml`, is the master of every rule it
+holds (owner, 2026-12-27): `scripts/docs/rules.py` fills this page, the numbered
+documents and the skills from it, between comments that name the rule, and a
+rule is changed in the register alone. The rules not yet in it are owned by
+their numbered document. The documents own the procedures and the reasons, and
+issues own the arguments. If this page and a document disagree, one of them has
+a defect: read how they came apart (the rule on disagreements under
+*Documentation*), then fix it; do not work around it. docs/1.2 §1's key
 terms table defines the terms.
 
 **A Claude Code session on the web** (claude.ai/code) works without the local
@@ -350,59 +354,52 @@ docs/1.6 records the app it works through.
 
 ## Documentation
 
-- **Look up the industry's word before inventing one, and look inside the
-  standard already adopted** (owner, 2026-09-21 and 2026-09-22): ITIL, where it
-  has the practice. Take its term and shape, leave ceremony needing more people
-  than this has, and say which practice an answer came from (docs/1.2).
-- **Before naming anything, read the standard's own list, including its
-  supplementary parts, then one neighbouring standard**. A name only this
-  repository knows costs every future reader, and *we named it ourselves* is
-  never the reason to keep one.
-- **An issue or pull request is named by its number and its title**, as
-  `#N *title*`, wherever Claude names one (owner, 2026-11-16):
-  - a commit body uses `#N "title"`; a commit subject or pull request title
-    stays as it is;
-  - another repository's number, and any in the chat, takes its repository:
-    `delphside/programme#N`;
-  - a project's or work package's title drops its own leading `#N`;
-  - a line the tooling reads keeps its parsed form: a `Refs #N` trailer takes
-    no title, and a dependency is one line, `**waits on #N** *title*: why` or
-    `**is needed by #N** *title*: why`, its repository first where another's;
-  - text written before 2026-11-16 takes the form when next edited; records,
-    closed issues and posted comments stay as they are.
-- **One fact, one home.** The rule lives in its owning document, the argument
-  in the issue, and every other mention is a link.
-- **Where two documents disagree, or a document and the code, read the commit
-  history for how the disagreement came about before resolving it** (owner,
-  2026-11-09 and 2026-11-16; the change-a-document skill).
-- **Every setting is listed in its application's (3+n).4.1** (owner,
-  2026-10-17): deployment settings (addresses, keys, hosts) are environment
-  variables, product settings (defaults, rate limits, retention, time limits)
-  one code module per area (docs/1.5, docs/1.10).
-- **Each numbered document covers one scope**, set by its number, and says what
-  is true now with at most a line of reason; history, argument and quotations
-  go in the issue or commit (docs/1.5).
-- **The documents live; the issues expire** (owner, 2026-09-21). When something
-  changes, change the document: never edit a closed issue to agree with it or
-  cite one as a rule's authority, though a line added to a closed issue as it
-  is superseded is a record.
-- **At a process step, consult the owning document.** A process question with
-  a choice still open is a `Decision` issue (*The work*), applied to the one
-  place that part of the process is documented, then closed. The
-  process-definition glossary's D1 to D38 are history, not added to.
-- **A change document lives in its parent project's folder**, under its
-  application's `3.n.7-changes/` or the programme's `records/2.5-changes/`; a
-  work package has none.
-- **A report the programme produces on a cadence is one file per period, in a
-  folder named for the report, and the next one does not supersede it** (owner,
-  2026-09-22; docs/1.2 §2.4); the weekly digest is a page and its companion
-  file (docs/1.11). A report may be regenerated until the owner has
-  reviewed it (owner, 2026-09-27), and is afterwards corrected but never
-  reworked (owner, 2026-10-27).
-- **Templates live together in `docs/templates/`, and the numbered document that
-  owns the rule links to them** (owner, 2026-09-22): a template carries the
-  form and no argument. GitHub's issue and pull request forms stay in
-  `.github/`, where it reads them.
+<!-- rules when: write-a-document -->
+- **A fact is stated in the document that owns its subject, and every other mention links there.** ([1.5](docs/1.5-writing-documents.md#one-fact-one-home))
+  - A rule's wording is changed in the rule register alone, which fills each place that states it.
+  - The argument for a rule goes in its issue.
+- **Each numbered document covers one scope, set by its number, and says what is true now with at most a line of reason.** ([1.5](docs/1.5-writing-documents.md#each-range-covers-one-scope))
+  - History, argument and quotations go in the issue or the commit.
+- **Where two documents disagree, or a document and the code, read the commit history for how the disagreement came about before resolving it.** ([1.5](docs/1.5-writing-documents.md#where-documents-or-code-disagree))
+- **Every setting an application has is listed in its configuration reference, (3+n).4.1.** ([1.5](docs/1.5-writing-documents.md#where-an-applications-settings-are-listed))
+  - Deployment settings (addresses, keys, hosts) are environment variables.
+  - Product settings (defaults, rate limits, retention, time limits) are in one code module per area.
+- **When something changes, change the document, and leave a closed issue as it is.** ([1.2](docs/1.2-change-lifecycle.md#the-documents-live-the-issues-expire))
+  - A closed issue is never cited as a rule's authority.
+  - A line added to a closed issue as it is superseded, pointing at what replaced it, is a record and is allowed.
+- **A change document lives in its parent project's folder, under its application's `3.n.7-changes/` or the programme's `records/2.5-changes/`.** ([1.2](docs/1.2-change-lifecycle.md#which-document-goes-where))
+  - A work package has no folder of its own.
+- **A report the programme produces on a cadence is one file per period, in a folder named for the report, and the next one does not supersede it.** ([1.2](docs/1.2-change-lifecycle.md#which-document-goes-where))
+  - The weekly digest is a page and its companion file.
+  - A report may be regenerated until the owner has reviewed it, and is afterwards corrected but never reworked.
+- **Templates live together in `docs/templates/`, and the numbered document that owns the rule links to them.** ([1.5](docs/1.5-writing-documents.md#templates))
+  - A template carries the form and no argument.
+  - GitHub's issue and pull request forms stay in `.github/`, where it reads them.
+- **Look up the industry's word before inventing one, and look inside the standard already adopted: ITIL, where it has the practice.** ([1.2](docs/1.2-change-lifecycle.md#look-it-up-before-naming-it))
+  - Take the standard's term and shape, and leave ceremony that needs more people than the programme has.
+  - Say which practice an answer came from.
+- **Before naming anything, read the standard's own list, including its supplementary parts, then one neighbouring standard.** ([1.2](docs/1.2-change-lifecycle.md#look-it-up-before-naming-it))
+  - *We named it ourselves* is never the reason to keep a name: one that only this repository knows costs every future reader.
+<!-- /rules -->
+
+## Naming an issue or pull request
+
+<!-- rules when: name-an-issue -->
+- **An issue or pull request is named by its number and its title, as `#N *title*`, wherever Claude names one.** ([1.5](docs/1.5-writing-documents.md#issue-numbers-rarely-and-for-a-reason))
+  - A commit body uses `#N "title"`; a commit subject or pull request title stays as it is.
+  - Another repository's number, and any in the chat, takes its repository: `delphside/programme#N`.
+  - A project's or work package's title drops its own leading `#N`.
+  - A line the tooling reads keeps its parsed form: a `Refs #N` trailer takes no title, and a dependency is one line, `**waits on #N** *title*: why` or `**is needed by #N** *title*: why`, its repository first where another's.
+  - Text written before 2026-11-16 takes the form when next edited; records, closed issues and posted comments stay as they are.
+<!-- /rules -->
+
+## At any time
+
+<!-- rules when: always -->
+- **At a process step, consult the document that owns it.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
+  - A process question with a choice still open is a `Decision` issue, applied to the one place that part of the process is documented, then closed.
+  - The process-definition glossary's D1 to D38 are history, and nothing is added to them.
+<!-- /rules -->
 
 ## Where the detail is
 

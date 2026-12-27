@@ -1,0 +1,126 @@
+# The rule register: one table per rule, and the only place a rule's wording is
+# changed. scripts/docs/rules.py checks it, and fills the numbered documents,
+# CLAUDE.md and the skills from it (`--write`).
+#
+# The table's name is the rule's id: what the rule asks, fixed once merged and
+# never used again after the rule is retired.
+#
+#   rule         one sentence, the whole of what is asked
+#   cases        optional: exceptions and particular forms, a sentence each
+#   when         a trigger in triggers.toml, or a list of them
+#   level        recall    CLAUDE.md holds it, and Claude recalls it
+#                reminder  it is shown when its trigger fires, as by a skill
+#                check     a script reports, and a person decides
+#                gate      a script refuses until it is right
+#   enforced-by  for a check or a gate only: each script or workflow here by its
+#                path, board obligation by its id, or GitHub setting as `github:<what>`
+#   agreed       when the owner agreed the present meaning, where recorded
+#   replaces     optional: the ids this rule replaces, removed in the same commit
+#
+# `level` says how the rule is enforced today.
+
+[one-fact-one-home]
+rule = "A fact is stated in the document that owns its subject, and every other mention links there."
+cases = [
+  "A rule's wording is changed in the rule register alone, which fills each place that states it.",
+  "The argument for a rule goes in its issue.",
+]
+when = "write-a-document"
+level = "reminder"
+
+[one-document-one-scope]
+rule = "Each numbered document covers one scope, set by its number, and says what is true now with at most a line of reason."
+cases = ["History, argument and quotations go in the issue or the commit."]
+when = "write-a-document"
+level = "reminder"
+
+[history-before-resolving]
+rule = "Where two documents disagree, or a document and the code, read the commit history for how the disagreement came about before resolving it."
+when = "write-a-document"
+level = "reminder"
+agreed = 2026-11-16
+
+[settings-listed]
+rule = "Every setting an application has is listed in its configuration reference, (3+n).4.1."
+cases = [
+  "Deployment settings (addresses, keys, hosts) are environment variables.",
+  "Product settings (defaults, rate limits, retention, time limits) are in one code module per area.",
+]
+when = "write-a-document"
+level = "reminder"
+agreed = 2026-10-17
+
+[documents-live-issues-expire]
+rule = "When something changes, change the document, and leave a closed issue as it is."
+cases = [
+  "A closed issue is never cited as a rule's authority.",
+  "A line added to a closed issue as it is superseded, pointing at what replaced it, is a record and is allowed.",
+]
+when = "write-a-document"
+level = "reminder"
+agreed = 2026-09-21
+
+[change-document-in-parent-folder]
+rule = "A change document lives in its parent project's folder, under its application's `3.n.7-changes/` or the programme's `records/2.5-changes/`."
+cases = ["A work package has no folder of its own."]
+when = "write-a-document"
+level = "gate"
+enforced-by = ["scripts/docs/check-docs.sh"]
+
+[report-per-period]
+rule = "A report the programme produces on a cadence is one file per period, in a folder named for the report, and the next one does not supersede it."
+cases = [
+  "The weekly digest is a page and its companion file.",
+  "A report may be regenerated until the owner has reviewed it, and is afterwards corrected but never reworked.",
+]
+when = "write-a-document"
+level = "reminder"
+agreed = 2026-10-27
+
+[templates-together]
+rule = "Templates live together in `docs/templates/`, and the numbered document that owns the rule links to them."
+cases = [
+  "A template carries the form and no argument.",
+  "GitHub's issue and pull request forms stay in `.github/`, where it reads them.",
+]
+when = "write-a-document"
+level = "reminder"
+agreed = 2026-09-22
+
+[industry-word-first]
+rule = "Look up the industry's word before inventing one, and look inside the standard already adopted: ITIL, where it has the practice."
+cases = [
+  "Take the standard's term and shape, and leave ceremony that needs more people than the programme has.",
+  "Say which practice an answer came from.",
+]
+when = "write-a-document"
+level = "reminder"
+agreed = 2026-09-22
+
+[standards-list-before-naming]
+rule = "Before naming anything, read the standard's own list, including its supplementary parts, then one neighbouring standard."
+cases = ["*We named it ourselves* is never the reason to keep a name: one that only this repository knows costs every future reader."]
+when = "write-a-document"
+level = "reminder"
+
+[cite-with-title]
+rule = "An issue or pull request is named by its number and its title, as `#N *title*`, wherever Claude names one."
+cases = [
+  "A commit body uses `#N \"title\"`; a commit subject or pull request title stays as it is.",
+  "Another repository's number, and any in the chat, takes its repository: `delphside/programme#N`.",
+  "A project's or work package's title drops its own leading `#N`.",
+  "A line the tooling reads keeps its parsed form: a `Refs #N` trailer takes no title, and a dependency is one line, `**waits on #N** *title*: why` or `**is needed by #N** *title*: why`, its repository first where another's.",
+  "Text written before 2026-11-16 takes the form when next edited; records, closed issues and posted comments stay as they are.",
+]
+when = "name-an-issue"
+level = "recall"
+agreed = 2026-11-16
+
+[consult-the-owning-document]
+rule = "At a process step, consult the document that owns it."
+cases = [
+  "A process question with a choice still open is a `Decision` issue, applied to the one place that part of the process is documented, then closed.",
+  "The process-definition glossary's D1 to D38 are history, and nothing is added to them.",
+]
+when = "always"
+level = "recall"
