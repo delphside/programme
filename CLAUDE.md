@@ -2,42 +2,24 @@
 
 Each thing has one owner:
 
-- **A rule that carries a link to a numbered document's section, such as
-  `([1.5](…))`**: the rule register, `config/rules/rules.toml`, which fills it
-  in here, in that section and in the skills (owner, 2026-12-27). docs/1.5 *The
-  rule register* says how to change one.
-- **Any other rule**: its numbered document, or this page where none states it.
+- **A rule on this page**: the rule register, `config/rules/rules.toml`, which
+  fills it in here, in the numbered document's section that the rule links to
+  and in the skills (owner, 2026-12-27). docs/1.5 *The rule register* says how
+  to change one.
+- **A rule that only a numbered document states**: that document.
 - **A procedure or a reason**: the numbered documents.
 - **An argument**: the issue or the commit.
 
 These `docs/`, `config/` and `scripts/` paths are the programme repository's.
 
 If this page and a document disagree, one of them has a defect: read how they
-came apart (the rule on disagreements under *Documentation*), then fix it; do
+came apart (the rule on disagreements under *Write a document*), then fix it; do
 not work around it. docs/1.2 §1's key terms table defines the terms.
 
-**A Claude Code session on the web** (claude.ai/code) works without the local
-session's memory, and with git hooks only where its application's cloud setup
-switches them on (Tile Lite Elite's does). It:
-
-- answers questions and comments on issues freely;
-- changes things only by branch and pull request, never by pushing to `main`;
-- takes `main` into its branch by merge, redoing its edit on `main`'s text
-  where both changed it, and has what came out different reviewed again
-  (owner, 2026-11-23 and 2026-12-23; docs/1.2 *When `main` moves under a
-  branch*);
-- folds its branch onto `main` before landing, or rebases one that never took
-  `main` in, and force-pushes, with a lease, only a branch of its own (docs/1.2
-  *When `main` moves under a branch*);
-- merges its own pull request once the required checks pass and its review
-  rounds find nothing material, except an application change, which waits for
-  the owner's review (docs/1.2 §2.2); a new or changed rule is agreed with him
-  in the chat first;
-- leaves the local session a note before it finishes, on the issue the work
-  concerns or else on the notes issue named in its application's CLAUDE.md,
-  read by the local session at its next start.
-
-docs/1.6 records the app it works through.
+A *cloud session* is a Claude Code session on the web (claude.ai/code), and
+docs/1.6 records the app it works through. It works without the local session's
+memory, and with git hooks only where its application's cloud setup switches
+them on (Tile Lite Elite's does).
 
 ## Rules that always apply
 
@@ -56,6 +38,8 @@ docs/1.6 records the app it works through.
   - Those go to him in the chat, and are never left in a document, pull request or issue.
   - A change to the application still takes his review.
 - **Claude sweeps, the owner reacts: Claude looks across every open item, brings the owner what needs him and moves the rest.** ([1.2](docs/1.2-change-lifecycle.md#224-whose-move-it-is-the-flow-and-the-daily-sweep))
+- **A cloud session answers questions and comments on issues freely.** ([1.2](docs/1.2-change-lifecycle.md#a-session-that-cannot-push-to-main))
+- **A *delivery* is a change reaching its users, and every change has one; a *release* is a new version of the application, delivered to production with a new semver.** Any update to a programme asset is a delivery, documents included. ([1.2](docs/1.2-change-lifecycle.md#what-counts-as-a-delivery))
 <!-- /rules -->
 
 ## Ask the owner
@@ -110,6 +94,13 @@ docs/1.6 records the app it works through.
 - **A work package is at most one delivery, and so one route.** ([1.2](docs/1.2-change-lifecycle.md#the-model-and-the-four-cases-that-follow-from-it))
   - A delivery may carry several work packages.
   - Building a tool and running it are two packages.
+- **`Route` belongs to the artefact, and a delivery has one route.** Work touching artefacts with different routes is split into a delivery per route. ([1.2](docs/1.2-change-lifecycle.md#route))
+- **Every delivery is one or more work packages, each carried by a sub-project or by the parent.** ([1.2](docs/1.2-change-lifecycle.md#the-model-and-the-four-cases-that-follow-from-it))
+  - Packages that share a milestone are delivered together, a grouping with no issue of its own.
+  - A parent lists what it delivers, and each row names the packages that share a milestone or says straight to `main`.
+- **A project that is one package is its own work package; otherwise every package in a milestoned delivery has a sub-project.** A package in a delivery with no milestone may have one, for its steps, tests or checks. ([1.2](docs/1.2-change-lifecycle.md#the-model-and-the-four-cases-that-follow-from-it))
+- **A work package is titled `#N WP A Del 1 of 2: what it delivers`, and a parent `#N MAIN PROJECT: what it is`.** The counts are kept though they go stale, and nothing checks them yet. ([1.2](docs/1.2-change-lifecycle.md#naming))
+- **The parent owns the requirements, the design and the documents.** A work package links to them, and owns its artefacts, test approach and post-deployment checks. ([1.2](docs/1.2-change-lifecycle.md#what-each-owns))
 <!-- /rules -->
 
 ## Design a project
@@ -126,6 +117,14 @@ docs/1.6 records the app it works through.
 - **A project moves through the `Project State` field, in the field's own words: `Scope`, `Q3`, `Q2`, `Q1`, `Design and Test Approach`, `Development`, `User testing`, `Deployment`, `Post-deployment`, `Project Closedown`.** Whoever holds a phase moves the project on where no tool does: the design authority at `Scope` and `Design and Test Approach`, the technical lead from `Development` to closing (for a parent, its design authority). ([1.2](docs/1.2-change-lifecycle.md#a-projects-phases-and-who-moves-it-on))
 - **The test manager approves the test approach before a project or work package moves to `Development`.** A release's dependency update project is the exception: the test manager approves its template, on each pull request that changes the template. ([1.9](docs/1.9-testing-standards.md#the-test-policy))
 - **At each `board-sweep`, Claude proposes moving a workstream's `Q1` project to `Design and Test Approach` where the workstream has none there, and the owner agrees it.** ([1.2](docs/1.2-change-lifecycle.md#222-triage-and-planning-are-separate-steps))
+- **A merge moves a Production Release package to `Deployment`, and a package on a tooling route to `Post-deployment`.** ([1.2](docs/1.2-change-lifecycle.md#a-problem-found-before-the-merge-and-one-found-after))
+- **A milestone marks a delivery made at one point in time: the semver where it includes a release, otherwise the day it lands, `YYYY.MM.DD-n`.** ([1.2](docs/1.2-change-lifecycle.md#11-what-a-milestone-says))
+  - A date is set on the day the delivery lands and never renamed.
+  - The two are independent sequences: a release's semver is fixed when the release is made, and a date says only when.
+  - No other kind of milestone is used: `pre-approved`, `no-release`, `patch`, `minor` and `major` are retired.
+- **A requirement never carries a milestone.** It delivers by folding into a project, whose work package carries the milestone, or straight to `main` with none. ([1.2](docs/1.2-change-lifecycle.md#11-what-a-milestone-says))
+- **A parent with sub-projects carries no milestone and no `Route`.** Settling a milestone leaves a parent out, and `board-check.py` reports a `Route` on one. ([1.2](docs/1.2-change-lifecycle.md#why-the-parent-carries-no-delivery-fields))
+- **A parent runs `Scope`, the queue and `Design and Test Approach`, then stops.** It reaches `Post-deployment` only for a requirement no single delivery satisfies, and `Project Closedown` to close. ([1.2](docs/1.2-change-lifecycle.md#the-parents-lifecycle-is-shorter))
 <!-- /rules -->
 
 ## Review the week's improvements
@@ -137,198 +136,121 @@ docs/1.6 records the app it works through.
   - A mistake is left to review the first time, and after it recurs is a candidate for an automatic check.
 <!-- /rules -->
 
-## Changes
+## Edit a file, branch or push
 
-- **A Production Release always takes a branch, a pull request, a semver
-  milestone and a row in the delivery log** (docs/1.2 §2.2).
-- **Proven and unshipped is the normal state** (delphside/tile-lite-elite#388
-  *[Decision]: D55 · Whether a release-route change may reach main before its
-  release*). A release change merges to `main` once preview, user testing and
-  rehearsal (where the application has them) pass at its branch tip, the owner's
-  user test or preview check aside where docs/1.7 lets it merge without them,
-  and ships then or later. A release branch is for a release that must stabilise
-  while `main` moves on, not for one delivery. An emergency is cut from the
-  release currently deployed to production, never from `main`.
-- **Otherwise the route decides the branch** (docs/1.2 §2.2):
-  - Application Tooling takes one;
-  - Docs and Programme Tooling goes straight to `main`, which is what
-    pre-approved means;
-  - so does a document change, unless it is large enough to be given
-    Application Tooling;
-  - a cloud session's branch and pull request are incidental to the route.
-- **One branch per project at a time, and everything the project touches goes
-  on it**, its technical documentation included; a dependency update project
-  keeps a branch per update.
-- **Programme documents, generic assets and records belong to no project and
-  change on `main`** (docs/1.3): the programme's own list and each technical
-  profile's `documents` table, as `scripts/board/documents.py` reads them.
-- **The pull request body says which part of the project's scope is being
-  requested, and what is deliberately left out** (owner, 2026-09-17): the
-  review surface, restating nothing the issue or documents hold. Where his
-  review is owed (docs/1.2 §2.2), add the owner as reviewer at creation and ask
-  in the chat; he approves, and Claude lands it by fast-forward, a project
-  branch folded first.
-- **Where the owner's review is owed, an approval is of a commit and covers the
-  branch's own changes: a new edit of the branch's own returns the pull request
-  to him; a merge, rebase or redo bringing in newer text of its base or `main`
-  keeps the approval unless it substantially alters those changes; after
-  *changes requested*, fix and re-request the review** (owner, 2026-12-17;
-  docs/1.2 §3.5).
-- **A problem found in testing is fixed on the branch, and the branch is
-  retested** (owner, 2026-09-26; docs/1.2 §2.1); one found after the merge
-  reopens the package or goes in a later one. A merge moves a Production
-  Release package to Deployment, a tooling-route one to Post-deployment.
-- **Commits and pull requests say `Refs #N`, never `Closes #N`** (owner,
-  2026-10-26; docs/1.2 §2.5): no merge closes an issue, and GitHub's
-  auto-close is off (docs/1.6). The deploy settles its milestone; the rest is
-  closed by hand.
-- **Programme business-as-usual (BAU) work needs no issue**: its commits say
-  `Activity: <id>` from docs/1.4's register, and `Initiative: <id>` where there
-  is one. BAU is its own triage, so a change that would benefit from a
-  project's controls (docs/1.11's table decides), or touches an asset BAU does
-  not own, becomes a project, never a requirement.
-- **Every commit subject starts with the application's stamp**, from its
-  CLAUDE.md, and a space.
-- **A commit on a project's branch says `Refs` for the work package it
-  delivers**, and need not name the requirements folded into it (docs/1.2
-  §2.5). The author rewords one written before its work package was raised,
-  ahead of the branch's first test deployment, or of its merge if it has none.
-- **Before editing a file another thread might change, a thread checks the
-  file with `board-overlap.py` and settles the order with any thread listed;
-  with a pull request, it names the file on the `Claims:` line from its first
-  push** (owner, 2026-11-23; docs/1.2 *Naming the files a change will
-  touch*).
-- **Push immediately after committing**: until pushed, a change does not exist.
-  Run an unpushed script only to test it.
+<!-- rules when: branch-or-push -->
+- **A cloud session changes things only by branch and pull request, never by pushing to `main`.** ([1.2](docs/1.2-change-lifecycle.md#a-session-that-cannot-push-to-main))
+- **A document changed on its own goes straight to `main`, unless the change is large enough to be given the Application Tooling route.** A cloud session's branch and pull request are incidental to the route. ([1.2](docs/1.2-change-lifecycle.md#22-when-to-branch-and-what-pre-approved-means))
+- **A project has one branch at a time, and everything the project touches goes on it, its technical documentation included.** A dependency update project keeps a branch per update. ([1.2](docs/1.2-change-lifecycle.md#212-a-branch-belongs-to-a-project))
+- **Programme documents, generic assets and records belong to no project and change on `main`.** ([1.3](docs/1.3-workstreams.md#programme-and-application))
+  - `scripts/board/documents.py` says which documents these are, from the programme's own list and each technical profile's `documents` table.
+  - The generic deliver tool, in `scripts/deliver/`, is the exception: it takes a branch.
+- **Before editing a file another thread might change, a thread checks the file with `board-overlap.py` and settles the order with any thread listed.** A thread with a pull request names the file on the `Claims:` line from its first push. ([1.2](docs/1.2-change-lifecycle.md#naming-the-files-a-change-will-touch))
+- **While its work is in progress, a branch takes `main` in by merge.** ([1.2](docs/1.2-change-lifecycle.md#when-main-moves-under-a-branch))
+  - Where both have changed the same text, whoever holds the branch redoes its edit on `main`'s text.
+  - What came out different from what was reviewed is reviewed again.
+- **A session force-pushes only a branch of its own, and with a lease.** Its own branch is its `claude/` branch or the project branch it is working on, never `main`, another session's branch or a release branch. ([1.2](docs/1.2-change-lifecycle.md#when-main-moves-under-a-branch))
+<!-- /rules -->
 
-## Deliveries and releases
+## Commit
 
-- **A *delivery* is a change reaching its users, and every change has one**:
-  any update to a programme asset, documents included. A *release* is a new
-  version of the application, delivered to production with a new semver.
-- **A programme change reaches an application when its pin moves** (owner,
-  2026-11-09; docs/1.1, docs/1.2). A Docs and Programme Tooling delivery
-  changing anything outside `records/` and `applications/` plans each pin
-  move in its steps. Whoever runs a programme tool from an application first
-  moves the pin where the programme changed, except on a release branch under
-  test or in an emergency.
-- **The route decides a delivery's shape** (docs/1.2 §1.0, §1.1):
+<!-- rules when: commit -->
+- **Every commit subject starts with the application's stamp, from its `CLAUDE.md`, and a space.** ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
+- **Commits and pull requests say `Refs #N`, never `Closes #N`.** No merge closes an issue: the deploy settles its milestone, and any other issue is closed by hand. ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
+- **A commit on a project's branch says `Refs` for the work package it delivers, and need not name the requirements folded into it.** Where the branch lands by rebase, the author rewords a commit written before its work package was raised, ahead of the branch's first test deployment, or of its merge if it has none. ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
+- **Programme business-as-usual (BAU) work needs no issue: its commits say `Activity: <id>`, from the activity register of 1.4, and `Initiative: <id>` where there is one.** A change that would benefit from a project's controls, or that touches an asset BAU does not own, becomes a project, never a requirement. ([1.11](docs/1.11-continual-improvement.md#bau-is-its-own-triage))
+- **Push immediately after committing: until a change is pushed, it does not exist.** An unpushed script is run only to test it. ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
+<!-- /rules -->
 
-  | Route | Milestone | Branch and pull request | Delivery log |
-  | --- | --- | --- | --- |
-  | Docs and Programme Tooling, straight to `main` | none | none, except a web session's own pull request | none |
-  | Other, by hand | a date | none | a row |
-  | Other, host maintenance | the infrastructure application's date | none | a row in its log |
-  | Application Tooling | a date | yes | a row |
-  | Production Release | a semver | yes | a row |
+## Open or land a pull request
 
-- **A milestone marks a delivery made at one point in time** and places it in
-  the sequence: the semver where it includes a release, otherwise the day it
-  lands, `YYYY.MM.DD-n`, set then and never renamed. **Milestones are only
-  semvers and dates, two independent sequences** (owner, 2026-10-26 and
-  2026-11-03): a release's semver is fixed when it is made, and a date says
-  only when. `pre-approved`, `no-release`, `patch`, `minor` and `major` are
-  retired (docs/1.2 §2.15).
-- **A change to an application's own asset that reaches the image takes a new
-  semver**, being a Production Release; its artefact register (`3.n.2`) lists
-  them.
-- **`Route` belongs to the artefact, and a delivery has one route.** Work
-  touching artefacts with different routes is split into a delivery per route.
-- **Documentation riding on a release is a pre-approved add-on**: still one
-  delivery under the release's semver, with no milestone, pull request or row
-  of its own.
-- **A Requirement never carries a milestone.** It delivers by folding into a
-  project, whose work package carries the milestone, or straight to `main` with
-  none. An application's deploy script can warn about a milestone on a
-  requirement.
-- **A routine update owes what its route owes, and nothing more** (docs/1.2
-  §2.2.1, §2.15):
-  - a Production Release bump reaches `main` by pull request, CI its regression
-    check, rides the next release and never justifies one;
-  - each update is tested for what it changes, on preview and rehearsal (where
-    the application has them) at the branch tip, where only a deployed stack
-    can show it;
-  - host maintenance (a host package, the container runtime, a kernel, a
-    reboot, hand-set host configuration) is the infrastructure application's
-    delivery, numbered by date; what an application installs on its host (its
-    scripts, systemd units and the packages it needs) is its release.
-- **A dependency update takes the least ceremony its route allows**:
-  - an Application Tooling one takes none: its pull request and commit message
-    are the record (owner);
-  - a Production Release one, whoever raised it, is a row in the release's
-    dependency update project (`#N Dependency updates for the next release`,
-    renamed for its semver at the release build), with no project of its own
-    (owner, 2026-11-04 and 2026-12-18);
-  - a host change the owner decides on is host maintenance.
-- **Every delivery is one or more work packages**, each carried by a
-  sub-project or by the parent (docs/1.2 §1.1). Packages sharing a milestone
-  are delivered together, a grouping with no issue of its own. A parent lists
-  what it delivers, each row naming the packages that share a milestone or
-  saying straight to main.
-- **A project that is one package is its own work package; otherwise every
-  package in a milestoned delivery has a sub-project.** A delivery with no
-  milestone may have one for its steps, tests or checks (docs/1.2).
-- **A work package is titled `#N WP A Del 1 of 2: what it delivers`, a parent
-  `#N MAIN PROJECT: what it is`** (docs/1.2 *Naming*). The counts are kept
-  though they go stale; nothing checks them yet.
-- **The parent owns the requirements, the design and the documents**; a work
-  package links to them and owns its artefacts, test approach and
-  post-deployment checks.
-- **A parent with sub-projects carries no milestone and no Route**; settling a
-  milestone leaves it out, and `board-check.py` reports a Route on one.
-- **The parent runs Scope, the queue and Design and Test Approach, then
-  stops**, reaching Post-deployment only for a requirement no single delivery
-  satisfies, and Project Closedown to close.
-- **A release is made once, at the end of regression; deploying it is choosing
-  a version.** Making it, once the test manager has checked the regression
-  results and the owner judges rehearsal passed (Claude, for an application
-  only he uses: docs/1.7), checks the milestone, writes its record, tags the
-  version and bumps `main` to the next patch; a deploy checks only the
-  release's validity, its record, the schema and a smoke test (docs/1.2 *Making
-  a release, then deploying it*).
-- **A release milestone is a shipping list**: move out what is not shipping
-  before the release is made (docs/1.2 §2.5).
-- **A change merged after the build for *rehearse the release* started waits
-  for the next release** (owner, 2026-11-18; docs/1.2 *Scheduling a release*):
-  - it joins this release only for a good reason the owner accepts, and the
-    regression then runs again;
-  - a change that cannot wait for the next release is an emergency.
-- **A change freeze holds a repository's `main` while a release candidate's
-  branch runs its landing tests**, declared and lifted by the release manager
-  (owner, 2026-12-23; docs/1.2 *When `main` moves under a branch*): a release
-  works with the commit its tests ran, which need not be `main`'s tip, so a
-  change the release does not use may still land, and the tested commit then
-  joins `main` by one merge commit.
-- **After deploying, run the application's verification and trust its exit
-  status**, not its output; its CLAUDE.md names it and what a deploy does.
-- **A change to production is the owner's to run, except a release and its
-  deploy of an application only he uses (docs/1.7); either may read it, Claude
-  by default** (owner, 2026-09-21, 2026-11-18 and 2026-12-20). Claude asks him
-  for a change, or a read it cannot reach, and works from what comes back:
-  - a change (a deploy, a database write, a restart, a configuration change):
-    the owner's, except as above;
-  - a read (the deployed version and commit, an admin listing, a database
-    query, a log dump): Claude's where it can reach production, the owner's
-    whenever he chooses;
-  - copying production's data into a closed-access rehearsal, where technical
-    testing or a deployment rehearsal needs it: Claude's; elsewhere: the
-    owner's, as it changes who can see it.
+<!-- rules when: open-or-land-a-pull-request -->
+- **The pull request body says which part of the project's scope is being requested, and what is deliberately left out.** It restates nothing that the issue or the documents hold. ([1.2](docs/1.2-change-lifecycle.md#35-pull-requests-and-what-they-are-for-here))
+- **Where the owner's review is owed, Claude adds him as reviewer when it opens the pull request, and asks him in the chat.** He approves, and Claude lands the pull request. ([1.2](docs/1.2-change-lifecycle.md#35-pull-requests-and-what-they-are-for-here))
+- **Where the owner's review is owed, an approval is of a commit and covers the branch's own changes.** ([1.2](docs/1.2-change-lifecycle.md#35-pull-requests-and-what-they-are-for-here))
+  - A new edit of the branch's own returns the pull request to him.
+  - A merge, rebase or redo that brings in newer text of its base or `main` keeps the approval, unless it substantially alters those changes.
+  - After *changes requested*, Claude makes the changes and re-requests the review.
+- **A cloud session lands its own pull request after the required checks pass and its review rounds find nothing material.** An application change waits for the owner's review. ([1.2](docs/1.2-change-lifecycle.md#a-session-that-cannot-push-to-main))
+- **A branch is folded onto `main` before it lands, or rebased where it never took `main` in by merge.** A release branch is never folded. ([1.2](docs/1.2-change-lifecycle.md#when-main-moves-under-a-branch))
+- **A change merged after the build for *rehearse the release* started waits for the next release.** ([1.2](docs/1.2-change-lifecycle.md#scheduling-a-release))
+  - It joins this release only for a good reason the owner accepts, and the regression then runs again.
+  - A change that cannot wait for the next release is an emergency.
+- **A change freeze, declared and lifted by the release manager, holds a repository's `main` while a release candidate's branch runs its landing tests.** ([1.2](docs/1.2-change-lifecycle.md#when-main-moves-under-a-branch))
+  - A release works with the commit its tests ran, which need not be `main`'s tip.
+  - A change that the release does not use may therefore still land, and the tested commit then joins `main` by one merge commit.
+<!-- /rules -->
 
-## Tests, checks and agents
+## Ship a change
 
-- **Reading jobs with a defined file set, and a work package's change, go to an
-  agent; triage, decisions and anything touching production stay with Claude.**
-  An agent runs on the model its file sets; a review runs in rounds until one
-  finds nothing material (owner, 2026-10-14; docs/1.1, which also says what owes
-  no rounds). A document change is reviewed against docs/1.5 by
-  `document-reviewer-reader` and `document-reviewer-truth`, and a pull request
-  carrying code by `change-reviewer`, whoever wrote the code.
-- **Test conditions derive from stated rules, not from the code**: an
-  application's in its documents, the programme tooling's in the numbered ones.
-- **A gate refuses and work stops; a check reports and a person decides.** A
-  new check is shown to fail before it ships.
+<!-- rules when: ship-a-change -->
+- **The route decides whether a delivery takes a milestone, a branch, a pull request and a row in the delivery log.** ([1.2](docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery))
+  - Production Release always takes all four, and its milestone is a semver.
+  - Application Tooling takes all four, and its milestone is a date.
+  - Other takes a date and a row, and host maintenance takes them in the infrastructure application.
+  - Docs and Programme Tooling takes none of them, and goes straight to `main`.
+- **A change to an application's own asset that reaches the image is a Production Release, and takes a new semver.** The application's artefact register (`3.n.2`) lists those assets. ([1.2](docs/1.2-change-lifecycle.md#route))
+- **Documentation that rides on a release is a pre-approved add-on, delivered with it under the release's semver.** It takes no milestone, pull request or delivery-log row of its own. ([1.2](docs/1.2-change-lifecycle.md#route))
+- **A Production Release change merges to `main` after preview, user testing and rehearsal pass at its branch tip, and ships then or later.** ([1.2](docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery))
+  - An application without one of these environments leaves it out.
+  - The owner's user test or preview check is left out where 1.7 *When the owner does not answer* lets the change merge without it.
+- **A problem found in testing is fixed on the branch, and the branch is retested.** A problem found after the merge reopens the package or goes in a later one. ([1.2](docs/1.2-change-lifecycle.md#a-problem-found-before-the-merge-and-one-found-after))
+- **A release branch is for a release that must stabilise while `main` moves on, or for several projects proven as a set before any lands, not for one delivery.** ([1.2](docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery))
+- **An emergency is cut from the release currently deployed to production, never from `main`.** ([1.2](docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery))
+- **A routine update owes what its route owes, and nothing more.** ([1.2](docs/1.2-change-lifecycle.md#221-business-as-usual-updates))
+  - A Production Release update reaches `main` by pull request, with CI as its regression check, rides the next release and never justifies one.
+  - Each update is tested for what it changes, on preview and rehearsal (where the application has them) at the branch tip, where only a deployed stack can show it.
+- **A dependency update takes the least ceremony its route allows.** ([1.2](docs/1.2-change-lifecycle.md#221-business-as-usual-updates))
+  - An Application Tooling one takes none: its pull request and commit message are the record.
+  - A Production Release one, whoever raised it, is a row in the release's dependency update project, with no project of its own.
+  - A host change the owner decides on is host maintenance.
+- **Host maintenance (a host package, the container runtime, a kernel, a reboot or hand-set host configuration) is the infrastructure application's delivery, numbered by date.** What an application installs on its host is its own release: its scripts, its systemd units and the packages it needs. ([1.2](docs/1.2-change-lifecycle.md#host-maintenance-is-the-infrastructure-applications))
+- **A release milestone is a shipping list: what is not shipping is moved out before the release is made.** ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
+- **A release is made once, at the end of regression, and deploying it is choosing a version.** ([1.2](docs/1.2-change-lifecycle.md#making-a-release-then-deploying-it))
+  - It is made after the test manager has checked the regression results and the owner, or Claude for an application only he uses, judges rehearsal passed.
+  - Making it checks the milestone, writes its record, tags the version and bumps `main` to the next patch.
+  - A deploy checks only the release's validity, its record, the schema and a smoke test.
+- **After a deploy, run the application's verification and trust its exit status, not its output.** The application's `CLAUDE.md` names the verification and says what a deploy does. ([1.2](docs/1.2-change-lifecycle.md#making-a-release-then-deploying-it))
+<!-- /rules -->
 
-## Documentation
+## Change or read production
+
+<!-- rules when: change-or-read-production -->
+- **A change to production is the owner's to run, except a release and its deploy of an application only he uses.** ([1.7](docs/1.7-roles-and-responsibilities.md#who-changes-production-and-who-reads-it))
+  - A deploy, a database write, a restart and a configuration change are each a change.
+  - Claude asks him for the change, and works from what comes back.
+- **A read of production is Claude's to run where it can reach production, and the owner's whenever he chooses.** ([1.7](docs/1.7-roles-and-responsibilities.md#who-changes-production-and-who-reads-it))
+  - The deployed version and commit, an admin listing, a database query and a log dump are each a read.
+  - Claude asks him for a read it cannot reach.
+- **Copying production's data into a closed-access rehearsal, where technical testing or a deployment rehearsal needs it, is Claude's to run.** Copying it anywhere else is the owner's, as it changes who can see it. ([1.7](docs/1.7-roles-and-responsibilities.md#who-changes-production-and-who-reads-it))
+<!-- /rules -->
+
+## Run a programme tool
+
+<!-- rules when: run-a-programme-tool -->
+- **A programme change reaches an application when the application's pin moves.** A Docs and Programme Tooling delivery that changes anything outside `records/` and `applications/` plans each pin move in its steps. ([1.1](docs/1.1-programme-tooling.md#two-kinds-of-tooling))
+- **Whoever runs a programme tool from an application first moves the pin where the programme has changed.** A release branch under test and an emergency keep their pin. ([1.1](docs/1.1-programme-tooling.md#two-kinds-of-tooling))
+<!-- /rules -->
+
+## Launch an agent or start a review
+
+<!-- rules when: launch-an-agent -->
+- **Reading jobs with a defined file set, and a work package's change, go to an agent; triage, decisions and anything touching production stay with Claude.** An agent runs on the model its file sets, except where 1.1 *Which model each agent runs on* names another. ([1.1](docs/1.1-programme-tooling.md#what-makes-a-good-agent-task))
+- **A review runs in rounds until one finds nothing material.** ([1.1](docs/1.1-programme-tooling.md#how-a-review-runs))
+  - A document change is reviewed against 1.5 by `document-reviewer-reader` and `document-reviewer-truth`.
+  - A pull request carrying code is reviewed by `change-reviewer`, whoever wrote the code.
+  - What owes no rounds, such as a bot's pull request, is listed in 1.1 *How a review runs*.
+<!-- /rules -->
+
+## Write a test or a check
+
+<!-- rules when: write-a-test-or-check -->
+- **Test conditions derive from stated rules, not from the code.** An application's rules are stated in its documents, and the programme tooling's in the numbered ones. ([1.9](docs/1.9-testing-standards.md#the-test-policy))
+- **A gate refuses and work stops; a check reports and a person decides.** ([1.2](docs/1.2-change-lifecycle.md#216-a-gate-refuses-a-check-reports))
+- **A new check is shown to fail before it ships.** ([1.9](docs/1.9-testing-standards.md#a-new-check-is-shown-to-fail-before-it-ships))
+<!-- /rules -->
+
+## Write a document
 
 <!-- rules when: write-a-document -->
 - **A fact is stated in the document that owns its subject, and every other mention links there.** A rule that the rule register holds is changed there alone, and the register fills each place that states it. ([1.5](docs/1.5-writing-documents.md#one-fact-one-home))
@@ -355,7 +277,7 @@ docs/1.6 records the app it works through.
 - **Before naming anything, read the adopted standard's own list of terms, including its supplementary parts, then one neighbouring standard's.** *We named it ourselves* is never the reason to keep a name: one that only this repository knows costs every future reader. ([1.2](docs/1.2-change-lifecycle.md#look-it-up-before-naming-it))
 <!-- /rules -->
 
-## The name of an issue or pull request
+## Name an issue or pull request
 
 <!-- rules when: name-an-issue -->
 - **An issue or pull request is named by its number and its title, as `#N *title*`, wherever Claude names one.** ([1.5](docs/1.5-writing-documents.md#how-an-issue-or-pull-request-is-named))
@@ -364,6 +286,12 @@ docs/1.6 records the app it works through.
   - A project's or work package's title drops its own leading `#N`.
   - A line the tooling reads keeps its parsed form: a `Refs #N` trailer takes no title, and a dependency is one line, `**waits on #N** *title*: why` or `**is needed by #N** *title*: why`, its repository first where another's.
   - Text written before 2026-11-16 takes the form when next edited; records, closed issues and posted comments stay as they are.
+<!-- /rules -->
+
+## Finish a thread
+
+<!-- rules when: finish-a-thread -->
+- **A cloud session leaves the local session a note before it finishes, on the issue the work concerns or else on the application's notes issue.** The application's `CLAUDE.md` names the notes issue, and the local session reads the note at its next start. ([1.2](docs/1.2-change-lifecycle.md#a-session-that-cannot-push-to-main))
 <!-- /rules -->
 
 ## Where the detail is

@@ -1,6 +1,6 @@
 ---
 name: ship-a-change
-description: Take a change through preview, rehearsal and a production release, or deliver a tooling or Other change. Use when a change is ready to go out, or when a release is being cut or run against preview or rehearsal.
+description: "Take a change through preview, rehearsal and a production release, or deliver a tooling or Other change. Use when a change is ready to go out, or when a release is being cut or run against preview or rehearsal."
 ---
 
 # Ship a change
@@ -9,31 +9,58 @@ description: Take a change through preview, rehearsal and a production release, 
 [1.2](../../../docs/1.2-change-lifecycle.md) the rules.** Tile Lite Elite's
 release document is
 [4.3.3](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md)
-§1. This skill gives the route, an example lap and Tile Lite Elite's traps.
+§1. This skill gives the rules, the route, an example lap and Tile Lite Elite's
+traps.
+
+<!-- rules when: ship-a-change -->
+- **The route decides whether a delivery takes a milestone, a branch, a pull request and a row in the delivery log.** ([1.2](../../../docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery))
+  - Production Release always takes all four, and its milestone is a semver.
+  - Application Tooling takes all four, and its milestone is a date.
+  - Other takes a date and a row, and host maintenance takes them in the infrastructure application.
+  - Docs and Programme Tooling takes none of them, and goes straight to `main`.
+- **A change to an application's own asset that reaches the image is a Production Release, and takes a new semver.** The application's artefact register (`3.n.2`) lists those assets. ([1.2](../../../docs/1.2-change-lifecycle.md#route))
+- **Documentation that rides on a release is a pre-approved add-on, delivered with it under the release's semver.** It takes no milestone, pull request or delivery-log row of its own. ([1.2](../../../docs/1.2-change-lifecycle.md#route))
+- **A Production Release change merges to `main` after preview, user testing and rehearsal pass at its branch tip, and ships then or later.** ([1.2](../../../docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery))
+  - An application without one of these environments leaves it out.
+  - The owner's user test or preview check is left out where 1.7 *When the owner does not answer* lets the change merge without it.
+- **A problem found in testing is fixed on the branch, and the branch is retested.** A problem found after the merge reopens the package or goes in a later one. ([1.2](../../../docs/1.2-change-lifecycle.md#a-problem-found-before-the-merge-and-one-found-after))
+- **A release branch is for a release that must stabilise while `main` moves on, or for several projects proven as a set before any lands, not for one delivery.** ([1.2](../../../docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery))
+- **An emergency is cut from the release currently deployed to production, never from `main`.** ([1.2](../../../docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery))
+- **A routine update owes what its route owes, and nothing more.** ([1.2](../../../docs/1.2-change-lifecycle.md#221-business-as-usual-updates))
+  - A Production Release update reaches `main` by pull request, with CI as its regression check, rides the next release and never justifies one.
+  - Each update is tested for what it changes, on preview and rehearsal (where the application has them) at the branch tip, where only a deployed stack can show it.
+- **A dependency update takes the least ceremony its route allows.** ([1.2](../../../docs/1.2-change-lifecycle.md#221-business-as-usual-updates))
+  - An Application Tooling one takes none: its pull request and commit message are the record.
+  - A Production Release one, whoever raised it, is a row in the release's dependency update project, with no project of its own.
+  - A host change the owner decides on is host maintenance.
+- **Host maintenance (a host package, the container runtime, a kernel, a reboot or hand-set host configuration) is the infrastructure application's delivery, numbered by date.** What an application installs on its host is its own release: its scripts, its systemd units and the packages it needs. ([1.2](../../../docs/1.2-change-lifecycle.md#host-maintenance-is-the-infrastructure-applications))
+- **A release milestone is a shipping list: what is not shipping is moved out before the release is made.** ([1.2](../../../docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
+- **A release is made once, at the end of regression, and deploying it is choosing a version.** ([1.2](../../../docs/1.2-change-lifecycle.md#making-a-release-then-deploying-it))
+  - It is made after the test manager has checked the regression results and the owner, or Claude for an application only he uses, judges rehearsal passed.
+  - Making it checks the milestone, writes its record, tags the version and bumps `main` to the next patch.
+  - A deploy checks only the release's validity, its record, the schema and a smoke test.
+- **After a deploy, run the application's verification and trust its exit status, not its output.** The application's `CLAUDE.md` names the verification and says what a deploy does. ([1.2](../../../docs/1.2-change-lifecycle.md#making-a-release-then-deploying-it))
+<!-- /rules -->
 
 ## First, the route
 
 The route decides which steps apply. Which artefacts take which route is
 [1.2 §2.15 *Route*](../../../docs/1.2-change-lifecycle.md#route), and each
-application's artefact register (`3.n.2`) applies it. The milestone and
-delivery-log columns are in
-[1.2 §1.0 *The shape of a delivery*](../../../docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery).
+application's artefact register (`3.n.2`) applies it.
 
-| Route | Shipping means | Tried | Milestone | Delivery-log row | Live |
-| --- | --- | --- | --- | --- | --- |
-| Production Release | a branch and pull request, and the full lap ([*The lap*](#the-lap-for-a-production-release)) | the lap | a semver | yes | at the production deploy |
-| Application Tooling | a branch and pull request, with no deploy | its tests and CI, on its branch | the date it merges (`YYYY.MM.DD-n`) | yes | at merge |
-| Docs and Programme Tooling | straight to `main` (by pull request from a cloud session), with no deploy; the programme's `scripts/deliver/` and its tests are the exception and take Application Tooling's route | its review rounds; `check-docs.sh` for a document, its tests for a script | none | no; its record is the commit | at the push or merge |
-| Other | applied by hand: whatever applying it takes | as applying it allows | the date it is applied (`YYYY.MM.DD-n`); for host maintenance, in the infrastructure application | yes; for host maintenance, in the infrastructure application's log | when applied |
+| Route | Shipping means | Tried | Live |
+| --- | --- | --- | --- |
+| Production Release | a branch and pull request, and the full lap ([*The lap*](#the-lap-for-a-production-release)) | the lap | at the production deploy |
+| Application Tooling | a branch and pull request, with no deploy | its tests and CI, on its branch | at merge |
+| Docs and Programme Tooling | straight to `main` (by pull request from a cloud session), with no deploy; the programme's `scripts/deliver/` and its tests are the exception and take Application Tooling's route | its review rounds; `check-docs.sh` for a document, its tests for a script | at the push or merge |
+| Other | applied by hand: whatever applying it takes | as applying it allows | when applied |
 
 The local session closes a dated milestone by hand, because the deploy
 settles only a semver milestone. A package upgrade and a reboot are two
 deliveries
 ([1.2 §2.2.1](../../../docs/1.2-change-lifecycle.md#221-business-as-usual-updates)).
 
-A delivery has one route. Work spanning several splits into a delivery each.
-Documentation is the exception: it rides the branch of the delivery it
-accompanies, where that has one
+A delivery has one route
 ([1.2 §2.15 *Route*](../../../docs/1.2-change-lifecycle.md#route)).
 
 ## Before merging
@@ -129,10 +156,8 @@ gives the commands in order. Three points the steps turn on:
 
 - Where going back can help, roll back first: it takes seconds and needs no
   build.
-- Cut the branch from the release currently deployed to production, never from
-  `main`: `main` accumulates tested but unshipped image changes, and shipping it
-  carries them beside the fix. After a rollback, production runs an earlier
-  release than the last released tag.
+- After a rollback, production runs an earlier release than the last released
+  tag, so the branch is cut from that earlier one.
 - Merge the fix back into `main`, never by rebase or cherry-pick: rebase
   rewrites `main` and orphans every artefact built from it, and cherry-pick
   leaves production running a commit that is not an ancestor of `main`.

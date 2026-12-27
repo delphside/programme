@@ -160,9 +160,9 @@ short:
 
 **The route decides.** A `Production Release`, `Application Tooling` or
 `Other` delivery is made at one point in time, so it takes a milestone and a
-row in the delivery log (`3.n.1`); the route table in
-[`CLAUDE.md`](../../../CLAUDE.md) *Deliveries and releases* gives each route's
-branch, milestone and row. A cloud session's own pull request for a Docs and
+row in the delivery log (`3.n.1`); the table in
+[1.2 §1.0](../../../docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery)
+gives each route's branch, milestone and row. A cloud session's own pull request for a Docs and
 Programme Tooling change is incidental to its route, which takes no milestone
 and no row. Which deliveries need a sub-project issue is 1.2's table in
 [*The model, and the four cases that follow from it*](../../../docs/1.2-change-lifecycle.md#the-model-and-the-four-cases-that-follow-from-it).
