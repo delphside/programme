@@ -42,7 +42,7 @@ def activity(text: str) -> str | None:
 
     Programme BAU work needs no issue: its commits and pull requests say
     `Activity: <id>` from the programme's docs/1.4 register instead of `Refs #N`
-    (CLAUDE.md, *Changes*). Whether the id is in the register is not checked here.
+    (CLAUDE.md, *Commit*). Whether the id is in the register is not checked here.
     """
     m = _ACTIVITY.search(text)
     return m.group(1) if m else None

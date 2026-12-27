@@ -42,3 +42,32 @@ means = "before moving an issue's state, or setting one of its fields or its mil
 
 [weekly-review]
 means = "when the weekly review of continual improvement proposes a change"
+
+[branch-or-push]
+means = "before editing a file in a repository, creating a branch, taking `main` into one or pushing"
+
+[commit]
+means = "when writing a commit"
+
+[open-or-land-a-pull-request]
+means = "when opening, updating or landing a pull request"
+
+[ship-a-change]
+means = "when a change is tested, released, deployed or otherwise delivered"
+skill = "ship-a-change"
+description = "Take a change through preview, rehearsal and a production release, or deliver a tooling or Other change. Use when a change is ready to go out, or when a release is being cut or run against preview or rehearsal."
+
+[change-or-read-production]
+means = "before running anything against production"
+
+[run-a-programme-tool]
+means = "when the programme changes something an application uses, and before running a programme tool from an application"
+
+[launch-an-agent]
+means = "before launching an agent, and when a change is ready for review"
+
+[write-a-test-or-check]
+means = "when writing or changing a test, a check or a gate"
+
+[finish-a-thread]
+means = "before a cloud session finishes its work"

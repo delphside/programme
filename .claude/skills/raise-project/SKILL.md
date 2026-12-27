@@ -18,6 +18,13 @@ description: "Raise a project issue with the seven headings, set its fields and 
 - **A work package is at most one delivery, and so one route.** ([1.2](../../../docs/1.2-change-lifecycle.md#the-model-and-the-four-cases-that-follow-from-it))
   - A delivery may carry several work packages.
   - Building a tool and running it are two packages.
+- **`Route` belongs to the artefact, and a delivery has one route.** Work touching artefacts with different routes is split into a delivery per route. ([1.2](../../../docs/1.2-change-lifecycle.md#route))
+- **Every delivery is one or more work packages, each carried by a sub-project or by the parent.** ([1.2](../../../docs/1.2-change-lifecycle.md#the-model-and-the-four-cases-that-follow-from-it))
+  - Packages that share a milestone are delivered together, a grouping with no issue of its own.
+  - A parent lists what it delivers, and each row names the packages that share a milestone or says straight to `main`.
+- **A project that is one package is its own work package; otherwise every package in a milestoned delivery has a sub-project.** A package in a delivery with no milestone may have one, for its steps, tests or checks. ([1.2](../../../docs/1.2-change-lifecycle.md#the-model-and-the-four-cases-that-follow-from-it))
+- **A work package is titled `#N WP A Del 1 of 2: what it delivers`, and a parent `#N MAIN PROJECT: what it is`.** The counts are kept though they go stale, and nothing checks them yet. ([1.2](../../../docs/1.2-change-lifecycle.md#naming))
+- **The parent owns the requirements, the design and the documents.** A work package links to them, and owns its artefacts, test approach and post-deployment checks. ([1.2](../../../docs/1.2-change-lifecycle.md#what-each-owns))
 <!-- /rules -->
 
 **What goes in the project is a judgement**, made by these rules and
