@@ -461,6 +461,38 @@ class RetiredIds(World):
         self.commit()
         self.assertEqual((0, ""), self.run_rules("--write"))
 
+    def test_a_merge_does_not_clear_a_wrong_reuse(self):
+        self.retire()
+        self.git("checkout", "-q", "-b", "side")
+        self.reuse()
+        self.commit()
+        self.assert_retired("tip")
+        self.git("checkout", "-q", "-")
+        self.git("merge", "-q", "--no-ff", "--no-edit", "side")
+        self.assert_retired("merge")
+        self.put("other", "")
+        self.commit()
+        self.assert_retired("after")
+
+    def test_a_rule_retired_on_two_branches_comes_back_as_either_had_it(self):
+        clean = {f: self.get(f) for f in (rules.RULES, "docs/1.5-writing.md")}
+        self.add()
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        self.commit()
+        self.git("checkout", "-q", "-b", "side")
+        self.swap(rules.RULES, '"Old."', '"Reworded."')
+        self.commit()
+        self.restore(clean)
+        self.commit()
+        self.git("checkout", "-q", "-")
+        self.restore(clean)
+        self.commit()
+        self.git("merge", "-q", "--no-ff", "--no-edit", "side")
+        self.add()
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        self.swap(rules.RULES, '"Old."', '"Reworded."')
+        self.assertEqual((0, ""), self.run_rules("--write"))
+
     def test_restyling_a_live_header_retires_nothing(self):
         self.swap(rules.RULES, "[serve-the-project]", "[serve-the-project] # note")
         self.commit()
