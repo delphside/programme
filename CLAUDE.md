@@ -68,7 +68,7 @@ them on (Tile Lite Elite's does).
 
 <!-- rules when: record-a-decision -->
 - **A decision is made on the requirement or project it decides, and takes a `Decision` issue of its own only where it spans several or its argument would bury the requirement.** A process question with a choice still open always takes one. ([1.2](docs/1.2-change-lifecycle.md#decisions))
-- **A decision is worth an issue only while there is a choice to discuss, while anybody still has to be convinced.** A settled answer takes no issue and no `D` number: it goes to the rule register where the rule is new or already there, otherwise to its owning document and `CLAUDE.md`, with the argument in the commit message. ([1.2](docs/1.2-change-lifecycle.md#decisions))
+- **A decision is worth an issue only while there is a choice to discuss, while anybody still has to be convinced.** A settled answer takes no issue and no `D` number: it goes to the rule register where the rule is new or already there, otherwise to its owning document, with the argument in the commit message. ([1.2](docs/1.2-change-lifecycle.md#decisions))
 - **A settled decision is never maintained: when the answer later changes, the document that carries it changes, and its `Decision` issue, where it has one, does not.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
 - **Claude applies a decision in the same commit that marks it answered, or raises an issue and names it in the decision.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
 - **A project's decisions are logged by link, in a *Decisions* table in the project's body.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
@@ -140,11 +140,11 @@ them on (Tile Lite Elite's does).
 
 <!-- rules when: branch-or-push -->
 - **A cloud session changes things only by branch and pull request, never by pushing to `main`.** ([1.2](docs/1.2-change-lifecycle.md#a-session-that-cannot-push-to-main))
-- **A document changed on its own goes straight to `main`, unless the change is large enough to be given the Application Tooling route.** A cloud session's branch and pull request are incidental to the route. ([1.2](docs/1.2-change-lifecycle.md#22-when-to-branch-and-what-pre-approved-means))
+- **A document changed on its own goes straight to `main`, unless it is an application document whose change is large enough to be given the Application Tooling route.** A cloud session's branch and pull request are incidental to the route. ([1.2](docs/1.2-change-lifecycle.md#22-when-to-branch-and-what-pre-approved-means))
 - **A project has one branch at a time, and everything the project touches goes on it, its technical documentation included.** A dependency update project keeps a branch per update. ([1.2](docs/1.2-change-lifecycle.md#212-a-branch-belongs-to-a-project))
 - **Programme documents, generic assets and records belong to no project and change on `main`.** ([1.3](docs/1.3-workstreams.md#programme-and-application))
   - `scripts/board/documents.py` says which documents these are, from the programme's own list and each technical profile's `documents` table.
-  - The generic deliver tool, in `scripts/deliver/`, is the exception: it takes a branch.
+  - The generic deliver tool, in `scripts/deliver/`, is the exception: it takes a branch, and so do its tests.
 - **Before editing a file another thread might change, a thread checks the file with `board-overlap.py` and settles the order with any thread listed.** A thread with a pull request names the file on the `Claims:` line from its first push. ([1.2](docs/1.2-change-lifecycle.md#naming-the-files-a-change-will-touch))
 - **While its work is in progress, a branch takes `main` in by merge.** ([1.2](docs/1.2-change-lifecycle.md#when-main-moves-under-a-branch))
   - Where both have changed the same text, whoever holds the branch redoes its edit on `main`'s text.
@@ -172,7 +172,9 @@ them on (Tile Lite Elite's does).
   - A merge, rebase or redo that brings in newer text of its base or `main` keeps the approval, unless it substantially alters those changes.
   - After *changes requested*, Claude makes the changes and re-requests the review.
 - **A cloud session lands its own pull request after the required checks pass and its review rounds find nothing material.** An application change waits for the owner's review. ([1.2](docs/1.2-change-lifecycle.md#a-session-that-cannot-push-to-main))
-- **A branch is folded onto `main` before it lands, or rebased where it never took `main` in by merge.** A release branch is never folded. ([1.2](docs/1.2-change-lifecycle.md#when-main-moves-under-a-branch))
+- **A project's branch, or a session's own, is folded onto `main` before it lands, or rebased where it never took `main` in by merge.** ([1.2](docs/1.2-change-lifecycle.md#when-main-moves-under-a-branch))
+  - A project's branch then lands by fast-forward, or by the merge commit of a change freeze.
+  - A release branch is never folded, and an emergency's branch is merged back into `main` by a merge commit.
 - **A change merged after the build for *rehearse the release* started waits for the next release.** ([1.2](docs/1.2-change-lifecycle.md#scheduling-a-release))
   - It joins this release only for a good reason the owner accepts, and the regression then runs again.
   - A change that cannot wait for the next release is an emergency.
@@ -239,7 +241,7 @@ them on (Tile Lite Elite's does).
 - **A review runs in rounds until one finds nothing material.** ([1.1](docs/1.1-programme-tooling.md#how-a-review-runs))
   - A document change is reviewed against 1.5 by `document-reviewer-reader` and `document-reviewer-truth`.
   - A pull request carrying code is reviewed by `change-reviewer`, whoever wrote the code.
-  - What owes no rounds, such as a bot's pull request, is listed in 1.1 *How a review runs*.
+  - Some changes owe no rounds, such as a bot's pull request.
 <!-- /rules -->
 
 ## Write a test or a check

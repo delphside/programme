@@ -39,7 +39,7 @@ decides is in [1.7](../../../docs/1.7-roles-and-responsibilities.md).
 
 <!-- rules when: record-a-decision -->
 - **A decision is made on the requirement or project it decides, and takes a `Decision` issue of its own only where it spans several or its argument would bury the requirement.** A process question with a choice still open always takes one. ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
-- **A decision is worth an issue only while there is a choice to discuss, while anybody still has to be convinced.** A settled answer takes no issue and no `D` number: it goes to the rule register where the rule is new or already there, otherwise to its owning document and `CLAUDE.md`, with the argument in the commit message. ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
+- **A decision is worth an issue only while there is a choice to discuss, while anybody still has to be convinced.** A settled answer takes no issue and no `D` number: it goes to the rule register where the rule is new or already there, otherwise to its owning document, with the argument in the commit message. ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
 - **A settled decision is never maintained: when the answer later changes, the document that carries it changes, and its `Decision` issue, where it has one, does not.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
 - **Claude applies a decision in the same commit that marks it answered, or raises an issue and names it in the decision.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
 - **A project's decisions are logged by link, in a *Decisions* table in the project's body.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
@@ -158,13 +158,14 @@ short:
 | work packages delivered together | the same milestone |
 | a decision | none: it routes work |
 
-**The route decides.** A `Production Release`, `Application Tooling` or
-`Other` delivery is made at one point in time, so it takes a milestone and a
-row in the delivery log (`3.n.1`); the table in
+**The route decides.** A `Production Release`, `Application Tooling` or `Other`
+delivery is made at one point in time, so it takes a milestone and a row in the
+delivery log (`3.n.1`); the table in
 [1.2 §1.0](../../../docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery)
-gives each route's branch, milestone and row. A cloud session's own pull request for a Docs and
-Programme Tooling change is incidental to its route, which takes no milestone
-and no row. Which deliveries need a sub-project issue is 1.2's table in
+gives each route's branch, milestone and row. A cloud session's own pull
+request for a Docs and Programme Tooling change is incidental to its route,
+which takes no milestone and no row. Which deliveries need a sub-project issue
+is 1.2's table in
 [*The model, and the four cases that follow from it*](../../../docs/1.2-change-lifecycle.md#the-model-and-the-four-cases-that-follow-from-it).
 
 ## Common mistakes

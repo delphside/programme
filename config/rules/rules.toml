@@ -230,7 +230,7 @@ agreed = 2026-09-17
 
 [decision-needs-a-choice]
 rule = "A decision is worth an issue only while there is a choice to discuss, while anybody still has to be convinced."
-cases = ["A settled answer takes no issue and no `D` number: it goes to the rule register where the rule is new or already there, otherwise to its owning document and `CLAUDE.md`, with the argument in the commit message."]
+cases = ["A settled answer takes no issue and no `D` number: it goes to the rule register where the rule is new or already there, otherwise to its owning document, with the argument in the commit message."]
 when = "record-a-decision"
 level = "reminder"
 agreed = 2026-12-27
@@ -376,7 +376,7 @@ when = "branch-or-push"
 level = "recall"
 
 [document-straight-to-main]
-rule = "A document changed on its own goes straight to `main`, unless the change is large enough to be given the Application Tooling route."
+rule = "A document changed on its own goes straight to `main`, unless it is an application document whose change is large enough to be given the Application Tooling route."
 cases = ["A cloud session's branch and pull request are incidental to the route."]
 when = "branch-or-push"
 level = "recall"
@@ -391,7 +391,7 @@ level = "recall"
 rule = "Programme documents, generic assets and records belong to no project and change on `main`."
 cases = [
   "`scripts/board/documents.py` says which documents these are, from the programme's own list and each technical profile's `documents` table.",
-  "The generic deliver tool, in `scripts/deliver/`, is the exception: it takes a branch.",
+  "The generic deliver tool, in `scripts/deliver/`, is the exception: it takes a branch, and so do its tests.",
 ]
 when = "branch-or-push"
 level = "recall"
@@ -482,8 +482,11 @@ when = "open-or-land-a-pull-request"
 level = "recall"
 
 [fold-before-landing]
-rule = "A branch is folded onto `main` before it lands, or rebased where it never took `main` in by merge."
-cases = ["A release branch is never folded."]
+rule = "A project's branch, or a session's own, is folded onto `main` before it lands, or rebased where it never took `main` in by merge."
+cases = [
+  "A project's branch then lands by fast-forward, or by the merge commit of a change freeze.",
+  "A release branch is never folded, and an emergency's branch is merged back into `main` by a merge commit.",
+]
 when = "open-or-land-a-pull-request"
 level = "recall"
 agreed = 2026-12-23
@@ -656,7 +659,7 @@ rule = "A review runs in rounds until one finds nothing material."
 cases = [
   "A document change is reviewed against 1.5 by `document-reviewer-reader` and `document-reviewer-truth`.",
   "A pull request carrying code is reviewed by `change-reviewer`, whoever wrote the code.",
-  "What owes no rounds, such as a bot's pull request, is listed in 1.1 *How a review runs*.",
+  "Some changes owe no rounds, such as a bot's pull request.",
 ]
 when = "launch-an-agent"
 level = "recall"
