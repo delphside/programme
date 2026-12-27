@@ -155,7 +155,12 @@ GitHub does not show:
 - a rule with two homes, or a block naming an unknown rule;
 - a check or gate whose `enforced-by` names nothing the code defines;
 - a block or a generated file that differs from the register;
-- a retired id used again, read from the file's git history.
+- a rule that would reach Claude nowhere, such as a `recall` rule whose trigger
+  is not `always`, or a skill's trigger whose skill has no block for it;
+- a retired id used again, read from the file's git history, which CI therefore
+  fetches whole; a history cut short is refused too;
+- a register or triggers file that is missing or cannot be read, and a block
+  with no closing comment.
 
 ## What Claude sees
 
@@ -168,8 +173,9 @@ again, where other hook text arrives after the call.
 2. For each check, it runs the script on the call's text. A failure refuses the
    call and says what is wrong. The same call made again within
    `comments.retry_minutes` goes through, and is recorded in the session's log.
-3. For each reminder not yet shown in this session, it refuses once with the
-   rules. One refusal carries everything the call fires.
+3. For each reminder this agent has not yet been shown, it refuses once with the
+   rules. One refusal carries everything the call fires. The main thread and
+   each subagent count apart, because neither reads what the other was shown.
 4. After Claude Code summarises a long session, the reminders are shown afresh,
    because the earlier ones may have gone with the summarised text.
 
@@ -241,7 +247,7 @@ Material that is a table or a procedure stays in its document. The rule points
 to it by being beside it.
 
 **`CLAUDE.md` is cut last.** It is first generated whole, holding every rule;
-a rule leaves it only once its prompt has been seen to work.
+a rule leaves it only once its trigger has been seen to work.
 
 ## Non-functional design
 
@@ -251,7 +257,8 @@ a rule leaves it only once its prompt has been seen to work.
   session.
 - **Failure.** A hook that fails, or finds no register, lets the call through
   and says so. A gate runs in git or CI, where a failure refuses.
-- **Limits and timeouts.** The hook has 10 s, and makes no network call.
+- **Limits and timeouts.** The hook stops itself after 5 s and lets the call
+  through, inside the 10 s that Claude Code allows it. It makes no network call.
 - **Secrets and access.** None: it reads the tool call and two files. Its log
   holds rule ids and times, and no text from the call.
 
