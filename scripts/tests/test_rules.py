@@ -86,7 +86,7 @@ class World(unittest.TestCase):
         for name, text in {rules.RULES: RULES, rules.TRIGGERS: TRIGGERS, "docs/1.5-writing.md": DOC,
                            "CLAUDE.md": CLAUDE, ".claude/skills/triage/SKILL.md": SKILL,
                            "scripts/cite.py": "",
-                           rules.MISSED: "date,rule,level,shown,noticed-by,where\n",
+                           rules.MISSED: "date,rule,level,shown,noticed-by,where,acted-on\n",
                            rules.OBLIGATIONS: OBLIGATIONS}.items():
             self.put(name, text)
         self.git("init", "-q")
@@ -634,12 +634,14 @@ class Listing(World):
 
     def test_a_miss_counts_at_the_rules_present_level(self):                           # S20
         for rows, expected in (
-                ("2026-12-27,cite-with-title,gate,yes,owner,x\n2026-12-28,cite-with-title,gate,no,owner,x\n",
+                ("2026-12-27,cite-with-title,gate,yes,owner,x,\n2026-12-28,cite-with-title,gate,no,owner,x,\n",
                  "2, 1 though shown"),
-                ("2026-12-27,cite-with-title,gate,no,owner,x\n2026-12-20,cite-with-title,reminder,yes,owner,x\n",
+                ("2026-12-27,cite-with-title,gate,no,owner,x,\n2026-12-20,cite-with-title,reminder,yes,owner,x,\n",
                  "1, 0 though shown"),
-                ("2026-12-20,cite-with-title,recall,yes,owner,x\n", "0")):
-            self.put(rules.MISSED, "date,rule,level,shown,noticed-by,where\n" + rows)
+                ("2026-12-20,cite-with-title,gate,yes,owner,x,2026-12-21 reworded\n"
+                 "2026-12-22,cite-with-title,gate,unknown,owner,x,\n", "1, 0 though shown"),
+                ("2026-12-20,cite-with-title,recall,yes,owner,x,\n", "0")):
+            self.put(rules.MISSED, "date,rule,level,shown,noticed-by,where,acted-on\n" + rows)
             self.assertIn(f"| scripts/cite.py | {expected} |", rules.listing(rules.Register(self.top)))
 
 
@@ -739,14 +741,15 @@ The `triage` skill holds the procedure.
                 ("""[{tool = 'A|B'}, {command = 'x ', holds = 'y'}]""", "[]", "`fires-on` is empty"),
                 ('{trigger = "file"}', '{trigger = "nothing"}', "led: `fires-on` names `nothing`"),
                 ('{trigger = "file"}', '{trigger = "raise"}', "led: `fires-on` names `raise`"),
+                ('"docs/**"]', '"docs/*.{md,txt}"]', "`paths` has braces"),
                 ('"docs/**"]', "1]", "`paths`")):
             with self.subTest(new):
                 self.refused_then_passes(rules.TRIGGERS, old, new, says)
 
 
 class Missed(World):
-    HEAD = "date,rule,level,shown,noticed-by,where\n"
-    GOOD = '2026-12-27,cite-with-title,reminder,yes,owner,"a comment, in o/r#5"\n'
+    HEAD = "date,rule,level,shown,noticed-by,where,acted-on\n"
+    GOOD = '2026-12-27,cite-with-title,reminder,yes,owner,"a comment, in o/r#5",\n'
 
     def test_a_row_must_name_a_rule_a_level_and_a_date(self):                          # S20
         self.put(rules.MISSED, self.HEAD + self.GOOD)
@@ -758,8 +761,8 @@ class Missed(World):
                 ("2026-12-27", "20261227", "`20261227` is not a date"),
                 ("yes", "maybe", "`shown` is yes, no, unknown, not `maybe`"),
                 ("owner", "", "`noticed-by` is empty"),
-                (",owner", "", "does not have 6 values"),
-                ('o/r#5"', 'o/r#5",more', "does not have 6 values"),
+                (",owner", "", "does not have 7 values"),
+                ('o/r#5"', 'o/r#5",more,', "does not have 7 values"),
                 ("shown,", "seen,", "its first line is not")):
             with self.subTest(new):
                 self.refused_then_passes(rules.MISSED, old, new, says)

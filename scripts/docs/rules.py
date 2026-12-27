@@ -4,7 +4,7 @@
     scripts/docs/rules.py --check   # exit 1 when the register is wrong or anything derived from it is stale
     scripts/docs/rules.py --write   # fill every block, skill description and path rule from the register
     scripts/docs/rules.py --list    # each rule with its trigger, its level, what enforces it, and how
-                                    # often it was missed at that level
+                                    # often it was missed at that level, not yet acted on
 
 The register is `config/rules/rules.toml`, one table per rule, and
 `config/rules/triggers.toml`, one table per time at which rules apply. The
@@ -78,7 +78,7 @@ RULE_FIELDS = {"rule": str, "cases": list, "when": (str, list), "level": str,
                "enforced-by": list, "agreed": date, "replaces": list}
 TRIGGER_FIELDS = {"means": str, "skill": str, "description": str, "fires-on": list, "paths": list}
 NOTICED = ("tool", "command", "trigger")
-MISSED_FIELDS = ["date", "rule", "level", "shown", "noticed-by", "where"]
+MISSED_FIELDS = ["date", "rule", "level", "shown", "noticed-by", "where", "acted-on"]
 SHOWN_VALUES = ("yes", "no", "unknown")
 ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*\Z")
 OPEN = re.compile(r"<!-- (rule|rules when): (\S+) -->\Z")
@@ -166,6 +166,8 @@ def shape_faults(name: str, table, fields: dict, needed: set) -> list[str]:
             out.append(f"{name}: `{f}` is empty or of the wrong type")
         elif f == "fires-on":
             out += [f"{name}: `fires-on` {why}" for e in table[f] if (why := entry_fault(e))]
+        elif f == "paths" and any(set("{}[]") & set(str(p)) for p in table[f]):
+            out.append(f"{name}: `paths` has braces or brackets, which the rule hook does not read")
         elif kind is not date:
             out += [f"{name}: `{f}` {why}" for v in as_list(table[f]) if (why := text_fault(v))]
     return out
@@ -492,11 +494,11 @@ class Derived:
 
 
 def listing(reg: Register) -> str:
-    """The register as a table. A miss counts at the rule's present level only."""
+    """The register as a table. A miss counts at the rule's present level, until it is acted on."""
     misses = missed(reg.root)
 
     def times(name: str, level: str) -> str:
-        shown = [m["shown"] for m in misses if (m["rule"], m["level"]) == (name, level)]
+        shown = [m["shown"] for m in misses if (m["rule"], m["level"], m["acted-on"]) == (name, level, "")]
         return f"{len(shown)}, {shown.count('yes')} though shown" if shown else "0"
 
     rows = ["| Rule | When | Level | Enforced by | Missed |", "| --- | --- | --- | --- | --- |"]

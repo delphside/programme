@@ -33,17 +33,17 @@ R3, R5 and R11 are #432's requirements that delivery 2 meets.
 | R11 | The weekly review curates the register; a new rule, a changed meaning and a retirement are the owner's to agree | #432; design *Keeping it current* |
 | K1 | A call that fires no trigger goes through and nothing is said | design *What Claude sees* 1 |
 | K2 | A call that fires a trigger this agent has not been shown is refused once, with the rules, the skill's name where there is one, and the statement that the same call will now go through | same, 2 |
-| K3 | One refusal carries every trigger not yet shown | same, 2 |
+| K3 | One refusal carries every trigger not yet shown, up to 8,000 characters; the repeat is refused with the rest | same, 2 |
 | K4 | A later call that fires only triggers already shown goes through in silence, whatever its text | same, 3 |
 | K5 | The main thread and each subagent count apart | same, after 4 |
 | K6 | After a summary of the main thread, its triggers are due again; a resumed session keeps its state, and a cleared one starts afresh | same, 4 |
 | K7 | `git commit` fires the trigger of each changed file in the repository it names, staged or not | same |
-| K8 | Of calls made side by side, at least one is refused with the rules; where `comment-check.sh` refuses too, both reasons are read | same |
+| K8 | Of calls made side by side, at least one is refused with the rules; where `comment-check.sh` refuses too, what both say is read | same |
 | K9 | A command's words count where the shell would run them; words in quotes, a comment or a heredoc are silent; a value counts anywhere in the call that fired, and in a file it names | design *A trigger* |
 | K10 | The hook reads `triggers.toml`, so a new trigger needs no new wiring | design *Where the prompts run* |
 | K11 | The rules shown are those of the application's pin; a pin older than the hook is silent | same |
 | K12 | A hook that fails, or finds no register, lets the call through and says so once for each agent; it always exits 0 | design *Non-functional design* |
-| K13 | The hook stops itself after 5 s and lets the call through; it makes no network call; its state holds trigger ids and times, and no text from the call | same |
+| K13 | The hook stops itself after 5 s and lets the call through; it makes no network call; its state holds trigger ids, and no text from the call | same |
 | K14 | The hook adds about 0.1 s to a call | same |
 | K15 | Path rules are generated from the register; one that differs from it is refused | design *A rule block* |
 | K16 | Opening a matching file loads its path rule in each application that links to `programme/` | design *Where the prompts run* |
@@ -152,7 +152,7 @@ have a row in table C, or to have no prompt and stay in `CLAUDE.md`.
 | T4 | Show a trigger's rules, summarise with `/compact`, fire it again | D2.3 | shown again, once |
 | T5 | In Tile Lite Elite, Dark Portal and Infrastructure, open a document and a test file; then change a document by a shell command only, and commit | D8, K16 | each path rule loads; the commit shows the document's rules once |
 | T6 | Launch a subagent that fires a trigger the main thread has been shown, and send two firing calls in one turn | D3, K8 | the subagent is shown it; the pair behaves as S9 |
-| T7 | Post to the stand-in a comment on an issue with an unanswered owner comment, from fresh state | K8 | both reasons are read; the comment then goes through |
+| T7 | Post to the stand-in a comment on an issue with an unanswered owner comment, from fresh state | K8 | what both hooks say is read; the comment then goes through |
 | T8 | (WSL) T2, T3 and T5 in a local session of Tile Lite Elite, and one trigger in Infrastructure and in the programme | D7.4 | as there; the triggers a local session lacks are listed: `finish-a-thread`, and chat text, which no tool carries |
 
 During T2, 20 quiet calls are timed with and without the hook, and the median
@@ -281,7 +281,7 @@ is the local session's.
 | ID | Result |
 | --- | --- |
 | T1 | as expected; a subagent's calls carry `agent_id`, and the start after a summary carries the same session's id |
-| T2 | as expected for each trigger tried: `branch-or-push`, `commit`, `name-an-issue`, `raise-or-edit-an-issue`, `record-a-decision`, `plan-a-project`, `design-a-project`, `set-a-field-or-milestone`, `open-or-land-a-pull-request`, `ship-a-change`, `change-or-read-production` and `launch-an-agent`. Claude Code reserves the project connector's name, so a stand-in for it does not load: `finish-a-thread` and the chat tools are checked in the first cloud thread after the owner pastes the setup script |
+| T2 | as expected for each trigger tried: `branch-or-push`, `commit`, `name-an-issue`, `raise-or-edit-an-issue`, `record-a-decision`, `plan-a-project`, `design-a-project`, `set-a-field-or-milestone`, `open-or-land-a-pull-request`, `ship-a-change`, `change-or-read-production` and `launch-an-agent`. Claude Code reserves the project connector's name, so a stand-in for it does not load: `finish-a-thread` and the chat tools are a post-deployment check on #432, Claude's to make after the owner pastes the setup script |
 | T3, T4 | as expected |
 | T5 | each path rule loads in the three applications. A document changed and committed by one command showed no document rules, because it had not changed when the hook looked: the hook now also reads the files that the command names, and the repeat passed |
 | T6 | as expected; of two calls for one trigger, one was refused and the other went through |

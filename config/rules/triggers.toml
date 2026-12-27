@@ -10,15 +10,15 @@
 #                  tool     a pattern for the whole name of a tool
 #                  command  a pattern for the start of a shell command, as the hook reads it:
 #                           from its program's name, without its folder or `VAR=x`, `env`,
-#                           `sudo` and the like before it, with quotes taken off and each
-#                           word that holds text cut at its first space
+#                           `sudo` and the like before it, with quotes taken off and a
+#                           quoted argument that holds a space cut there
 #                  trigger  another trigger that the call fires
 #                and may have
 #                  holds    a pattern the call must also hold, anywhere in its text or in a
 #                           file its `--input` or `@FILE` names
 #   paths        optional: the files it is about, as Claude Code's path rules write them.
 #                Opening one loads .claude/rules/<trigger>.md, which rules.py writes, and
-#                `git commit` fires it where one has changed
+#                `git commit` fires it where one has changed or the command names one
 #
 # A trigger with `fires-on` or `paths` has a prompt. The rules of one with neither
 # are read in CLAUDE.md.
@@ -37,7 +37,8 @@ means = "before writing a message, a comment, an issue, a pull request or a comm
 fires-on = [
   {tool = 'mcp__hearthbot__(post_message|edit_message|request_decision|message_coordinator|message_thread)'},
   {tool = 'mcp__github__(add_issue_comment|add_reply_to_pull_request_comment|add_comment_to_pending_review|pull_request_review_write)'},
-  {command = 'gh (issue|pr) (comment|review|close)( |$)'},
+  {command = 'gh( (-R|--repo) \S+)* (issue|pr) (comment|review|close|reopen)( |$)'},
+  {command = 'gh api graphql ', holds = '\b(addComment|updateIssueComment|addPullRequestReview\w*|closeIssue)\b'},
   {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/(comments|reviews|replies)(/[^ /]+)?( |$)'},
   {trigger = "raise-or-edit-an-issue"},
   {trigger = "open-or-land-a-pull-request"},
@@ -53,8 +54,9 @@ skill = "triage"
 description = "Raise, title and triage any issue, whether requirement, project or decision. The minimum fields, how to write a short title that names the thing, what carries a milestone and when Claude triages alone. Use when raising or retitling an issue, when recording or applying a decision, or when sweeping the board for untriaged ones."
 fires-on = [
   {tool = 'mcp__github__(issue_write|sub_issue_write)'},
-  {command = 'gh issue (create|edit)( |$)'},
-  {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/issues(/[^ /]+)?( |$)'},
+  {command = 'gh( (-R|--repo) \S+)* issue (create|edit)( |$)'},
+  {command = 'gh api graphql ', holds = '\b(create|update)Issue\b'},
+  {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/issues(/[^ /]+(/sub_issues?|/dependencies/blocked_by(/[^ /]+)?)?)?( |$)'},
 ]
 
 [record-a-decision]
@@ -76,6 +78,7 @@ fires-on = [{trigger = "set-a-field-or-milestone", holds = '''\bvalue\\?["']?\s*
 means = "before moving an issue's state, or setting one of its fields or its milestone"
 fires-on = [
   {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/issue-field-values( |$)'},
+  {command = 'gh api graphql ', holds = '\b(set|update|delete)IssueFieldValue\b'},
   {trigger = "raise-or-edit-an-issue", holds = '\bmilestone\b'},
 ]
 
@@ -85,9 +88,11 @@ means = "when the weekly review of continual improvement proposes a change"
 [branch-or-push]
 means = "before editing a file in a repository, creating a branch, taking `main` into one or pushing"
 fires-on = [
-  {command = 'git( -[Cc] \S+| --\S+)* (push|merge)( |$)'},
-  {command = 'git( -[Cc] \S+| --\S+)* switch .*(-[cC]|--create)( |$)'},
-  {command = 'git( -[Cc] \S+| --\S+)* checkout .*-[bB]( |$)'},
+  {command = 'git( -[Cc] \S+| --\S+)* (push|pull|merge)( |$)'},
+  {command = 'git( -[Cc] \S+| --\S+)* switch .*(-[cC]|--create)'},
+  {command = 'git( -[Cc] \S+| --\S+)* checkout (.* )?-[bB]'},
+  {command = 'git( -[Cc] \S+| --\S+)* branch [^-]'},
+  {command = 'git( -[Cc] \S+| --\S+)* worktree add (.* )?-[bB]'},
 ]
 
 [commit]
@@ -98,7 +103,8 @@ fires-on = [{command = 'git( -[Cc] \S+| --\S+)* commit( |$)'}]
 means = "when opening, updating or landing a pull request"
 fires-on = [
   {tool = 'mcp__github__(create|update|merge)_pull_request'},
-  {command = 'gh pr (create|edit|ready|merge)( |$)'},
+  {command = 'gh( (-R|--repo) \S+)* pr (create|edit|ready|merge)( |$)'},
+  {command = 'gh api graphql ', holds = '\b(create|update|merge)PullRequest\b'},
   {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/pulls(/[^ /]+(/merge|/ccr/[^ ]+)?)?( |$)'},
   {command = 'create-pr\.sh( |$)'},
 ]

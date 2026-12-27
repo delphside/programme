@@ -1,6 +1,6 @@
 # The rule register: one table per rule, and the only place a rule's wording is
 # changed. scripts/docs/rules.py checks it, and fills the numbered documents,
-# CLAUDE.md and the skills from it (`--write`).
+# CLAUDE.md, the skills and the path rules from it (`--write`).
 #
 # The table's name is the rule's ID: what the rule asks, fixed once merged. After
 # the rule is retired, no other rule takes it.

@@ -93,13 +93,14 @@ DEFAULT_APP="@DEFAULT_APP@"
 WS="${CLAUDE_PROJECT_DIR:-$PWD}"
 NAME="${1:-}"; [ "$NAME" = "--roles" ] && NAME="inbox-hook.sh"
 INPUT="$(timeout 2 cat 2>/dev/null)"
-IFS=$'\x1e' read -r CWD REPO <<<"$(printf '%s' "$INPUT" | python3 -c '
+IFS=$'\x1e' read -r CWD REPO EVENT <<<"$(printf '%s' "$INPUT" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
 tool = d.get("tool_input") or {}
 named = str(d.get("tool_name") or "").startswith("mcp__") and tool.get("owner") and tool.get("repo")
 repo = tool.get("repo") if named else ""
-print("\x1e".join([d.get("cwd") or "", repo if isinstance(repo, str) else ""]))
+print("\x1e".join([d.get("cwd") or "", repo if isinstance(repo, str) else "",
+                   str(d.get("hook_event_name") or "")]))
 ' 2>/dev/null)"
 has_hook() { [ -x "$1/programme/.claude/hooks/$NAME" ]; }
 RULES=""; [ "$NAME" = "rule-hook.py" ] && RULES=1
@@ -117,7 +118,8 @@ elif [ -n "$TOP" ] && [ "$(dirname "$TOP")" = "$WS" ] && has_hook "$TOP"; then
   APP="$TOP"
 fi
 # The rules are the application's own pin's, and silent where the pin has no rule hook.
-if [ -n "$RULES" ] && [ -z "$APP" ]; then
+# After a summary no rule is shown, so any application's hook serves.
+if [ -n "$RULES" ] && [ -z "$APP" ] && [ "$EVENT" != "SessionStart" ]; then
   OWN="$TOP"
   if [ -n "$REPO" ]; then case "$REPO" in */*|.*) OWN="" ;; *) OWN="$WS/$REPO" ;; esac; fi
   [ -n "$OWN" ] && [ -d "$OWN/programme/.claude/hooks" ] && exit 0

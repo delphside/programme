@@ -258,6 +258,21 @@ rule_app() {   # rule_app NAME WORDING
   assert_output ""
 }
 
+@test "a summary makes the rules due again wherever the session stands" {
+  export RULE_HOOK_STATE="$BATS_TEST_TMPDIR/state"
+  rule_app tile-lite-elite "The default wording."
+  stub_app older
+  "$SETUP"
+  local call='{"session_id": "s", "cwd": "@WS@/tile-lite-elite", "tool_name": "Bash", "tool_input": {"command": "git push"}}'
+  hook_run "$call" rule-hook.py
+  hook_run "$call" rule-hook.py
+  assert_output ""
+  hook_run '{"session_id": "s", "cwd": "@WS@/older", "hook_event_name": "SessionStart", "source": "compact"}' rule-hook.py
+  assert_output ""
+  hook_run "$call" rule-hook.py
+  assert_output --partial "The default wording."
+}
+
 @test "where no application has the rule hook it is silent" {
   stub_app tile-lite-elite
   "$SETUP"
