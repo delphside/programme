@@ -69,7 +69,7 @@ cases = [
 ]
 when = "post-a-message"
 level = "check"
-enforced-by = ["scripts/board/cite.py"]
+enforced-by = ["scripts/board/cite.py"]   # an example: no such script exists yet
 agreed = 2026-11-16
 ```
 
@@ -156,7 +156,8 @@ GitHub does not show:
 - a check or gate whose `enforced-by` names nothing the code defines;
 - a block or a generated file that differs from the register;
 - a rule that would reach Claude nowhere, such as a `recall` rule that
-  `CLAUDE.md` does not show, or a skill's trigger whose skill has no block for it;
+  `CLAUDE.md` does not show, or a skill's trigger whose skill has no block for
+  it;
 - a retired id used again for another rule (a revert restores the same one),
   read from the file's git history, which CI therefore fetches whole; a history
   cut short is refused too;

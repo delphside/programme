@@ -57,7 +57,7 @@ TRIGGER_FIELDS = {"means": str, "skill": str, "description": str}
 ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*\Z")
 OPEN = re.compile(r"<!-- (rule|rules when): (\S+) -->\Z")
 CLOSE = {"rule": "<!-- /rule -->", "rules when": "<!-- /rules -->"}
-FENCE = re.compile(r" *(```+|~~~+)(.*)")
+FENCE = re.compile(r" *(```+(?!.*`)|~~~+)(.*)")
 HEADING = re.compile(r"#+ (.+)")
 HOME = re.compile(r"docs/(\d+\.\d+)-[^/]+\.md\Z")
 SHOWN = re.compile(r"CLAUDE\.md\Z|\.claude/skills/([^/]+)/SKILL\.md\Z")
@@ -216,36 +216,44 @@ def git(root: Path, *args, stdin: str | None = None) -> str:
 
 
 def past_registers(root: Path):
-    """(before, after) for each parent of each commit that touched the register, oldest first:
-    the wording of every rule, by id. A version that was not TOML is passed over."""
+    """(the version in each parent, the version here) for each commit that touched the
+    register, oldest first: the wording of every rule, by id. A version that cannot be
+    read counts as the one before it, since refusing it would block for good."""
     if git(root, "rev-parse", "--is-shallow-repository").strip() != "false":
         raise Refused(f"the history of {RULES} is cut short, so a retired id cannot be seen: "
                       "run git fetch --unshallow")
+    versions = {None: {}}
+
+    def blob(commit: str) -> str | None:
+        found = git(root, "ls-tree", commit, "--", RULES).split()
+        return found[2] if found else None
+
+    def version(key: str | None, before: dict) -> dict:
+        if key not in versions:
+            try:
+                data = tomllib.loads(git(root, "cat-file", "blob", key))
+                versions[key] = {i: r.get("rule") if isinstance(r, dict) else None for i, r in data.items()}
+            except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+                versions[key] = before
+        return versions[key]
     log = git(root, "log", "--reverse", "--topo-order", "--full-history", "--format=%H %P", "HEAD", "--", RULES)
-    commits = [line.split() for line in log.splitlines()]
-    version = {}
-    for c in {c for family in commits for c in family}:
-        blob = git(root, "ls-tree", c, "--", RULES).split()
-        try:
-            data = tomllib.loads(git(root, "cat-file", "blob", blob[2])) if blob else {}
-            version[c] = {i: r.get("rule") if isinstance(r, dict) else None for i, r in data.items()}
-        except tomllib.TOMLDecodeError:
-            version[c] = None
-    for commit, *parents in commits:
-        for before in [version[p] for p in parents] or [{}]:
-            if before is not None and version[commit] is not None:
-                yield before, version[commit]
+    for commit, *parents in (line.split() for line in log.splitlines()):
+        before = [version(blob(p), {}) for p in parents]
+        yield before, version(blob(commit), before[0] if before else {})
 
 
 def history_faults(root: Path, rules: dict) -> list[str]:
     """Retired ids used again for another rule, and `replaces` that names no rule there has been."""
     gone, ever = {}, set()
-    for before, after in past_registers(root):
-        ever |= before.keys() | after.keys()
-        for i in before.keys() - after.keys():
-            gone.setdefault(i, before[i])
-        for i in after.keys() - before.keys():
-            if i in gone and gone[i] == after[i]:
+    for parents, after in past_registers(root):
+        ever |= after.keys()
+        for before in parents:
+            for i in before.keys() - after.keys():
+                gone.setdefault(i, before[i])
+        for i in after:
+            held = [i in before for before in parents]
+            # Restored as it was, or kept by a merge of a branch that had removed it.
+            if i in gone and (gone[i] == after[i] or any(held) and not all(held)):
                 del gone[i]
     return [f"{i}: this id was retired, and comes back only with the wording it had"
             for i in sorted(gone.keys() & rules.keys()) if gone[i] != rules[i]["rule"]] + \

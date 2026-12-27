@@ -120,7 +120,7 @@ agreed = 2026-11-16
 [consult-the-owning-document]
 rule = "At a process step, consult the document that owns it."
 cases = [
-  "A process question with a choice still open is a `Decision` issue. Claude applies the answer to the one place that part of the process is documented, then closes the issue.",
+  "A process question with a choice still open is a `Decision` issue. Claude applies the answer to the one place that part of the process is documented, and the owner closes the issue once he has read the outcome.",
   "The process-definition glossary's D1 to D38 are history, and nothing is added to them.",
 ]
 when = "always"

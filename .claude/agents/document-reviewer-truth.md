@@ -52,8 +52,8 @@ Answer each check by name:
   states:
   1. find its home (step 2 of *Read first*);
   2. search for copies, leaving out text between `<!-- rule` comments, which
-     the rule register fills, across the programme's and the application's documents,
-     `CLAUDE.md`, the skills and the agent files
+     the rule register fills, across the programme's and the application's
+     documents, `CLAUDE.md`, the skills and the agent files
      (`grep -rn '<distinctive phrase>'`);
   3. report a copy where a link serves, and a fact stated here whose home is
      elsewhere, as findings.
