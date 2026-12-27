@@ -105,13 +105,13 @@ trigger's own entry, so the register stays the master of both (owner,
 Claude decides whether to load a skill, so a skill is forgotten as a rule is;
 the hook therefore names the skill when it sees the step begin.
 
-The 84 rules of `CLAUDE.md` fall under 19 triggers. A rule split in two as it
-enters the register adds one to its trigger's count:
+The 84 rules of `CLAUDE.md` fall under 19 triggers, each rule counted as
+`CLAUDE.md` had it, before any was split:
 
 | Trigger | Rules | What notices it | How the rules are shown |
 | --- | --- | --- | --- |
 | always | 8 | the start of a session | `CLAUDE.md` |
-| ask the owner | 1 | the start of a session | the inbox hook's to-do list |
+| ask the owner | 1 | the start of a session, for an ask that waits | the inbox hook's to-do list |
 | write a document | 12 | opening a matching file | path rule |
 | write a test or a check | 2 | opening a matching file | path rule |
 | name an issue | 1 | the chat, issue and pull request tools, and `gh` | hook |

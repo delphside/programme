@@ -51,7 +51,10 @@ docs/1.6 records the app it works through.
   - A rule that is continually set aside suggests a defect in the rule: consider changing it.
 - **A change that seems possible is raised quickly, as one or more of four vehicles: a pre-approved change, a `Requirement`, a project or a note in the next weekly digest.** Discussion goes in the issue's comments, and conclusions in its body, kept current. ([1.2](docs/1.2-change-lifecycle.md#where-a-possible-change-goes))
 - **Make a tooling change when something first needs it, and raise its requirement at once.** ([1.2](docs/1.2-change-lifecycle.md#make-tooling-changes-when-they-are-first-needed))
-- **Documentation, process and tooling changes merge without the owner's review, and only two things about them go to him, in the chat and never left in a document, pull request or issue: a new or changed rule, for his agreement before it lands, and an action or a question that blocks the work.** A change to the application still takes his review. ([1.2](docs/1.2-change-lifecycle.md#the-standing-pre-approval-for-process-changes))
+- **Documentation, process and tooling changes merge without the owner's review.** ([1.2](docs/1.2-change-lifecycle.md#the-standing-pre-approval-for-process-changes))
+  - Only two things about them go to him: a new or changed rule, for his agreement before it lands, and an action or a question that blocks the work.
+  - Those go to him in the chat, and are never left in a document, pull request or issue.
+  - A change to the application still takes his review.
 - **Claude sweeps, the owner reacts: Claude looks across every open item, brings the owner what needs him and moves the rest.** ([1.2](docs/1.2-change-lifecycle.md#224-whose-move-it-is-the-flow-and-the-daily-sweep))
 <!-- /rules -->
 
@@ -131,7 +134,7 @@ docs/1.6 records the app it works through.
 - **A change the weekly review proposes is a fix or an improvement.** ([1.11](docs/1.11-continual-improvement.md#reviewing-the-registers-and-the-digest))
   - A fix cites what went wrong and what it cost the owner, and goes ahead as business as usual or a project, as its type decides.
   - An improvement makes something that works better, and waits for the owner to pick it at the monthly `improvement-review`.
-  - A mistake is left to review the first time, and once it recurs is a candidate for an automatic check.
+  - A mistake is left to review the first time, and after it recurs is a candidate for an automatic check.
 <!-- /rules -->
 
 ## Changes

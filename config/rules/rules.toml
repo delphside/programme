@@ -149,8 +149,12 @@ when = "always"
 level = "recall"
 
 [process-changes-without-the-owner]
-rule = "Documentation, process and tooling changes merge without the owner's review, and only two things about them go to him, in the chat and never left in a document, pull request or issue: a new or changed rule, for his agreement before it lands, and an action or a question that blocks the work."
-cases = ["A change to the application still takes his review."]
+rule = "Documentation, process and tooling changes merge without the owner's review."
+cases = [
+  "Only two things about them go to him: a new or changed rule, for his agreement before it lands, and an action or a question that blocks the work.",
+  "Those go to him in the chat, and are never left in a document, pull request or issue.",
+  "A change to the application still takes his review.",
+]
 when = "always"
 level = "recall"
 agreed = 2026-11-09
@@ -348,7 +352,7 @@ rule = "A change the weekly review proposes is a fix or an improvement."
 cases = [
   "A fix cites what went wrong and what it cost the owner, and goes ahead as business as usual or a project, as its type decides.",
   "An improvement makes something that works better, and waits for the owner to pick it at the monthly `improvement-review`.",
-  "A mistake is left to review the first time, and once it recurs is a candidate for an automatic check.",
+  "A mistake is left to review the first time, and after it recurs is a candidate for an automatic check.",
 ]
 when = "weekly-review"
 level = "recall"
