@@ -86,6 +86,7 @@ class World(unittest.TestCase):
         for name, text in {rules.RULES: RULES, rules.TRIGGERS: TRIGGERS, "docs/1.5-writing.md": DOC,
                            "CLAUDE.md": CLAUDE, ".claude/skills/triage/SKILL.md": SKILL,
                            "scripts/cite.py": "",
+                           rules.MISSED: "date,rule,level,shown,noticed-by,where\n",
                            rules.OBLIGATIONS: OBLIGATIONS}.items():
             self.put(name, text)
         self.git("init", "-q")
@@ -627,9 +628,153 @@ class Usage(World):
 class Listing(World):
     def test_each_rule_shows_its_level_and_what_enforces_it(self):
         text = rules.listing(rules.Register(self.top))
-        self.assertIn("| `cite-with-title` | raise | gate | scripts/cite.py |", text)
-        self.assertIn("| `serve-the-project` | always | recall | nothing |", text)
+        self.assertIn("| `cite-with-title` | raise | gate | scripts/cite.py | 0 |", text)
+        self.assertIn("| `serve-the-project` | always | recall | nothing | 0 |", text)
         self.assertIn("2 rules: 1 recall, 0 reminder, 0 check, 1 gate", text)
+
+    def test_a_miss_counts_at_the_rules_present_level(self):                           # S20
+        for rows, expected in (
+                ("2026-12-27,cite-with-title,gate,yes,owner,x\n2026-12-28,cite-with-title,gate,no,owner,x\n",
+                 "2, 1 though shown"),
+                ("2026-12-27,cite-with-title,gate,no,owner,x\n2026-12-20,cite-with-title,reminder,yes,owner,x\n",
+                 "1, 0 though shown"),
+                ("2026-12-20,cite-with-title,recall,yes,owner,x\n", "0")):
+            self.put(rules.MISSED, "date,rule,level,shown,noticed-by,where\n" + rows)
+            self.assertIn(f"| scripts/cite.py | {expected} |", rules.listing(rules.Register(self.top)))
+
+
+class Prompts(World):
+    """A trigger that software notices."""
+
+    PATH_RULE = ".claude/rules/file.md"
+
+    def setUp(self):
+        super().setUp()
+        self.put(rules.TRIGGERS, TRIGGERS + """
+[file]
+means = "before writing a file"
+skill = "triage"
+paths = ["**/*.md", "docs/**"]
+""")
+        self.put(rules.RULES, RULES + """
+[say-what-is]
+rule = "Say what is the case."
+cases = ["A first case.", "A second case."]
+when = "file"
+level = "reminder"
+""")
+        self.put("docs/1.5-writing.md", DOC + "\n## Saying\n\n<!-- rule: say-what-is -->\n<!-- /rule -->\n")
+        self.put(".claude/skills/triage/SKILL.md", SKILL + "\n<!-- rules when: file -->\n<!-- /rules -->\n")
+        self.assertEqual((0, ""), self.run_rules("--write"))
+
+    def test_a_path_rule_is_written_from_the_register(self):                           # S19
+        self.assertEqual(self.get(self.PATH_RULE), """---
+paths:
+  - "**/*.md"
+  - "docs/**"
+---
+
+# Rules that apply before writing a file
+
+<!-- Written by scripts/docs/rules.py from config/rules/: change the rule there. -->
+
+The `triage` skill holds the procedure.
+
+- **Say what is the case.** ([1.5](../../docs/1.5-writing.md#saying))
+  - A first case.
+  - A second case.
+""")
+        self.assertEqual((0, ""), self.run_rules("--check"))
+
+    def test_a_path_rule_edited_deleted_or_left_over_is_refused_until_written(self):   # S19
+        def edited():
+            self.swap(self.PATH_RULE, "Say what", "Say all that")
+
+        def deleted():
+            (self.top / self.PATH_RULE).unlink()
+
+        for change, name in ((edited, self.PATH_RULE), (deleted, self.PATH_RULE),
+                             (lambda: self.put(".claude/rules/gone.md", "x"), ".claude/rules/gone.md"),
+                             (lambda: self.put(".claude/rules/a/b.txt", "x"), ".claude/rules/a/b.txt")):
+            with self.subTest(name):
+                before = self.get(self.PATH_RULE)
+                change()
+                code, err = self.run_rules("--check")
+                self.assertEqual(1, code)
+                self.assertIn(name, err)
+                self.assertEqual((0, ""), self.run_rules("--write"))
+                self.assertEqual((0, ""), self.run_rules("--check"))
+                self.assertEqual(before, self.get(self.PATH_RULE))
+
+    def test_a_trigger_that_loses_its_paths_loses_its_path_rule(self):
+        self.swap(rules.TRIGGERS, 'paths = ["**/*.md", "docs/**"]\n', "")
+        self.assertEqual(1, self.run_rules("--check")[0])
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        self.assertFalse((self.top / self.PATH_RULE).exists())
+
+    def test_a_rule_with_a_prompt_is_not_left_to_recall(self):                         # S19
+        self.refused_then_passes(rules.RULES, 'when = "file"\nlevel = "reminder"', 'when = "file"\nlevel = "recall"',
+                                 "say-what-is: is left to recall, and its trigger `file` has a prompt")
+
+    def test_a_prompt_is_enough_to_reach_claude(self):
+        self.put(".claude/skills/triage/SKILL.md", SKILL)
+        self.swap(rules.TRIGGERS, 'means = "before writing a file"\nskill = "triage"\n', 'means = "before writing a file"\n')
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        self.refused_then_passes(rules.TRIGGERS, 'paths = ["**/*.md", "docs/**"]\n', "", "say-what-is: reaches Claude nowhere")
+
+    def test_what_fires_a_trigger_can_be_read_by_the_hook(self):                       # S19
+        add = 'means = "before writing a file"\n'
+        good = add + """fires-on = [{tool = 'A|B'}, {command = 'x ', holds = 'y'}]\n"""
+        self.swap(rules.TRIGGERS, add, good)
+        self.swap(rules.TRIGGERS, 'means = "any work"\n', 'means = "any work"\n\n[led]\nmeans = "led"\nfires-on = [{trigger = "file"}]\n')
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        for old, new, says in (
+                ("'A|B'", "'A|('", "file: `fires-on` has a pattern that cannot be read, `A|(`"),
+                ("holds = 'y'", "holds = '['", "file: `fires-on` has a pattern that cannot be read, `[`"),
+                ("{tool = 'A|B'}", "{tool = 'A', command = 'b'}", "without exactly one of"),
+                ("{tool = 'A|B'}", "{holds = 'A'}", "without exactly one of"),
+                ("{tool = 'A|B'}", "{tool = 'A', hold = 'b'}", "with an unknown field"),
+                ("{tool = 'A|B'}", "'A'", "not a table of texts"),
+                ("{tool = 'A|B'}", "{tool = 1}", "not a table of texts"),
+                ("""[{tool = 'A|B'}, {command = 'x ', holds = 'y'}]""", "[]", "`fires-on` is empty"),
+                ('{trigger = "file"}', '{trigger = "nothing"}', "led: `fires-on` names `nothing`"),
+                ('{trigger = "file"}', '{trigger = "raise"}', "led: `fires-on` names `raise`"),
+                ('"docs/**"]', "1]", "`paths`")):
+            with self.subTest(new):
+                self.refused_then_passes(rules.TRIGGERS, old, new, says)
+
+
+class Missed(World):
+    HEAD = "date,rule,level,shown,noticed-by,where\n"
+    GOOD = '2026-12-27,cite-with-title,reminder,yes,owner,"a comment, in o/r#5"\n'
+
+    def test_a_row_must_name_a_rule_a_level_and_a_date(self):                          # S20
+        self.put(rules.MISSED, self.HEAD + self.GOOD)
+        self.assertEqual((0, ""), self.run_rules("--check"))
+        for old, new, says in (
+                ("cite-with-title", "cite-with-tilte", "missed-rules.csv:2: `cite-with-tilte` has never been a rule"),
+                ("reminder", "remind", "unknown level `remind`"),
+                ("2026-12-27", "27 Dec", "`27 Dec` is not a date"),
+                ("2026-12-27", "20261227", "`20261227` is not a date"),
+                ("yes", "maybe", "`shown` is yes, no, unknown, not `maybe`"),
+                ("owner", "", "`noticed-by` is empty"),
+                (",owner", "", "does not have 6 values"),
+                ('o/r#5"', 'o/r#5",more', "does not have 6 values"),
+                ("shown,", "seen,", "its first line is not")):
+            with self.subTest(new):
+                self.refused_then_passes(rules.MISSED, old, new, says)
+
+    def test_a_retired_rule_keeps_its_misses(self):                                    # S20
+        self.put(rules.MISSED, self.HEAD + self.GOOD)
+        self.put(rules.RULES, RULES.split("[cite-with-title]")[0])
+        self.swap("docs/1.5-writing.md", self.get("docs/1.5-writing.md").split("## Citing")[1].split("After.")[0], "")
+        self.swap(".claude/skills/triage/SKILL.md", "<!-- rules when: raise -->", "<!-- rules when: raise -->")
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        self.assertEqual((0, ""), self.run_rules("--check"))
+
+    def test_a_record_that_is_missing_cannot_be_judged(self):
+        (self.top / rules.MISSED).unlink()
+        self.assertEqual(2, self.run_rules("--check")[0])
 
 
 if __name__ == "__main__":

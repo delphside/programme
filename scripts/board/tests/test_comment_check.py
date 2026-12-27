@@ -65,14 +65,15 @@ class Check(Cases):
         return run
 
     def decision(self, run):
-        """'deny', or 'allow' for a run that did not deny, and the reason."""
+        """'deny', or 'allow' for a run that did not deny, and what Claude is told."""
         self.assertEqual(0, run.returncode, "a hook never fails the tool call")
         if not run.stdout.strip():
             return "allow", ""
         out = json.loads(run.stdout)["hookSpecificOutput"]
         self.assertEqual("PreToolUse", out["hookEventName"])
         if out.get("permissionDecision") == "deny":
-            return "deny", out["permissionDecisionReason"]
+            self.assertIn("added context", out["permissionDecisionReason"])
+            return "deny", out["additionalContext"]     # another hook's reason may take this one's place
         return "allow", out.get("additionalContext", "")
 
     def denied(self, data, now=T0, **env):

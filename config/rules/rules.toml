@@ -10,7 +10,8 @@
 #                is filled as a sentence after the rule
 #   when         a trigger in triggers.toml, or a list of them
 #   level        recall    CLAUDE.md holds it, and Claude recalls it
-#                reminder  it is shown when its trigger fires, as by a skill
+#                reminder  it is shown when its trigger fires, by the rule hook, a path rule
+#                          or a skill
 #                check     a script reports, and a person decides
 #                gate      a script refuses until it is right
 #   enforced-by  for a check or a gate only: each script or workflow here by its
@@ -116,7 +117,7 @@ cases = [
   "Text written before 2026-11-16 takes the form when next edited; records, closed issues and posted comments stay as they are.",
 ]
 when = "name-an-issue"
-level = "recall"
+level = "reminder"
 agreed = 2026-11-16
 
 [consult-the-owning-document]
@@ -317,7 +318,7 @@ agreed = 2026-09-27
 [decisions-in-order]
 rule = "A project answers its decisions in order: the structure of its documents, then functional requirements, then technical decisions, with delivery planning last."
 when = "design-a-project"
-level = "recall"
+level = "reminder"
 
 [non-functional-design]
 rule = "Non-functional design is four questions, and *none, because…* answers any of them: capacity, failure, limits and timeouts, secrets and access."
@@ -328,24 +329,24 @@ enforced-by = ["parent-non-functional", "wp-non-functional"]
 [one-check-per-requirement]
 rule = "The post-deployment checks have one row per requirement."
 when = "design-a-project"
-level = "recall"
+level = "reminder"
 
 [project-phases]
 rule = "A project moves through the `Project State` field, in the field's own words: `Scope`, `Q3`, `Q2`, `Q1`, `Design and Test Approach`, `Development`, `User testing`, `Deployment`, `Post-deployment`, `Project Closedown`."
 cases = ["Whoever holds a phase moves the project on where no tool does: the design authority at `Scope` and `Design and Test Approach`, the technical lead from `Development` to closing (for a parent, its design authority)."]
 when = "set-a-field-or-milestone"
-level = "recall"
+level = "reminder"
 
 [test-approach-approved]
 rule = "The test manager approves the test approach before a project or work package moves to `Development`."
 cases = ["A release's dependency update project is the exception: the test manager approves its template, on each pull request that changes the template."]
 when = "set-a-field-or-milestone"
-level = "recall"
+level = "reminder"
 
 [sweep-starts-design]
 rule = "At each `board-sweep`, Claude proposes moving a workstream's `Q1` project to `Design and Test Approach` where the workstream has none there, and the owner agrees it."
 when = "set-a-field-or-milestone"
-level = "recall"
+level = "reminder"
 agreed = 2026-11-04
 
 [fix-or-improvement]
@@ -373,19 +374,19 @@ level = "recall"
 [cloud-session-uses-pull-requests]
 rule = "A cloud session changes things only by branch and pull request, never by pushing to `main`."
 when = "branch-or-push"
-level = "recall"
+level = "reminder"
 
 [document-straight-to-main]
 rule = "A document changed on its own goes straight to `main`, unless it is an application document whose change is large enough to be given the Application Tooling route."
 cases = ["A cloud session's branch and pull request are incidental to the route."]
 when = "branch-or-push"
-level = "recall"
+level = "reminder"
 
 [one-branch-per-project]
 rule = "A project has one branch at a time, and everything the project touches goes on it, its technical documentation included."
 cases = ["A dependency update project keeps a branch per update."]
 when = "branch-or-push"
-level = "recall"
+level = "reminder"
 
 [programme-assets-change-on-main]
 rule = "Programme documents, generic assets and records belong to no project and change on `main`."
@@ -394,13 +395,13 @@ cases = [
   "The generic deliver tool, in `scripts/deliver/`, is the exception: it takes a branch, and so do its tests.",
 ]
 when = "branch-or-push"
-level = "recall"
+level = "reminder"
 
 [claim-files-first]
 rule = "Before editing a file another thread might change, a thread checks the file with `board-overlap.py` and settles the order with any thread listed."
 cases = ["A thread with a pull request names the file on the `Claims:` line from its first push."]
 when = "branch-or-push"
-level = "recall"
+level = "reminder"
 agreed = 2026-11-23
 
 [main-into-branch-by-merge]
@@ -410,45 +411,45 @@ cases = [
   "What came out different from what was reviewed is reviewed again.",
 ]
 when = "branch-or-push"
-level = "recall"
+level = "reminder"
 agreed = 2026-12-23
 
 [force-push-own-branch]
 rule = "A session force-pushes only a branch of its own, and with a lease."
 cases = ["Its own branch is its `claude/` branch or the project branch it is working on, never `main`, another session's branch or a release branch."]
 when = "branch-or-push"
-level = "recall"
+level = "reminder"
 agreed = 2026-11-23
 
 [commit-subject-stamp]
 rule = "Every commit subject starts with the application's stamp, from its `CLAUDE.md`, and a space."
 when = "commit"
-level = "recall"
+level = "reminder"
 
 [refs-never-closes]
 rule = "Commits and pull requests say `Refs #N`, never `Closes #N`."
 cases = ["No merge closes an issue: the deploy settles its milestone, and any other issue is closed by hand."]
 when = "commit"
-level = "recall"
+level = "reminder"
 agreed = 2026-10-26
 
 [refs-names-the-work-package]
 rule = "A commit on a project's branch says `Refs` for the work package it delivers, and need not name the requirements folded into it."
 cases = ["Where the branch lands by rebase, the author rewords a commit written before its work package was raised, ahead of the branch's first test deployment, or of its merge if it has none."]
 when = "commit"
-level = "recall"
+level = "reminder"
 
 [bau-names-its-activity]
 rule = "Programme business-as-usual (BAU) work needs no issue: its commits say `Activity: <id>`, from the activity register of 1.4, and `Initiative: <id>` where there is one."
 cases = ["A change that would benefit from a project's controls, or that touches an asset BAU does not own, becomes a project, never a requirement."]
 when = "commit"
-level = "recall"
+level = "reminder"
 
 [push-after-committing]
 rule = "Push immediately after committing: until a change is pushed, it does not exist."
 cases = ["An unpushed script is run only to test it."]
 when = "commit"
-level = "recall"
+level = "reminder"
 
 [pull-request-states-its-scope]
 rule = "The pull request body says which part of the project's scope is being requested, and what is deliberately left out."
@@ -462,7 +463,7 @@ agreed = 2026-09-17
 rule = "Where the owner's review is owed, Claude adds him as reviewer when it opens the pull request, and asks him in the chat."
 cases = ["He approves, and Claude lands the pull request by fast-forward, or by the merge commit of a change freeze."]
 when = "open-or-land-a-pull-request"
-level = "recall"
+level = "reminder"
 
 [approval-covers-own-changes]
 rule = "Where the owner's review is owed, an approval is of a commit and covers the branch's own changes."
@@ -472,14 +473,14 @@ cases = [
   "After *changes requested*, Claude makes the changes and re-requests the review.",
 ]
 when = "open-or-land-a-pull-request"
-level = "recall"
+level = "reminder"
 agreed = 2026-12-17
 
 [session-merges-its-own]
 rule = "A cloud session lands its own pull request after the required checks pass and its review rounds find nothing material."
 cases = ["An application change waits for the owner's review."]
 when = "open-or-land-a-pull-request"
-level = "recall"
+level = "reminder"
 
 [fold-before-landing]
 rule = "A project's branch, or a session's own, is folded onto `main` before it lands, or rebased where it never took `main` in by merge."
@@ -488,7 +489,7 @@ cases = [
   "A release branch is never folded, and an emergency's branch is merged back into `main` by a merge commit.",
 ]
 when = "open-or-land-a-pull-request"
-level = "recall"
+level = "reminder"
 agreed = 2026-12-23
 
 [late-change-waits]
@@ -498,7 +499,7 @@ cases = [
   "A change that cannot wait for the next release is an emergency.",
 ]
 when = "open-or-land-a-pull-request"
-level = "recall"
+level = "reminder"
 agreed = 2026-11-18
 
 [change-freeze]
@@ -508,7 +509,7 @@ cases = [
   "A change that the release does not use may therefore still land, and the tested commit then joins `main` by one merge commit.",
 ]
 when = "open-or-land-a-pull-request"
-level = "recall"
+level = "reminder"
 agreed = 2026-12-23
 
 [route-decides-the-shape]
@@ -614,7 +615,7 @@ cases = [
   "Claude asks him for the change, and works from what comes back.",
 ]
 when = "change-or-read-production"
-level = "recall"
+level = "reminder"
 agreed = 2026-12-20
 
 [production-reads-are-claudes]
@@ -624,14 +625,14 @@ cases = [
   "Claude asks him for a read it cannot reach.",
 ]
 when = "change-or-read-production"
-level = "recall"
+level = "reminder"
 agreed = 2026-11-18
 
 [production-data-copies]
 rule = "Copying production's data into a closed-access rehearsal, where technical testing or a deployment rehearsal needs it, is Claude's to run."
 cases = ["Copying it anywhere else is the owner's, as it changes who can see it."]
 when = "change-or-read-production"
-level = "recall"
+level = "reminder"
 agreed = 2026-11-18
 
 [pin-move-delivers]
@@ -652,7 +653,7 @@ agreed = 2026-11-09
 rule = "Reading jobs with a defined file set, and a work package's change, go to an agent; triage, decisions and anything touching production stay with Claude."
 cases = ["An agent runs on the model its file sets, except where 1.1 *Which model each agent runs on* names another."]
 when = "launch-an-agent"
-level = "recall"
+level = "reminder"
 
 [review-in-rounds]
 rule = "A review runs in rounds until one finds nothing material."
@@ -662,29 +663,29 @@ cases = [
   "Some changes owe no rounds, such as a bot's pull request.",
 ]
 when = "launch-an-agent"
-level = "recall"
+level = "reminder"
 agreed = 2026-10-14
 
 [conditions-from-rules]
 rule = "Test conditions derive from stated rules, not from the code."
 cases = ["An application's rules are stated in its documents, and the programme tooling's in the numbered ones."]
 when = "write-a-test-or-check"
-level = "recall"
+level = "reminder"
 
 [gate-or-check]
 rule = "A gate refuses and work stops; a check reports and a person decides."
 when = "write-a-test-or-check"
-level = "recall"
+level = "reminder"
 
 [new-check-fails-first]
 rule = "A new check is shown to fail before it ships."
 when = "write-a-test-or-check"
-level = "recall"
+level = "reminder"
 
 [merge-moves-the-phase]
 rule = "A merge moves a Production Release package to `Deployment`, and a package on a tooling route to `Post-deployment`."
 when = "set-a-field-or-milestone"
-level = "recall"
+level = "reminder"
 
 [milestone-marks-a-delivery]
 rule = "A milestone marks a delivery made at one point in time: the semver where it includes a release, otherwise the day it lands, `YYYY.MM.DD-n`."
@@ -694,14 +695,14 @@ cases = [
   "No other kind of milestone is used: `pre-approved`, `no-release`, `patch`, `minor` and `major` are retired.",
 ]
 when = "set-a-field-or-milestone"
-level = "recall"
+level = "reminder"
 agreed = 2026-11-03
 
 [requirement-has-no-milestone]
 rule = "A requirement never carries a milestone."
 cases = ["It delivers by folding into a project, whose work package carries the milestone, or straight to `main` with none."]
 when = "set-a-field-or-milestone"
-level = "recall"
+level = "reminder"
 
 [parent-has-no-delivery-fields]
 rule = "A parent with sub-projects carries no milestone and no `Route`."
@@ -754,4 +755,4 @@ level = "reminder"
 rule = "A cloud session leaves the local session a note before it finishes, on the issue the work concerns or else on the application's notes issue."
 cases = ["The application's `CLAUDE.md` names the notes issue, and the local session reads the note at its next start."]
 when = "finish-a-thread"
-level = "recall"
+level = "reminder"

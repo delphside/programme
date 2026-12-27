@@ -11,7 +11,7 @@
 #
 # Cloud threads start in the workspace folder ($CLAUDE_PROJECT_DIR) with every
 # project repository cloned beside each other, so no repository's own
-# .claude/settings.json hooks run. This writes three user-level hooks into
+# .claude/settings.json hooks run. This writes four user-level hooks into
 # /root/.claude/settings.json, and the small script they call:
 #   - SessionStart: each repository's .claude/cloud-setup.sh, with
 #     CLAUDE_PROJECT_DIR set to that repository;
@@ -20,8 +20,13 @@
 #     the command that lists one role's items. The hook cannot know a thread's
 #     role, so the thread runs `board-actions.py --role <role>` once it does;
 #   - PreToolUse: the programme's comment-check.sh, on `Bash` and on the GitHub
-#     MCP tools that post a comment.
-# The hooks read GitHub through REST, which works from a cloud thread.
+#     MCP tools that post a comment;
+#   - PreToolUse, on every shell, agent and connector call, and SessionStart
+#     after a summary: the programme's rule-hook.py, which shows a step's rules
+#     before the step (delphside/programme#432). It reads which calls matter from
+#     config/rules/triggers.toml, so a new trigger needs no new paste.
+# The first three read GitHub through REST, which works from a cloud thread; the
+# rule hook makes no network call.
 #
 # Which application's hooks run: the one the hook input's `cwd` is in (for a
 # GitHub MCP tool, the repository `tool_input.repo` names when `tool_input.owner`
@@ -35,6 +40,11 @@
 # application's hooks are found, the wrapper says so in one line and exits 0:
 # the board scripts refuse to run in the programme's own repository, so it has
 # no hooks of its own to fall back on.
+#
+# The rule hook differs in two ways. In an application whose pin is older than
+# the hook, it stays silent and does not fall back to the default application's,
+# because the rules shown are those of the application's own pin. Where no
+# application has it, it is silent too, since it runs before every call.
 #
 # It initialises each repository's `programme/` submodule first. The hooks run
 # that submodule's copy, and a repository's own cloud-setup.sh, which would
@@ -92,6 +102,7 @@ repo = tool.get("repo") if named else ""
 print("\x1e".join([d.get("cwd") or "", repo if isinstance(repo, str) else ""]))
 ' 2>/dev/null)"
 has_hook() { [ -x "$1/programme/.claude/hooks/$NAME" ]; }
+RULES=""; [ "$NAME" = "rule-hook.py" ] && RULES=1
 
 # The repository the cwd is in; from inside an application's pinned programme/,
 # the application.
@@ -105,6 +116,12 @@ if [ -n "$REPO" ]; then
 elif [ -n "$TOP" ] && [ "$(dirname "$TOP")" = "$WS" ] && has_hook "$TOP"; then
   APP="$TOP"
 fi
+# The rules are the application's own pin's, and silent where the pin has no rule hook.
+if [ -n "$RULES" ] && [ -z "$APP" ]; then
+  OWN="$TOP"
+  if [ -n "$REPO" ]; then case "$REPO" in */*|.*) OWN="" ;; *) OWN="$WS/$REPO" ;; esac; fi
+  [ -n "$OWN" ] && [ -d "$OWN/programme/.claude/hooks" ] && exit 0
+fi
 if [ -z "$APP" ] && has_hook "$WS/$DEFAULT_APP"; then
   APP="$WS/$DEFAULT_APP"
   # A cwd in another repository: a Bash post there is that repository's, which
@@ -116,6 +133,7 @@ if [ -z "$APP" ] && has_hook "$WS/$DEFAULT_APP"; then
     else export GH_REPO="local/$(basename "$TOP")"; fi
   fi
 fi
+[ -n "$APP" ] || [ -z "$RULES" ] || exit 0
 [ -n "$APP" ] || { echo "No application's pinned programme hooks were found beside the workspace, so ${1:-a hook} did not run."; exit 0; }
 HOOKS="$APP/programme/.claude/hooks"
 if [ "${1:-}" = "--roles" ]; then
@@ -186,12 +204,16 @@ replace("SessionStart", "cloud-setup.sh", [
 replace("SessionStart", "cloud-programme-hook.sh", [
     {"hooks": [{"type": "command", "command": f"{helper} inbox-hook.sh", "timeout": 90,
                 "statusMessage": "Checking the GitHub inbox..."},
-               {"type": "command", "command": f"{helper} --roles", "timeout": 20}]}])
+               {"type": "command", "command": f"{helper} --roles", "timeout": 20}]},
+    {"matcher": "compact",
+     "hooks": [{"type": "command", "command": f"{helper} rule-hook.py", "timeout": 10}]}])
 replace("PreToolUse", "cloud-programme-hook.sh", [
     {"matcher": "Bash|mcp__github__add_issue_comment"
                 "|mcp__github__add_reply_to_pull_request_comment"
                 "|mcp__github__pull_request_review_write",
-     "hooks": [{"type": "command", "command": f"{helper} comment-check.sh", "timeout": 30}]}])
+     "hooks": [{"type": "command", "command": f"{helper} comment-check.sh", "timeout": 30}]},
+    {"matcher": "Bash|Agent|Task|mcp__.*",
+     "hooks": [{"type": "command", "command": f"{helper} rule-hook.py", "timeout": 10}]}])
 # Written beside the file and renamed over it, so a failure part-way leaves it whole.
 tmp = p + ".tmp"
 with open(tmp, "w") as f:

@@ -27,6 +27,8 @@ application's own tooling differs from the programme's.
 | [`.claude/agents-common.md`](.claude/agents-common.md) | what every agent reads first |
 | [`.claude/google-style-rules.md`](.claude/google-style-rules.md) | the Google style guide's rules `document-reviewer-reader` applies, with the guide's attribution |
 | [`.claude/hooks/`](.claude/hooks/) | the Claude Code hooks an application runs ([1.1](docs/1.1-programme-tooling.md) says how), and `application-root.sh`, which they source |
+| [`.claude/rules/`](.claude/rules/) | the path rules, written by `rules.py` from the rule register ([1.5](docs/1.5-writing-documents.md#how-a-rule-reaches-claude)) |
+| [`.claude/settings.json`](.claude/settings.json) | runs the rule hook in a local session of this repository |
 | [`.claude/cloud-environment-setup.sh`](.claude/cloud-environment-setup.sh) | the setup script of the cloud environment |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | this repository's CI: the board model's tests, the scripts' tests and the documents gate |
 | [`.github/workflows/board-add.yml`](.github/workflows/board-add.yml) | puts every repository's open items on the board |
@@ -34,7 +36,7 @@ application's own tooling differs from the programme's.
 | [`.github/workflows/context.yml`](.github/workflows/context.yml) | keeps the context header on every open programme project current |
 | [`.github/workflows/review-record.yml`](.github/workflows/review-record.yml) | on each pull request, blocks the merge of a pull request whose *Review rounds* record the weekly digest would misread ([1.1](docs/1.1-programme-tooling.md#the-board)) |
 | [`.github/pull_request_template.md`](.github/pull_request_template.md) | the form of a pull request to this repository |
-| [`records/`](records/) | records about the whole programme, `2.x`: [2.1 applications](records/2.1-applications.md), [2.2 role holders](records/2.2-roles.md), [2.3 activity log](records/2.3-activity-log.csv), [2.4 weekly digests](records/2.4-weekly-digest/), [2.5 change documents](records/2.5-changes/), [2.6 programme workstreams](records/2.6-workstreams.md), [2.7 improvement registers](records/2.7-improvement-registers.md) |
+| [`records/`](records/) | records about the whole programme, `2.x`: [2.1 applications](records/2.1-applications.md), [2.2 role holders](records/2.2-roles.md), [2.3 activity log](records/2.3-activity-log.csv), [2.4 weekly digests](records/2.4-weekly-digest/), [2.5 change documents](records/2.5-changes/), [2.6 programme workstreams](records/2.6-workstreams.md), [2.7 improvement registers](records/2.7-improvement-registers.md), [2.9 missed rules](records/2.9-missed-rules.csv) |
 | [`applications/<app>/`](applications/) | one folder per application, with each record under the same suffix, `3.n.x` ([2.1](records/2.1-applications.md#what-each-applications-folder-holds)) |
 
 The numbering scheme, and so what each document number covers, is
