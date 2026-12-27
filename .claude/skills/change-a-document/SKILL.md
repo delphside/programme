@@ -1,6 +1,6 @@
 ---
 name: change-a-document
-description: "Find the section that owns a fact before adding it to a document, CLAUDE.md, a skill, an agent file or a README, so each fact has one home, and find how two documents, or a document and the code, came to disagree before fixing either. Use before writing to any of these, and when documents or code disagree."
+description: "Find the section that owns a fact before adding it to a document, a template, CLAUDE.md, a skill, an agent file or a README, so each fact has one home, and find how two documents, or a document and the code, came to disagree before fixing either. Use before writing to any of these, and when documents or code disagree."
 ---
 
 # Change a document
@@ -11,11 +11,10 @@ procedure answers *where does this go?*
 ## The rules
 
 <!-- rules when: write-a-document -->
-- **A fact is stated in the document that owns its subject, and every other mention links there.** ([1.5](../../../docs/1.5-writing-documents.md#one-fact-one-home))
-  - A rule that the rule register holds is changed there alone, and the register fills each place that states it.
-  - The argument for a rule goes in its issue or the commit.
+- **A fact is stated in the document that owns its subject, and every other mention links there.** A rule that the rule register holds is changed there alone, and the register fills each place that states it. ([1.5](../../../docs/1.5-writing-documents.md#one-fact-one-home))
 - **Each numbered document covers one scope, set by its number, and says what is true now with at most a line of reason.** ([1.5](../../../docs/1.5-writing-documents.md#each-range-covers-one-scope))
   - History, argument and quotations go in the issue or the commit.
+  - Evidence that would be costly to acquire again, such as a measurement or a negative result, stays in the document.
 - **Where two documents disagree, or a document and the code, read the commit history for how the disagreement came about before resolving it.** ([1.5](../../../docs/1.5-writing-documents.md#where-documents-or-code-disagree))
 - **Every setting an application has is listed in its configuration reference, (3+n).4.1.** ([1.5](../../../docs/1.5-writing-documents.md#where-an-applications-settings-are-listed))
   - Deployment settings (addresses, keys, hosts) are environment variables.
@@ -23,19 +22,17 @@ procedure answers *where does this go?*
 - **When something changes, change the document, and never edit a closed issue to agree with it.** ([1.2](../../../docs/1.2-change-lifecycle.md#the-documents-live-the-issues-expire))
   - A closed issue is never cited as a rule's authority.
   - A line added to a closed issue as it is superseded, pointing at what replaced it, is a record and is allowed.
-- **A change document lives in its parent project's folder, under its application's `3.n.7-changes/` or the programme's `records/2.5-changes/`.** ([1.2](../../../docs/1.2-change-lifecycle.md#which-document-goes-where))
-  - A work package has no folder of its own.
+- **A change document lives in its parent project's folder, under its application's `3.n.7-changes/` or the programme's `records/2.5-changes/`.** A work package has no folder of its own. ([1.2](../../../docs/1.2-change-lifecycle.md#which-document-goes-where))
 - **A report the programme produces on a cadence is one file per period, in a folder named for the report, and the next one does not supersede it.** ([1.2](../../../docs/1.2-change-lifecycle.md#which-document-goes-where))
   - The weekly digest is the exception: each period has a page and its companion file.
   - A report may be regenerated until the owner has reviewed it, and is afterwards corrected but never reworked.
-- **Templates live together in `docs/templates/`, and the numbered document that owns the rule links to them.** ([1.5](../../../docs/1.5-writing-documents.md#templates))
+- **Templates live together in `docs/templates/`, each linked from the numbered document that owns the rule it serves.** ([1.5](../../../docs/1.5-writing-documents.md#templates))
   - A template carries the form and no argument.
   - GitHub's issue and pull request forms stay in `.github/`, where it reads them.
 - **Look up the industry's word before inventing one, and look inside the standard already adopted: ITIL, where it has the practice.** ([1.2](../../../docs/1.2-change-lifecycle.md#look-it-up-before-naming-it))
   - Take the standard's term and shape, and leave ceremony that needs more people than the programme has.
-  - The document says which practice an answer came from.
-- **Before naming anything, read the standard's own list, including its supplementary parts, then one neighbouring standard.** ([1.2](../../../docs/1.2-change-lifecycle.md#look-it-up-before-naming-it))
-  - *We named it ourselves* is never the reason to keep a name: one that only this repository knows costs every future reader.
+  - The document that adopts an answer says which practice it came from.
+- **Before naming anything, read the adopted standard's own list of terms, including its supplementary parts, then one neighbouring standard's.** *We named it ourselves* is never the reason to keep a name: one that only this repository knows costs every future reader. ([1.2](../../../docs/1.2-change-lifecycle.md#look-it-up-before-naming-it))
 <!-- /rules -->
 
 ## The procedure

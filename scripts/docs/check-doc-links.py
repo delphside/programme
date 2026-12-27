@@ -14,8 +14,8 @@ globs given as arguments:
   - `](#anchor)`            resolves to a heading in the same file
   - `](other.md#anchor)`    the file exists and holds that heading
 
-Anchors are generated the way GitHub does it: lowercase, punctuation dropped,
-spaces to hyphens. Headings inside fenced code blocks are not headings.
+Anchors are generated the way GitHub does it (`anchors.py`). Headings inside
+fenced code blocks are not headings.
 
 Exits non-zero and lists every break. Run by `programme/scripts/docs/check-docs.sh`, which is
 what CI runs, so the check you make by hand and the one the pull request
@@ -26,26 +26,15 @@ import pathlib
 import re
 import sys
 
+from anchors import outline
 
 # A link to another repository, such as the programme's documents, cannot be
 # resolved from a checkout of this one: it is skipped here.
 URL = re.compile(r"https?://")
 
 
-def slug(text: str) -> str:
-    return re.sub(r"\s", "-", re.sub(r"[^\w\s-]", "", text.strip().lower()))
-
-
 def headings(path: pathlib.Path) -> set[str]:
-    out, fence = set(), False
-    for line in path.read_text(encoding="utf-8").split("\n"):
-        if line.startswith("```"):
-            fence = not fence
-            continue
-        m = re.match(r"^#{1,6} (.*)$", line) if not fence else None
-        if m:
-            out.add(slug(m.group(1)))
-    return out
+    return {anchor for _, anchor in outline(path.read_text(encoding="utf-8"))}
 
 
 def main() -> int:
