@@ -215,48 +215,58 @@ def git(root: Path, *args, stdin: str | None = None) -> str:
     return p.stdout
 
 
+def wordings(text: str) -> dict[str, str | None]:
+    """The wording of every rule in a register, by id."""
+    return {i: r.get("rule") if isinstance(r, dict) else None for i, r in tomllib.loads(text).items()}
+
+
 def past_registers(root: Path):
-    """(the version in each parent, the version here) for each commit that touched the
-    register, oldest first: the wording of every rule, by id. A version that cannot be
-    read counts as the one before it, since refusing it would block for good."""
+    """(commit, its parents, the register's wordings there, or None where it cannot be read), oldest
+    first, for each commit that changed the register and each merge. The parents are the nearest such
+    commits, not always git's own."""
     if git(root, "rev-parse", "--is-shallow-repository").strip() != "false":
         raise Refused(f"the history of {RULES} is cut short, so a retired id cannot be seen: "
                       "run git fetch --unshallow")
-    versions = {None: {}}
-
-    def blob(commit: str) -> str | None:
-        found = git(root, "ls-tree", commit, "--", RULES).split()
-        return found[2] if found else None
-
-    def version(key: str | None, before: dict) -> dict:
-        if key not in versions:
+    log = [line.split() for line in git(root, "rev-list", "--reverse", "--topo-order", "--full-history",
+                                        "--parents", "HEAD", "--", RULES).splitlines()]
+    blobs = git(root, "cat-file", "--batch-check", stdin="".join(f"{c[0]}:{RULES}\n" for c in log)).splitlines()
+    read = {}
+    for (commit, *parents), line in zip(log, blobs, strict=True):
+        blob = line.split()[0]
+        if blob not in read:
             try:
-                data = tomllib.loads(git(root, "cat-file", "blob", key))
-                versions[key] = {i: r.get("rule") if isinstance(r, dict) else None for i, r in data.items()}
+                read[blob] = {} if line.endswith(" missing") else wordings(git(root, "cat-file", "blob", blob))
             except (tomllib.TOMLDecodeError, UnicodeDecodeError):
-                versions[key] = before
-        return versions[key]
-    log = git(root, "log", "--reverse", "--topo-order", "--full-history", "--format=%H %P", "HEAD", "--", RULES)
-    for commit, *parents in (line.split() for line in log.splitlines()):
-        before = [version(blob(p), {}) for p in parents]
-        yield before, version(blob(commit), before[0] if before else {})
+                read[blob] = None
+        yield commit, parents, read[blob]
 
 
 def history_faults(root: Path, rules: dict) -> list[str]:
-    """Retired ids used again for another rule, and `replaces` that names no rule there has been."""
-    gone, ever = {}, set()
-    for parents, after in past_registers(root):
-        ever |= after.keys()
-        for before in parents:
-            for i in before.keys() - after.keys():
-                gone.setdefault(i, before[i])
-        for i in after:
-            held = [i in before for before in parents]
-            # Restored as it was, or kept by a merge of a branch that had removed it.
-            if i in gone and (gone[i] == after[i] or any(held) and not all(held)):
-                del gone[i]
+    """Retired ids used again for another rule, and `replaces` that names no rule there has been.
+
+    Each commit has its own retired ids, each with the wordings it had: those of its parents, and
+    whatever a parent held and it does not. An id it holds is retired there too, unless a parent
+    held it live or it has a wording it had: a merge that kept it, or a revert. A register that
+    cannot be read counts as the one before it, since refusing it would block for good."""
+    def carried(retired: dict, now: dict, parents: list) -> dict:
+        return {i: old for i, old in retired.items() if i not in now
+                or now[i] not in old and not any(i in held and i not in gone for held, gone in parents)}
+
+    at, ever = {}, set()
+    state = ({}, {})
+    for commit, parents, now in past_registers(root):
+        before = [at[p] for p in parents]
+        if now is None:
+            now = before[0][0] if before else {}
+        retired = {}
+        for held, gone in before:
+            for i, old in [*gone.items(), *((i, {held[i]}) for i in held.keys() - now.keys() - gone.keys())]:
+                retired[i] = retired.get(i, set()) | old
+        state = at[commit] = (now, carried(retired, now, before))
+        ever |= now.keys()
+    now = {i: r["rule"] for i, r in rules.items()}
     return [f"{i}: this id was retired, and comes back only with the wording it had"
-            for i in sorted(gone.keys() & rules.keys()) if gone[i] != rules[i]["rule"]] + \
+            for i in sorted(carried(state[1], now, [state]).keys() & now.keys())] + \
         [f"{i}: replaces `{old}`, which has never been in the register"
          for i, r in rules.items() for old in r.get("replaces", []) if old not in ever]
 
