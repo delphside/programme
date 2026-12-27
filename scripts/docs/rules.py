@@ -21,7 +21,12 @@ that GitHub does not show, each on a line of its own:
 
 A comment inside a code fence is an example and is left alone. A rule's home is
 found from its block, so the register names no section. The `description` of a
-skill that a trigger names is filled from that trigger.
+skill that a trigger names is filled from that trigger. Every other Markdown
+file is searched too, and a block there is refused; `records/` and
+`applications/` are left out, as records of their time.
+
+A retired id may come back only as the rule it was: with the wording it had
+when it was removed, which is what a revert restores.
 
 **A gate, so it fails closed**: whatever cannot be read, a history cut short
 included, is refused. Exit 0 is current, 1 is refused or stale, and 2 is a
@@ -32,23 +37,31 @@ usage error. `--write` writes nothing while the register itself is wrong.
 from __future__ import annotations
 
 import argparse
+import ast
+import json
 import re
 import subprocess
 import sys
 import tomllib
 from datetime import date
+from functools import cached_property
 from pathlib import Path
 
 LEVELS = ("recall", "reminder", "check", "gate")
 ENFORCED = ("check", "gate")
 RULES, TRIGGERS = "config/rules/rules.toml", "config/rules/triggers.toml"
+OBLIGATIONS = "scripts/board/obligations.py"
 RULE_FIELDS = {"rule": str, "cases": list, "when": (str, list), "level": str,
-               "enforced-by": list, "agreed": (date, str), "replaces": list}
+               "enforced-by": list, "agreed": date, "replaces": list}
 TRIGGER_FIELDS = {"means": str, "skill": str, "description": str}
 ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*\Z")
 OPEN = re.compile(r"<!-- (rule|rules when): (\S+) -->\Z")
 CLOSE = {"rule": "<!-- /rule -->", "rules when": "<!-- /rules -->"}
-FENCE = re.compile(r" *(```+|~~~+)")
+FENCE = re.compile(r" *(```+|~~~+)(.*)")
+HEADING = re.compile(r"#+ (.+)")
+HOME = re.compile(r"docs/(\d+\.\d+)-[^/]+\.md\Z")
+SHOWN = re.compile(r"CLAUDE\.md\Z|\.claude/skills/([^/]+)/SKILL\.md\Z")
+FRONT = re.compile(r"\A(---\n(?:(?!---\n).*\n)*?description:) *(.*)\n(?! )")
 
 
 class Refused(Exception):
@@ -75,6 +88,15 @@ def slug(heading: str) -> str:
     return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
 
 
+def text_fault(value) -> str | None:
+    """Why this text would not survive being written into a document."""
+    if not isinstance(value, str) or not value or value != value.strip():
+        return "is empty, of the wrong type, or has space at an end"
+    if len(value.splitlines()) > 1:
+        return "has a line break"
+    return next((f"holds `{bad}`" for bad in ("<!--", "```", "~~~") if bad in value), None)
+
+
 def shape_faults(name: str, table, fields: dict, needed: set) -> list[str]:
     if not ID.match(name):
         return [f"{name}: an id is lower-case words joined by hyphens"]
@@ -83,10 +105,12 @@ def shape_faults(name: str, table, fields: dict, needed: set) -> list[str]:
     out = [f"{name}: no `{f}`" for f in sorted(needed - table.keys())]
     out += [f"{name}: unknown field `{f}`" for f in sorted(table.keys() - fields.keys())]
     for f, kind in fields.items():
-        if f in table and (not isinstance(table[f], kind) or not table[f]
-                           or isinstance(table[f], list)
-                           and not all(isinstance(v, str) and v for v in table[f])):
+        if f not in table:
+            continue
+        if not isinstance(table[f], kind) or table[f] == []:
             out.append(f"{name}: `{f}` is empty or of the wrong type")
+        elif kind is not date:
+            out += [f"{name}: `{f}` {why}" for v in as_list(table[f]) if (why := text_fault(v))]
     return out
 
 
@@ -118,42 +142,56 @@ class Register:
             out.append(f"{name}: unknown level `{r['level']}`")
         elif (r["level"] in ENFORCED) != ("enforced-by" in r):
             out.append(f"{name}: a check or a gate, and only those, has `enforced-by`")
-        out += [f"{name}: `enforced-by` names `{e}`, which is no file here and no obligation"
+        out += [f"{name}: `enforced-by` names `{e}`, which is no script or workflow here and no obligation"
                 for e in r.get("enforced-by", []) if not self._enforcer(e)]
         out += [f"{name}: replaces `{old}`, which is still in the register"
                 for old in r.get("replaces", []) if old in self.rules]
-        out += [f"{name}: the text of a rule holds `<!--`"
-                for text in (r["rule"], *r.get("cases", [])) if "<!--" in text]
         return out
 
     def _enforcer(self, name: str) -> bool:
-        """A path in this repository, a board obligation's id, or a setting outside it."""
+        """A script or workflow of this repository, a board obligation's id, or a
+        GitHub setting, whose name nothing here can check."""
         if name.startswith("github:"):
             return bool(name[7:].strip())
         if "/" in name:
-            return (self.root / name).is_file()
-        source = self.root / "scripts/board/obligations.py"
-        return source.is_file() and f'"{name}"' in source.read_text(encoding="utf-8")
+            return (name.startswith(("scripts/", ".github/workflows/")) and ".." not in name.split("/")
+                    and (self.root / name).is_file())
+        return name in self.obligations
+
+    @cached_property
+    def obligations(self) -> set[str]:
+        """The ids in obligations.py, read without running it."""
+        try:
+            tree = ast.parse((self.root / OBLIGATIONS).read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, SyntaxError) as e:
+            raise Refused(f"{OBLIGATIONS}: cannot be read: {e}") from e
+        return {n.args[0].value for n in ast.walk(tree)
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "Obligation"
+                and n.args and isinstance(n.args[0], ast.Constant)}
 
     def of(self, trigger: str) -> list[str]:
         return [n for n, r in self.rules.items() if trigger in as_list(r["when"])]
 
 
+def outside_fences(text: str):
+    """Each line that is not in a code fence, with its number from 0."""
+    fence = None
+    for i, line in enumerate(text.split("\n")):
+        if m := FENCE.match(line):
+            if fence is None:
+                fence = m[1]
+            elif m[1].startswith(fence) and not m[2].strip():
+                fence = None
+        elif fence is None:
+            yield i, line
+
+
 def blocks(path: str, text: str):
     """Each block as (kind, name, first line inside, closing line, the heading it is under)."""
-    lines, fence, heading, start = text.split("\n"), None, "", None
-    for i, line in enumerate(lines):
-        if m := FENCE.match(line):
-            mark = m[1]
-            if fence is None:
-                fence = mark
-            elif mark[0] == fence[0] and len(mark) >= len(fence):
-                fence = None
-            continue
-        if fence:
-            continue
+    heading, start = "", None
+    for i, line in outside_fences(text):
         bare = line.strip()
-        if start is None and (m := re.match(r"#+ (.+)", line)):
+        if start is None and (m := HEADING.match(line)):
             heading = m[1]
         if m := OPEN.match(bare):
             if start:
@@ -164,31 +202,55 @@ def blocks(path: str, text: str):
                 raise Refused(f"{path}:{i + 1}: `{bare}` closes no block")
             yield start[0], start[1], start[2], i, start[3]
             start = None
-        elif re.match(r"<!-- /?rules?\b", bare):
+        elif re.match(r"<!--\s*/?\s*rules?\b", bare):
             raise Refused(f"{path}:{i + 1}: `{bare}` is not a block's comment")
     if start:
         raise Refused(f"{path}:{start[2]}: the block `{start[1]}` has no closing comment")
 
 
-def reused(root: Path, now: set[str]) -> list[str]:
-    """The ids the file's history shows removed, that are in it again."""
-    def git(*args):
-        p = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
-        if p.returncode:
-            raise Refused(f"the history of {RULES} cannot be read: {p.stderr.strip()}")
-        return p.stdout
-    if git("rev-parse", "--is-shallow-repository").strip() != "false":
+def git(root: Path, *args, stdin: str | None = None) -> str:
+    p = subprocess.run(["git", "-C", str(root), *args], input=stdin, capture_output=True, text=True)
+    if p.returncode:
+        raise Refused(f"git {args[0]} failed: {p.stderr.strip()}")
+    return p.stdout
+
+
+def past_registers(root: Path):
+    """(before, after) for each parent of each commit that touched the register, oldest first:
+    the wording of every rule, by id. A version that was not TOML is passed over."""
+    if git(root, "rev-parse", "--is-shallow-repository").strip() != "false":
         raise Refused(f"the history of {RULES} is cut short, so a retired id cannot be seen: "
                       "run git fetch --unshallow")
-    gone = set()
-    log = git("log", "--reverse", "--first-parent", "-m", "-p", "--no-color", "--no-ext-diff",
-              "--no-renames", "--format=commit %H", "HEAD", "--", RULES)
-    for commit in re.split(r"^commit [0-9a-f]{40,}$", log, flags=re.M)[1:]:
-        added = set(re.findall(r"^\+\[([^\[\]]+)\]\s*$", commit, re.M))
-        removed = set(re.findall(r"^-\[([^\[\]]+)\]\s*$", commit, re.M))
-        gone |= removed - added
-    # An id that history removed and that is here now, committed again or not.
-    return [f"{i}: this id was retired, and an id is never used again" for i in sorted(gone & now)]
+    log = git(root, "log", "--reverse", "--topo-order", "--full-history", "--format=%H %P", "HEAD", "--", RULES)
+    commits = [line.split() for line in log.splitlines()]
+    version = {}
+    for c in {c for family in commits for c in family}:
+        blob = git(root, "ls-tree", c, "--", RULES).split()
+        try:
+            data = tomllib.loads(git(root, "cat-file", "blob", blob[2])) if blob else {}
+            version[c] = {i: r.get("rule") if isinstance(r, dict) else None for i, r in data.items()}
+        except tomllib.TOMLDecodeError:
+            version[c] = None
+    for commit, *parents in commits:
+        for before in [version[p] for p in parents] or [{}]:
+            if before is not None and version[commit] is not None:
+                yield before, version[commit]
+
+
+def history_faults(root: Path, rules: dict) -> list[str]:
+    """Retired ids used again for another rule, and `replaces` that names no rule there has been."""
+    gone, ever = {}, set()
+    for before, after in past_registers(root):
+        ever |= before.keys() | after.keys()
+        for i in before.keys() - after.keys():
+            gone.setdefault(i, before[i])
+        for i in after.keys() - before.keys():
+            if i in gone and gone[i] == after[i]:
+                del gone[i]
+    return [f"{i}: this id was retired, and comes back only with the wording it had"
+            for i in sorted(gone.keys() & rules.keys()) if gone[i] != rules[i]["rule"]] + \
+        [f"{i}: replaces `{old}`, which has never been in the register"
+         for i, r in rules.items() for old in r.get("replaces", []) if old not in ever]
 
 
 class Derived:
@@ -196,8 +258,9 @@ class Derived:
 
     def __init__(self, reg: Register):
         self.reg, self.root = reg, reg.root
-        files = [self.root / "CLAUDE.md", *sorted((self.root / "docs").glob("*.md")),
-                 *sorted((self.root / ".claude/skills").glob("*/SKILL.md"))]
+        names = git(self.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md")
+        files = [self.root / n for n in sorted(set(names.split("\0")) - {""})
+                 if not n.startswith(("records/", "applications/")) and (self.root / n).is_file()]
         self.text, self.blocks, self.home = {}, {}, {}
         faults = []
         for f in files:
@@ -215,20 +278,24 @@ class Derived:
                 if kind == "rules when":
                     if key not in reg.triggers:
                         faults.append(f"{name}: a block names the unknown trigger `{key}`")
-                    if name.startswith("docs/"):
-                        faults.append(f"{name}: `rules when` is for CLAUDE.md and the skills; a document "
-                                      "is a rule's home")
+                    if not SHOWN.match(name):
+                        faults.append(f"{name}: `rules when` is for CLAUDE.md and the skills")
                 elif key not in reg.rules:
                     faults.append(f"{name}: a block names the unknown rule `{key}`")
-                elif not name.startswith("docs/"):
+                elif not HOME.match(name):
                     faults.append(f"{name}: `{key}` has its home in a numbered document only")
                 elif key in self.home:
                     faults.append(f"{key}: two homes, {self.home[key][0]} and {name}")
                 else:
                     self.home[key] = (name, heading)
+                    same = [m for _, line in outside_fences(self.text[name])
+                            if (m := HEADING.match(line)) and slug(m[1]) == slug(heading)]
+                    if len(same) != 1:
+                        faults.append(f"{name}: `{key}` is under no heading, or one whose name another has, "
+                                      "so nothing can link to it")
         faults += [f"{r}: no home: no numbered document has its block" for r in reg.rules if r not in self.home]
         faults += self._unreached()
-        faults += reused(self.root, set(reg.rules))
+        faults += history_faults(self.root, reg.rules)
         if faults:
             raise Refused("\n".join(faults))
 
@@ -264,7 +331,7 @@ class Derived:
         out = []
         for i in self.reg.of(key):
             r, (doc, heading) = self.reg.rules[i], self.home[i]
-            number = doc.removeprefix("docs/").split("-")[0]
+            number = HOME.match(doc)[1]
             out.append(f"- **{r['rule']}** ([{number}]({up}{doc}#{slug(heading)}))")
             out += [f"  - {c}" for c in r.get("cases", [])]
         return out
@@ -278,10 +345,10 @@ class Derived:
         text = "\n".join(lines)
         for t in self.reg.triggers.values():
             if "description" in t and name == f".claude/skills/{t['skill']}/SKILL.md":
-                text, n = re.subn(r"\A(---\n(?:(?!---\n).*\n)*?description: ).*",
-                                  lambda m: m[1] + t["description"], text, count=1)
-                if not n:
-                    raise Refused(f"{name}: no `description` in its front matter")
+                if not (m := FRONT.match(text)) or m[2].startswith((">", "|")):
+                    raise Refused(f"{name}: no `description` on one line of its front matter")
+                quoted = json.dumps(t["description"], ensure_ascii=False)
+                text = f"{m[1]} {quoted}{text[m.end(2):]}"
         return text
 
     def stale(self) -> dict[str, str]:

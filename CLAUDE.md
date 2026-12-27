@@ -1,11 +1,16 @@
 # The process on one page
 
-The rule register, `config/rules/rules.toml`, is the master of every rule it
-holds (owner, 2026-12-27): `scripts/docs/rules.py` fills this page, the numbered
-documents and the skills from it, between comments that name the rule, and a
-rule is changed in the register alone. The rules not yet in it are owned by
-their numbered document. The documents own the procedures and the reasons, and
-issues own the arguments. If this page and a document disagree, one of them has
+Each thing has one owner:
+
+- **a rule between `<!-- rule` comments**: the rule register,
+  `config/rules/rules.toml`, which fills this page, the numbered documents and
+  the skills (owner, 2026-12-27); docs/1.5 *The rule register* says how to
+  change one;
+- **any other rule**: its numbered document, or this page where none states it;
+- **a procedure or a reason**: the numbered documents;
+- **an argument**: the issue.
+
+These `docs/`, `config/` and `scripts/` paths are the programme repository's. If this page and a document disagree, one of them has
 a defect: read how they came apart (the rule on disagreements under
 *Documentation*), then fix it; do not work around it. docs/1.2 §1's key
 terms table defines the terms.
@@ -54,8 +59,8 @@ docs/1.6 records the app it works through.
   `Agreed Decision` heading `board-check.py` reads.
 - **A decision is only worth an issue while there is a choice to discuss**,
   while anybody still has to be convinced (owner, 2026-09-21); a settled answer
-  goes straight to its owning document and this page, the argument in the
-  commit, with no issue or `D` number.
+  goes straight to the rule register where it holds the rule, otherwise to its
+  owning document and this page, the argument in the commit, with no issue or `D` number.
 - **Whether to do something is a Requirement; how to do it is a Decision**
   (owner, 2026-09-27), so an idea not yet agreed is raised as a requirement.
 - **A settled decision is never maintained; the document carrying it is** (see
@@ -356,36 +361,36 @@ docs/1.6 records the app it works through.
 
 <!-- rules when: write-a-document -->
 - **A fact is stated in the document that owns its subject, and every other mention links there.** ([1.5](docs/1.5-writing-documents.md#one-fact-one-home))
-  - A rule's wording is changed in the rule register alone, which fills each place that states it.
-  - The argument for a rule goes in its issue.
+  - A rule that the rule register holds is changed there alone, and the register fills each place that states it.
+  - The argument for a rule goes in its issue or the commit.
 - **Each numbered document covers one scope, set by its number, and says what is true now with at most a line of reason.** ([1.5](docs/1.5-writing-documents.md#each-range-covers-one-scope))
   - History, argument and quotations go in the issue or the commit.
 - **Where two documents disagree, or a document and the code, read the commit history for how the disagreement came about before resolving it.** ([1.5](docs/1.5-writing-documents.md#where-documents-or-code-disagree))
 - **Every setting an application has is listed in its configuration reference, (3+n).4.1.** ([1.5](docs/1.5-writing-documents.md#where-an-applications-settings-are-listed))
   - Deployment settings (addresses, keys, hosts) are environment variables.
   - Product settings (defaults, rate limits, retention, time limits) are in one code module per area.
-- **When something changes, change the document, and leave a closed issue as it is.** ([1.2](docs/1.2-change-lifecycle.md#the-documents-live-the-issues-expire))
+- **When something changes, change the document, and never edit a closed issue to agree with it.** ([1.2](docs/1.2-change-lifecycle.md#the-documents-live-the-issues-expire))
   - A closed issue is never cited as a rule's authority.
   - A line added to a closed issue as it is superseded, pointing at what replaced it, is a record and is allowed.
 - **A change document lives in its parent project's folder, under its application's `3.n.7-changes/` or the programme's `records/2.5-changes/`.** ([1.2](docs/1.2-change-lifecycle.md#which-document-goes-where))
   - A work package has no folder of its own.
 - **A report the programme produces on a cadence is one file per period, in a folder named for the report, and the next one does not supersede it.** ([1.2](docs/1.2-change-lifecycle.md#which-document-goes-where))
-  - The weekly digest is a page and its companion file.
+  - The weekly digest is the exception: each period has a page and its companion file.
   - A report may be regenerated until the owner has reviewed it, and is afterwards corrected but never reworked.
 - **Templates live together in `docs/templates/`, and the numbered document that owns the rule links to them.** ([1.5](docs/1.5-writing-documents.md#templates))
   - A template carries the form and no argument.
   - GitHub's issue and pull request forms stay in `.github/`, where it reads them.
 - **Look up the industry's word before inventing one, and look inside the standard already adopted: ITIL, where it has the practice.** ([1.2](docs/1.2-change-lifecycle.md#look-it-up-before-naming-it))
   - Take the standard's term and shape, and leave ceremony that needs more people than the programme has.
-  - Say which practice an answer came from.
+  - The document says which practice an answer came from.
 - **Before naming anything, read the standard's own list, including its supplementary parts, then one neighbouring standard.** ([1.2](docs/1.2-change-lifecycle.md#look-it-up-before-naming-it))
   - *We named it ourselves* is never the reason to keep a name: one that only this repository knows costs every future reader.
 <!-- /rules -->
 
-## Naming an issue or pull request
+## The name of an issue or pull request
 
 <!-- rules when: name-an-issue -->
-- **An issue or pull request is named by its number and its title, as `#N *title*`, wherever Claude names one.** ([1.5](docs/1.5-writing-documents.md#issue-numbers-rarely-and-for-a-reason))
+- **An issue or pull request is named by its number and its title, as `#N *title*`, wherever Claude names one.** ([1.5](docs/1.5-writing-documents.md#how-an-issue-or-pull-request-is-named))
   - A commit body uses `#N "title"`; a commit subject or pull request title stays as it is.
   - Another repository's number, and any in the chat, takes its repository: `delphside/programme#N`.
   - A project's or work package's title drops its own leading `#N`.
@@ -396,8 +401,8 @@ docs/1.6 records the app it works through.
 ## At any time
 
 <!-- rules when: always -->
-- **At a process step, consult the document that owns it.** ([1.2](docs/1.2-change-lifecycle.md#decisions))
-  - A process question with a choice still open is a `Decision` issue, applied to the one place that part of the process is documented, then closed.
+- **At a process step, consult the document that owns it.** ([1.2](docs/1.2-change-lifecycle.md#what-the-process-is-for))
+  - A process question with a choice still open is a `Decision` issue. Claude applies the answer to the one place that part of the process is documented, then closes the issue.
   - The process-definition glossary's D1 to D38 are history, and nothing is added to them.
 <!-- /rules -->
 

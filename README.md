@@ -16,7 +16,7 @@ application's own tooling differs from the programme's.
 | [`docs/`](docs/) | the programme's processes, `1.x`, starting at [1.0](docs/1.0-programme.md) |
 | [`docs/templates/`](docs/templates/README.md) | documents to copy and fill in; its README lists each |
 | [`config/programme.toml`](config/programme.toml) | what every application shares: the organisation, the board, the accounts, the comment and sweep settings, the programme repository, and the paths of its registers, records and programme documents |
-| [`config/rules/`](config/rules/) | the rule register: `rules.toml`, each rule's only editable wording, and `triggers.toml`, when rules apply ([1.5](docs/1.5-writing-documents.md#generated-documents)) |
+| [`config/rules/`](config/rules/) | the rule register: `rules.toml`, the only editable wording of each rule it holds, and `triggers.toml`, when rules apply ([1.5](docs/1.5-writing-documents.md#the-rule-register)) |
 | [`scripts/board/`](scripts/board/) | the board model and its commands, and their tests (`board/tests/`) |
 | [`scripts/docs/`](scripts/docs/) | the documents' checks and generators |
 | [`scripts/reports/`](scripts/reports/) | the reports |

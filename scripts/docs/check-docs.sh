@@ -27,7 +27,8 @@ set -uo pipefail
 #
 # Step 4 is the application's document map; with `--programme`, where there is none,
 # it checks that docs/1.6's generated vocabulary table is current
-# (`board-vocabulary.py --check`).
+# (`board-vocabulary.py --check`), and that every rule is filled as the rule
+# register, config/rules/, says (`rules.py --check`).
 #
 # Exits non-zero if any check failed, except the placement of the programme's
 # change documents (step 3), which is reported only **in an application**.
