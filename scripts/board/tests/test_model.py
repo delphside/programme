@@ -368,7 +368,7 @@ One.
         self.expect("changes requested, with no review re-requested", "Changes requested",
               pr_state(False, "CHANGES_REQUESTED", 0))
         # A re-requested review puts it back to awaiting review (CLAUDE.md
-        # *Changes*): a requested reviewer outranks a stale decision (#251).
+        # *Open or land a pull request*): a requested reviewer outranks a stale decision (#251).
         self.expect("changes requested, then the review re-requested", "Awaiting review",
               pr_state(False, "CHANGES_REQUESTED", 1))
         self.expect("a requested reviewer and no decision is awaiting review",

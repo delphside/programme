@@ -60,9 +60,6 @@ settles only a semver milestone. A package upgrade and a reboot are two
 deliveries
 ([1.2 §2.2.1](../../../docs/1.2-change-lifecycle.md#221-business-as-usual-updates)).
 
-A delivery has one route
-([1.2 §2.15 *Route*](../../../docs/1.2-change-lifecycle.md#route)).
-
 ## Before merging
 
 Before merging a pull request, whatever its route, Claude reads the *Review
