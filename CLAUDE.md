@@ -2,7 +2,7 @@
 
 Each thing has one owner:
 
-- **a rule that ends in a link to a numbered document's section, such as
+- **a rule that carries a link to a numbered document's section, such as
   `([1.5](…))`**: the rule register, `config/rules/rules.toml`, which fills it
   in here, in that section and in the skills (owner, 2026-12-27); docs/1.5 *The
   rule register* says how to change one;

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 
+FENCE = re.compile(r" {0,3}(```+(?!.*`)|~~~+)(.*)")
 HEADING = re.compile(r"#{1,6} (.*)$")
 
 
@@ -18,10 +19,13 @@ def slug(heading: str) -> str:
 
 def outline(text: str) -> list[tuple[int, str]]:
     """Each heading's line, from 0, and its anchor. One in a code fence is no heading."""
-    out, fence = [], False
+    out, fence = [], ""
     for i, line in enumerate(text.split("\n")):
-        if line.startswith("```"):
-            fence = not fence
+        if m := FENCE.match(line):
+            if not fence:
+                fence = m[1]
+            elif m[1].startswith(fence) and not m[2].strip():
+                fence = ""
         elif not fence and (m := HEADING.match(line)):
             out.append((i, slug(m[1])))
     return out

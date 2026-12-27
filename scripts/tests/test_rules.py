@@ -195,7 +195,14 @@ class Filling(World):
                           self.get("docs/1.5-writing.md"))
 
     def test_a_hash_in_a_code_fence_is_no_heading(self):
-        self.swap("docs/1.5-writing.md", "## Who serves\n", "## Who serves\n\n```bash\n# a comment\n```\n")
+        text = self.get("docs/1.5-writing.md")
+        for before, after in (("```bash", "```"), ("~~~", "~~~"), ("````markdown\n```sh", "```\n````"), ("````\n```", "````")):
+            self.swap("docs/1.5-writing.md", "## Who serves\n", f"## Who serves\n\n{before}\n# a comment\n{after}\n")
+            self.assertEqual((0, ""), self.run_rules("--check"), before)
+            self.put("docs/1.5-writing.md", text)
+
+    def test_inline_code_that_opens_a_line_hides_no_heading(self):
+        self.swap("docs/1.5-writing.md", "## Who serves\n", "```code``` is inline.\n\n## Who serves\n")
         self.assertEqual((0, ""), self.run_rules("--check"))
 
     def test_a_document_deleted_and_not_yet_committed_is_passed_over(self):
@@ -266,13 +273,16 @@ class Refusals(World):
         self.refused_then_passes(rules.RULES, "scripts/cite.py", "scripts/none.py", "`scripts/none.py`, which is no script")
 
     def test_what_may_enforce_a_rule(self):
-        for good in ("title-set", "github:branch protection", ".github/workflows/ci.yml"):
-            self.put(".github/workflows/ci.yml", "")
+        for name in (".github/workflows/ci.yml", "scripts/deliver/turpin", ".githooks/sub/pre-commit"):
+            self.put(name, "#!/bin/sh\n")
+        self.put("scripts/deliver/notes", "words\n")
+        for good in ("title-set", "github:branch protection", ".github/workflows/ci.yml", "scripts/deliver/turpin",
+                     ".githooks/sub/pre-commit"):
             self.swap(rules.RULES, "scripts/cite.py", good)
             self.assertEqual((0, ""), self.run_rules("--check"), good)
             self.swap(rules.RULES, good, "scripts/cite.py")
         for bad in ("met", "a-word", "no-such", "github:", "/etc/passwd", "docs/1.5-writing.md", "scripts/../docs/1.5-writing.md",
-                    "scripts/README.md", "scripts/../scripts/cite.py"):
+                    "scripts/README.md", "scripts/deliver/notes", "scripts/../scripts/cite.py"):
             self.put("scripts/README.md", "")
             self.refused_then_passes(rules.RULES, "scripts/cite.py", bad, f"`{bad}`, which is no script")
         self.swap(rules.RULES, "scripts/cite.py", "title-set")
@@ -325,6 +335,11 @@ class Refusals(World):
         self.assertIn("docs/1.5-writing.md: cannot be read", err)
         path.write_bytes(text)
         self.assertEqual((0, ""), self.run_rules("--check"))
+
+    def test_a_file_name_that_is_not_utf_8_cannot_be_judged(self):
+        with open(os.path.join(os.fsencode(self.top), b"\xff.md"), "w"):
+            pass
+        self.assertEqual(2, self.run_rules("--check")[0])
 
     def test_no_home_two_homes_and_an_unknown_rule(self):
         self.refused_then_passes("docs/1.5-writing.md", "<!-- rule: serve-the-project -->\n**The rules serve the project.**\n<!-- /rule -->",
