@@ -10,6 +10,7 @@ by the same check passing once its reason is removed.
 import contextlib
 import importlib.util
 import io
+import os
 import subprocess
 import tempfile
 import unittest
@@ -58,6 +59,7 @@ After.
 '''
 OBLIGATIONS = '''STEP = "met"
 OBLIGATIONS = (Obligation("title-set", "a title"),)
+OTHER = Requirement("a-word")
 '''
 CLAUDE = "# Rules\n\n<!-- rules when: always -->\n<!-- /rules -->\n"
 SKILL = '''---
@@ -100,13 +102,14 @@ class World(unittest.TestCase):
         self.assertIn(old, text)
         self.put(name, text.replace(old, new, 1))
 
-    def git(self, *args):
+    def git(self, *args, date=None):
+        env = {**os.environ, **({"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date} if date else {})}
         subprocess.run(["git", "-C", str(self.top), "-c", "user.name=t", "-c", "user.email=t@t",
-                        "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+                        "-c", "commit.gpgsign=false", *args], check=True, capture_output=True, env=env)
 
-    def commit(self):
+    def commit(self, date=None):
         self.git("add", "-A")
-        self.git("commit", "-q", "--no-verify", "-m", "x")
+        self.git("commit", "-q", "--no-verify", "-m", "x", date=date)
 
     def run_rules(self, flag, root=None):
         err = io.StringIO()
@@ -165,8 +168,13 @@ class Filling(World):
             self.put("docs/1.6-other.md", self.get("docs/1.6-other.md") + "<!-- rule: seen -->\n<!-- /rule -->\n")
             self.assertIn("unknown rule `seen`", self.run_rules("--check")[1], fence)
 
+    def test_inline_code_that_opens_a_line_is_no_fence(self):
+        self.put("docs/1.6-other.md", "# 1.6\n\n```code``` is inline.\n\n<!-- rule: seen -->\n<!-- /rule -->\n")
+        self.assertIn("unknown rule `seen`", self.run_rules("--check")[1])
+
     def test_a_record_may_quote_a_block(self):
-        self.put("records/2.1-old.md", "<!-- rule: long-gone -->\n")
+        for name in ("records/2.1-old.md", "applications/app/3.1.1-old.md"):
+            self.put(name, "<!-- rule: long-gone -->\n")
         self.assertEqual((0, ""), self.run_rules("--check"))
 
     def test_a_rule_with_two_triggers_is_shown_at_each(self):
@@ -241,7 +249,7 @@ class Refusals(World):
             self.swap(rules.RULES, "scripts/cite.py", good)
             self.assertEqual((0, ""), self.run_rules("--check"), good)
             self.swap(rules.RULES, good, "scripts/cite.py")
-        for bad in ("met", "no-such", "github:", "/etc/passwd", "docs/1.5-writing.md", "scripts/../docs/1.5-writing.md"):
+        for bad in ("met", "a-word", "no-such", "github:", "/etc/passwd", "docs/1.5-writing.md", "scripts/../docs/1.5-writing.md"):
             self.refused_then_passes(rules.RULES, "scripts/cite.py", bad, f"`{bad}`, which is no script")
         self.swap(rules.RULES, "scripts/cite.py", "title-set")
         self.refused_then_passes(rules.OBLIGATIONS, "STEP =", "STEP = (", "obligations.py: cannot be read")
@@ -415,6 +423,44 @@ class RetiredIds(World):
         self.reuse()
         self.assert_retired()
 
+    def test_a_rule_a_merge_keeps_reworded_is_live(self):
+        self.add()
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        self.commit()
+        self.git("checkout", "-q", "-b", "side")
+        self.git("revert", "--no-edit", "HEAD")
+        self.git("checkout", "-q", "-")
+        self.swap(rules.RULES, '"Old."', '"Reworded."')
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        self.commit()
+        self.git("merge", "-q", "-s", "ours", "--no-edit", "side")
+        self.assertEqual((0, ""), self.run_rules("--check"))
+
+    def test_commits_dated_out_of_order_are_read_in_order(self):
+        clean = {f: self.get(f) for f in (rules.RULES, "docs/1.5-writing.md")}
+        self.add()
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        self.commit("2030-01-01T00:00:00")
+        added = {f: self.get(f) for f in clean}
+        self.restore(clean)
+        self.commit("2030-01-03T00:00:00")
+        self.git("checkout", "-q", "-b", "side")
+        self.put("other", "")
+        self.commit("2030-01-04T00:00:00")
+        self.git("checkout", "-q", "-")
+        self.restore(added)
+        self.commit("2030-01-02T00:00:00")
+        self.git("merge", "-q", "--no-edit", "side", date="2030-01-05T00:00:00")
+        self.swap(rules.RULES, '"Old."', '"Reworded."')
+        self.assertEqual((0, ""), self.run_rules("--write"))
+
+    def test_a_rule_reworded_as_a_broken_register_is_mended_is_live(self):
+        self.put(rules.RULES, "[x\n")
+        self.commit()
+        self.put(rules.RULES, RULES.replace("serve the project", "serve it"))
+        self.commit()
+        self.assertEqual((0, ""), self.run_rules("--write"))
+
     def test_restyling_a_live_header_retires_nothing(self):
         self.swap(rules.RULES, "[serve-the-project]", "[serve-the-project] # note")
         self.commit()
@@ -425,13 +471,23 @@ class RetiredIds(World):
         self.swap(rules.RULES, 'when = "always"', 'when = "always"\nreplaces = ["gone"]')
         self.assertEqual((0, ""), self.run_rules("--check"))
 
-    def test_a_past_version_that_was_not_toml_is_passed_over(self):
-        text = self.get(rules.RULES)
-        self.put(rules.RULES, "[x\n")
-        self.commit()
-        self.put(rules.RULES, text)
-        self.commit()
-        self.assertEqual((0, ""), self.run_rules("--check"))
+    def test_a_past_version_that_cannot_be_read_counts_as_the_one_before(self):
+        clean = {f: self.get(f) for f in (rules.RULES, "docs/1.5-writing.md")}
+        for n, bad in enumerate((b"[x\n", b"# \xff\n")):
+            self.add()
+            self.swap(rules.RULES, "[gone]", f"[gone{n}]")
+            self.commit()
+            (self.top / rules.RULES).write_bytes(bad)
+            self.commit()
+            for f, text in clean.items():
+                self.put(f, text)
+            self.commit()
+            self.assertEqual((0, ""), self.run_rules("--check"))
+            self.reuse()
+            self.swap(rules.RULES, "[gone]", f"[gone{n}]")
+            self.assertIn(f"gone{n}: this id was retired", self.run_rules("--check")[1])
+            for f, text in clean.items():
+                self.put(f, text)
 
     def test_moving_a_rule_within_the_file_retires_nothing(self):
         one, two = RULES.split("\n[cite")

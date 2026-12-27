@@ -2,18 +2,19 @@
 
 Each thing has one owner:
 
-- **a rule between `<!-- rule` comments**: the rule register,
-  `config/rules/rules.toml`, which fills this page, the numbered documents and
-  the skills (owner, 2026-12-27); docs/1.5 *The rule register* says how to
-  change one;
+- **a rule in the rule register**, `config/rules/rules.toml`, which fills this
+  page, the numbered documents and the skills (owner, 2026-12-27): the register.
+  In each file, such a rule stands between `<!-- rule` comments; docs/1.5 *The
+  rule register* says how to change one;
 - **any other rule**: its numbered document, or this page where none states it;
 - **a procedure or a reason**: the numbered documents;
-- **an argument**: the issue.
+- **an argument**: the issue or the commit.
 
-These `docs/`, `config/` and `scripts/` paths are the programme repository's. If this page and a document disagree, one of them has
-a defect: read how they came apart (the rule on disagreements under
-*Documentation*), then fix it; do not work around it. docs/1.2 §1's key
-terms table defines the terms.
+These `docs/`, `config/` and `scripts/` paths are the programme repository's.
+
+If this page and a document disagree, one of them has a defect: read how they
+came apart (the rule on disagreements under *Documentation*), then fix it; do
+not work around it. docs/1.2 §1's key terms table defines the terms.
 
 **A Claude Code session on the web** (claude.ai/code) works without the local
 session's memory, and with git hooks only where its application's cloud setup
@@ -60,7 +61,8 @@ docs/1.6 records the app it works through.
 - **A decision is only worth an issue while there is a choice to discuss**,
   while anybody still has to be convinced (owner, 2026-09-21); a settled answer
   goes straight to the rule register where it holds the rule, otherwise to its
-  owning document and this page, the argument in the commit, with no issue or `D` number.
+  owning document and this page, the argument in the commit, with no issue or
+  `D` number.
 - **Whether to do something is a Requirement; how to do it is a Decision**
   (owner, 2026-09-27), so an idea not yet agreed is raised as a requirement.
 - **A settled decision is never maintained; the document carrying it is** (see
@@ -402,7 +404,7 @@ docs/1.6 records the app it works through.
 
 <!-- rules when: always -->
 - **At a process step, consult the document that owns it.** ([1.2](docs/1.2-change-lifecycle.md#what-the-process-is-for))
-  - A process question with a choice still open is a `Decision` issue. Claude applies the answer to the one place that part of the process is documented, then closes the issue.
+  - A process question with a choice still open is a `Decision` issue. Claude applies the answer to the one place that part of the process is documented, and the owner closes the issue once he has read the outcome.
   - The process-definition glossary's D1 to D38 are history, and nothing is added to them.
 <!-- /rules -->
 
