@@ -460,7 +460,7 @@ agreed = 2026-09-17
 
 [ask-for-an-owed-review]
 rule = "Where the owner's review is owed, Claude adds him as reviewer when it opens the pull request, and asks him in the chat."
-cases = ["He approves, and Claude lands the pull request."]
+cases = ["He approves, and Claude lands the pull request by fast-forward."]
 when = "open-or-land-a-pull-request"
 level = "recall"
 
@@ -516,7 +516,7 @@ rule = "The route decides whether a delivery takes a milestone, a branch, a pull
 cases = [
   "Production Release always takes all four, and its milestone is a semver.",
   "Application Tooling takes all four, and its milestone is a date.",
-  "Other takes a date and a row, and host maintenance takes them in the infrastructure application.",
+  "Other takes a date and a row, with no branch or pull request, and host maintenance takes them in the infrastructure application.",
   "Docs and Programme Tooling takes none of them, and goes straight to `main`.",
 ]
 when = "ship-a-change"
@@ -582,7 +582,7 @@ agreed = 2026-12-18
 
 [host-maintenance-is-infrastructure]
 rule = "Host maintenance (a host package, the container runtime, a kernel, a reboot or hand-set host configuration) is the infrastructure application's delivery, numbered by date."
-cases = ["What an application installs on its host is its own release: its scripts, its systemd units and the packages it needs."]
+cases = ["What an application installs on its host (its scripts, its systemd units and the packages it needs) is part of the application's next release."]
 when = "ship-a-change"
 level = "reminder"
 
@@ -608,7 +608,7 @@ when = "ship-a-change"
 level = "reminder"
 
 [production-changes-are-the-owners]
-rule = "A change to production is the owner's to run, except a release and its deploy of an application only he uses."
+rule = "A change to production is the owner's to run, except a release and its deploy of an application only he uses, which are Claude's."
 cases = [
   "A deploy, a database write, a restart and a configuration change are each a change.",
   "Claude asks him for the change, and works from what comes back.",
