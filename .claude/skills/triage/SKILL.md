@@ -10,7 +10,7 @@ description: "Raise, title and triage any issue, whether requirement, project or
 - **Triage is joint: the owner comments first, and Claude writes the triage comment and sets the fields from his.** ([1.2](../../../docs/1.2-change-lifecycle.md#what-triage-asks))
   - Claude triages alone in Process Definition, Programme Tooling and each application's Delivery Tooling, and for type `tooling` or `documentation` in any workstream.
   - Claude triages a dependency advisory alone too, except whether it can wait, which goes to the owner.
-  - Whatever the workstream, these go to him: anything reaching production, except a release, and its deploy, of an application only he uses; the product and its rules; anything irreversible outside git; a new or changed rule; and anything another role judges he would want to see.
+  - What the owner decides goes to him whatever the workstream: for example, a change reaching production, the product and its rules, and anything irreversible outside git.
 - **Whether to do something is a requirement; how to do it is a decision.** An idea not yet agreed is raised as a requirement. ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
 - **Options live in the issue's body, numbered, each saying what it constrains.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
 - **A dependency is declared from both ends, `waits on` in one body and `is needed by` in the other, and as a GitHub dependency link.** `board-check.py` reports a line with no link behind it, within the issue's own repository. ([1.2](../../../docs/1.2-change-lifecycle.md#where-a-dependency-is-recorded))
@@ -38,9 +38,9 @@ decides is in [1.7](../../../docs/1.7-roles-and-responsibilities.md).
 ## Decisions
 
 <!-- rules when: record-a-decision -->
-- **A decision is made on the requirement or project it decides, and takes a `Decision` issue of its own only where it spans several or its argument would bury the requirement.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
+- **A decision is made on the requirement or project it decides, and takes a `Decision` issue of its own only where it spans several or its argument would bury the requirement.** A process question with a choice still open always takes one. ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
 - **A decision is worth an issue only while there is a choice to discuss, while anybody still has to be convinced.** A settled answer takes no issue and no `D` number: it goes to the rule register where the rule is new or already there, otherwise to its owning document and `CLAUDE.md`, with the argument in the commit message. ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
-- **A settled decision is never maintained: when the answer later changes, the document that carries it changes and the issue does not.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
+- **A settled decision is never maintained: when the answer later changes, the document that carries it changes, and its `Decision` issue, where it has one, does not.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
 - **Claude applies a decision in the same commit that marks it answered, or raises an issue and names it in the decision.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
 - **A project's decisions are logged by link, in a *Decisions* table in the project's body.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
   - The owner closes each `Decision` issue after it is applied and he has read the outcome.
@@ -169,8 +169,8 @@ and no row. Which deliveries need a sub-project issue is 1.2's table in
 
 ## Common mistakes
 
-**Triaging alone outside the areas Claude triages alone.** This is
-the expensive mistake: check the workstream and the type first.
+**Triaging alone outside the areas Claude triages alone.** This is the
+expensive mistake: check the workstream and the type first.
 
 **Setting a milestone on a folded requirement.** The `folded` label marks a
 requirement a project owns now: the project's work package carries the
