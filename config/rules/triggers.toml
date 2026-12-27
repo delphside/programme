@@ -6,17 +6,19 @@
 #   skill        optional: the skill that shows the trigger's rules beside its procedure
 #   description  optional, one trigger to a skill: the skill's own `description`,
 #                which tells Claude when to use it
-#   fires-on     optional: the calls that fire it, any one of them. Each entry has one of
+#   fires-on     optional: the calls that fire it, any one of them. A pattern is a Python
+#                regular expression. Each entry has one of
 #                  tool     a pattern for the whole name of a tool
 #                  command  a pattern for the start of a shell command, as the hook reads it:
 #                           from its program's name, without its folder or `VAR=x`, `env`,
 #                           `sudo` and the like before it, with quotes taken off and a
-#                           quoted argument that holds a space cut there
+#                           quoted argument that holds a space cut there, a `…` at the cut
 #                  trigger  another trigger that the call fires
 #                and may have
 #                  holds    a pattern the call must also hold, anywhere in its text or in a
 #                           file its `--input` or `@FILE` names
-#   paths        optional: the files it is about, as Claude Code's path rules write them.
+#   paths        optional: the files it is about, as globs of `*`, `**` and `?`, a part of what
+#                Claude Code's path rules allow: rules.py refuses braces and brackets.
 #                Opening one loads .claude/rules/<trigger>.md, which rules.py writes, and
 #                `git commit` fires it where one has changed or the command names one
 #
@@ -75,11 +77,12 @@ means = "while a project is at `Design and Test Approach`"
 fires-on = [{trigger = "set-a-field-or-milestone", holds = '''\bvalue\\?["']?\s*[:=]\s*\\?["']?Design and Test Approach\b'''}]
 
 [set-a-field-or-milestone]
-means = "before moving an issue's state, or setting one of its fields or its milestone"
+means = "before moving an issue's state, or setting one of its fields or its milestone, and before naming a milestone"
 fires-on = [
-  {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/issue-field-values( |$)'},
+  {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/issue-field-values(/[^ /]+)?( |$)'},
+  {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/milestones(/[^ /]+)?( |$)'},
   {command = 'gh api graphql ', holds = '\b(set|update|delete)IssueFieldValue\b'},
-  {trigger = "raise-or-edit-an-issue", holds = '\bmilestone\b'},
+  {trigger = "raise-or-edit-an-issue", holds = '\b(milestone|issue_fields)\b'},
 ]
 
 [weekly-review]
@@ -89,10 +92,10 @@ means = "when the weekly review of continual improvement proposes a change"
 means = "before editing a file in a repository, creating a branch, taking `main` into one or pushing"
 fires-on = [
   {command = 'git( -[Cc] \S+| --\S+)* (push|pull|merge)( |$)'},
-  {command = 'git( -[Cc] \S+| --\S+)* switch .*(-[cC]|--create)'},
-  {command = 'git( -[Cc] \S+| --\S+)* checkout (.* )?-[bB]'},
-  {command = 'git( -[Cc] \S+| --\S+)* branch [^-]'},
-  {command = 'git( -[Cc] \S+| --\S+)* worktree add (.* )?-[bB]'},
+  {command = 'git( -[Cc] \S+| --\S+)* switch (.* )?(-[a-zA-Z]*[cC]|--(force-)?create)'},
+  {command = 'git( -[Cc] \S+| --\S+)* checkout (.* )?-[a-zA-Z]*[bB]'},
+  {command = 'git( -[Cc] \S+| --\S+)* branch (-f |--force )?[^-]'},
+  {command = 'git( -[Cc] \S+| --\S+)* worktree add (.* )?-[a-zA-Z]*[bB]'},
 ]
 
 [commit]

@@ -48,14 +48,15 @@ from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parents[2] / "config" / "rules"
 MAIN = "main"
+OPEN, CLOSE = ["("], [")"]
 # Claude Code shows only the head of a hook's output over about 10,000 characters.
 MOST = 8000
 ANSI = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.S)
 HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([^\s'\"<>|;&()]+)\1")
 # Words that stand before a command and run it, each with the pattern of what it takes first.
 BEFORE = re.compile(
-    r"(?:(?:if|then|elif|else|while|until|do|time|exec|command|nohup|nice|!|\{) "
-    r"|(?:bash|sh|python3?) (?=[^-\s])|xargs (?:-\S+ )*"
+    r"(?:(?:if|then|elif|else|while|until|do|time|exec|command|nohup|!|\{) "
+    r"|(?:bash|sh|python3?) (?=[^-\s])|xargs (?:-[aEILnPs] \S+ |-\S+ )*|nice (?:-n \S+ |-\S+ )*"
     r"|[A-Za-z_]\w*=\S* "
     r"|env (?:-u \S+ |-\S+ )*|sudo (?:-[ugh] \S+ |-\S+ )*|timeout (?:-[sk] \S+ |-\S+ )*\S+ )+")
 
@@ -67,7 +68,8 @@ class Late(Exception):
 # --- reading a shell command -------------------------------------------------
 
 def commands(text):
-    """Each simple command the shell would run in `text`, as its list of words.
+    """Each simple command the shell would run in `text`, as its list of words; `OPEN` and `CLOSE`
+    stand round what runs in a shell of its own, whose `cd` ends with it.
 
     It reads only what tells a command from text that mentions one, and never
     fails: what it cannot read becomes a word."""
@@ -76,6 +78,14 @@ def commands(text):
     while i < len(text):        # again after a bracket that closes nothing
         i = scan(text, i, found)
     return found
+
+
+def subshell(text, i, found):
+    """Read what a bracket before `i` opens, and say where it ends."""
+    found.append(OPEN)
+    i = scan(text, i, found)
+    found.append(CLOSE)
+    return i
 
 
 def scan(text, i, found):
@@ -116,19 +126,19 @@ def scan(text, i, found):
                     word += text[i + 1:i + 2]
                     i += 2
                 elif text.startswith("$(", i):
-                    i = scan(text, i + 2, found)
+                    i = subshell(text, i + 2, found)
                     word += "$()"
                 else:
                     word += text[i]
                     i += 1
             i += 1
         elif text.startswith("$(", i):
-            i = scan(text, i + 2, found)
+            i = subshell(text, i + 2, found)
             word = (word or "") + "$()"
         elif c == "`":
             end = text.find("`", i + 1)
             end = len(text) if end < 0 else end
-            found += commands(text[i + 1:end])
+            found += [OPEN, *commands(text[i + 1:end]), CLOSE]
             word, i = (word or "") + "$()", end + 1
         elif c == "#" and word is None:
             end = text.find("\n", i)
@@ -149,7 +159,7 @@ def scan(text, i, found):
             heredocs = []
         elif c == "(":
             end_command()
-            i = scan(text, i + 1, found)
+            i = subshell(text, i + 1, found)
         elif c == ")":
             end_command()
             return i + 1
@@ -191,7 +201,14 @@ class Call:
         self.lines, self.commits = [], []
         if self.tool == "Bash":
             self.text = str(given.get("command") or "")
+            outer = []
             for words in commands(self.text):
+                if words is OPEN:
+                    outer.append(self.folder)
+                    continue
+                if words is CLOSE:
+                    self.folder = outer.pop()
+                    continue
                 line = line_of(words)
                 if m := re.match(r"cd (\S+)", line):
                     self.folder = self.folder / os.path.expanduser(m[1])
@@ -201,15 +218,18 @@ class Call:
         self._held = None
 
     def held(self):
-        """The call's text, and that of each file its `--input` or `@FILE` names."""
+        """The call's text, and that of each file its `--input` or `@FILE` names, where it can be read."""
         if self._held is None:
             self._held = self.text
             for line, folder in self.lines:
                 for name in re.findall(r"--input[ =](\S+)|[ =]@(\S+)", line):
                     path = folder / (name[0] or name[1])
-                    if path.exists() and not path.is_dir():
-                        with open(path, encoding="utf-8", errors="replace") as h:
-                            self._held += "\n" + h.read(1_000_000)
+                    try:
+                        if path.exists() and not path.is_dir():
+                            with open(path, encoding="utf-8", errors="replace") as h:
+                                self._held += "\n" + h.read(1_000_000)
+                    except OSError:
+                        pass        # the call's own text still tells
         return self._held
 
 

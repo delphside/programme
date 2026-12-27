@@ -75,14 +75,14 @@ agreed = 2026-11-16
 
 | Field | Rule |
 | --- | --- |
-| the id | names what the rule asks; fixed once merged; after the rule is retired, no other rule takes it |
+| the ID | names what the rule asks; fixed once merged; after the rule is retired, no other rule takes it |
 | `rule` | one sentence, the whole of what is asked |
 | `cases` | optional: the exceptions and particular forms, one sentence each |
-| `when` | the id of one trigger, or a list where the rule applies at several |
+| `when` | the ID of one trigger, or a list where the rule applies at several |
 | `level` | its enforcement level, below |
 | `enforced-by` | each check or gate, a list of names; present for those two levels only |
 | `agreed` | the day the owner agreed the present meaning; left out where it is not recorded |
-| `replaces` | optional: the ids of the rules this one replaces, which the same commit removes (R9) |
+| `replaces` | optional: the IDs of the rules this one replaces, which the same commit removes (R9) |
 
 *Enforcement level* is the Business Motivation Model's term. The levels are:
 
@@ -124,7 +124,7 @@ The register's 98 rules fall under 19 triggers:
 | raise or edit an issue | 6 | `gh issue create` or `edit`, `gh api` writing an issue, the GitHub connector's equivalent | hook, naming the triage skill |
 | record a decision | 6 | the same, with the type `Decision` | hook, naming the triage skill |
 | plan a project | 11 | the same, with the type `Project` | hook, naming the raise-project skill |
-| set a field or a milestone | 8 | `gh api` writing either | hook, and `board-check.py` |
+| set a field or a milestone | 8 | `gh api` writing either, a milestone itself included | hook, and `board-check.py` |
 | design a project | 3 | the same, with the value `Design and Test Approach` | hook |
 | branch or push | 7 | `git switch -c`, `git checkout -b`, `git merge`, `git push` | hook |
 | commit | 5 | `git commit` | hook; the git hooks still refuse, where an application has them |
@@ -151,7 +151,7 @@ in the file that its `--input` or `@FILE` names.
 **A false alarm costs one repeated call, and a miss costs a forgotten rule**,
 so the patterns need not cover every form of shell. Known misses, each let
 through in silence: a command inside `bash -c` or a script, a value held in a
-variable, a state set by GraphQL (which sends an option's id, so only the
+variable, a state set by GraphQL (which sends an option's ID, so only the
 trigger for setting a field fires) and a change to production by a tool of its
 own.
 
@@ -188,7 +188,7 @@ GitHub does not show:
   cannot be read;
 - a row of the missed rules with an unknown rule or level, or a value of
   `shown` or a date that is not one;
-- a retired id used again for another rule (a revert restores the same one),
+- a retired ID used again for another rule (a revert restores the same one),
   read from the file's git history, which CI therefore fetches whole; a history
   cut short is refused too;
 - a register or triggers file that is missing or cannot be read, and a block
@@ -197,8 +197,8 @@ GitHub does not show:
 ## What Claude sees
 
 **The rule hook refuses once, so the rule is read before the act.** The trial
-on 2026-12-23 showed it: a refusal's reason is read before the call is made
-again, where other hook text arrives after the call.
+on 2026-12-23 showed it: a refusal, its added context included, is read
+before the call is made again, where other hook text arrives after the call.
 
 1. The hook finds the triggers that the tool call fires. With none, it lets the
    call through and says nothing.
@@ -212,7 +212,7 @@ again, where other hook text arrives after the call.
 4. After Claude Code summarises the main thread's session, its triggers are due
    again, because the earlier rules may have gone with the summarised text.
 
-An *agent* is the main thread or one subagent, told apart by the session's id
+An *agent* is the main thread or one subagent, told apart by the session's ID
 with the agent's: neither reads what another was shown. A resumed session keeps
 what it was shown, and a cleared one starts afresh.
 
@@ -272,7 +272,7 @@ the same turn (R6). The cases a new rule must answer are still listed first
 `weekly-digest` activity:
 
 1. A thread that finds a rule missed notes it in the week's draft, with the
-   rule's id, as
+   rule's ID, as
    [1.11](../../../../docs/1.11-continual-improvement.md#rules-that-were-missed)
    asks.
 2. The review adds each note to `records/2.9-missed-rules.csv`: the date, the
@@ -343,7 +343,7 @@ a rule leaves it only once its trigger has been seen to work.
 
 - **Documents own the wording and the register points to them.** The hooks,
   the skills and `CLAUDE.md` would then hold hand-made copies.
-- **Documents cite a rule by its id alone.** A reader would follow a link to
+- **Documents cite a rule by its ID alone.** A reader would follow a link to
   learn what the rule says.
 - **A check of the call's text in the hook, from the start.** It would need a
   window for a repeated call, a record of each pass-over that outlives the

@@ -382,11 +382,17 @@ class AtACommit(Case):
                         self.assertEqual(f"{rule} rule" in self.said, rule in expected)
                     self.assertEqual(self.call("git commit -m x", session=repo.name, cwd=repo), O1)
 
+    def test_a_file_that_cannot_be_read_does_not_lose_the_rules(self):
+        self.register((ROOT / "config/rules/triggers.toml").read_text(), (ROOT / "config/rules/rules.toml").read_text())
+        self.assertEqual(self.call("gh api -X POST repos/o/r/issues -f title=x -F body=@" + "n" * 5000), O2)
+
     def test_a_commit_finds_its_repository(self):                                     # S14
         repo = self.repo()
         (repo / "a b.md").write_text("new\n")
         for i, form in enumerate((f"git -C {repo} commit -am x", f"cd {repo} && git add 'a b.md' && git commit -m x",
-                                  "cd repo; git commit -a", "git -C repo -c a=b commit")):
+                                  "cd repo; git commit -a", "git -C repo -c a=b commit",
+                                  f"cd {repo}; (cd /tmp && ls) && git commit -a", f"cd {repo}; N=$(cd /tmp; ls); git commit -a",
+                                  f"cd {repo}; N=`cd /tmp; ls`; git commit -a", "(cd repo && git commit -a)")):
             self.assertEqual(self.call(form, session=f"s{i}"), O2)
             self.assertIn("Document rule four.", self.said, form)
         for i, form in enumerate(("echo x >> docs/a.md && git -C repo2 commit -am x",
@@ -439,8 +445,11 @@ class TheRealTriggers(Case):
             [API + "/issues -f type=Requirement -f body='A Project'", API + "/issues --input requirement.json"]),
         "set-a-field-or-milestone": (
             ["gh api graphql -f query='mutation($i: ID!) {setIssueFieldValue(input: {issueId: $i}) {x}}'",
-             STATE % '"Scope"', "gh api -X PATCH repos/o/r/issues/5 -F milestone=3"],
-            ["gh api repos/o/r/issues/5/issue-field-values", "gh api -X PATCH repos/o/r/issues/5 -f title=x"]),
+             STATE % '"Scope"', "gh api -X PATCH repos/o/r/issues/5 -F milestone=3",
+             "gh api -X DELETE repos/o/r/issues/5/issue-field-values/77", "gh api -X POST repos/o/r/milestones -f title=2026.12.27-1",
+             'gh api --method PATCH "repos/{owner}/{repo}/milestones/$n" -f title="$new"',
+             ("mcp__github__issue_write", {"issue_fields": [{"field_name": "x"}]})],
+            ["gh api 'repos/o/r/milestones?state=open'", "gh api repos/o/r/milestones/7", "gh api repos/o/r/issues/5/issue-field-values", "gh api -X PATCH repos/o/r/issues/5 -f title=x"]),
         "design-a-project": (
             [STATE % '"Design and Test Approach"', STATE % ' "Design and Test Approach"',
              API + "/issues/5/issue-field-values --input design.json"],
@@ -454,9 +463,9 @@ class TheRealTriggers(Case):
             ["turpin deploy preview abc", "ssh-add", "git remote add o ssh://h/r"]),
         "branch-or-push": (
             ["git switch -c x", "git switch -q -c x", "git checkout -b x", "git checkout -q -B x origin/main",
-             "git checkout -bx", "git switch --create=x", "git branch x", "git worktree add ../x -b x", "git pull origin main",
+             "git checkout -bx", "git checkout -qb x", "git switch -qc x", "git branch -f x main", "xargs -I {} git push {}", "xargs -n 1 git push", "nice -n 5 git push", "nice git push", "git switch --create=x", "git branch x", "git worktree add ../x -b x", "git pull origin main",
              "git merge main", "git push", "git -C /d push", "git -C /d -c a=b push -u origin x"],
-            ["git branch --show-current", "git branch", "git worktree list", "git switch main", "git checkout -- b", "git stash push", "git merge-base a b", "git log"]),
+            ["git branch --show-current", "git branch", "git worktree list", "git switch main", "git switch my-cool-branch", "git checkout my-box", "git checkout -- b", "git stash push", "git merge-base a b", "git log"]),
         "commit": (
             ["git commit", "git commit -qam x", "git -C /d commit"],
             ["git log --grep commit", "git commit-tree x"]),

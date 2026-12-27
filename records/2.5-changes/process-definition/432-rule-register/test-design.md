@@ -29,7 +29,7 @@ R3, R5 and R11 are #432's requirements that delivery 2 meets.
 | ID | Rule | Source |
 | --- | --- | --- |
 | R3 | A rule whose trigger is an event, a file or a step is put in front of Claude when the trigger fires, in every repository the programme serves | #432 |
-| R5 | Each forgotten rule is recorded against its id; one forgotten twice at one level moves up a level, or changes its wording or trigger where no script can tell | #432 |
+| R5 | Each forgotten rule is recorded against its ID; one forgotten twice at one level moves up a level, or changes its wording or trigger where no script can tell | #432 |
 | R11 | The weekly review curates the register; a new rule, a changed meaning and a retirement are the owner's to agree | #432; design *Keeping it current* |
 | K1 | A call that fires no trigger goes through and nothing is said | design *What Claude sees* 1 |
 | K2 | A call that fires a trigger this agent has not been shown is refused once, with the rules, the skill's name where there is one, and the statement that the same call will now go through | same, 2 |
@@ -37,13 +37,13 @@ R3, R5 and R11 are #432's requirements that delivery 2 meets.
 | K4 | A later call that fires only triggers already shown goes through in silence, whatever its text | same, 3 |
 | K5 | The main thread and each subagent count apart | same, after 4 |
 | K6 | After a summary of the main thread, its triggers are due again; a resumed session keeps its state, and a cleared one starts afresh | same, 4 |
-| K7 | `git commit` fires the trigger of each changed file in the repository it names, staged or not | same |
+| K7 | `git commit` fires the trigger of each file that is changed in the repository it names, staged or not, and of each file the command itself names | same |
 | K8 | Of calls made side by side, at least one is refused with the rules; where `comment-check.sh` refuses too, what both say is read | same |
 | K9 | A command's words count where the shell would run them; words in quotes, a comment or a heredoc are silent; a value counts anywhere in the call that fired, and in a file it names | design *A trigger* |
 | K10 | The hook reads `triggers.toml`, so a new trigger needs no new wiring | design *Where the prompts run* |
 | K11 | The rules shown are those of the application's pin; a pin older than the hook is silent | same |
 | K12 | A hook that fails, or finds no register, lets the call through and says so once for each agent; it always exits 0 | design *Non-functional design* |
-| K13 | The hook stops itself after 5 s and lets the call through; it makes no network call; its state holds trigger ids, and no text from the call | same |
+| K13 | The hook stops itself after 5 s and lets the call through; it makes no network call; its state holds trigger IDs, and no text from the call | same |
 | K14 | The hook adds about 0.1 s to a call | same |
 | K15 | Path rules are generated from the register; one that differs from it is refused | design *A rule block* |
 | K16 | Opening a matching file loads its path rule in each application that links to `programme/` | design *Where the prompts run* |
@@ -101,11 +101,11 @@ CI asserts the decision Claude Code acts on, never only the text printed.
 | `raise-or-edit-an-issue` | `gh issue create`; the connector's `issue_write`; `gh api -X POST …/issues`; the same with only `-f title=…`, which implies POST; `-X PATCH …/issues/5` | `gh api …/issues/5`; `gh api -X GET …/issues -f state=open`; a POST to `…/issues/5/comments`; the connector's `list_issues` |
 | `record-a-decision` | an issue created or patched with `type=Decision`, `--type Decision`, or `"type": "Decision"` with and without the space; the connector's `issue_write` with that type | `type=Requirement` with *Decision* in its title, in each form |
 | `plan-a-project` | the same forms with `Project`, in the call's arguments, its heredoc or its `--input` file, and inside `< <(gh api …)` | `type=Requirement` with *Project* in its body, in each form |
-| `set-a-field-or-milestone` | a POST to `…/issue-field-values`; a PATCH with `milestone=` | a GET of `…/issue-field-values` |
+| `set-a-field-or-milestone` | a POST to `…/issue-field-values`, and a DELETE of one; a PATCH with `milestone=`; a POST or a PATCH to `…/milestones` | a GET of `…/issue-field-values` or of `…/milestones` |
 | `design-a-project` | `Project State` set to `Design and Test Approach`, as `{"field_id":…,"value":"…"}` in a heredoc and in an `--input` file | `Project State` set to `Scope`; a comment that holds the words |
 | `ship-a-change` | `turpin build SHA`; `turpin deploy preview SHA`; `Project State` set to `Deployment`, in the same two forms | `turpin list`; `Project State` set to `Post-deployment` |
 | `change-or-read-production` | `turpin deploy production 1.2.3`; `turpin release`; `turpin rollback`; `ssh HOST`; `scp F HOST:` | `turpin deploy preview SHA`; `ssh-add`; `git remote add o ssh://…` |
-| `branch-or-push` | `git switch -c x`; `git checkout -b x`; `git merge main`; `git push`; `git -C DIR push` | `git switch main`; `git checkout -- b`; `git stash push`; `git merge-base a b` |
+| `branch-or-push` | `git switch -c x`; `git checkout -b x`; the same with options joined, `-qb`; `git branch -f x`; `git merge main`; `git push`; `git -C DIR push` | `git switch main`; `git switch my-cool-branch`; `git checkout -- b`; `git stash push`; `git merge-base a b` |
 | `commit` | `git commit`; `git -C DIR commit` | `git log --grep commit`; `git commit-tree` |
 | `open-or-land-a-pull-request` | `gh pr create`; `gh api -X POST …/pulls`; `-X PUT …/pulls/5/merge`; `create-pr.sh`; the connector's `create_pull_request` and `merge_pull_request` | `gh api …/pulls/5`; a POST to `…/pulls/5/comments`; the connector's `pull_request_read` |
 | `launch-an-agent` | the `Agent` tool | any other tool whose input names an agent |
@@ -131,13 +131,13 @@ CI asserts the decision Claude Code acts on, never only the text printed.
 | S11 | A read that hangs, with the deadline shortened; then one that ends just inside it | D6.6 | O3 within the deadline, with no process left running; then O2 |
 | S12 | S2 and S3 with `gh`, `curl` and `git fetch` replaced by stand-ins that record a call | K13 | none is called |
 | S13 | A refused call that holds a marker word; then a search of the state | K13 | the marker is nowhere |
-| S14 | Commits: each of D8.1 to D8.4; `git add F && git commit` where F is a new file; `git commit -a`; `git -C DIR commit`; the last repeated | D8 | the commit's own rules in each first call, and the rules of the files it changes, whichever way they were staged; O1 for the repeat |
+| S14 | Commits: each of D8.1 to D8.4; `git add F && git commit` where F is a new file; `git commit -a`; `git -C DIR commit`; a command that both changes a file and commits it; the `git -C DIR commit` repeated | D8 | the commit's own rules in each first call, and the rules of the files it changes, whichever way they were staged; O1 for the repeat |
 | S15 | A trigger with a `skill`, and one without | K2 | the refusal names the skill; no skill is named |
 | S16 | A new trigger and rule added to the test's own register, with the hook and its wiring untouched | K10 | its call: O2 |
 | S17 | The setup script run twice in an empty home; then in one with a hook of another's | K10, D7 | one entry each for shell, agent and connector calls and for the start after a summary; `comment-check.sh`'s entry and the other hook are kept |
 | S18 | Through the wrapper that the setup script writes: two applications whose pins hold different wordings of one rule; a repository with no pin; a pin with no rule hook | D7.1–3 | the wording of the directory's pin; the default application's; O1 |
 | S19 | The path rules: `rules.py --write` in an empty tree; a hand edit; a file deleted; a file for a trigger that is gone; `--write` again. A `recall` rule whose trigger has a prompt; a pattern that cannot be read | K15, K17 | created with the trigger's rules and file patterns; O4 for the next three; then passes; O4 for the last two |
-| S20 | The missed-rules file: a good row; an unknown rule id; a retired id; an unknown level; a bad date; a `shown` that is not `yes`, `no` or `unknown`; two misses at the rule's present level, one shown and one not; one at it and one at an earlier level | K17, K18, R5 | accepted; O4; accepted; O4; O4; O4; listed as 2, 1 of them shown; listed as 1 |
+| S20 | The missed-rules file: a good row; an unknown rule ID; a retired ID; an unknown level; a bad date; a `shown` that is not `yes`, `no` or `unknown`; two misses at the rule's present level, one shown and one not; one at it and one at an earlier level | K17, K18, R5 | accepted; O4; accepted; O4; O4; O4; listed as 2, 1 of them shown; listed as 1 |
 
 One further case reads the real `triggers.toml` and requires every trigger to
 have a row in table C, or to have no prompt and stay in `CLAUDE.md`.
@@ -262,8 +262,8 @@ removed, S10 fails.
 | G3 nothing says how a trigger is described, or how a shell command is read | the fields `fires-on` and `paths`, and table B's rule |
 | G4 a value the call does not show | a file the call names is read; a variable is a known miss |
 | G5 a trigger's meaning is wider than what is noticed | the design's table names more commands and lists the known misses |
-| G6 *this agent* and *after a summary* are not defined | the session's id with the agent's; the main thread's summary only |
-| G7 the hook runs before `git add` in the same command | the commit looks at every changed file |
+| G6 *this agent* and *after a summary* are not defined | the session's ID with the agent's; the main thread's summary only |
+| G7 the hook runs before `git add` in the same command | the commit looks at every changed file, and at each file the command names |
 | G8 two calls side by side | at least one is refused |
 | G9 how often a failure is told | once for each agent |
 | G10 a pin older than the hook; where state is kept | silent; one folder a session, outside any repository |
@@ -280,8 +280,8 @@ is the local session's.
 
 | ID | Result |
 | --- | --- |
-| T1 | as expected; a subagent's calls carry `agent_id`, and the start after a summary carries the same session's id |
-| T2 | as expected for each trigger tried: `branch-or-push`, `commit`, `name-an-issue`, `raise-or-edit-an-issue`, `record-a-decision`, `plan-a-project`, `design-a-project`, `set-a-field-or-milestone`, `open-or-land-a-pull-request`, `ship-a-change`, `change-or-read-production` and `launch-an-agent`. Claude Code reserves the project connector's name, so a stand-in for it does not load: `finish-a-thread` and the chat tools are a post-deployment check on #432, Claude's to make after the owner pastes the setup script |
+| T1 | as expected; a subagent's calls carry `agent_id`, and the start after a summary carries the same session's ID |
+| T2 | as expected for every trigger with `fires-on` except two that wait for a real cloud thread, because Claude Code reserves the project connector's name and a stand-in for it does not load: `finish-a-thread`, and the chat tools of `name-an-issue`. #432's post-deployment check for R3 covers them. The two triggers with `paths` alone are T5's |
 | T3, T4 | as expected |
 | T5 | each path rule loads in the three applications. A document changed and committed by one command showed no document rules, because it had not changed when the hook looked: the hook now also reads the files that the command names, and the repeat passed |
 | T6 | as expected; of two calls for one trigger, one was refused and the other went through |
