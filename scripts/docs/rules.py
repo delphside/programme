@@ -2,8 +2,9 @@
 """rules.py — the rule register: checks it, and fills every other statement of a rule from it.
 
     scripts/docs/rules.py --check   # exit 1 when the register is wrong or anything derived from it is stale
-    scripts/docs/rules.py --write   # fill every block and skill description from the register
-    scripts/docs/rules.py --list    # each rule with its trigger, its level and what enforces it
+    scripts/docs/rules.py --write   # fill every block, skill description and path rule from the register
+    scripts/docs/rules.py --list    # each rule with its trigger, its level, what enforces it, and how
+                                    # often it was missed at that level
 
 The register is `config/rules/rules.toml`, one table per rule, and
 `config/rules/triggers.toml`, one table per time at which rules apply. The
@@ -26,6 +27,15 @@ home is found from its block, so the register names no section. The
 other Markdown file is searched too, and a block there is refused; `records/`
 and `applications/` are left out, as records of their time.
 
+A trigger with a prompt is noticed by software: its `fires-on` by the rule hook
+(`.claude/hooks/rule-hook.py`), and its `paths` by Claude Code, which loads
+`.claude/rules/TRIGGER.md` when a matching file is opened. Those files are
+written whole from the register, and nothing else may stand beside them. A rule
+whose trigger has a prompt is not left to recall.
+
+`records/2.9-missed-rules.csv` has a row for each time a rule was missed. Its
+rows are checked here, because the weekly review counts them.
+
 A retired id may come back only as the rule it was: with the wording it had
 when it was removed, which is what a revert restores.
 
@@ -43,6 +53,7 @@ anything is refused. `--root` names another checkout, for the tests.
 from __future__ import annotations
 
 import ast
+import csv
 import json
 import os
 import re
@@ -61,10 +72,14 @@ from board.cli import EX_BUSINESS, EX_PERMANENT, Parser  # noqa: E402
 LEVELS = ("recall", "reminder", "check", "gate")
 ENFORCED = ("check", "gate")
 RULES, TRIGGERS = "config/rules/rules.toml", "config/rules/triggers.toml"
+MISSED, PATH_RULES = "records/2.9-missed-rules.csv", ".claude/rules/"
 OBLIGATIONS = "scripts/board/obligations.py"
 RULE_FIELDS = {"rule": str, "cases": list, "when": (str, list), "level": str,
                "enforced-by": list, "agreed": date, "replaces": list}
-TRIGGER_FIELDS = {"means": str, "skill": str, "description": str}
+TRIGGER_FIELDS = {"means": str, "skill": str, "description": str, "fires-on": list, "paths": list}
+NOTICED = ("tool", "command", "trigger")
+MISSED_FIELDS = ["date", "rule", "level", "shown", "noticed-by", "where"]
+SHOWN_VALUES = ("yes", "no", "unknown")
 ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*\Z")
 OPEN = re.compile(r"<!-- (rule|rules when): (\S+) -->\Z")
 CLOSE = {"rule": "<!-- /rule -->", "rules when": "<!-- /rules -->"}
@@ -81,6 +96,10 @@ class Refused(Exception):
 
 class Unjudged(Exception):
     """Something the judgment needs cannot be read."""
+
+
+def as_table(value) -> dict:
+    return value if isinstance(value, dict) else {}
 
 
 def as_list(value) -> list:
@@ -114,6 +133,25 @@ def text_fault(value) -> str | None:
     return next((f"holds `{bad}`" for bad in ("<!--", "```", "~~~") if bad in value), None)
 
 
+def entry_fault(entry) -> str | None:
+    """Why the hook could not read this entry of `fires-on`."""
+    if not isinstance(entry, dict) or not all(isinstance(v, str) and v for v in entry.values()):
+        return "has an entry that is not a table of texts"
+    if len(entry.keys() & set(NOTICED)) != 1 or entry.keys() - {*NOTICED, "holds"}:
+        return f"has an entry without exactly one of {', '.join(NOTICED)}, or with an unknown field"
+    for field in entry.keys() - {"trigger"}:
+        try:
+            re.compile(entry[field])
+        except re.error as e:
+            return f"has a pattern that cannot be read, `{entry[field]}`: {e}"
+    return None
+
+
+def prompted(trigger: dict) -> bool:
+    """Whether software notices this trigger and shows its rules."""
+    return "fires-on" in trigger or "paths" in trigger
+
+
 def shape_faults(name: str, table, fields: dict, needed: set) -> list[str]:
     if not ID.match(name):
         return [f"{name}: an id is lower-case words joined by hyphens"]
@@ -126,6 +164,8 @@ def shape_faults(name: str, table, fields: dict, needed: set) -> list[str]:
             continue
         if not isinstance(table[f], kind) or table[f] == []:
             out.append(f"{name}: `{f}` is empty or of the wrong type")
+        elif f == "fires-on":
+            out += [f"{name}: `fires-on` {why}" for e in table[f] if (why := entry_fault(e))]
         elif kind is not date:
             out += [f"{name}: `{f}` {why}" for v in as_list(table[f]) if (why := text_fault(v))]
     return out
@@ -138,7 +178,12 @@ class Register:
         self.triggers = read_toml(root / TRIGGERS)
         faults = []
         for name, t in self.triggers.items():
-            faults += shape_faults(name, t, TRIGGER_FIELDS, {"means"})
+            wrong = shape_faults(name, t, TRIGGER_FIELDS, {"means"})
+            faults += wrong
+            if not wrong:
+                faults += [f"{name}: `fires-on` names `{e['trigger']}`, which is no trigger with a `fires-on`"
+                           for e in t.get("fires-on", []) if "trigger" in e
+                           and "fires-on" not in as_table(self.triggers.get(e["trigger"]))]
             if isinstance(t, dict) and "description" in t:
                 if "skill" not in t:
                     faults.append(f"{name}: has a `description` and no `skill` to give it to")
@@ -155,6 +200,9 @@ class Register:
 
     def _rule_faults(self, name: str, r: dict) -> list[str]:
         out = [f"{name}: unknown trigger `{w}`" for w in as_list(r["when"]) if w not in self.triggers]
+        if r["level"] == "recall":
+            out += [f"{name}: is left to recall, and its trigger `{w}` has a prompt: make it a reminder"
+                    for w in as_list(r["when"]) if prompted(as_table(self.triggers.get(w)))]
         if r["level"] not in LEVELS:
             out.append(f"{name}: unknown level `{r['level']}`")
         elif (r["level"] in ENFORCED) != ("enforced-by" in r):
@@ -257,8 +305,9 @@ def past_registers(root: Path):
         yield commit, parents, read[blob]
 
 
-def history_faults(root: Path, rules: dict) -> list[str]:
-    """Retired ids used again for another rule, and `replaces` that names no rule there has been.
+def history(root: Path, rules: dict) -> tuple[list[str], set[str]]:
+    """Retired ids used again for another rule, and `replaces` that names no rule there has been;
+    then every id there has been.
 
     Each commit has its own retired ids, each with the wordings it had: those of its parents, and
     whatever a parent held and it does not. An id it holds is retired there too, unless a parent
@@ -284,7 +333,37 @@ def history_faults(root: Path, rules: dict) -> list[str]:
     return [f"{i}: this id was retired, and comes back only with the wording it had"
             for i in sorted(carried(state[1], now, [state]).keys() & now.keys())] + \
         [f"{i}: replaces `{old}`, which has never been in the register"
-         for i, r in rules.items() for old in r.get("replaces", []) if old not in ever]
+         for i, r in rules.items() for old in r.get("replaces", []) if old not in ever], ever | now.keys()
+
+
+def missed(root: Path) -> list[dict]:
+    """The record of missed rules, each row with its line, where the header is right."""
+    rows = csv.DictReader(read(root / MISSED).splitlines())
+    if rows.fieldnames != MISSED_FIELDS:
+        raise Refused(f"{MISSED}: its first line is not `{','.join(MISSED_FIELDS)}`")
+    return [{**row, "line": rows.line_num} for row in rows]
+
+
+def missed_faults(rows: list[dict], ever: set[str]) -> list[str]:
+    out = []
+    for row in rows:
+        at = f"{MISSED}:{row['line']}"
+        if None in row or None in row.values():
+            out.append(f"{at}: does not have {len(MISSED_FIELDS)} values")
+            continue
+        try:
+            if date.fromisoformat(row["date"]).isoformat() != row["date"]:
+                raise ValueError
+        except ValueError:
+            out.append(f"{at}: `{row['date']}` is not a date, YYYY-MM-DD")
+        if row["rule"] not in ever:
+            out.append(f"{at}: `{row['rule']}` has never been a rule of the register")
+        if row["level"] not in LEVELS:
+            out.append(f"{at}: unknown level `{row['level']}`")
+        if row["shown"] not in SHOWN_VALUES:
+            out.append(f"{at}: `shown` is {', '.join(SHOWN_VALUES)}, not `{row['shown']}`")
+        out += [f"{at}: `{f}` is empty" for f in ("noticed-by", "where") if not row[f].strip()]
+    return out
 
 
 class Derived:
@@ -294,7 +373,7 @@ class Derived:
         self.reg, self.root = reg, reg.root
         names = git(self.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md")
         files = [self.root / n for n in sorted(set(names.split("\0")) - {""})
-                 if not n.startswith(("records/", "applications/")) and (self.root / n).is_file()]
+                 if not n.startswith(("records/", "applications/", PATH_RULES)) and (self.root / n).is_file()]
         self.text, self.blocks, self.home = {}, {}, {}
         faults = []
         for f in files:
@@ -326,7 +405,12 @@ class Derived:
                                       "so nothing can link to it")
         faults += [f"{r}: no home: no numbered document has its block" for r in reg.rules if r not in self.home]
         faults += self._unreached()
-        faults += history_faults(self.root, reg.rules)
+        wrong, ever = history(self.root, reg.rules)
+        faults += wrong
+        try:
+            faults += missed_faults(missed(self.root), ever)
+        except Refused as e:
+            faults.append(str(e))
         if faults:
             raise Refused("\n".join(faults))
 
@@ -347,7 +431,7 @@ class Derived:
                     out.append(f"{key}: {skill} has no `rules when: {key}` block")
         out += [f"{n}: reaches Claude nowhere: no block shows the trigger {', '.join(as_list(r['when']))}"
                 for n, r in self.reg.rules.items()
-                if not any(shown.get(w) for w in as_list(r["when"]))]
+                if not any(shown.get(w) or prompted(self.reg.triggers[w]) for w in as_list(r["when"]))]
         out += [f"{n}: is left to recall, and CLAUDE.md does not show it"
                 for n, r in self.reg.rules.items() if r["level"] == "recall"
                 and not any("CLAUDE.md" in shown.get(w, ()) for w in as_list(r["when"]))]
@@ -357,7 +441,11 @@ class Derived:
         if kind == "rule":
             text, cases = self._said(key, "")
             return [text, *(["", *(f"- {c}" for c in cases)] if cases else [])]
-        up, out = "../" * name.count("/"), []
+        return self._linked(key, "../" * name.count("/"))
+
+    def _linked(self, key: str, up: str) -> list[str]:
+        """Every rule of a trigger, each with a link to its home."""
+        out = []
         for i in self.reg.of(key):
             doc, anchor = self.home[i]
             text, cases = self._said(i, f" ([{HOME.match(doc)[1]}]({up}{doc}#{anchor}))")
@@ -382,14 +470,39 @@ class Derived:
                 text = described(name, text, t["description"])
         return text
 
-    def stale(self) -> dict[str, str]:
-        return {n: w for n in self.text if (w := self.wanted(n)) != self.text[n]}
+    def path_rule(self, key: str) -> str:
+        """The file Claude Code loads when a file of this trigger is opened."""
+        t = self.reg.triggers[key]
+        skill = [f"The `{t['skill']}` skill holds the procedure.", ""] if "skill" in t else []
+        return "\n".join(["---", "paths:", *(f"  - {json.dumps(p, ensure_ascii=False)}" for p in t["paths"]), "---", "",
+                          f"# Rules that apply {t['means']}", "",
+                          "<!-- Written by scripts/docs/rules.py from config/rules/: change the rule there. -->", "",
+                          *skill, *self._linked(key, "../" * PATH_RULES.count("/")), ""])
+
+    def stale(self) -> dict[str, str | None]:
+        """Each file that differs from what the register makes it, with that text, or none where it
+        should not be there."""
+        out = {n: w for n in self.text if (w := self.wanted(n)) != self.text[n]}
+        made = {f"{PATH_RULES}{key}.md": self.path_rule(key) for key, t in self.reg.triggers.items()
+                if "paths" in t and self.reg.of(key)}
+        there = {f.relative_to(self.root).as_posix() for f in (self.root / PATH_RULES).rglob("*") if not f.is_dir()}
+        out |= {n: made.get(n) for n in sorted(made.keys() | there)
+                if n not in there or n not in made or read(self.root / n) != made[n]}
+        return out
 
 
 def listing(reg: Register) -> str:
-    rows = ["| Rule | When | Level | Enforced by |", "| --- | --- | --- | --- |"]
+    """The register as a table. A miss counts at the rule's present level only."""
+    misses = missed(reg.root)
+
+    def times(name: str, level: str) -> str:
+        shown = [m["shown"] for m in misses if (m["rule"], m["level"]) == (name, level)]
+        return f"{len(shown)}, {shown.count('yes')} though shown" if shown else "0"
+
+    rows = ["| Rule | When | Level | Enforced by | Missed |", "| --- | --- | --- | --- | --- |"]
     rows += [f"| `{n}` | {', '.join(as_list(r['when']))} | {r['level']} | "
-             f"{', '.join(r.get('enforced-by', [])) or 'nothing'} |" for n, r in reg.rules.items()]
+             f"{', '.join(r.get('enforced-by', [])) or 'nothing'} | {times(n, r['level'])} |"
+             for n, r in reg.rules.items()]
     count = {lv: sum(r["level"] == lv for r in reg.rules.values()) for lv in LEVELS}
     return "\n".join(rows) + f"\n\n{len(reg.rules)} rules: " + ", ".join(f"{v} {k}" for k, v in count.items())
 
@@ -397,10 +510,12 @@ def listing(reg: Register) -> str:
 def replace(path: Path, text: str) -> None:
     """The file is the old text or the new, never half of it."""
     spare = path.with_name(path.name + ".rules-tmp")
+    path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with open(spare, "w", encoding="utf-8", newline="") as h:
             h.write(text)
-        spare.chmod(path.stat().st_mode & 0o777)
+        if path.exists():
+            spare.chmod(path.stat().st_mode & 0o777)
         os.replace(spare, path)
     finally:
         spare.unlink(missing_ok=True)
@@ -421,13 +536,21 @@ def main(argv=None) -> int:
         stale = Derived(reg).stale()
         if args.write:
             for name, text in stale.items():
+                if text is None:
+                    (args.root / name).unlink()
+                    print(f"rules: removed {name}")
+                    continue
                 replace(args.root / name, text)
                 print(f"rules: filled {name}")
             return 0
     except (Refused, Unjudged, OSError, UnicodeDecodeError) as e:
         print("\n".join(f"rules: {line}" for line in str(e).splitlines()), file=sys.stderr)
         return EX_BUSINESS if isinstance(e, Refused) else EX_PERMANENT
-    for name in stale:
+    for name, text in stale.items():
+        if text is None:
+            print(f"rules: {name}: is no file of the register's, which owns {PATH_RULES}; "
+                  "scripts/docs/rules.py --write removes it", file=sys.stderr)
+            continue
         print(f"rules: {name}: differs from the register; change the rule in {RULES}, or a skill's "
               f"description in {TRIGGERS}, then run scripts/docs/rules.py --write", file=sys.stderr)
     return EX_BUSINESS if stale else 0

@@ -55,7 +55,7 @@ flowchart LR
 | `config/rules/rules.toml` | one entry per rule, the master |
 | `config/rules/triggers.toml` | one entry per trigger; the only file, with the hook and the generator, that knows Claude Code |
 | `scripts/docs/rules.py` | `--check` and `--write`, as `board-vocabulary.py` does for 1.6's table |
-| `.claude/hooks/rule-hook.sh` | shows a trigger's rules before the tool call that fires it |
+| `.claude/hooks/rule-hook.py` | shows a trigger's rules before the tool call that fires it |
 | `records/2.9-missed-rules.csv` | one row each time an agreed rule was missed |
 
 ### A rule
@@ -134,14 +134,12 @@ The register's 98 rules fall under 19 triggers:
 | launch an agent | 2 | the `Agent` tool | hook |
 | finish a thread | 1 | the tool that resolves the thread; locally, nothing | hook |
 
-**A trigger's entry in `triggers.toml` says what fires it**, in four optional
+**A trigger's entry in `triggers.toml` says what fires it**, in two optional
 lists:
 
 | Field | Holds |
 | --- | --- |
-| `tools` | the names of tools whose every call fires it |
-| `commands` | patterns for the words of a shell command |
-| `values` | patterns that a call found by `tools` or `commands` must also hold, in each form a value is written: `type=Project`, `--type Project` and `"type": "Project"` |
+| `fires-on` | the calls that fire it. Each entry is a pattern for a `tool`'s name or a shell `command`'s words, or names another `trigger` that the call fires; with `holds`, the call must also hold a value, in each form it is written: `type=Project`, `--type Project` and `"type": "Project"` |
 | `paths` | the files whose opening loads its path rule, and whose change `git commit` looks for |
 
 **A command's words count where the shell would run them**: at the start of a
@@ -217,12 +215,14 @@ what it was shown, and a cleared one starts afresh.
 **`git commit` is the second chance for a path rule**, because a file changed by
 a shell command loads none, as the trial found. The hook looks at every changed
 file in the repository the command names, staged or not, since `git add` may be
-in the same command. A session that loaded the path rule as well sees those
+in the same command, and at every file the command itself names, since it may
+change one before it commits. A session that loaded the path rule as well sees those
 rules twice, at most once each.
 
 **Calls made side by side**: at least one is refused with the rules, and the
-other may go through. Where `comment-check.sh` refuses the same call, both
-reasons are read.
+other may go through. Where `comment-check.sh` refuses the same call, Claude Code
+passes on the reason of one hook and the added context of both, so each hook
+gives what it has to say as added context.
 
 **The hook judges no text.** A rule missed again though its reminder is shown
 moves up to a check, which is designed then for that rule (*Keeping it
@@ -320,9 +320,10 @@ a rule leaves it only once its trigger has been seen to work.
 - **Limits and timeouts.** The hook stops itself after 5 s and lets the call
   through, inside the 10 s that Claude Code allows it. It makes no network call.
 - **Secrets and access.** None: it reads the tool call, a file the call names,
-  the register and the repository's list of changed files. Its state, one file
-  for each session outside any repository, holds trigger ids and times, and no
-  text from the call.
+  the register and the repository's list of changed files. Its state, a private
+  folder for each session outside any repository, holds one empty file for each
+  trigger an agent has been shown, and no text from the call. Calls made side by
+  side therefore cannot lose each other's mark.
 
 ## The later parts
 

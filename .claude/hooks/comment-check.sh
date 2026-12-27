@@ -18,11 +18,12 @@
 # read, a commit message and text quoted inside a body are let through.
 #
 # **Deny once.** A hook's context reaches Claude only after the command runs,
-# but a denial's reason is read before the post, so the denial shapes the
-# comment. The first post to an issue with unanswered owner comments is denied,
-# the reason listing them oldest first. The same post to the same issue in the
-# same session within `comments.retry_minutes` (the programme file) of the
-# denial is allowed. A new owner comment changes the set, so it denies again;
+# but a denial is read before the post, so the denial shapes the comment. Where
+# two hooks deny one call, Claude Code passes on one's reason and the added
+# context of both, so the comments are in the context. The first post to an issue
+# with unanswered owner comments is denied, listing them oldest first. The same
+# post to the same issue in the same session within `comments.retry_minutes`
+# (the programme file) of the denial is allowed. A new owner comment changes the set, so it denies again;
 # Claude's own comment answers them, so nothing is unanswered and it is allowed.
 # The marker is a file in the system's temporary directory under the session's
 # id (the hook's parent process where there is none), keyed by repository,
@@ -371,10 +372,12 @@ def check(data, post):
         return               # nowhere to record the denial, so deny nothing
 
     name = profile_value("accounts.owner_name") or "the owner"
-    say(permissionDecision="deny", permissionDecisionReason=(
-        f"#{number} has comments from {name} that no comment of yours has answered. "
-        "Make this comment answer them, or say why not, then post again: the same post "
-        f"to this issue within {minutes} minutes is allowed.\n" + "\n".join(lines)))
+    unanswered = f"#{number} has comments from {name} that no comment of yours has answered"
+    say(permissionDecision="deny",
+        permissionDecisionReason=f"{unanswered}: they are in this hook's added context.",
+        additionalContext=(
+            f"{unanswered}. Make this comment answer them, or say why not, then post again: the same post "
+            f"to this issue within {minutes} minutes is allowed.\n" + "\n".join(lines)))
 
 
 main()

@@ -1,10 +1,27 @@
 # When rules apply: one table per trigger, named for what is being done.
-# Read by scripts/docs/rules.py, which says how the register works.
+# Read by scripts/docs/rules.py, which says how the register works, and by
+# .claude/hooks/rule-hook.py, which shows a trigger's rules when it fires.
 #
 #   means        what is happening when the trigger fires
 #   skill        optional: the skill that shows the trigger's rules beside its procedure
 #   description  optional, one trigger to a skill: the skill's own `description`,
 #                which tells Claude when to use it
+#   fires-on     optional: the calls that fire it, any one of them. Each entry has one of
+#                  tool     a pattern for the whole name of a tool
+#                  command  a pattern for the start of a shell command, as the hook reads it:
+#                           from its program's name, without its folder or `VAR=x`, `env`,
+#                           `sudo` and the like before it, with quotes taken off and each
+#                           word that holds text cut at its first space
+#                  trigger  another trigger that the call fires
+#                and may have
+#                  holds    a pattern the call must also hold, anywhere in its text or in a
+#                           file its `--input` or `@FILE` names
+#   paths        optional: the files it is about, as Claude Code's path rules write them.
+#                Opening one loads .claude/rules/<trigger>.md, which rules.py writes, and
+#                `git commit` fires it where one has changed
+#
+# A trigger with `fires-on` or `paths` has a prompt. The rules of one with neither
+# are read in CLAUDE.md.
 
 [always]
 means = "any work, in any session"
@@ -13,9 +30,19 @@ means = "any work, in any session"
 means = "before writing to a numbered document, a change document, a report, a template, CLAUDE.md, a skill, an agent file or a README"
 skill = "change-a-document"
 description = "Find the section that owns a fact before adding it to a document, a template, CLAUDE.md, a skill, an agent file or a README, so each fact has one home, and find how two documents, or a document and the code, came to disagree before fixing either. Use before writing to any of these, and when documents or code disagree."
+paths = ["**/*.md"]
 
 [name-an-issue]
 means = "before writing a message, a comment, an issue, a pull request or a commit that names an issue or pull request"
+fires-on = [
+  {tool = 'mcp__hearthbot__(post_message|edit_message|request_decision|message_coordinator|message_thread)'},
+  {tool = 'mcp__github__(add_issue_comment|add_reply_to_pull_request_comment|add_comment_to_pending_review|pull_request_review_write)'},
+  {command = 'gh (issue|pr) (comment|review|close)( |$)'},
+  {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/(comments|reviews|replies)(/[^ /]+)?( |$)'},
+  {trigger = "raise-or-edit-an-issue"},
+  {trigger = "open-or-land-a-pull-request"},
+  {trigger = "commit"},
+]
 
 [ask-the-owner]
 means = "when putting an ask to the owner, and while one waits for his answer"
@@ -24,50 +51,85 @@ means = "when putting an ask to the owner, and while one waits for his answer"
 means = "before raising, retitling, triaging or editing an issue"
 skill = "triage"
 description = "Raise, title and triage any issue, whether requirement, project or decision. The minimum fields, how to write a short title that names the thing, what carries a milestone and when Claude triages alone. Use when raising or retitling an issue, when recording or applying a decision, or when sweeping the board for untriaged ones."
+fires-on = [
+  {tool = 'mcp__github__(issue_write|sub_issue_write)'},
+  {command = 'gh issue (create|edit)( |$)'},
+  {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/issues(/[^ /]+)?( |$)'},
+]
 
 [record-a-decision]
 means = "when a choice about the work is put, answered or applied"
 skill = "triage"
+fires-on = [{trigger = "raise-or-edit-an-issue", holds = '''\btype\\?["']?\s*[:= ]\s*\\?["']?Decision\b'''}]
 
 [plan-a-project]
 means = "before raising a project, or deciding what goes in one and how it is delivered"
 skill = "raise-project"
 description = "Raise a project issue with the seven headings, set its fields and fold the requirements it takes. Use when a project is being raised, or a requirement is being converted into one."
+fires-on = [{trigger = "raise-or-edit-an-issue", holds = '''\btype\\?["']?\s*[:= ]\s*\\?["']?Project\b'''}]
 
 [design-a-project]
 means = "while a project is at `Design and Test Approach`"
+fires-on = [{trigger = "set-a-field-or-milestone", holds = '''\bvalue\\?["']?\s*[:=]\s*\\?["']?Design and Test Approach\b'''}]
 
 [set-a-field-or-milestone]
 means = "before moving an issue's state, or setting one of its fields or its milestone"
+fires-on = [
+  {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/issue-field-values( |$)'},
+  {trigger = "raise-or-edit-an-issue", holds = '\bmilestone\b'},
+]
 
 [weekly-review]
 means = "when the weekly review of continual improvement proposes a change"
 
 [branch-or-push]
 means = "before editing a file in a repository, creating a branch, taking `main` into one or pushing"
+fires-on = [
+  {command = 'git( -[Cc] \S+| --\S+)* (push|merge)( |$)'},
+  {command = 'git( -[Cc] \S+| --\S+)* switch .*(-[cC]|--create)( |$)'},
+  {command = 'git( -[Cc] \S+| --\S+)* checkout .*-[bB]( |$)'},
+]
 
 [commit]
 means = "when writing a commit"
+fires-on = [{command = 'git( -[Cc] \S+| --\S+)* commit( |$)'}]
 
 [open-or-land-a-pull-request]
 means = "when opening, updating or landing a pull request"
+fires-on = [
+  {tool = 'mcp__github__(create|update|merge)_pull_request'},
+  {command = 'gh pr (create|edit|ready|merge)( |$)'},
+  {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/pulls(/[^ /]+(/merge|/ccr/[^ ]+)?)?( |$)'},
+  {command = 'create-pr\.sh( |$)'},
+]
 
 [ship-a-change]
 means = "when a change is tested, released, deployed or otherwise delivered"
 skill = "ship-a-change"
 description = "Take a change through preview, rehearsal and a production release, or deliver a tooling or Other change. Use when a change is ready to go out, or when a release is being cut or run against preview or rehearsal."
+fires-on = [
+  {command = 'turpin (build|deploy)( |$)'},
+  {trigger = "set-a-field-or-milestone", holds = '''\bvalue\\?["']?\s*[:=]\s*\\?["']?Deployment\b'''},
+]
 
 [change-or-read-production]
 means = "before running anything against production"
+fires-on = [
+  {command = 'turpin (deploy( -\S+)* production|release|rollback)( |$)'},
+  {command = '(ssh|scp) '},
+]
 
 [run-a-programme-tool]
 means = "when the programme changes something an application uses, and before running a programme tool from an application"
 
 [launch-an-agent]
 means = "before launching an agent, and when a change is ready for review"
+fires-on = [{tool = 'Agent|Task'}]
 
 [write-a-test-or-check]
 means = "when writing or changing a test, a check or a gate"
+paths = ["**/tests/**", "**/test_*.py", "**/*.bats", "**/*.spec.ts"]
 
 [finish-a-thread]
 means = "before a cloud session finishes its work"
+fires-on = [{tool = 'mcp__hearthbot__set_thread_resolved'}]

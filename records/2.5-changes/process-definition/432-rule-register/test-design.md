@@ -68,7 +68,7 @@ CI asserts the decision Claude Code acts on, never only the text printed.
 | ID | Outcome |
 | --- | --- |
 | O1 | Allowed, with empty output |
-| O2 | Refused once. The one reason holds the wording and cases of every rule of each trigger not yet shown, as in the register, names each skill, and says that the same call will now go through |
+| O2 | Refused once. Its added context holds the wording and cases of every rule of each trigger not yet shown, as in the register, names each skill, and says that the same call will now go through |
 | O3 | Allowed, with a notice in the field Claude reads, saying what failed |
 | O4 | The command or generator refuses, naming the file or row |
 
@@ -132,7 +132,7 @@ CI asserts the decision Claude Code acts on, never only the text printed.
 | S12 | S2 and S3 with `gh`, `curl` and `git fetch` replaced by stand-ins that record a call | K13 | none is called |
 | S13 | A refused call that holds a marker word; then a search of the state | K13 | the marker is nowhere |
 | S14 | Commits: each of D8.1 to D8.4; `git add F && git commit` where F is a new file; `git commit -a`; `git -C DIR commit`; the last repeated | D8 | the commit's own rules in each first call, and the rules of the files it changes, whichever way they were staged; O1 for the repeat |
-| S15 | A trigger with a `skill`, and one without | K2 | the reason names the skill; no skill is named |
+| S15 | A trigger with a `skill`, and one without | K2 | the refusal names the skill; no skill is named |
 | S16 | A new trigger and rule added to the test's own register, with the hook and its wiring untouched | K10 | its call: O2 |
 | S17 | The setup script run twice in an empty home; then in one with a hook of another's | K10, D7 | one entry each for shell, agent and connector calls and for the start after a summary; `comment-check.sh`'s entry and the other hook are kept |
 | S18 | Through the wrapper that the setup script writes: two applications whose pins hold different wordings of one rule; a repository with no pin; a pin with no rule hook | D7.1–3 | the wording of the directory's pin; the default application's; O1 |
@@ -259,16 +259,33 @@ removed, S10 fails.
 | --- | --- |
 | G1 most rules the hook should show are at `recall`, or at `check` with no script that reads a call | the hook shows every rule of its trigger, whatever the level; a trigger's `recall` rules become reminders with its prompt |
 | G2 four triggers have no stated way to show their rules | the hook takes `commit`; the other three have four rules between them, which stay in `CLAUDE.md` |
-| G3 nothing says how a trigger is described, or how a shell command is read | the fields `tools`, `commands`, `values` and `paths`, and table B's rule |
+| G3 nothing says how a trigger is described, or how a shell command is read | the fields `fires-on` and `paths`, and table B's rule |
 | G4 a value the call does not show | a file the call names is read; a variable is a known miss |
 | G5 a trigger's meaning is wider than what is noticed | the design's table names more commands and lists the known misses |
 | G6 *this agent* and *after a summary* are not defined | the session's id with the agent's; the main thread's summary only |
 | G7 the hook runs before `git add` in the same command | the commit looks at every changed file |
 | G8 two calls side by side | at least one is refused |
 | G9 how often a failure is told | once for each agent |
-| G10 a pin older than the hook; where state is kept | silent; one file a session, outside any repository |
+| G10 a pin older than the hook; where state is kept | silent; one folder a session, outside any repository |
 | G11 the right forms of an issue's name, and G14 a pass-over's record does not outlive its thread | not needed: the hook checks no text, and a check is designed for a rule that is missed though it is shown |
 | G12 nothing checks or counts the missed rules | `rules.py --check` and `--list` |
 | G13 the tool that resolves a thread is not named | `triggers.toml` names it, from T1's recording |
 | G15 Infrastructure and the programme run no hook locally | each gets a `.claude/settings.json` |
 | G16 Claude Code reads exit 2 as a refusal | the hook always exits 0 |
+
+## 10. Results of the live tests
+
+T1 to T7 ran on 2026-12-27 with Claude Code 2.1.358, as section 8 describes. T8
+is the local session's.
+
+| ID | Result |
+| --- | --- |
+| T1 | as expected; a subagent's calls carry `agent_id`, and the start after a summary carries the same session's id |
+| T2 | as expected for each trigger tried: `branch-or-push`, `commit`, `name-an-issue`, `raise-or-edit-an-issue`, `record-a-decision`, `plan-a-project`, `design-a-project`, `set-a-field-or-milestone`, `open-or-land-a-pull-request`, `ship-a-change`, `change-or-read-production` and `launch-an-agent`. Claude Code reserves the project connector's name, so a stand-in for it does not load: `finish-a-thread` and the chat tools are checked in the first cloud thread after the owner pastes the setup script |
+| T3, T4 | as expected |
+| T5 | each path rule loads in the three applications. A document changed and committed by one command showed no document rules, because it had not changed when the hook looked: the hook now also reads the files that the command names, and the repeat passed |
+| T6 | as expected; of two calls for one trigger, one was refused and the other went through |
+| T7 | failed at first: Claude Code passes on the reason of only one of two hooks that refuse a call, so the rules were lost. It passes on the added context of both, so each hook now gives its message there, and the repeat passed |
+
+The hook adds a median of 0.10 s to a quiet call through the cloud wrapper, and
+0.05 s alone, over 20 calls each.

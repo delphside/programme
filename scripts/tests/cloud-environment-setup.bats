@@ -41,7 +41,7 @@ hook_run() {
     _ "$WS" "$CLAUDE_USER_DIR" "$input" "${2:-}"
 }
 
-@test "it writes the three hooks, and exits 0" {
+@test "it writes the four hooks, and exits 0" {
   run "$SETUP"
   assert_success
   run hooks 's["hooks"]["SessionStart"][0]["matcher"], "cloud-setup.sh" in s["hooks"]["SessionStart"][0]["hooks"][0]["command"]'
@@ -50,6 +50,8 @@ hook_run() {
   assert_output "['cloud-programme-hook.sh inbox-hook.sh', 'cloud-programme-hook.sh --roles']"
   run hooks 's["hooks"]["PreToolUse"][0]["matcher"]'
   assert_output "Bash|mcp__github__add_issue_comment|mcp__github__add_reply_to_pull_request_comment|mcp__github__pull_request_review_write"
+  run hooks '[(h["matcher"], h["hooks"][0]["command"].split("/")[-1], h["hooks"][0]["timeout"]) for h in (s["hooks"]["PreToolUse"][1], s["hooks"]["SessionStart"][2])]'
+  assert_output "[('Bash|Agent|Task|mcp__.*', 'cloud-programme-hook.sh rule-hook.py', 10), ('compact', 'cloud-programme-hook.sh rule-hook.py', 10)]"
 }
 
 @test "a second run changes nothing, and keeps a setting that is not its own" {
@@ -62,7 +64,7 @@ hook_run() {
   run diff "$BATS_TEST_TMPDIR/first.json" "$CLAUDE_USER_DIR/settings.json"
   assert_success
   run hooks 's["model"], len(s["hooks"]["Stop"]), len(s["hooks"]["SessionStart"]), len(s["hooks"]["PreToolUse"])'
-  assert_output "('x', 1, 2, 1)"
+  assert_output "('x', 1, 3, 2)"
 }
 
 @test "a settings file that is not JSON is copied to settings.json.bak.<time>, and said on stderr" {
@@ -75,7 +77,7 @@ hook_run() {
   assert_equal "$(cat "${bak[0]}")" "not json"
   [[ "$stderr" == *"${bak[0]}"* ]]
   run hooks 'len(s["hooks"]["PreToolUse"])'
-  assert_output 1
+  assert_output 2
 }
 
 @test "an existing backup is never overwritten: a second bad file gets a backup of its own" {
@@ -102,7 +104,7 @@ hook_run() {
   assert_success
   [ -L "$CLAUDE_USER_DIR/settings.json" ]
   run python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["model"], len(s["hooks"]["PreToolUse"]))' "$BATS_TEST_TMPDIR/real/settings.json"
-  assert_output "keep 1"
+  assert_output "keep 2"
   run stat -c %a "$BATS_TEST_TMPDIR/real/settings.json"
   assert_output 600
 }
@@ -221,6 +223,47 @@ hook_run() {
   hook_run '{"cwd": "@WS@/programme"}'
   assert_success
   assert_output "No application's pinned programme hooks were found beside the workspace, so comment-check.sh did not run."
+}
+
+# An application whose pin holds the rule hook, with its own wording of one rule.
+rule_app() {   # rule_app NAME WORDING
+  stub_app "$1"
+  local pin="$WS/$1/programme"
+  mkdir -p "$pin/config/rules"
+  cp "$BATS_TEST_DIRNAME/../../.claude/hooks/rule-hook.py" "$pin/.claude/hooks/"
+  printf '[push]\nmeans = "before a push"\nfires-on = [{command = "git push"}]\n' > "$pin/config/rules/triggers.toml"
+  printf '[one]\nrule = "%s"\nwhen = "push"\nlevel = "reminder"\n' "$2" > "$pin/config/rules/rules.toml"
+}
+
+@test "the rules shown are those of the application's own pin" {
+  export RULE_HOOK_STATE="$BATS_TEST_TMPDIR/state"
+  rule_app tile-lite-elite "The default wording."
+  rule_app two "The second wording."
+  stub_app older
+  git init -q "$WS/no-pin"
+  "$SETUP"
+  push() { hook_run "{\"session_id\": \"$1\", \"cwd\": \"$WS/$1\", \"tool_name\": \"${2:-Bash}\", \"tool_input\": {\"command\": \"git push\"}}" rule-hook.py; assert_success; }
+  push two
+  assert_output --partial "The second wording."
+  assert_output --partial '"permissionDecision": "deny"'
+  push two
+  assert_output ""
+  push tile-lite-elite
+  assert_output --partial "The default wording."
+  push no-pin
+  assert_output --partial "The default wording."
+  push older
+  assert_output ""
+  hook_run '{"cwd": "@WS@/two", "tool_name": "mcp__github__x", "tool_input": {"owner": "x", "repo": "older"}}' rule-hook.py
+  assert_output ""
+}
+
+@test "where no application has the rule hook it is silent" {
+  stub_app tile-lite-elite
+  "$SETUP"
+  hook_run '{"cwd": "@WS@"}' rule-hook.py
+  assert_success
+  assert_output ""
 }
 
 @test "--roles names the roles and the command that lists one role's items" {
