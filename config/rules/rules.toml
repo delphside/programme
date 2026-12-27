@@ -121,8 +121,8 @@ agreed = 2026-11-16
 [consult-the-owning-document]
 rule = "At a process step, consult the document that owns it."
 cases = [
-  "A process question with a choice still open is a `Decision` issue.",
-  "Claude applies its answer to the one place that part of the process is documented, and the owner closes the issue after he has read the outcome.",
+  "A process question with a choice still open is a decision, made as any other is.",
+  "Claude applies its answer to the one place that part of the process is documented, and the owner closes its issue, where it has one, after he has read the outcome.",
   "The process-definition glossary's D1 to D38 are history, and nothing is added to them.",
 ]
 when = "always"
@@ -131,14 +131,14 @@ level = "recall"
 [rules-serve-the-project]
 rule = "The rules serve the project; the project does not serve the rules."
 cases = [
-  "The owner may set any rule aside for a reason: Claude says which, does what he decided, and records it on the issue, the delivery-log row or the commit.",
+  "The owner may set any rule aside for a reason: Claude says which, does what he decided and records it on the issue, the delivery-log row or the commit.",
   "A rule that is continually set aside suggests a defect in the rule: consider changing it.",
 ]
 when = "always"
 level = "recall"
 
 [raise-a-possible-change]
-rule = "A change that seems possible is raised quickly, as one or more of four vehicles: a pre-approved change, a `Requirement`, a project, or a note in the next weekly digest."
+rule = "A change that seems possible is raised quickly, as one or more of four vehicles: a pre-approved change, a `Requirement`, a project or a note in the next weekly digest."
 cases = ["Discussion goes in the issue's comments, and conclusions in its body, kept current."]
 when = "always"
 level = "recall"
@@ -149,12 +149,8 @@ when = "always"
 level = "recall"
 
 [process-changes-without-the-owner]
-rule = "Documentation, process and tooling changes merge without the owner's review, and only two things about them go to him, in the chat and never left in a document, pull request or issue."
-cases = [
-  "A new or changed rule goes to him for his agreement before it lands.",
-  "An action or a question that blocks the work goes to him.",
-  "A change to the application still takes his review.",
-]
+rule = "Documentation, process and tooling changes merge without the owner's review, and only two things about them go to him, in the chat and never left in a document, pull request or issue: a new or changed rule, for his agreement before it lands, and an action or a question that blocks the work."
+cases = ["A change to the application still takes his review."]
 when = "always"
 level = "recall"
 agreed = 2026-11-09
@@ -183,14 +179,14 @@ rule = "Triage is joint: the owner comments first, and Claude writes the triage 
 cases = [
   "Claude triages alone in Process Definition, Programme Tooling and each application's Delivery Tooling, and for type `tooling` or `documentation` in any workstream.",
   "Claude triages a dependency advisory alone too, except whether it can wait, which goes to the owner.",
-  "Whatever the workstream, these go to him: anything reaching production, the product and its rules, anything irreversible outside git, a new or changed rule, and anything another role judges he would want to see.",
+  "Whatever the workstream, these go to him: anything reaching production, except a release, and its deploy, of an application only he uses; the product and its rules; anything irreversible outside git; a new or changed rule; and anything another role judges he would want to see.",
 ]
 when = "raise-or-edit-an-issue"
 level = "reminder"
 agreed = 2026-11-04
 
 [requirement-or-decision]
-rule = "Whether to do something is a `Requirement`; how to do it is a `Decision`."
+rule = "Whether to do something is a requirement; how to do it is a decision."
 cases = ["An idea not yet agreed is raised as a requirement."]
 when = "raise-or-edit-an-issue"
 level = "reminder"
@@ -246,7 +242,7 @@ level = "reminder"
 [decisions-logged-by-link]
 rule = "A project's decisions are logged by link, in a *Decisions* table in the project's body."
 cases = [
-  "The owner closes each decision after it is applied and he has read the outcome.",
+  "The owner closes each `Decision` issue after it is applied and he has read the outcome.",
   "Where the design states a decision's conclusion, it cites the decision in a footnote.",
 ]
 when = "record-a-decision"
@@ -276,7 +272,7 @@ agreed = 2026-09-21
 [shared-mechanism-owned-once]
 rule = "A mechanism that several functions share is owned by one workstream, in a delivery project of its own, and the others design to it."
 cases = [
-  "Every use case is a customer of that project, and each workstream builds its own functionality on top, in its own project.",
+  "Every use case is a customer that feeds the project requirements, and each workstream builds its own functionality on top, in its own project.",
   "A mechanism that would exist for only one caller belongs to that caller's project.",
 ]
 when = "plan-a-project"
@@ -336,6 +332,7 @@ level = "recall"
 
 [test-approach-approved]
 rule = "The test manager approves the test approach before a project or work package moves to `Development`."
+cases = ["A release's dependency update project is the exception: the test manager approves its template, on each pull request that changes the template."]
 when = "set-a-field-or-milestone"
 level = "recall"
 

@@ -10,8 +10,8 @@ description: "Raise, title and triage any issue, whether requirement, project or
 - **Triage is joint: the owner comments first, and Claude writes the triage comment and sets the fields from his.** ([1.2](../../../docs/1.2-change-lifecycle.md#what-triage-asks))
   - Claude triages alone in Process Definition, Programme Tooling and each application's Delivery Tooling, and for type `tooling` or `documentation` in any workstream.
   - Claude triages a dependency advisory alone too, except whether it can wait, which goes to the owner.
-  - Whatever the workstream, these go to him: anything reaching production, the product and its rules, anything irreversible outside git, a new or changed rule, and anything another role judges he would want to see.
-- **Whether to do something is a `Requirement`; how to do it is a `Decision`.** An idea not yet agreed is raised as a requirement. ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
+  - Whatever the workstream, these go to him: anything reaching production, except a release, and its deploy, of an application only he uses; the product and its rules; anything irreversible outside git; a new or changed rule; and anything another role judges he would want to see.
+- **Whether to do something is a requirement; how to do it is a decision.** An idea not yet agreed is raised as a requirement. ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
 - **Options live in the issue's body, numbered, each saying what it constrains.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
 - **A dependency is declared from both ends, `waits on` in one body and `is needed by` in the other, and as a GitHub dependency link.** `board-check.py` reports a line with no link behind it, within the issue's own repository. ([1.2](../../../docs/1.2-change-lifecycle.md#where-a-dependency-is-recorded))
 - **Every checkbox names whose move it is, on the box itself: `- [ ] **owner** — run the browser tests` or `- [ ] **Claude** — write the tests`.** ([1.9](../../../docs/1.9-testing-standards.md#the-test-strategy))
@@ -30,8 +30,8 @@ triage is joint, the issue waits for the owner until either:
 
 Once the period has ended, Claude triages the issue alone, unless 1.7 keeps it
 waiting. Where Claude triages alone, Claude classifies, scopes, groups, folds
-and closes. What a dependency advisory owes is in [1.2
-§2.2.1](../../../docs/1.2-change-lifecycle.md#221-business-as-usual-updates),
+and closes. What a dependency advisory owes is in
+[1.2 §2.2.1](../../../docs/1.2-change-lifecycle.md#221-business-as-usual-updates),
 the fields are in [1.6](../../../docs/1.6-github-project-board.md), and who
 decides is in [1.7](../../../docs/1.7-roles-and-responsibilities.md).
 
@@ -43,7 +43,7 @@ decides is in [1.7](../../../docs/1.7-roles-and-responsibilities.md).
 - **A settled decision is never maintained: when the answer later changes, the document that carries it changes and the issue does not.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
 - **Claude applies a decision in the same commit that marks it answered, or raises an issue and names it in the decision.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
 - **A project's decisions are logged by link, in a *Decisions* table in the project's body.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
-  - The owner closes each decision after it is applied and he has read the outcome.
+  - The owner closes each `Decision` issue after it is applied and he has read the outcome.
   - Where the design states a decision's conclusion, it cites the decision in a footnote.
 - **A decision is not a change vehicle; it routes work: it raises a requirement, adds one to a project or updates a project.** ([1.2](../../../docs/1.2-change-lifecycle.md#decisions))
   - It makes a pre-approved change (a document, a small tooling change, a closure) only where no suitable requirement or project exists.
@@ -169,8 +169,8 @@ and no row. Which deliveries need a sub-project issue is 1.2's table in
 
 ## Common mistakes
 
-**Triaging alone outside the areas Claude triages alone.**
-This is the expensive mistake: check the workstream and the type first.
+**Triaging alone outside the areas Claude triages alone.** This is
+the expensive mistake: check the workstream and the type first.
 
 **Setting a milestone on a folded requirement.** The `folded` label marks a
 requirement a project owns now: the project's work package carries the

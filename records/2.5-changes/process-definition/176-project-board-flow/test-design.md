@@ -8,7 +8,7 @@ This specification derives the tests for the board flow from its stated rules, w
 
 - #176's body, R1 to R15 (R15's defects are written `#455-R1` and so on, as [implementation.md §6](implementation.md#6-the-session-start-to-do-list-and-the-comment-check-r15) defines);
 - [design.md](design.md), [options.md](options.md) and [implementation.md](implementation.md) in this folder;
-- [1.2](../../../../docs/1.2-change-lifecycle.md) §2.15 (*Option colour says whose turn it is*, *Who moves a project's state*) and §2.23;
+- [1.2](../../../../docs/1.2-change-lifecycle.md) §2.15 (*Option colour says whose turn it is*, *A project's phases, and who moves it on*) and §2.23;
 - [1.8](../../../../docs/1.8-service-desk.md) *A Ticket's state*;
 - [1.1](../../../../docs/1.1-programme-tooling.md), the `Unavailable` rule;
 - [1.9](../../../../docs/1.9-testing-standards.md).

@@ -10,7 +10,7 @@ description: "Raise a project issue with the seven headings, set its fields and 
   - A different route splits a delivery, not a project.
   - Two projects are right only where deciding one does not constrain the other.
 - **A mechanism that several functions share is owned by one workstream, in a delivery project of its own, and the others design to it.** ([1.2](../../../docs/1.2-change-lifecycle.md#the-exception-a-shared-mechanism-is-owned-once-and-designed-to))
-  - Every use case is a customer of that project, and each workstream builds its own functionality on top, in its own project.
+  - Every use case is a customer that feeds the project requirements, and each workstream builds its own functionality on top, in its own project.
   - A mechanism that would exist for only one caller belongs to that caller's project.
 - **A shared mechanism ships in the same release as its first customers.** It is scoped and designed independently, and scheduled jointly, on its first callers' milestone. ([1.2](../../../docs/1.2-change-lifecycle.md#the-exception-a-shared-mechanism-is-owned-once-and-designed-to))
 - **A project owns its requirements: whoever raises it folds its sources into it and closes them.** ([1.2](../../../docs/1.2-change-lifecycle.md#the-project-owns-the-requirements-so-its-sources-are-folded))
@@ -35,10 +35,10 @@ skill holds the mechanics, in this order:
 
 ## Agree before raising
 
-**Triage comes first**, by [1.2 *What triage
-asks*](../../../docs/1.2-change-lifecycle.md#what-triage-asks). Where triage is
-joint and the grouping has not been agreed, ask the owner. Raising a project
-folds and closes requirements, which is hard to reverse.
+**Triage comes first**, by
+[1.2 *What triage asks*](../../../docs/1.2-change-lifecycle.md#what-triage-asks).
+Where triage is joint and the grouping has not been agreed, ask the owner.
+Raising a project folds and closes requirements, which is hard to reverse.
 
 **Straight to project is allowed** when the change certainly needs doing and how
 it is grouped or split into projects is decided: no requirement needs raising
@@ -140,9 +140,8 @@ with the blocking issue's `id`:
 gh api -X POST repos/$REPO/issues/N/dependencies/blocked_by -F issue_id=<id>
 ```
 
-One link serves both ends: the context header shows the links, and
-`board-check.py` reports a line with none behind it. `board-check.py` reads
-only the *Dependencies and related work* section.
+One link serves both ends, and the context header shows the links.
+`board-check.py` reads only the *Dependencies and related work* section.
 
 The two test headings are written exactly as the template has them, because the
 tooling finds them by name, whatever an application calls its preview
