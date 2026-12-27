@@ -460,7 +460,7 @@ agreed = 2026-09-17
 
 [ask-for-an-owed-review]
 rule = "Where the owner's review is owed, Claude adds him as reviewer when it opens the pull request, and asks him in the chat."
-cases = ["He approves, and Claude lands the pull request by fast-forward."]
+cases = ["He approves, and Claude lands the pull request by fast-forward, or by the merge commit of a change freeze."]
 when = "open-or-land-a-pull-request"
 level = "recall"
 
