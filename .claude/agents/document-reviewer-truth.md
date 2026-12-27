@@ -68,9 +68,9 @@ Answer each check by name:
   reason*, because a link claims its target exists):
   - a relative link resolves to a file, and an in-page `#anchor` to a heading
     in the document;
-  - every `#anchor` matches a heading in its target in GitHub's form (lower
-    case, punctuation other than `-` and `_` dropped, spaces as hyphens), as
-    `check-doc-links.py` in `scripts/docs/` implements it;
+  - every `#anchor` matches a heading in its target in GitHub's form (a
+    link's text alone, lower case, punctuation other than `-` and `_` dropped,
+    spaces as hyphens), as `anchors.py` in `scripts/docs/` implements it;
   - a link into another repository is checked as a claim about that
     repository (*True now*);
   - read an external link with WebFetch; one you cannot reach is *could not

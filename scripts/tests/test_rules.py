@@ -197,8 +197,10 @@ class Filling(World):
     def test_a_hash_in_a_code_fence_is_no_heading(self):
         text = self.get("docs/1.5-writing.md")
         for before, after in (("```bash", "```"), ("~~~", "~~~"), ("````markdown\n```sh", "```\n````"), ("````\n```", "````"),
-                              ("- ```sh", "  ```"), ("1. > ```sh", "   > ```")):
-            self.swap("docs/1.5-writing.md", "## Who serves\n", f"## Who serves\n\n{before}\n# a comment\n{after}\n")
+                              ("- ```sh", "  ```"), ("1. > ```sh", "   > ```"),
+                              ("```\n```sh", "```"), ("```\n- ```", "```"), ("```\n> ```", "```")):
+            fence = f"{before}\n# a comment\n{after}\n"
+            self.swap("docs/1.5-writing.md", "## Who serves\n", f"{fence}\n## Who serves\n\n{fence}")
             self.assertEqual((0, ""), self.run_rules("--check"), before)
             self.put("docs/1.5-writing.md", text)
 
@@ -219,6 +221,13 @@ class Filling(World):
             self.assertEqual(2, self.run_rules("--write")[0])
         self.assertEqual(before, self.get("CLAUDE.md"))
         self.assertEqual([], list(self.top.rglob("*.rules-tmp")))
+
+    def test_a_write_keeps_a_files_permissions(self):
+        (self.top / "CLAUDE.md").chmod(0o640)
+        self.swap(rules.RULES, "serve the project", "serve it")
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        self.assertIn("serve it", self.get("CLAUDE.md"))
+        self.assertEqual(0o640, (self.top / "CLAUDE.md").stat().st_mode & 0o777)
 
     def test_line_endings_outside_a_block_are_kept(self):
         path = self.top / "docs/1.5-writing.md"
