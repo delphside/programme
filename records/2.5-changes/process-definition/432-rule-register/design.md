@@ -55,7 +55,7 @@ flowchart LR
 | `config/rules/rules.toml` | one entry per rule, the master |
 | `config/rules/triggers.toml` | one entry per trigger; the only file, with the hook and the generator, that knows Claude Code |
 | `scripts/docs/rules.py` | `--check` and `--write`, as `board-vocabulary.py` does for 1.6's table |
-| `.claude/hooks/rule-hook.sh` | shows a rule, or runs its check, before a tool call |
+| `.claude/hooks/rule-hook.sh` | shows a trigger's rules before the tool call that fires it |
 | `records/2.9-missed-rules.csv` | one row each time an agreed rule was missed |
 
 ### A rule
@@ -88,9 +88,9 @@ agreed = 2026-11-16
 
 | Level | What happens | Used where |
 | --- | --- | --- |
-| recall | the rule is in `CLAUDE.md`, read at every start | the rule always applies |
+| recall | the rule is in `CLAUDE.md`, read at every start | the rule always applies, or nothing notices its trigger |
 | reminder | the rule is shown when its trigger fires | judgement is needed to follow it |
-| check | a script looks, refuses once and says what is wrong; the same call made again goes through and is recorded | a script can tell, and could be mistaken |
+| check | a script looks and says what is wrong, and a person or Claude decides | a script can tell, and could be mistaken |
 | gate | a script refuses until it is right | a script can tell for certain, or the harm is hard to undo |
 
 ### A trigger
@@ -105,30 +105,55 @@ trigger's own entry, so the register stays the master of both (owner,
 Claude decides whether to load a skill, so a skill is forgotten as a rule is;
 the hook therefore names the skill when it sees the step begin.
 
-The 84 rules of `CLAUDE.md` fall under 19 triggers, each rule counted as
-`CLAUDE.md` had it, before any was split:
+**The hook shows every rule of the trigger that fired, whatever its level.** A
+check or a gate looks at the result as well. When a trigger gains a prompt, its
+`recall` rules become reminders in the same commit, and `rules.py --check`
+refuses a `recall` rule whose trigger has one.
+
+The register's 98 rules fall under 19 triggers:
 
 | Trigger | Rules | What notices it | How the rules are shown |
 | --- | --- | --- | --- |
 | always | 8 | the start of a session | `CLAUDE.md` |
-| ask the owner | 1 | the start of a session, for an ask that waits | the inbox hook's to-do list |
-| write a document | 12 | opening a matching file | path rule |
-| write a test or a check | 2 | opening a matching file | path rule |
-| name an issue | 1 | the chat, issue and pull request tools, and `gh` | hook |
-| raise or edit an issue | 6 | `gh api` writing an issue | hook, naming the triage skill |
-| set a field or a milestone | 5 | `gh api` writing either | hook, and `board-check.py` |
-| launch an agent | 1 | the `Agent` tool | hook |
-| branch or push | 5 | `git switch -c`, `git checkout -b`, `git push` | hook |
-| commit | 5 | the git hooks | `commit-msg` and `pre-commit` |
-| open or land a pull request | 5 | `gh api` creating or merging one, or a push to `main` | hook |
-| change production | 1 | `turpin deploy production`, `turpin release` | hook |
-| run a programme tool | 1 | the session start | the pin's line, as today |
+| ask the owner | 1 | nothing: an ask is written as any message is | `CLAUDE.md` |
+| run a programme tool | 2 | the session's start, for a pin that is behind | `CLAUDE.md`, beside the pin's line |
+| weekly review | 1 | nothing: it is one activity a week | `CLAUDE.md` |
+| write a document | 10 | opening a matching file; `git commit` with a changed one | path rule; hook, naming the change-a-document skill |
+| write a test or a check | 3 | the same | the same, with no skill |
+| name an issue | 1 | the chat tool, and each way below of writing an issue, a pull request or a comment | hook |
+| raise or edit an issue | 6 | `gh issue create` or `edit`, `gh api` writing an issue, the GitHub connector's equivalent | hook, naming the triage skill |
+| record a decision | 6 | the same, with the type `Decision` | hook, naming the triage skill |
+| plan a project | 11 | the same, with the type `Project` | hook, naming the raise-project skill |
+| set a field or a milestone | 8 | `gh api` writing either | hook, and `board-check.py` |
+| design a project | 3 | the same, with the value `Design and Test Approach` | hook |
+| branch or push | 7 | `git switch -c`, `git checkout -b`, `git merge`, `git push` | hook |
+| commit | 5 | `git commit` | hook; the git hooks still refuse, where an application has them |
+| open or land a pull request | 7 | `gh pr create` or `merge`, `gh api` creating or merging one, `create-pr.sh`, the GitHub connector's equivalent | hook |
+| ship a change | 13 | `turpin build`, `turpin deploy`, or the value `Deployment` | hook, naming the ship-a-change skill |
+| change or read production | 3 | `turpin deploy production`, `turpin release`, `turpin rollback` | hook |
+| launch an agent | 2 | the `Agent` tool | hook |
 | finish a thread | 1 | the tool that resolves the thread; locally, nothing | hook |
-| plan a project | 9 | an issue whose type is set to a project | `raise-project` skill, named by the hook |
-| design a project | 2 | `Project State` set to *Design and Test Approach* | hook |
-| record a decision | 7 | an issue whose type is set to `Decision` | hook, naming the triage skill |
-| ship a change | 11 | `turpin build`, or `Project State` set to *Deployment* | `ship-a-change` skill, named by the hook |
-| weekly review | 1 | `board-digest.py --write` | the tool prints them |
+
+**A trigger's entry in `triggers.toml` says what fires it**, in four optional
+lists:
+
+| Field | Holds |
+| --- | --- |
+| `tools` | the names of tools whose every call fires it |
+| `commands` | patterns for the words of a shell command |
+| `values` | text that a call found by `tools` or `commands` must also hold, such as `type=Project` |
+| `paths` | the files whose opening loads its path rule, and whose change `git commit` looks for |
+
+**A command's words count where the shell would run them**: at the start of a
+line, after `;`, `&&`, `|` or `(`, and behind `env`, `sudo`, `timeout` or a
+variable's setting. Words in quotes, a comment or a heredoc are only mentioned,
+and stay silent. A value counts anywhere in the call that fired, and in the
+file that its `--input` or `@FILE` names.
+
+**A false alarm costs one repeated call, and a miss costs a forgotten rule**, so
+the patterns need not cover every form of shell. Known misses, each let through
+in silence: a command inside `bash -c` or a script, a value held in a variable,
+`ssh` to a production host, and a change to production by a tool of its own.
 
 ### A rule block
 
@@ -159,6 +184,10 @@ GitHub does not show:
 - a rule that would reach Claude nowhere, such as a `recall` rule that
   `CLAUDE.md` does not show, or a skill's trigger whose skill has no block for
   it;
+- a `recall` rule whose trigger has a prompt, and a trigger whose pattern
+  cannot be read;
+- a row of the missed rules with an unknown rule or level, or a date that is
+  not one;
 - a retired id used again for another rule (a revert restores the same one),
   read from the file's git history, which CI therefore fetches whole; a history
   cut short is refused too;
@@ -173,19 +202,31 @@ again, where other hook text arrives after the call.
 
 1. The hook finds the triggers that the tool call fires. With none, it lets the
    call through and says nothing.
-2. For each check, it runs the script on the call's text. A failure refuses the
-   call and says what is wrong. The same call made again within
-   `comments.retry_minutes` goes through, and is recorded in the session's log.
-3. For each reminder this agent has not yet been shown, it refuses once with the
-   rules. One refusal carries everything the call fires. The main thread and
-   each subagent count apart, because neither reads what the other was shown.
-4. After Claude Code summarises a long session, the reminders are shown afresh,
-   because the earlier ones may have gone with the summarised text.
+2. Where this agent has not yet been shown one of them, the hook refuses the
+   call. The one refusal carries the rules of each trigger not yet shown, names
+   its skill and says that the same call will now go through.
+3. Every later call that fires only triggers already shown goes through in
+   silence, whatever its text.
+4. After Claude Code summarises the main thread's session, its triggers are due
+   again, because the earlier rules may have gone with the summarised text.
 
-**A file changed by a shell command loads no path rule**, as the trial found.
-The hook therefore treats `git commit` as the second chance: where a document
-is staged and its path rule has not loaded in the session, it shows the rules
-once. Claude Code's `InstructionsLoaded` event tells it which have loaded.
+An *agent* is the main thread or one subagent, told apart by the session's id
+with the agent's: neither reads what another was shown. A resumed session keeps
+what it was shown, and a cleared one starts afresh.
+
+**`git commit` is the second chance for a path rule**, because a file changed by
+a shell command loads none, as the trial found. The hook looks at every changed
+file in the repository the command names, staged or not, since `git add` may be
+in the same command. A session that loaded the path rule as well sees those
+rules twice, at most once each.
+
+**Calls made side by side**: at least one is refused with the rules, and the
+other may go through. Where `comment-check.sh` refuses the same call, both
+reasons are read.
+
+**The hook judges no text.** A rule missed again though its reminder is shown
+moves up to a check, which is designed then for that rule (*Keeping it
+current*).
 
 `CLAUDE.md` becomes the rules that always apply, how the prompts work and
 *Where the detail is*. The lifecycle and route tables move to
@@ -198,12 +239,16 @@ once. Claude Code's `InstructionsLoaded` event tells it which have loaded.
 | cloud thread | user-level settings, written by `.claude/cloud-environment-setup.sh` | each application's `.claude/rules`, a link into `programme/` |
 | local session | the application's `.claude/settings.json` | the same link |
 
-- **The owner pastes the setup script once.** Its new entry sends every shell,
-  agent and connector call to the hook, which reads `triggers.toml`, so a later
-  trigger needs no paste.
+- **The owner pastes the setup script once.** Its new entries send every shell,
+  agent and connector call, and the session's start after a summary, to the
+  hook, which reads `triggers.toml`, so a later trigger needs no paste.
 - **The rules read are those of the application's pin**, as for the other hooks
   ([1.1](../../../../docs/1.1-programme-tooling.md#two-kinds-of-tooling)). A
   rule change plans its pin moves, so it reaches each application the same day.
+  A pin older than the hook is silent, as Dark Portal's is until its first
+  release.
+- **A local session of Infrastructure or of the programme** gets a
+  `.claude/settings.json` in this delivery, as neither has one.
 - Advent of Code and Sudoku have no `programme/` submodule. A cloud thread's
   hook covers them; a local session there has the rules of their own
   `CLAUDE.md`.
@@ -226,12 +271,12 @@ the same turn (R6). The cases a new rule must answer are still listed first
    already asks, now with the rule's id.
 2. The review adds each note to `records/2.9-missed-rules.csv`: the date, the
    rule, its level then, who noticed and where. `P-13` links to the file.
-3. A rule missed twice at one level moves up one. Where no script can tell, the
-   review changes its wording or its trigger instead.
-4. A check passed over twice by a second identical call is read: its script is
-   corrected, or its rule gains the case.
-5. A rule that no longer earns its place is proposed for retirement.
-6. A forgotten rule that has no entry is given one.
+3. A rule missed twice at its present level moves up one; the count then starts
+   again. Where no script can tell, the review changes its wording or its
+   trigger instead, and a gate that was missed is a defect in the gate.
+   `rules.py --list` shows the count beside each rule.
+4. A rule that no longer earns its place is proposed for retirement.
+5. A forgotten rule that has no entry is given one.
 
 Moving a level or a trigger is Claude's; a change of meaning, a new rule and a
 retirement are the owner's to agree.
@@ -259,11 +304,16 @@ a rule leaves it only once its trigger has been seen to work.
   thread, to an expected 5 KB. Each reminder costs one repeated call, once a
   session.
 - **Failure.** A hook that fails, or finds no register, lets the call through
-  and says so. A gate runs in git or CI, where a failure refuses.
+  and says so, once for each agent; it says so again only where it cannot write
+  its state. It always exits 0 and gives its decision as JSON, because Claude
+  Code reads a hook's exit 2 as a refusal. A gate runs in git or CI, where a
+  failure refuses.
 - **Limits and timeouts.** The hook stops itself after 5 s and lets the call
   through, inside the 10 s that Claude Code allows it. It makes no network call.
-- **Secrets and access.** None: it reads the tool call and two files. Its log
-  holds rule ids and times, and no text from the call.
+- **Secrets and access.** None: it reads the tool call, a file the call names,
+  the register and the repository's list of changed files. Its state, one file
+  for each session outside any repository, holds trigger ids and times, and no
+  text from the call.
 
 ## The later parts
 
@@ -280,6 +330,12 @@ a rule leaves it only once its trigger has been seen to work.
   the skills and `CLAUDE.md` would then hold hand-made copies.
 - **Documents cite a rule by its id alone.** A reader would follow a link to
   learn what the rule says.
+- **A check of the call's text in the hook, from the start.** It would need a
+  window for a repeated call, a record of each pass-over that outlives the
+  thread, and an answer for every right form of a rule. A reminder may be
+  enough, and the count of missed rules shows where it is not.
+- **Telling the hook which path rules have loaded.** It would save one repeat a
+  session, at the cost of a further event to wire and test.
 - **One skill for every trigger.** Claude chooses whether to load a skill, so a
   trigger that software can see would lose its certainty.
 - **Rules at user level on the owner's machine.** They would load in his work
