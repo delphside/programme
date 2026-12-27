@@ -1,6 +1,6 @@
 ---
 name: triage
-description: "Raise, title and triage any issue, whether requirement, project or decision. The minimum fields, how to write a short title that names the thing, what carries a milestone and when Claude triages alone. Use when raising or retitling an issue, or when sweeping the board for untriaged ones."
+description: "Raise, title and triage any issue, whether requirement, project or decision. The minimum fields, how to write a short title that names the thing, what carries a milestone and when Claude triages alone. Use when raising or retitling an issue, when recording or applying a decision, or when sweeping the board for untriaged ones."
 ---
 
 # Triage
