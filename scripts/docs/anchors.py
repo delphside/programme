@@ -6,8 +6,9 @@ from __future__ import annotations
 
 import re
 
-# A fence may open on a list item's or a quote's own line.
-FENCE = re.compile(r" *(?:(?:[-*+>]|\d+[.)]) +)*(```+(?!.*`)|~~~+)(.*)")
+# A fence may open on a list item's or a quote's own line; only one opened in a quote closes in one.
+OPENS = re.compile(r"( *(?:(?:[-*+>]|\d+[.)]) +)*)(```+(?!.*`)|~~~+)")
+CLOSES = re.compile(r"([ >]*)(```+|~~~+)\s*$")
 HEADING = re.compile(r"#{1,6} (.*)$")
 
 
@@ -20,13 +21,14 @@ def slug(heading: str) -> str:
 
 def outline(text: str) -> list[tuple[int, str]]:
     """Each heading's line, from 0, and its anchor. One in a code fence is no heading."""
-    out, fence = [], ""
+    out, fence, quoted = [], "", False
     for i, line in enumerate(text.split("\n")):
-        if m := FENCE.match(line):
-            if not fence:
-                fence = m[1]
-            elif m[1].startswith(fence) and not m[2].strip():
+        if fence:
+            m = CLOSES.match(line)
+            if m and m[2].startswith(fence) and (quoted or ">" not in m[1]):
                 fence = ""
-        elif not fence and (m := HEADING.match(line)):
+        elif m := OPENS.match(line):
+            fence, quoted = m[2], ">" in m[1]
+        elif m := HEADING.match(line):
             out.append((i, slug(m[1])))
     return out

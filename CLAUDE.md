@@ -2,13 +2,13 @@
 
 Each thing has one owner:
 
-- **a rule that carries a link to a numbered document's section, such as
+- **A rule that carries a link to a numbered document's section, such as
   `([1.5](…))`**: the rule register, `config/rules/rules.toml`, which fills it
-  in here, in that section and in the skills (owner, 2026-12-27); docs/1.5 *The
-  rule register* says how to change one;
-- **any other rule**: its numbered document, or this page where none states it;
-- **a procedure or a reason**: the numbered documents;
-- **an argument**: the issue or the commit.
+  in here, in that section and in the skills (owner, 2026-12-27). docs/1.5 *The
+  rule register* says how to change one.
+- **Any other rule**: its numbered document, or this page where none states it.
+- **A procedure or a reason**: the numbered documents.
+- **An argument**: the issue or the commit.
 
 These `docs/`, `config/` and `scripts/` paths are the programme repository's.
 
