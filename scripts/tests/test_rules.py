@@ -30,7 +30,7 @@ rule = "Name an issue by its number and its title."
 cases = ["A trailer takes no title."]
 when = "raise"
 level = "gate"
-enforced-by = ["tool/cite.py"]
+enforced-by = ["scripts/cite.py"]
 '''
 TRIGGERS = '''[always]
 means = "any work"
@@ -56,6 +56,9 @@ After.
 <!-- rule: serve-the-project -->
 <!-- /rule -->
 '''
+OBLIGATIONS = '''STEP = "met"
+OBLIGATIONS = (Obligation("title-set", "a title"),)
+'''
 CLAUDE = "# Rules\n\n<!-- rules when: always -->\n<!-- /rules -->\n"
 SKILL = '''---
 name: triage
@@ -78,7 +81,8 @@ class World(unittest.TestCase):
         self.top = Path(self._dir.name) / "repo"
         for name, text in {rules.RULES: RULES, rules.TRIGGERS: TRIGGERS, "docs/1.5-writing.md": DOC,
                            "CLAUDE.md": CLAUDE, ".claude/skills/triage/SKILL.md": SKILL,
-                           "tool/cite.py": ""}.items():
+                           "scripts/cite.py": "",
+                           rules.OBLIGATIONS: OBLIGATIONS}.items():
             self.put(name, text)
         self.git("init", "-q")
         self.commit()
@@ -134,7 +138,7 @@ class Filling(World):
                       self.get(".claude/skills/triage/SKILL.md"))
 
     def test_a_skills_description_comes_from_its_trigger(self):
-        self.assertIn("description: Raise an issue. Use when raising one.\n---", self.get(".claude/skills/triage/SKILL.md"))
+        self.assertIn('description: "Raise an issue. Use when raising one."\n---', self.get(".claude/skills/triage/SKILL.md"))
 
     def test_text_outside_the_blocks_is_untouched(self):
         def outside(text):
@@ -154,7 +158,45 @@ class Filling(World):
         self.assertEqual(before, {f: f.read_bytes() for f in self.top.rglob("*.md")})
 
     def test_a_block_in_a_code_fence_is_an_example(self):
-        self.put("docs/1.6-other.md", "# 1.6\n\n```markdown\n<!-- rule: no-such -->\n```\n")
+        for fence, inner in (("```", "``"), ("````", "```"), ("~~~", "```"), ("  ```", "~~~")):
+            self.put("docs/1.6-other.md",
+                     f"# 1.6\n\n{fence}markdown\n<!-- rule: no-such -->\n{inner}\n<!-- rule: nor-that -->\n```sh\n<!-- rule: nor-this -->\n{fence}\n")
+            self.assertEqual((0, ""), self.run_rules("--check"), fence)
+            self.put("docs/1.6-other.md", self.get("docs/1.6-other.md") + "<!-- rule: seen -->\n<!-- /rule -->\n")
+            self.assertIn("unknown rule `seen`", self.run_rules("--check")[1], fence)
+
+    def test_a_record_may_quote_a_block(self):
+        self.put("records/2.1-old.md", "<!-- rule: long-gone -->\n")
+        self.assertEqual((0, ""), self.run_rules("--check"))
+
+    def test_a_rule_with_two_triggers_is_shown_at_each(self):
+        self.swap(rules.RULES, 'when = "raise"', 'when = ["always", "raise"]')
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        for name in ("CLAUDE.md", ".claude/skills/triage/SKILL.md"):
+            self.assertIn("**Name an issue by its number", self.get(name))
+
+    def test_an_indented_block_stays_indented(self):
+        self.swap("docs/1.5-writing.md", self.get("docs/1.5-writing.md").split("## Who serves\n")[1],
+                  "\n- An item.\n\n  <!-- rule: serve-the-project -->\n  <!-- /rule -->\n")
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        self.assertIn("  <!-- rule: serve-the-project -->\n  **The rules serve the project.**\n  <!--",
+                      self.get("docs/1.5-writing.md"))
+
+    def test_line_endings_outside_a_block_are_kept(self):
+        path = self.top / "docs/1.5-writing.md"
+        path.write_bytes(path.read_bytes().replace(b"After.\n", b"After.\r\n").replace(b"its title", b"x"))
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        self.assertIn(b"After.\r\n", path.read_bytes())
+
+    def test_a_link_in_a_heading_is_left_out_of_its_anchor(self):
+        self.swap("docs/1.5-writing.md", "## Who serves", "## Who [serves](x.md)")
+        self.assertEqual((0, ""), self.run_rules("--check"))
+
+    def test_a_description_with_marks_yaml_reads_stays_one_string(self):
+        self.swap(rules.TRIGGERS, "Raise an issue.", "Raise: an issue #1, \\\"so\\\".")
+        self.assertEqual((0, ""), self.run_rules("--write"))
+        self.assertIn('description: "Raise: an issue #1, \\"so\\". Use when raising one."\n---',
+                      self.get(".claude/skills/triage/SKILL.md"))
         self.assertEqual((0, ""), self.run_rules("--check"))
 
 
@@ -190,8 +232,65 @@ class Refusals(World):
         self.refused_then_passes(rules.RULES, '"recall"', '"memory"', "unknown level `memory`")
 
     def test_a_gate_with_no_enforcer_and_an_enforcer_that_does_not_exist(self):
-        self.refused_then_passes(rules.RULES, 'enforced-by = ["tool/cite.py"]\n', "", "has `enforced-by`")
-        self.refused_then_passes(rules.RULES, "tool/cite.py", "tool/none.py", "`tool/none.py`, which is no file")
+        self.refused_then_passes(rules.RULES, 'enforced-by = ["scripts/cite.py"]\n', "", "has `enforced-by`")
+        self.refused_then_passes(rules.RULES, "scripts/cite.py", "scripts/none.py", "`scripts/none.py`, which is no script")
+
+    def test_what_may_enforce_a_rule(self):
+        for good in ("title-set", "github:branch protection", ".github/workflows/ci.yml"):
+            self.put(".github/workflows/ci.yml", "")
+            self.swap(rules.RULES, "scripts/cite.py", good)
+            self.assertEqual((0, ""), self.run_rules("--check"), good)
+            self.swap(rules.RULES, good, "scripts/cite.py")
+        for bad in ("met", "no-such", "github:", "/etc/passwd", "docs/1.5-writing.md", "scripts/../docs/1.5-writing.md"):
+            self.refused_then_passes(rules.RULES, "scripts/cite.py", bad, f"`{bad}`, which is no script")
+        self.swap(rules.RULES, "scripts/cite.py", "title-set")
+        self.refused_then_passes(rules.OBLIGATIONS, "STEP =", "STEP = (", "obligations.py: cannot be read")
+
+    def test_a_rule_left_to_memory_has_no_enforcer(self):
+        for level in ("recall", "reminder"):
+            self.refused_then_passes(rules.RULES, 'level = "recall"', f'level = "{level}"\nenforced-by = ["scripts/cite.py"]',
+                                     "only those, has `enforced-by`")
+
+    def test_text_that_would_damage_a_document(self):
+        for bad, says in (('"""a\nb"""', "has a line break"), ('"a\\u2028b"', "has a line break"), ('"a <!-- b"', "holds `<!--`"),
+                          ('"a ``` b"', "holds"), ('"~~~"', "holds"), ('" "', "`"), ('" a"', "space at an end")):
+            self.refused_then_passes(rules.RULES, '"The rules serve the project."', bad, says)
+            self.refused_then_passes(rules.RULES, '"A trailer takes no title."', bad, says)
+            self.refused_then_passes(rules.TRIGGERS, '"any work"', bad, says)
+            self.refused_then_passes(rules.TRIGGERS, '"Raise an issue. Use when raising one."', bad, says)
+
+    def test_a_wrong_id_type_or_stray_value(self):
+        self.refused_then_passes(rules.RULES, "[serve-the-project]", "[Serve_it]", "an id is lower-case words")
+        self.refused_then_passes(rules.RULES, "[serve-the-project]", "stray = 1\n[serve-the-project]", "stray: is a value outside any table")
+        self.refused_then_passes(rules.RULES, 'when = "always"', "when = 3", "`when` is empty or of the wrong type")
+        self.refused_then_passes(rules.RULES, 'when = "always"', "when = []", "`when` is empty or of the wrong type")
+        self.refused_then_passes(rules.RULES, 'when = "always"', 'when = "always"\nagreed = "banana"', "`agreed` is empty or of")
+        self.refused_then_passes(rules.TRIGGERS, 'means = "any work"', 'means = "any work"\nmeens = "x"', "unknown field `meens`")
+
+    def test_a_replaced_rule(self):
+        for old, says in (("cite-with-title", "still in the register"), ("nobody", "never been in the register")):
+            self.refused_then_passes(rules.RULES, 'when = "always"', f'when = "always"\nreplaces = ["{old}"]', says)
+
+    def test_a_block_where_none_is_filled(self):
+        for name in ("README.md", ".claude/agents/reader.md", ".claude/skills/triage/more.md", "docs/templates/1.5-t.md", "docs/notes.md"):
+            for block, says in (("rule: serve-the-project", "in a numbered document only"),
+                                ("rules when: always", "is for CLAUDE.md and the skills")):
+                self.put(name, "# T\n")
+                self.refused_then_passes(name, "# T\n", f"# T\n\n<!-- {block} -->\n{rules.CLOSE[block.split(':')[0]]}\n",
+                                         says)
+        self.refused_then_passes("docs/1.5-writing.md", "Before.", "<!-- rules when: always -->\n<!-- /rules -->", "is for CLAUDE.md and the skills")
+
+    def test_a_home_nothing_can_link_to(self):
+        self.refused_then_passes("docs/1.5-writing.md", "Before.", "## Who serves", "is under no heading, or one whose name")
+        self.refused_then_passes("docs/1.5-writing.md", "# 1.5 Writing\n\n## Citing: an issue\n", "", "is under no heading")
+
+    def test_a_document_that_cannot_be_read(self):
+        path = self.top / "docs/1.5-writing.md"
+        text = path.read_bytes()
+        path.write_bytes(text + b"\xff")
+        self.assertIn("docs/1.5-writing.md: cannot be read", self.run_rules("--check")[1])
+        path.write_bytes(text)
+        self.assertEqual((0, ""), self.run_rules("--check"))
 
     def test_no_home_two_homes_and_an_unknown_rule(self):
         self.refused_then_passes("docs/1.5-writing.md", "<!-- rule: serve-the-project -->\n**The rules serve the project.**\n<!-- /rule -->",
@@ -203,15 +302,24 @@ class Refusals(World):
         self.refused_then_passes("CLAUDE.md", "<!-- /rules -->", "", "has no closing comment")
         self.refused_then_passes("CLAUDE.md", "<!-- /rules -->", "<!-- /rule -->", "closes no block")
         self.refused_then_passes("CLAUDE.md", "<!-- rules when: always -->", "<!-- rules: always -->", "is not a block's comment")
+        self.refused_then_passes("CLAUDE.md", "<!-- rules when: always -->", "<!--rules when: always-->", "is not a block's comment")
+        self.refused_then_passes("CLAUDE.md", "<!-- /rules -->", "<!-- rules when: always -->\n<!-- /rules -->", "opens inside another")
+        self.refused_then_passes("CLAUDE.md", "when: always", "when: alwys", "unknown trigger `alwys`")
 
     def test_a_rule_that_reaches_claude_nowhere(self):
         self.refused_then_passes("CLAUDE.md", self.get("CLAUDE.md"), "# Rules\n", "serve-the-project: reaches Claude nowhere")
-        self.refused_then_passes(rules.RULES, 'level = "gate"\nenforced-by = ["tool/cite.py"]', 'level = "recall"',
+        self.refused_then_passes(rules.RULES, 'level = "gate"\nenforced-by = ["scripts/cite.py"]', 'level = "recall"',
                                  "cite-with-title: is left to recall")
 
     def test_a_skill_without_its_block(self):
         self.refused_then_passes(".claude/skills/triage/SKILL.md", "<!-- rules when: raise -->", "<!-- rules when: always -->",
                                  "has no `rules when: raise` block")
+
+    def test_a_skill_that_is_missing_or_whose_description_cannot_be_filled(self):
+        self.refused_then_passes(rules.TRIGGERS, 'skill = "triage"', 'skill = "triaje"', "the skill `triaje`, which does not exist")
+        line = 'description: "Raise an issue. Use when raising one."\n'
+        for bad in ("", "description: >\n  Raise.\n", "description: >\n\n  Raise.\n", "description: Raise\n  an issue.\n"):
+            self.refused_then_passes(".claude/skills/triage/SKILL.md", line, bad, "no `description` on one line")
 
     def test_a_description_with_no_skill_or_a_skill_described_twice(self):
         self.refused_then_passes(rules.TRIGGERS, 'means = "any work"', 'means = "any work"\ndescription = "D."', "no `skill` to give it to")
@@ -236,26 +344,94 @@ class RetiredIds(World):
         for f, text in ((rules.RULES, self.EXTRA), ("docs/1.5-writing.md", self.BLOCK)):
             self.put(f, self.get(f) + text.replace("gone", name))
 
-    def test_a_retired_id_is_refused_and_a_new_one_passes(self):
+    def retire(self):
+        """Add the rule, commit, remove it, commit: the state after which its id is retired."""
         clean = {f: self.get(f) for f in (rules.RULES, "docs/1.5-writing.md")}
         self.add()
         self.assertEqual((0, ""), self.run_rules("--write"))
         self.commit()
+        self.restore(clean)
+        self.commit()
+        return clean
+
+    def restore(self, clean):
         for f, text in clean.items():
             self.put(f, text)
         self.assertEqual((0, ""), self.run_rules("--write"))
-        self.commit()
-        self.assertEqual((0, ""), self.run_rules("--check"))
+
+    def reuse(self, header="[gone]"):
         self.add()
+        self.swap(rules.RULES, '"Old."', '"New."')
+        self.swap(rules.RULES, "[gone]", header)
+
+    def assert_retired(self, says=None):
         code, err = self.run_rules("--check")
-        self.assertEqual(1, code)
+        self.assertEqual(1, code, says)
         self.assertIn("gone: this id was retired", err)
-        self.commit()
-        self.assertEqual(1, self.run_rules("--check")[0])
-        for f, text in clean.items():
-            self.put(f, text)
+
+    def test_a_retired_id_is_refused_and_a_new_one_passes(self):
+        clean = self.retire()
+        for header in ("[gone]", '["gone"]', "[gone] # again", "[ gone ]"):
+            self.reuse(header)
+            self.assert_retired(header)
+            self.commit()
+            self.assert_retired(header)
+            self.restore(clean)
+            self.commit()
         self.add("fresh")
         self.assertEqual((0, ""), self.run_rules("--write"))
+
+    def test_a_revert_restores_the_rule_which_may_then_be_reworded(self):
+        self.retire()
+        self.git("revert", "--no-commit", "HEAD")
+        self.assertEqual((0, ""), self.run_rules("--check"))
+        self.commit()
+        self.assertEqual((0, ""), self.run_rules("--check"))
+        self.swap(rules.RULES, '"Old."', '"Old, reworded."')
+        self.assertEqual((0, ""), self.run_rules("--write"))
+
+    def test_an_id_retired_on_another_branch_is_seen_after_the_merge(self):
+        self.git("checkout", "-q", "-b", "side")
+        self.retire()
+        self.git("checkout", "-q", "-")
+        self.put("other", "")
+        self.commit()
+        self.git("merge", "-q", "--no-edit", "side")
+        self.reuse()
+        self.assert_retired()
+
+    def test_an_id_dropped_by_a_merge_itself_is_seen(self):
+        clean = {f: self.get(f) for f in (rules.RULES, "docs/1.5-writing.md")}
+        self.git("checkout", "-q", "-b", "side")
+        self.add()
+        self.commit()
+        self.git("checkout", "-q", "-")
+        self.swap(rules.RULES, "[serve", "# note\n[serve")
+        self.commit()
+        self.git("merge", "-q", "--no-commit", "side")
+        self.restore(clean)
+        self.swap(rules.RULES, "[serve", "# other\n[serve")
+        self.commit()
+        self.reuse()
+        self.assert_retired()
+
+    def test_restyling_a_live_header_retires_nothing(self):
+        self.swap(rules.RULES, "[serve-the-project]", "[serve-the-project] # note")
+        self.commit()
+        self.assertEqual((0, ""), self.run_rules("--check"))
+
+    def test_a_replaced_rule_that_was_removed_passes(self):
+        self.retire()
+        self.swap(rules.RULES, 'when = "always"', 'when = "always"\nreplaces = ["gone"]')
+        self.assertEqual((0, ""), self.run_rules("--check"))
+
+    def test_a_past_version_that_was_not_toml_is_passed_over(self):
+        text = self.get(rules.RULES)
+        self.put(rules.RULES, "[x\n")
+        self.commit()
+        self.put(rules.RULES, text)
+        self.commit()
+        self.assertEqual((0, ""), self.run_rules("--check"))
 
     def test_moving_a_rule_within_the_file_retires_nothing(self):
         one, two = RULES.split("\n[cite")
@@ -274,7 +450,7 @@ class RetiredIds(World):
 class Listing(World):
     def test_each_rule_shows_its_level_and_what_enforces_it(self):
         text = rules.listing(rules.Register(self.top))
-        self.assertIn("| `cite-with-title` | raise | gate | tool/cite.py |", text)
+        self.assertIn("| `cite-with-title` | raise | gate | scripts/cite.py |", text)
         self.assertIn("| `serve-the-project` | always | recall | nothing |", text)
         self.assertIn("2 rules: 1 recall, 0 reminder, 0 check, 1 gate", text)
 

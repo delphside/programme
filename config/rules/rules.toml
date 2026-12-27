@@ -2,8 +2,8 @@
 # changed. scripts/docs/rules.py checks it, and fills the numbered documents,
 # CLAUDE.md and the skills from it (`--write`).
 #
-# The table's name is the rule's id: what the rule asks, fixed once merged and
-# never used again after the rule is retired.
+# The table's name is the rule's ID: what the rule asks, fixed once merged. After
+# the rule is retired, no other rule takes it.
 #
 #   rule         one sentence, the whole of what is asked
 #   cases        optional: exceptions and particular forms, a sentence each
@@ -13,20 +13,22 @@
 #                check     a script reports, and a person decides
 #                gate      a script refuses until it is right
 #   enforced-by  for a check or a gate only: each script or workflow here by its
-#                path, board obligation by its id, or GitHub setting as `github:<what>`
+#                path, board obligation by its ID, or GitHub setting as `github:<what>`,
+#                which rules.py cannot check
 #   agreed       when the owner agreed the present meaning, where recorded
-#   replaces     optional: the ids this rule replaces, removed in the same commit
+#   replaces     optional: the IDs this rule replaces, removed in the same commit
 #
 # `level` says how the rule is enforced today.
 
 [one-fact-one-home]
 rule = "A fact is stated in the document that owns its subject, and every other mention links there."
 cases = [
-  "A rule's wording is changed in the rule register alone, which fills each place that states it.",
-  "The argument for a rule goes in its issue.",
+  "A rule that the rule register holds is changed there alone, and the register fills each place that states it.",
+  "The argument for a rule goes in its issue or the commit.",
 ]
 when = "write-a-document"
 level = "reminder"
+agreed = 2026-12-27
 
 [one-document-one-scope]
 rule = "Each numbered document covers one scope, set by its number, and says what is true now with at most a line of reason."
@@ -51,7 +53,7 @@ level = "reminder"
 agreed = 2026-10-17
 
 [documents-live-issues-expire]
-rule = "When something changes, change the document, and leave a closed issue as it is."
+rule = "When something changes, change the document, and never edit a closed issue to agree with it."
 cases = [
   "A closed issue is never cited as a rule's authority.",
   "A line added to a closed issue as it is superseded, pointing at what replaced it, is a record and is allowed.",
@@ -64,18 +66,17 @@ agreed = 2026-09-21
 rule = "A change document lives in its parent project's folder, under its application's `3.n.7-changes/` or the programme's `records/2.5-changes/`."
 cases = ["A work package has no folder of its own."]
 when = "write-a-document"
-level = "gate"
-enforced-by = ["scripts/docs/check-docs.sh"]
+level = "reminder"
 
 [report-per-period]
 rule = "A report the programme produces on a cadence is one file per period, in a folder named for the report, and the next one does not supersede it."
 cases = [
-  "The weekly digest is a page and its companion file.",
+  "The weekly digest is the exception: each period has a page and its companion file.",
   "A report may be regenerated until the owner has reviewed it, and is afterwards corrected but never reworked.",
 ]
 when = "write-a-document"
 level = "reminder"
-agreed = 2026-10-27
+agreed = 2026-12-23
 
 [templates-together]
 rule = "Templates live together in `docs/templates/`, and the numbered document that owns the rule links to them."
@@ -91,7 +92,7 @@ agreed = 2026-09-22
 rule = "Look up the industry's word before inventing one, and look inside the standard already adopted: ITIL, where it has the practice."
 cases = [
   "Take the standard's term and shape, and leave ceremony that needs more people than the programme has.",
-  "Say which practice an answer came from.",
+  "The document says which practice an answer came from.",
 ]
 when = "write-a-document"
 level = "reminder"
@@ -119,7 +120,7 @@ agreed = 2026-11-16
 [consult-the-owning-document]
 rule = "At a process step, consult the document that owns it."
 cases = [
-  "A process question with a choice still open is a `Decision` issue, applied to the one place that part of the process is documented, then closed.",
+  "A process question with a choice still open is a `Decision` issue. Claude applies the answer to the one place that part of the process is documented, then closes the issue.",
   "The process-definition glossary's D1 to D38 are history, and nothing is added to them.",
 ]
 when = "always"

@@ -69,18 +69,18 @@ cases = [
 ]
 when = "post-a-message"
 level = "check"
-enforced-by = "bare_issue_number"
+enforced-by = ["scripts/board/cite.py"]
 agreed = 2026-11-16
 ```
 
 | Field | Rule |
 | --- | --- |
-| the id | names what the rule asks; fixed once merged, and never used again after the rule is retired |
+| the id | names what the rule asks; fixed once merged; after the rule is retired, no other rule takes it |
 | `rule` | one sentence, the whole of what is asked |
 | `cases` | optional: the exceptions and particular forms, one sentence each |
 | `when` | the id of one trigger, or a list where the rule applies at several |
 | `level` | its enforcement level, below |
-| `enforced-by` | the check or gate, by name; present for those two levels only |
+| `enforced-by` | each check or gate, a list of names; present for those two levels only |
 | `agreed` | the day the owner agreed the present meaning; left out where it is not recorded |
 | `replaces` | optional: the ids of the rules this one replaces, which the same commit removes (R9) |
 
@@ -155,10 +155,11 @@ GitHub does not show:
 - a rule with two homes, or a block naming an unknown rule;
 - a check or gate whose `enforced-by` names nothing the code defines;
 - a block or a generated file that differs from the register;
-- a rule that would reach Claude nowhere, such as a `recall` rule whose trigger
-  is not `always`, or a skill's trigger whose skill has no block for it;
-- a retired id used again, read from the file's git history, which CI therefore
-  fetches whole; a history cut short is refused too;
+- a rule that would reach Claude nowhere, such as a `recall` rule that
+  `CLAUDE.md` does not show, or a skill's trigger whose skill has no block for it;
+- a retired id used again for another rule (a revert restores the same one),
+  read from the file's git history, which CI therefore fetches whole; a history
+  cut short is refused too;
 - a register or triggers file that is missing or cannot be read, and a block
   with no closing comment.
 
