@@ -72,7 +72,7 @@ COMMENT = re.compile(r"<!--\s*/?\s*rules?\b")
 CODE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 HOME = re.compile(r"docs/(\d+\.\d+)-[^/]+\.md\Z")
 SHOWN = re.compile(r"CLAUDE\.md\Z|\.claude/skills/([^/]+)/SKILL\.md\Z")
-ENFORCER = re.compile(r"scripts/.+\.(py|sh)\Z|\.github/workflows/[^/]+\.ya?ml\Z|\.githooks/[^/.]+\Z")
+ENFORCER = re.compile(r"scripts/.+\.(py|sh)\Z|\.github/workflows/[^/]+\.ya?ml\Z")
 
 
 class Refused(Exception):
@@ -171,7 +171,9 @@ class Register:
         if name.startswith("github:"):
             return bool(name[7:].strip())
         if "/" in name:
-            return bool(ENFORCER.match(name)) and ".." not in name and (self.root / name).is_file()
+            path = self.root / name
+            return ".." not in name and path.is_file() and bool(
+                ENFORCER.match(name) or name.startswith(("scripts/", ".githooks/")) and read(path).startswith("#!"))
         return name in self.obligations
 
     @cached_property
@@ -222,7 +224,7 @@ def described(name: str, text: str, description: str) -> str:
 
 
 def git(root: Path, *args, stdin: str | None = None) -> str:
-    p = subprocess.run(["git", "-C", str(root), *args], input=stdin, capture_output=True, text=True)
+    p = subprocess.run(["git", "-C", str(root), *args], input=stdin, capture_output=True, encoding="utf-8")
     if p.returncode:
         raise Unjudged(f"git {args[0]} failed: {p.stderr.strip()}")
     return p.stdout
@@ -422,7 +424,7 @@ def main(argv=None) -> int:
                 replace(args.root / name, text)
                 print(f"rules: filled {name}")
             return 0
-    except (Refused, Unjudged, OSError) as e:
+    except (Refused, Unjudged, OSError, UnicodeDecodeError) as e:
         print("\n".join(f"rules: {line}" for line in str(e).splitlines()), file=sys.stderr)
         return EX_BUSINESS if isinstance(e, Refused) else EX_PERMANENT
     for name in stale:
