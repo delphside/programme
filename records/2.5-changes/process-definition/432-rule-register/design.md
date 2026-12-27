@@ -130,7 +130,7 @@ The register's 98 rules fall under 19 triggers:
 | commit | 5 | `git commit` | hook; the git hooks still refuse, where an application has them |
 | open or land a pull request | 7 | `gh pr create` or `merge`, `gh api` creating or merging one, `create-pr.sh`, the GitHub connector's equivalent | hook |
 | ship a change | 13 | `turpin build`, `turpin deploy`, or the value `Deployment` | hook, naming the ship-a-change skill |
-| change or read production | 3 | `turpin deploy production`, `turpin release`, `turpin rollback` | hook |
+| change or read production | 3 | `turpin deploy production`, `turpin release`, `turpin rollback`, any `ssh` or `scp` | hook |
 | launch an agent | 2 | the `Agent` tool | hook |
 | finish a thread | 1 | the tool that resolves the thread; locally, nothing | hook |
 
@@ -141,11 +141,11 @@ lists:
 | --- | --- |
 | `tools` | the names of tools whose every call fires it |
 | `commands` | patterns for the words of a shell command |
-| `values` | text that a call found by `tools` or `commands` must also hold, such as `type=Project` |
+| `values` | patterns that a call found by `tools` or `commands` must also hold, in each form a value is written: `type=Project`, `--type Project` and `"type": "Project"` |
 | `paths` | the files whose opening loads its path rule, and whose change `git commit` looks for |
 
 **A command's words count where the shell would run them**: at the start of a
-line, after `;`, `&&`, `|` or `(`, and behind `env`, `sudo`, `timeout` or a
+line, after `;`, `&&`, `|`, `(` or `<(`, and behind `env`, `sudo`, `timeout` or a
 variable's setting. Words in quotes, a comment or a heredoc are only mentioned,
 and stay silent. A value counts anywhere in the call that fired, and in the
 file that its `--input` or `@FILE` names.
@@ -153,7 +153,7 @@ file that its `--input` or `@FILE` names.
 **A false alarm costs one repeated call, and a miss costs a forgotten rule**, so
 the patterns need not cover every form of shell. Known misses, each let through
 in silence: a command inside `bash -c` or a script, a value held in a variable,
-`ssh` to a production host, and a change to production by a tool of its own.
+and a change to production by a tool of its own.
 
 ### A rule block
 
@@ -186,8 +186,8 @@ GitHub does not show:
   it;
 - a `recall` rule whose trigger has a prompt, and a trigger whose pattern
   cannot be read;
-- a row of the missed rules with an unknown rule or level, or a date that is
-  not one;
+- a row of the missed rules with an unknown rule or level, or a value of
+  `shown` or a date that is not one;
 - a retired id used again for another rule (a revert restores the same one),
   read from the file's git history, which CI therefore fetches whole; a history
   cut short is refused too;
@@ -246,7 +246,8 @@ current*).
   ([1.1](../../../../docs/1.1-programme-tooling.md#two-kinds-of-tooling)). A
   rule change plans its pin moves, so it reaches each application the same day.
   A pin older than the hook is silent, as Dark Portal's is until its first
-  release.
+  release: for this hook, the setup script's wrapper does not fall back to
+  another application's.
 - **A local session of Infrastructure or of the programme** gets a
   `.claude/settings.json` in this delivery, as neither has one.
 - Advent of Code and Sudoku have no `programme/` submodule. A cloud thread's
@@ -270,10 +271,18 @@ the same turn (R6). The cases a new rule must answer are still listed first
    [1.11](../../../../docs/1.11-continual-improvement.md#the-five-questions)
    already asks, now with the rule's id.
 2. The review adds each note to `records/2.9-missed-rules.csv`: the date, the
-   rule, its level then, who noticed and where. `P-13` links to the file.
-3. A rule missed twice at its present level moves up one; the count then starts
-   again. Where no script can tell, the review changes its wording or its
-   trigger instead, and a gate that was missed is a defect in the gate.
+   rule, its level then, whether it had been shown (`yes`, `no` or `unknown`),
+   who noticed and where. The thread that notes the miss says whether it was
+   shown, because the hook's state goes with its container. `P-13` links to the
+   file.
+3. A rule missed twice at its present level is moved, and the count then starts
+   again:
+   - a recall rule becomes a reminder;
+   - a reminder missed though it was shown becomes a check, whose tests go to
+     the test manager before it is built; where no script can tell, its wording
+     changes instead;
+   - a reminder that was not shown gets a better trigger;
+   - a gate that was missed is a defect in the gate.
    `rules.py --list` shows the count beside each rule.
 4. A rule that no longer earns its place is proposed for retirement.
 5. A forgotten rule that has no entry is given one.

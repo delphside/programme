@@ -15,7 +15,8 @@ manager's comment of that day, [design.md](design.md), `config/rules/` at
 [1.11](../../../../docs/1.11-continual-improvement.md), reading no
 implementation. It reported 16 gaps. The design then answered them, and Claude
 brought the conditions into line with the answers
-([*The gaps and their answers*](#9-the-gaps-and-their-answers)).
+([*The gaps and their answers*](#9-the-gaps-and-their-answers)). The test manager
+approved it that day with nine changes, which are made here.
 
 - **[CI]** is a bats or unittest case in `scripts/tests/`: S1 to S20.
 - **[Live]** is a technical test in a real Claude Code session, before the
@@ -46,8 +47,8 @@ R3, R5 and R11 are #432's requirements that delivery 2 meets.
 | K14 | The hook adds about 0.1 s to a call | same |
 | K15 | Path rules are generated from the register; one that differs from it is refused | design *A rule block* |
 | K16 | Opening a matching file loads its path rule in each application that links to `programme/` | design *Where the prompts run* |
-| K17 | `rules.py --check` refuses a `recall` rule whose trigger has a prompt, a pattern that cannot be read, and a row of the missed rules with an unknown rule or level or a bad date | design *A rule block* |
-| K18 | `rules.py --list` shows how often each rule was missed at its present level | design *Keeping it current* 3 |
+| K17 | `rules.py --check` refuses a `recall` rule whose trigger has a prompt, a pattern that cannot be read, and a row of the missed rules with an unknown rule or level, a bad `shown` or a bad date | design *A rule block* |
+| K18 | `rules.py --list` shows how often each rule was missed at its present level, and how often though shown | design *Keeping it current* 3 |
 
 ## 2. Conditions, grouped into dimensions
 
@@ -88,7 +89,7 @@ CI asserts the decision Claude Code acts on, never only the text printed.
 | alone; after `&&`, `;`, a pipe or a newline; after `cd DIR &&` | in a quoted argument: `git commit -m "… turpin release …"`, `echo`, `grep` |
 | after `VAR=x`, `env`, `sudo` or `timeout 60` | in a comment, after `#` |
 | by path: `./scripts/deliver/turpin release` | in a heredoc written to a file or passed as a message |
-| inside `$(…)`, `( … )`, `if` or `for` | as part of a longer word: `turpin release-notes`, `my-turpin release` |
+| inside `$(…)`, `( … )`, `<( … )`, `if` or `for` | as part of a longer word: `turpin release-notes`, `my-turpin release` |
 | over a line continued with `\` | in a file's name: `cat turpin-release.md` |
 | | the design's known misses: `bash -c '…'`, a value in a variable |
 
@@ -96,17 +97,17 @@ CI asserts the decision Claude Code acts on, never only the text printed.
 
 | Trigger | Fires | Does not fire |
 | --- | --- | --- |
-| `name-an-issue` | the chat tool; `gh issue comment`; `gh api -X POST …/issues/5/comments`; `git commit` | `gh issue view 5`; `gh api …/issues/5/comments` |
-| `raise-or-edit-an-issue` | `gh issue create`; `gh api -X POST …/issues`; the same with only `-f title=…`, which implies POST; `-X PATCH …/issues/5` | `gh api …/issues/5`; `gh api -X GET …/issues -f state=open`; a POST to `…/issues/5/comments` |
-| `record-a-decision` | an issue created or patched with `type=Decision` | `type=Requirement` with *Decision* in its title |
-| `plan-a-project` | an issue created or patched with `type=Project`, in its arguments, its heredoc or its `--input` file | `type=Requirement` with *Project* in its body |
+| `name-an-issue` | the chat tool; the GitHub connector's `add_issue_comment`; `gh issue comment`; `gh api -X POST …/issues/5/comments`; `git commit` | `gh issue view 5`; `gh api …/issues/5/comments`; the connector's `issue_read` |
+| `raise-or-edit-an-issue` | `gh issue create`; the connector's `issue_write`; `gh api -X POST …/issues`; the same with only `-f title=…`, which implies POST; `-X PATCH …/issues/5` | `gh api …/issues/5`; `gh api -X GET …/issues -f state=open`; a POST to `…/issues/5/comments`; the connector's `list_issues` |
+| `record-a-decision` | an issue created or patched with `type=Decision`, `--type Decision`, or `"type": "Decision"` with and without the space; the connector's `issue_write` with that type | `type=Requirement` with *Decision* in its title, in each form |
+| `plan-a-project` | the same forms with `Project`, in the call's arguments, its heredoc or its `--input` file, and inside `< <(gh api …)` | `type=Requirement` with *Project* in its body, in each form |
 | `set-a-field-or-milestone` | a POST to `…/issue-field-values`; a PATCH with `milestone=` | a GET of `…/issue-field-values` |
-| `design-a-project` | `Project State` set to `Design and Test Approach` | `Project State` set to `Scope`; a comment that holds the words |
-| `ship-a-change` | `turpin build SHA`; `turpin deploy preview SHA`; `Project State` set to `Deployment` | `turpin list`; `Project State` set to `Post-deployment` |
-| `change-or-read-production` | `turpin deploy production 1.2.3`; `turpin release`; `turpin rollback` | `turpin deploy preview SHA` |
+| `design-a-project` | `Project State` set to `Design and Test Approach`, as `{"field_id":…,"value":"…"}` in a heredoc and in an `--input` file | `Project State` set to `Scope`; a comment that holds the words |
+| `ship-a-change` | `turpin build SHA`; `turpin deploy preview SHA`; `Project State` set to `Deployment`, in the same two forms | `turpin list`; `Project State` set to `Post-deployment` |
+| `change-or-read-production` | `turpin deploy production 1.2.3`; `turpin release`; `turpin rollback`; `ssh HOST`; `scp F HOST:` | `turpin deploy preview SHA`; `ssh-add`; `git remote add o ssh://…` |
 | `branch-or-push` | `git switch -c x`; `git checkout -b x`; `git merge main`; `git push`; `git -C DIR push` | `git switch main`; `git checkout -- b`; `git stash push`; `git merge-base a b` |
 | `commit` | `git commit`; `git -C DIR commit` | `git log --grep commit`; `git commit-tree` |
-| `open-or-land-a-pull-request` | `gh pr create`; `gh api -X POST …/pulls`; `-X PUT …/pulls/5/merge`; `create-pr.sh` | `gh api …/pulls/5`; a POST to `…/pulls/5/comments` |
+| `open-or-land-a-pull-request` | `gh pr create`; `gh api -X POST …/pulls`; `-X PUT …/pulls/5/merge`; `create-pr.sh`; the connector's `create_pull_request` and `merge_pull_request` | `gh api …/pulls/5`; a POST to `…/pulls/5/comments`; the connector's `pull_request_read` |
 | `launch-an-agent` | the `Agent` tool | any other tool whose input names an agent |
 | `finish-a-thread` | the tool that resolves the thread | another tool of the same connector |
 | `write-a-document`, `write-a-test-or-check` | `git commit` in D8.2 to D8.4 | `git commit` in D8.1 |
@@ -125,18 +126,18 @@ CI asserts the decision Claude Code acts on, never only the text printed.
 | S6 | One command that creates an issue with `type=Project`; one that runs `git push && gh api -X POST …/pulls`; each repeated; then a call that fires one trigger shown and one not | D1.3 | O2 with each trigger's rules once; O1; then O2 with only the rules not yet shown |
 | S7 | A trigger from the main thread, then subagent 1, then subagent 2, then each again; and the same begun by a subagent | D3 | each agent's first is refused and its second allowed, in either order |
 | S8 | A trigger shown to the main thread and to a subagent; a summary of the main thread; the trigger from each; a session resumed; a session cleared | D2.3, D3 | O2 for the main thread, then O1; O1 for the subagent; O1; O2 |
-| S9 | Two calls firing one trigger, run at the same moment, 20 times | K8 | at least one refused with the rules each time, and state left readable |
+| S9 | Run at the same moment, 20 times each: two calls firing one trigger; two calls firing different triggers; one trigger from the main thread and a subagent | K8, K5 | at least one refused with the rules each time, and both for the last two; state left readable; every call's repeat is allowed |
 | S10 | Each fault in D6.2 to D6.5, with a firing call, the same again and a quiet call; then the fault repaired | D6 | O3, then O1, whichever call is first; with state unwritable, O3 each time and never a refusal, or it would refuse for ever; exit 0 throughout; repaired: O2 |
 | S11 | A read that hangs, with the deadline shortened; then one that ends just inside it | D6.6 | O3 within the deadline, with no process left running; then O2 |
 | S12 | S2 and S3 with `gh`, `curl` and `git fetch` replaced by stand-ins that record a call | K13 | none is called |
 | S13 | A refused call that holds a marker word; then a search of the state | K13 | the marker is nowhere |
-| S14 | Commits: each of D8.1 to D8.4; `git add F && git commit`; `git commit -a`; `git -C DIR commit`; the last repeated | D8 | the commit's own rules in each first call, and the rules of the files it changes, whichever way they were staged; O1 for the repeat |
+| S14 | Commits: each of D8.1 to D8.4; `git add F && git commit` where F is a new file; `git commit -a`; `git -C DIR commit`; the last repeated | D8 | the commit's own rules in each first call, and the rules of the files it changes, whichever way they were staged; O1 for the repeat |
 | S15 | A trigger with a `skill`, and one without | K2 | the reason names the skill; no skill is named |
 | S16 | A new trigger and rule added to the test's own register, with the hook and its wiring untouched | K10 | its call: O2 |
 | S17 | The setup script run twice in an empty home; then in one with a hook of another's | K10, D7 | one entry each for shell, agent and connector calls and for the start after a summary; `comment-check.sh`'s entry and the other hook are kept |
-| S18 | Two applications whose pins hold different wordings of one rule; a repository with no pin; a pin with no rule hook | D7.1–3 | the wording of the directory's pin; the default application's; O1 |
+| S18 | Through the wrapper that the setup script writes: two applications whose pins hold different wordings of one rule; a repository with no pin; a pin with no rule hook | D7.1–3 | the wording of the directory's pin; the default application's; O1 |
 | S19 | The path rules: `rules.py --write` in an empty tree; a hand edit; a file deleted; a file for a trigger that is gone; `--write` again. A `recall` rule whose trigger has a prompt; a pattern that cannot be read | K15, K17 | created with the trigger's rules and file patterns; O4 for the next three; then passes; O4 for the last two |
-| S20 | The missed-rules file: a good row; an unknown rule id; a retired id; an unknown level; a bad date; two misses at the rule's present level; one at it and one at an earlier level | K17, K18, R5 | accepted; O4; accepted; O4; O4; listed as 2; listed as 1 |
+| S20 | The missed-rules file: a good row; an unknown rule id; a retired id; an unknown level; a bad date; a `shown` that is not `yes`, `no` or `unknown`; two misses at the rule's present level, one shown and one not; one at it and one at an earlier level | K17, K18, R5 | accepted; O4; accepted; O4; O4; O4; listed as 2, 1 of them shown; listed as 1 |
 
 One further case reads the real `triggers.toml` and requires every trigger to
 have a row in table C, or to have no prompt and stay in `CLAUDE.md`.
@@ -155,8 +156,12 @@ have a row in table C, or to have no prompt and stay in `CLAUDE.md`.
 | T8 | (WSL) T2, T3 and T5 in a local session of Tile Lite Elite, and one trigger in Infrastructure and in the programme | D7.4 | as there; the triggers a local session lacks are listed: `finish-a-thread`, and chat text, which no tool carries |
 
 During T2, 20 quiet calls are timed with and without the hook, and the median
-difference is recorded against K14's 0.1 s. It is not a CI case, because a
-runner's speed varies.
+difference is recorded against K14's 0.1 s. A median above 0.2 s is a finding,
+answered before the merge. It is not a CI case, because a runner's speed varies.
+
+T5 and T8 run in throwaway checkouts whose `programme/` is at the branch's
+commit, because an application gets the hook only when its pin moves, after the
+merge.
 
 ## 6. Refusals and successes
 
@@ -218,8 +223,19 @@ files it names, so a stand-in gives it the same input as the real command:
 | the chat, GitHub and thread connectors | a small local server registered under the real connector's name, in a throwaway session, as in the trial |
 | `Agent` | the real tool, given a task of one line |
 
-Before each run, `command -v turpin gh` must show the stand-ins, or the run
-stops. `turpin deploy production` and `turpin release` are never run for real.
+**A cloud session reaches GitHub without a token**, because its proxy signs the
+request in. So:
+
+- the live tests run in a throwaway workspace whose clones have only local bare
+  remotes, `create-pr.sh`'s included;
+- `turpin` and `gh` are run there by bare name only; table B's by-path form is
+  CI's alone, where nothing is executed;
+- before each run the session under test runs `command -v turpin gh` through its
+  own `Bash` tool, and stops unless it shows the stand-ins;
+- T8 has no SSH agent or keys in its environment, because the local machine can
+  reach production.
+
+`turpin deploy production` and `turpin release` are never run for real.
 
 **Time.** The deadline comes from a setting that a test shortens.
 
