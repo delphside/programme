@@ -126,7 +126,7 @@ The register's 98 rules fall under 19 triggers:
 | plan a project | 11 | the same, with the type `Project` | hook, naming the raise-project skill |
 | set a field or a milestone | 8 | `gh api` writing either, a milestone itself included | hook, and `board-check.py` |
 | design a project | 3 | the same, with the value `Design and Test Approach` | hook |
-| branch or push | 7 | `git switch -c`, `git checkout -b`, `git merge`, `git push` | hook |
+| branch or push | 7 | a new branch (`git switch -c`, `git checkout -b`, `git branch`, `git worktree add -b`), `git merge`, `git pull`, `git push` | hook |
 | commit | 5 | `git commit` | hook; the git hooks still refuse, where an application has them |
 | open or land a pull request | 7 | `gh pr create` or `merge`, `gh api` creating or merging one, `create-pr.sh`, the GitHub connector's equivalent | hook |
 | ship a change | 13 | `turpin build`, `turpin deploy`, or the value `Deployment` | hook, naming the ship-a-change skill |
@@ -143,8 +143,9 @@ lists:
 | `paths` | the files whose opening loads its path rule, and whose change `git commit` looks for |
 
 **A command's words count where the shell would run them**: at the start of a
-line, after `;`, `&&`, `|`, `(` or `<(`, and behind `env`, `sudo`, `timeout` or
-a variable's setting. Words in quotes, a comment or a heredoc are only
+line, after `;`, `&&`, `|`, `(` or `<(`, and behind a
+variable's setting or a word that runs what follows, such as `env`, `sudo`,
+`timeout`, `nice`, `xargs` or `bash` with a script's name. Words in quotes, a comment or a heredoc are only
 mentioned, and stay silent. A value counts anywhere in the call that fired, and
 in the file that its `--input` or `@FILE` names.
 

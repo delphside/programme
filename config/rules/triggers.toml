@@ -57,7 +57,7 @@ description = "Raise, title and triage any issue, whether requirement, project o
 fires-on = [
   {tool = 'mcp__github__(issue_write|sub_issue_write)'},
   {command = 'gh( (-R|--repo) \S+)* issue (create|edit)( |$)'},
-  {command = 'gh api graphql ', holds = '\b(create|update)Issue\b'},
+  {command = 'gh api graphql ', holds = '\b((create|update)Issue|(add|remove|reprioritize)SubIssue|(add|remove)BlockedBy)\b'},
   {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/issues(/[^ /]+(/sub_issues?|/dependencies/blocked_by(/[^ /]+)?)?)?( |$)'},
 ]
 
@@ -74,7 +74,7 @@ fires-on = [{trigger = "raise-or-edit-an-issue", holds = '''\btype\\?["']?\s*[:=
 
 [design-a-project]
 means = "while a project is at `Design and Test Approach`"
-fires-on = [{trigger = "set-a-field-or-milestone", holds = '''\bvalue\\?["']?\s*[:=]\s*\\?["']?Design and Test Approach\b'''}]
+fires-on = [{trigger = "set-a-field-or-milestone", holds = '''\b(value|field_option_name)\\?["']?\s*[:=]\s*\\?["']?Design and Test Approach\b'''}]
 
 [set-a-field-or-milestone]
 means = "before moving an issue's state, or setting one of its fields or its milestone, and before naming a milestone"
@@ -82,6 +82,7 @@ fires-on = [
   {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/issue-field-values(/[^ /]+)?( |$)'},
   {command = 'gh api(?!.* (-X|--method)[ =]?GET)(?=.* (-X|--method|-f|-F|--field|--raw-field|--input)).*/milestones(/[^ /]+)?( |$)'},
   {command = 'gh api graphql ', holds = '\b(set|update|delete)IssueFieldValue\b'},
+  {command = 'gh( (-R|--repo) \S+)* issue (create|edit) (.* )?-m[ =]?\S'},
   {trigger = "raise-or-edit-an-issue", holds = '\b(milestone|issue_fields)\b'},
 ]
 
@@ -118,7 +119,7 @@ skill = "ship-a-change"
 description = "Take a change through preview, rehearsal and a production release, or deliver a tooling or Other change. Use when a change is ready to go out, or when a release is being cut or run against preview or rehearsal."
 fires-on = [
   {command = 'turpin (build|deploy)( |$)'},
-  {trigger = "set-a-field-or-milestone", holds = '''\bvalue\\?["']?\s*[:=]\s*\\?["']?Deployment\b'''},
+  {trigger = "set-a-field-or-milestone", holds = '''\b(value|field_option_name)\\?["']?\s*[:=]\s*\\?["']?Deployment\b'''},
 ]
 
 [change-or-read-production]

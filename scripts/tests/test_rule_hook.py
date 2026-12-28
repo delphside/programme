@@ -392,6 +392,7 @@ class AtACommit(Case):
         for i, form in enumerate((f"git -C {repo} commit -am x", f"cd {repo} && git add 'a b.md' && git commit -m x",
                                   "cd repo; git commit -a", "git -C repo -c a=b commit",
                                   f"cd {repo}; (cd /tmp && ls) && git commit -a", f"cd {repo}; N=$(cd /tmp; ls); git commit -a",
+                                  f'cd {repo}; N="$(cd /tmp; ls)"; git commit -a',
                                   f"cd {repo}; N=`cd /tmp; ls`; git commit -a", "(cd repo && git commit -a)")):
             self.assertEqual(self.call(form, session=f"s{i}"), O2)
             self.assertIn("Document rule four.", self.said, form)
@@ -425,7 +426,7 @@ class TheRealTriggers(Case):
             ["gh issue view 5", "gh api repos/o/r/issues/5/comments", github("issue_read"),
              "gh api repos/o/r/issues/5/comments --jq '.[] | -f'"]),
         "raise-or-edit-an-issue": (
-            ["gh api graphql -f query='mutation {updateIssue(x)}'", API + "/issues/5/sub_issues -F sub_issue_id=7",
+            ["gh api graphql -f query='mutation {updateIssue(x)}'", "gh api graphql -f query='mutation {addSubIssue(x)}'", API + "/issues/5/sub_issues -F sub_issue_id=7",
              API + "/issues/5/dependencies/blocked_by -F issue_id=7", "gh issue create -t x", "gh issue edit 5", API + "/issues -f title=x", "gh api repos/o/r/issues -f title=x",
              "gh api -X PATCH repos/o/r/issues/5 -F body=@f", "gh api repos/o/r/issues/5 --method PATCH -f state=closed",
              'gh api -X PATCH "repos/$REPO/issues/$N" -F body=@f', github("issue_write")],
@@ -445,13 +446,14 @@ class TheRealTriggers(Case):
             [API + "/issues -f type=Requirement -f body='A Project'", API + "/issues --input requirement.json"]),
         "set-a-field-or-milestone": (
             ["gh api graphql -f query='mutation($i: ID!) {setIssueFieldValue(input: {issueId: $i}) {x}}'",
-             STATE % '"Scope"', "gh api -X PATCH repos/o/r/issues/5 -F milestone=3",
+             STATE % '"Scope"', "gh api -X PATCH repos/o/r/issues/5 -F milestone=3", "gh issue edit 5 -m 1.2.3",
              "gh api -X DELETE repos/o/r/issues/5/issue-field-values/77", "gh api -X POST repos/o/r/milestones -f title=2026.12.27-1",
              'gh api --method PATCH "repos/{owner}/{repo}/milestones/$n" -f title="$new"',
              ("mcp__github__issue_write", {"issue_fields": [{"field_name": "x"}]})],
             ["gh api 'repos/o/r/milestones?state=open'", "gh api repos/o/r/milestones/7", "gh api repos/o/r/issues/5/issue-field-values", "gh api -X PATCH repos/o/r/issues/5 -f title=x"]),
         "design-a-project": (
-            [STATE % '"Design and Test Approach"', STATE % ' "Design and Test Approach"',
+            [("mcp__github__issue_write", {"issue_fields": [{"field_option_name": "Design and Test Approach"}]}),
+             STATE % '"Design and Test Approach"', STATE % ' "Design and Test Approach"',
              API + "/issues/5/issue-field-values --input design.json"],
             [STATE % '"Scope"', API + "/issues/5/comments -f body='value: Design and Test Approach'"]),
         "ship-a-change": (
@@ -463,7 +465,7 @@ class TheRealTriggers(Case):
             ["turpin deploy preview abc", "ssh-add", "git remote add o ssh://h/r"]),
         "branch-or-push": (
             ["git switch -c x", "git switch -q -c x", "git checkout -b x", "git checkout -q -B x origin/main",
-             "git checkout -bx", "git checkout -qb x", "git switch -qc x", "git branch -f x main", "xargs -I {} git push {}", "xargs -n 1 git push", "nice -n 5 git push", "nice git push", "git switch --create=x", "git branch x", "git worktree add ../x -b x", "git pull origin main",
+             "git checkout -bx", "git checkout -qb x", "git switch -qc x", "git branch -f x main", "xargs -I {} git push {}", "xargs -n 1 git push", "xargs -d '\\n' -n 1 git push", "nice -n 5 git push", "nice git push", "git switch --create=x", "git branch x", "git worktree add ../x -b x", "git pull origin main",
              "git merge main", "git push", "git -C /d push", "git -C /d -c a=b push -u origin x"],
             ["git branch --show-current", "git branch", "git worktree list", "git switch main", "git switch my-cool-branch", "git checkout my-box", "git checkout -- b", "git stash push", "git merge-base a b", "git log"]),
         "commit": (

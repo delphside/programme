@@ -56,7 +56,7 @@ HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([^\s'\"<>|;&()]+)\1")
 # Words that stand before a command and run it, each with the pattern of what it takes first.
 BEFORE = re.compile(
     r"(?:(?:if|then|elif|else|while|until|do|time|exec|command|nohup|!|\{) "
-    r"|(?:bash|sh|python3?) (?=[^-\s])|xargs (?:-[aEILnPs] \S+ |-\S+ )*|nice (?:-n \S+ |-\S+ )*"
+    r"|(?:bash|sh|python3?) (?=[^-\s])|xargs (?:-[adEILnPs] \S+ |-\S+ )*|nice (?:-n \S+ |-\S+ )*"
     r"|[A-Za-z_]\w*=\S* "
     r"|env (?:-u \S+ |-\S+ )*|sudo (?:-[ugh] \S+ |-\S+ )*|timeout (?:-[sk] \S+ |-\S+ )*\S+ )+")
 
