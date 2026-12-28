@@ -143,18 +143,18 @@ Journeys: [U2.1 Create and start a game](#u21-create-and-start-a-game),
 ### U2.1 Create and start a game
 
 A game exists from its first invitation, or from the start where nobody is
-invited, as in a game against bots (owner, 2026-12-28). Before that there is
-nothing worth keeping. The panel is in
+invited, as in a game against bots (owner, 2026-12-28). Before that only
+the creator's page has it, until they log out or close the page. The panel is in
 [71-07 *Setting up a game*](71-07-client.md#setting-up-a-game).
 
 ```mermaid
 flowchart TD
   s0((start)) --> c0["Creator: keeps or removes their own seat, adds bots,<br/>chooses edition and time limit (client only)<br/>TIME-1, TIME-2"]
-  c0 -- "leaves or cancels" --> r0["nothing was created, nobody was told"]
+  c0 -- "cancels, logs out or closes the page" --> r0["nothing was created, nobody was told"]
   c0 -- "nobody to invite: bots" --> c2["Creator: starts the game"]
   c2 --> v3{"two or more seats?<br/>GAME-3"}
   v3 -- no --> r3["not offered"]
-  v3 -- "yes: created and started" --> t4
+  v3 -- "yes: created and started in one request, or neither" --> t4
   c0 -- "adds a seat for a person" --> v1{"Server: a named player exists?<br/>GAME-9"}
   v1 -- no --> r1["refused, nothing created"]
   v1 -- yes --> t1["Server: game Not Started, its edition and time limit fixed<br/>own and bot seats Claimed;<br/>the person's seat Invited, its invitation sent"]

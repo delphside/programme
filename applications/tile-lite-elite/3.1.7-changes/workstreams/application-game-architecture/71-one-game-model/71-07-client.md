@@ -539,8 +539,9 @@ Lifecycle, so moves are never left unpaced.
 One panel serves a new game from the new-game button to the start (owner,
 2026-08-11 and 2026-12-28): a roster whose rows change state, with one line below
 to add a seat. It stays at the top of *Games*, and its layout does not change when
-the game is created, until the game starts or another is opened. After the page is
-loaded again, a waiting game is a row in *Your games* like any other.
+the game is created, until the game starts or another is opened. A new game or a
+waiting one that is not in the panel is a row in *Your games*, and choosing it puts
+it there.
 
 - **The roster holds real seats only**: the creator's own, bots, and people
   invited. Adding a person's seat is the invitation, whether by name, by email or
@@ -559,11 +560,17 @@ loaded again, a waiting game is a row in *Your games* like any other.
   with the seats in the order shown and the one being invited. Later seats are
   each a `seat_added`. Refused, nothing is created, and what was typed stays with
   the reason beside the line.
-- **Before it, everything is in the page.** Cancelling, leaving the page or
-  opening another game loses it, and nobody was told. Chat and *Abort game*
-  appear once the game exists, and *Cancel* goes. While the server's answer to
-  the first invitation is awaited, *Cancel*, the seats, the edition and the time
-  limit are disabled, as the invitation may already have been sent.
+- **Before it, the game is in the page alone, and in the list.** Nothing leaves the
+  list while its player stays logged in there (owner, 2026-12-28): opening another
+  game, or pressing a new-game button again, leaves this one as a row marked *Not
+  saved*, with its seats, edition, time limit and what was typed. There may be
+  several, each on its own. *Cancel* removes the one in the panel. All of them go
+  on logging out, however the session ends, and when the page is closed or
+  reloaded, by the client itself for a new build included. Nobody was told of any.
+- **Chat and *Abort game* appear once the game exists**, and *Cancel* goes. While
+  the server's answer to the first invitation or to *Start* is awaited, *Cancel*,
+  the seats, the edition and the time limit are disabled, as the game may already
+  exist.
 - **A first invitation whose answer is lost is never sent again by itself**, as
   the game may exist and the person have been told. What was typed stays, the page
   says that the invitation may have been sent, and the games list is read again
@@ -577,22 +584,29 @@ loaded again, a waiting game is a row in *Your games* like any other.
   that is the creator's own adds their own seat, a second one where they already
   hold one (GAME-4), and invites nobody.
 - **One *Start* button throughout**, disabled with its reason until it would be
-  accepted: every seat answered, and `MINIMUM_SEATS` of them held (GAME-3). Where
-  nobody was invited, it creates the game and starts it in one press. Opening
-  another game meanwhile does not stop the start, and the started game is then
-  not opened over it. Where the game is created and the start is refused, the game
-  is there, and *Start* then sends only the start.
+  accepted: every seat answered, and `MINIMUM_SEATS` of them held (GAME-3). Opening
+  another game meanwhile does not stop the start, and the started game is then not
+  opened over it.
+- **Where nobody was invited, *Start* creates and starts the game in one request**,
+  a `POST /games` with `start` true, which does both or neither. Where it fails,
+  nothing is saved: the new game stays as it was, with the reason, and *Start* may
+  be pressed again. Where the server is busy or the answer is lost, the list is
+  read again, as for a first invitation, because the game may have been started;
+  where it is lost, the page says so.
 - **Each row says its own state**: invited, joined where the seat is held,
   declined or withdrawn. The wire does not say who withdrew a seat, so neither
   does the row.
 
-GAME-3 says when a game is saved, and the client is what keeps to it. The server
-refuses only a create with no seat: a game of bots is created and then started in
-two requests, so it cannot tell one about to start from one nobody will. A game
-whose start was refused therefore exists meanwhile, waiting for *Start*. A game
-once created stays, whatever becomes of its seats: where the only person invited
-declines, the creator sees it, and may invite somebody else or abort (owner,
-2026-12-28).
+`start` is an optional field of `CreateGameRequest`, false where it is left out, in
+api 3.0, which has not been released. The server applies the start to the new game
+before it first saves it, under the start's own rules and refusals, so a refused
+one leaves no game, no invitation and no event. Without `start` it refuses only a
+create with no seat. GAME-3 says when a game is saved, and it is the client that
+keeps to it: it creates a game only by inviting somebody or by starting it.
+
+A game once created stays, whatever becomes of its seats: where the only person
+invited declines, the creator sees it, and may invite somebody else or abort
+(owner, 2026-12-28).
 
 A bot's name typed as a person's invites nobody. The client knows it by its
 `(bot)` ending, which no player's name may have (ACC-7), so before the game exists
