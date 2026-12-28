@@ -142,13 +142,23 @@ Journeys: [U2.1 Create and start a game](#u21-create-and-start-a-game),
 
 ### U2.1 Create and start a game
 
+A game exists from its first invitation, or from the start where nobody is
+invited, as in a game against bots (owner, 2026-12-28). Before that there is
+nothing worth keeping. The panel is in
+[71-07 *Setting up a game*](71-07-client.md#setting-up-a-game).
+
 ```mermaid
 flowchart TD
-  s0((start)) --> c1["Creator: chooses edition, time limit and seats<br/>GAME-3, TIME-1, TIME-2"]
-  c1 --> v1{"Server: at least two seats,<br/>every named seat a registered player?"}
+  s0((start)) --> c0["Creator: keeps or removes their own seat, adds bots,<br/>chooses edition and time limit (client only)<br/>TIME-1, TIME-2"]
+  c0 -- "leaves or cancels" --> r0["nothing was created, nobody was told"]
+  c0 -- "nobody to invite: bots" --> c2["Creator: starts the game"]
+  c2 --> v3{"two or more seats?<br/>GAME-3"}
+  v3 -- no --> r3["not offered"]
+  v3 -- "yes: created and started" --> t4
+  c0 -- "adds a seat for a person" --> v1{"Server: a named player exists?<br/>GAME-9"}
   v1 -- no --> r1["refused, nothing created"]
-  v1 -- yes --> t1["Server: game Not Started<br/>own and bot seats Claimed;<br/>invited seats Invited, their invitations sent"]
-  t1 --> i1["invitees answer, as in Accept or decline an invitation;<br/>the creator may arrange the seats meanwhile"]
+  v1 -- yes --> t1["Server: game Not Started, its edition and time limit fixed<br/>own and bot seats Claimed;<br/>the person's seat Invited, its invitation sent"]
+  t1 --> i1["the creator arranges the seats, as in Arrange the seats;<br/>invitees answer, as in Accept or decline an invitation"]
   i1 --> c3["Creator: starts the game"]
   c3 --> v2{"Server: no seat Invited,<br/>two or more left once spent seats drop?<br/>GAME-3"}
   v2 -- no --> r2["refused, nothing changes"]

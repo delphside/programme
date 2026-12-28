@@ -158,6 +158,9 @@ gains what this settles:
   is added, which is also when its invitation is sent
 - declining and withdrawing are final for that seat, and starting the game
   clears them
+- GAME-3 is checked only at the start: a game is created with at least one seat
+  ([*Setting up a game*](71-07-client.md#setting-up-a-game)), which
+  `MINIMUM_SEATS` in 4.4.1 and `POST /games` in 4.4.3 follow
 - GAME-9 widens: a seat has one invitation, fixed when it is added, and never
   a second; inviting again takes a new seat, and a reminder of an unanswered
   invitation, were one built, is the same invitation on the same seat (owner,

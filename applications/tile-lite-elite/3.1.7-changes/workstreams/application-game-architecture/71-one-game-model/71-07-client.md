@@ -534,6 +534,40 @@ They start at 600 ms and ten moves, a first guess that Core Client UI's user
 testing tunes. Playback ships in Core Client UI, which goes out with Core Game
 Lifecycle, so moves are never left unpaced.
 
+## Setting up a game
+
+One panel serves a new game from the new-game button to the start (owner,
+2026-08-11 and 2026-12-28). It stays at the top of *Games*, and its layout does
+not change when the game is created, until the game starts or another is opened.
+It is a roster whose rows change state, with one line below to add a seat.
+
+- **The roster holds real seats only**: the creator's own, bots, and people
+  invited. Adding a person's seat is the invitation, whether by name, by email or
+  open to anyone, so no row waits to be sent and there is no *Invite* for the
+  whole game. The new-game button chosen sets only the seats and the kind of seat
+  that the line starts on.
+- **The first invitation creates the game.** The client sends one `POST /games`
+  with the seats in the order shown and the one being invited. Later seats are
+  each a `seat_added`. Refused, nothing is created, and what was typed stays with
+  the reason beside the line.
+- **Before it, everything is in the page.** Cancelling, leaving the page or
+  opening another game loses it, and nobody was told. Chat and *Abort game*
+  appear once the game exists, and *Cancel* goes.
+- **The edition and the time limit are fixed by the first invitation**, since
+  they are the terms people were invited under. The panel says so beforehand, and
+  shows them as text afterwards.
+- **The creator may remove their own seat at any time**, and still invite. A name
+  that is the creator's own adds their own seat, and invites nobody.
+- **One *Start* button throughout**, disabled with its reason until it would be
+  accepted: every seat answered, and `MINIMUM_SEATS` of them held (GAME-3). Where
+  nobody was invited, it creates the game and starts it in one press.
+- **Each row says its own state**, with declined and withdrawn told apart. The
+  wire does not say who withdrew a seat, so neither does the row.
+
+A bot's account typed as a person's name creates the game with no invitation,
+because the client cannot tell it from a player's. The server gives the bot its
+seat at once (GAME-9).
+
 ## The page behind an invitation link
 
 The link opens the invitation as its own dialog, with no sign-in first (owner,

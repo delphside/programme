@@ -187,7 +187,9 @@ outright: *"A human seat needs a claim: named, open, or email."*
 asks for a seat of a kind (by name, by email or open) and the server creates the
 invitation, sends it, and returns the game with the seat already `Invited`. No
 seat waits unsent, so there is no state for it and no separate Send. A creator
-who adds the wrong seat withdraws it, as with any invitation.
+who adds the wrong seat withdraws it, as with any invitation. The first such
+seat creates the game (owner, 2026-12-28;
+[*Setting up a game*](71-07-client.md#setting-up-a-game)).
 
 ## Spent seats, and the start
 
@@ -237,9 +239,11 @@ invitation row and the seat's own row ([*The seat*](#the-seat)). So nothing
 kept refers to an old number. After the start the numbers are fixed, and the
 events of play name seats by number.
 
-It follows that **a game must still have two seats left** (GAME-3), checked
-when it is created and again at start, after the spent seats are dropped. A
-roster whose seats turned out to be spent, down to one or none, cannot start.
+It follows that **a game must still have two seats left** (GAME-3), checked at
+the start, after the spent seats are dropped. A roster whose seats turned out to
+be spent, down to one or none, cannot start. Before the start a game may have
+fewer. It is created with at least one seat, so a creator who holds none can
+invite people one at a time (owner, 2026-12-28).
 GAME-3 is what lets GAME-2's finish condition (at most one seat still playing)
 read one remaining seat as everybody else having left.
 
