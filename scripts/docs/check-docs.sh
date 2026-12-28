@@ -73,9 +73,9 @@ FAILED=0
 # anybody declared. Agents' worktrees under .claude/worktrees/ are copies of the
 # repository, so they are skipped (#441). In an application so is the `programme/`
 # submodule: its documents are checked in the programme repository, not as ours,
-# and so are the skills and agents linked from `.claude/` into it (#485). CI
+# and so are the skills, agents and path rules linked from `.claude/` into it. CI
 # checks the live programme checkout out at `.programme-live/`, also skipped. In
-# the programme itself the skills and agents are its own, and are linted.
+# the programme itself they are its own, and are linted.
 bold "1. markdownlint"
 # What else the linter skips is the application's: the technical profile's `documents.lint_ignore`.
 # (Read into a variable first: the status of a process substitution is lost.)
@@ -89,7 +89,7 @@ else
     echo "  cannot read documents.lint_ignore from the technical profile"
     FAILED=1
   fi
-  SKIP=("#.claude/worktrees" "#programme" "#.programme-live" "#.claude/skills" "#.claude/agents")
+  SKIP=("#.claude/worktrees" "#programme" "#.programme-live" "#.claude/skills" "#.claude/agents" "#.claude/rules")
 fi
 npx --yes markdownlint-cli2@0.23.2 "**/*.md" "${APP_IGNORE[@]}" "${SKIP[@]}" 2>&1 | tail -4 || FAILED=1
 
