@@ -144,13 +144,13 @@ Journeys: [U2.1 Create and start a game](#u21-create-and-start-a-game),
 
 A game exists from its first invitation, or from the start where nobody is
 invited, as in a game against bots (owner, 2026-12-28). Before that only
-the creator's page has it, until they log out or close the page. The panel is in
+the creator's own tab has it, until they log out or close the tab. The panel is in
 [71-07 *Setting up a game*](71-07-client.md#setting-up-a-game).
 
 ```mermaid
 flowchart TD
   s0((start)) --> c0["Creator: keeps or removes their own seat, adds bots,<br/>chooses edition and time limit (client only)<br/>TIME-1, TIME-2"]
-  c0 -- "cancels, logs out or closes the page" --> r0["nothing was created, nobody was told"]
+  c0 -- "cancels, logs out or closes the tab" --> r0["nothing was created, nobody was told"]
   c0 -- "nobody to invite: bots" --> c2["Creator: starts the game"]
   c2 --> v3{"two or more seats?<br/>GAME-3"}
   v3 -- no --> r3["not offered"]
