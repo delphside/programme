@@ -539,9 +539,10 @@ Lifecycle, so moves are never left unpaced.
 One panel serves a new game from the new-game button to the start (owner,
 2026-08-11 and 2026-12-28): a roster whose rows change state, with one line below
 to add a seat. It stays at the top of *Games*, and its layout does not change when
-the game is created, until the game starts or another is opened. A new game or a
-waiting one that is not in the panel is a row in *Your games*, and choosing it puts
-it there.
+the game is created, until the game starts or another is opened. A new game
+that is not in the panel is a row in *Your games*. Choosing one not yet saved puts
+it back in the panel; choosing one that exists opens it under its own row, as any
+game does, with the same roster, add line, *Start* and *Abort game*.
 
 - **The roster holds real seats only**: the creator's own, bots, and people
   invited. Adding a person's seat is the invitation, whether by name, by email or
