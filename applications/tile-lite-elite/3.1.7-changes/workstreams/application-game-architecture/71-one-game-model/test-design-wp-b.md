@@ -214,7 +214,7 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S61 | The first invitation is taken and its answer lost. What was typed stays, nothing is sent again, and the list, read again, shows the new game. Again, with the server busy (503): the page says so, the list shows no game, and pressing again creates it | D12.2, D10.4, D10.3, D10.1 | O23, O10, O22 |
 | S62 | Press Start on a game of bots. The create is taken and the start is refused as busy: the game is there with Start offered. Press it: one start is sent, and no second create | D13.4, D12.3, D10.3, D10.1 | O10, O6 |
 | S63 | *Play Stranger*, and send: one create with an open seat. Again, by email: one create with that address. Again, with a bot's name typed as a person's: the seat comes back held, as the bot's, and Start is offered | D12.1, D13.1, D8.2 to D8.4 | O10, O13, O6 |
-| S64 | `/health` carries `WP B-2`, and server versions that are not the client's: the top line shows all of them in order. This is in `client-version.spec.ts`, whose two cases without it stay as they are | D14.1, D15.1, D15.2, D14.2 | O24, O25 |
+| S64 | `/health` carries `WP B-2`, and server versions that are not the client's: the top line shows all of them in order. This is in `client-version.spec.ts`, whose two cases without it take `test_version` out of the answer, so that they hold on a named Preview too | D14.1, D15.1, D15.2, D14.2 | O24, O25 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
