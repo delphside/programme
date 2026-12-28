@@ -586,6 +586,14 @@ loaded again, a waiting game is a row in *Your games* like any other.
   declined or withdrawn. The wire does not say who withdrew a seat, so neither
   does the row.
 
+GAME-3 says when a game is saved, and the client is what keeps to it. The server
+refuses only a create with no seat: a game of bots is created and then started in
+two requests, so it cannot tell one about to start from one nobody will. A game
+whose start was refused therefore exists meanwhile, waiting for *Start*. A game
+once created stays, whatever becomes of its seats: where the only person invited
+declines, the creator sees it, and may invite somebody else or abort (owner,
+2026-12-28).
+
 A bot's account typed as a person's name creates the game with no invitation,
 because the client cannot tell it from a player's. The server gives the bot its
 seat at once (GAME-9).
