@@ -561,13 +561,20 @@ game does, with the same roster, add line, *Start* and *Abort game*.
   with the seats in the order shown and the one being invited. Later seats are
   each a `seat_added`. Refused, nothing is created, and what was typed stays with
   the reason beside the line.
-- **Before it, the game is in the page alone, and in the list.** Nothing leaves the
+- **Before it, the game is in the tab alone, and in the list.** Nothing leaves the
   list while its player stays logged in there (owner, 2026-12-28): opening another
   game, or pressing a new-game button again, leaves this one as a row marked *Not
   saved*, with its seats, edition, time limit and what was typed. There may be
   several, each on its own. *Cancel* removes the one in the panel. All of them go
-  on logging out, however the session ends, and when the page is closed or
-  reloaded, by the client itself for a new build included. Nobody was told of any.
+  on logging out, however the session ends, and on closing the tab. Nobody was told
+  of any.
+- **They survive a reload**, by hand or by the client itself for a new build
+  (owner, 2026-12-28), each as it was and in the panel if it was there. The web
+  client keeps them in the tab's `sessionStorage` with the account they belong to,
+  and takes back only that account's; logging out clears them. One whose first
+  invitation or start was unanswered at the reload comes back as one whose answer
+  was lost. What a new build cannot read is dropped, and where the browser refuses
+  storage they last until the reload.
 - **Chat and *Abort game* appear once the game exists**, and *Cancel* goes. While
   the server's answer to the first invitation or to *Start* is awaited, *Cancel*,
   the seats, the edition and the time limit are disabled, as the game may already

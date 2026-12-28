@@ -42,7 +42,7 @@ rules without reading the client.
 | R29 | DEL-5: a player who has left a game may hide it before it ends |
 | R30 | A finished game shows its player what it did to their rating, once its last move is drawn, and nothing where it changed none (design authority, 2026-12-23) |
 | R31 | The client says when the server is away, busy or failing, and asks again by itself only where 4.4.3 *What the web client does when the server is away, busy or failing* says |
-| R32 | A new game's panel lists real seats only. Adding a person's seat invites them, and the first invitation creates the game; before it nothing is sent, and the new game stays in its creator's list, as it was, until they cancel it, log out, or close or reload the page (71-07 *Setting up a game*) |
+| R32 | A new game's panel lists real seats only. Adding a person's seat invites them, and the first invitation creates the game; before it nothing is sent, and the new game stays in its creator's list, as it was, through a reload of the page, until they cancel it, log out or close the tab (71-07 *Setting up a game*) |
 | R33 | The first invitation fixes the edition and the time limit; the panel keeps its place and layout through it, until the start or another game is opened (71-07) |
 | R34 | GAME-3: two occupied seats to start and any number before; a create with no seat is refused, and a game once created stays, whatever becomes of its seats, and its creator still finds it after closing the page and coming back (71-07) |
 | R35 | A game nobody was invited to, such as one against bots, is created and started by one press of Start, in one request that does both or neither (71-07) |
@@ -218,6 +218,7 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S63 | *Play Stranger*, and send: one create with an open seat. Again, by email: one create with that address. Again, with a bot's name typed as a person's: the bot's seat is added and nothing is sent; Start then sends one create that starts, with the creator's seat and the bot's | D12.1, D13.1, D13.3, D8.2 to D8.4 | O10, O13, O6, O22 |
 | S64 | `/health` carries `WP B-2`, and server versions that are not the client's: the top line shows all of them in order. This is in `client-version.spec.ts`, whose two cases without it take `test_version` out of the answer, so that they hold on a named Preview too | D14.1, D15.1, D15.2, D14.2 | O24, O25 |
 | S65 | Set up two new games that differ in seats, edition, time limit and what is typed, and open a saved game: both are in the list, each marked *Not saved*, and stay through a refresh of the list and a lost connection. Choose each: it is as it was left. Invite a player from one: that one is created, and the other is still there. Again, a first invitation that is refused after another game was opened: the new game is still in the list, and choosing it shows the reason | D12.1, D12.2, D13.1, D13.3, D2.3, D10.2 | O22, O27, O10, O11 |
+| S66 | Set up two new games as in S65, one in the panel, and reload the page: both are there, each as it was, and that one in the panel. Again, with the session ended before the page is loaded again, and another player logging in: neither is there. Again, reload while the first invitation's answer is held: nothing is sent again, and the row says that it may have been saved. Again, with what was kept replaced by something unreadable: the page opens, with no new games | D12.1, D12.2, D13.1, D13.3, D10.4 | O27, O22, O23, O10 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
@@ -276,7 +277,7 @@ client:
 | S51 | client: accepting puts the invitation away before the answer |
 | S52 | client: the link is not read again after a refusal |
 
-S53 to S65 and U11 to U15 each record here what was broken, when they are built.
+S53 to S66 and U11 to U15 each record here what was broken, when they are built.
 
 ## 6. Refusals and successes
 
@@ -315,7 +316,7 @@ S53 to S65 and U11 to U15 each record here what was broken, when they are built.
 | R13 | S10, U2, S24 | R27 | S4, S5, U3 |
 | R14 | S10, U7 | R28 | U7 |
 | R29 | S31 | R30 | S9, U10 |
-| R31 | S37, S40, S41, S42, S45 | R32 | S53, S56, S57, S58, S60, S61, S63, S65, U12 |
+| R31 | S37, S40, S41, S42, S45 | R32 | S53, S56, S57, S58, S60, S61, S63, S65, S66, U12 |
 | R33 | S53, S56, S57, S58 | R34 | S55, S59, U11 |
 | R35 | S54, S62, S63, U12, U15 | R36 | S64, U13, U14 |
 
@@ -360,7 +361,7 @@ S53 to S65 and U11 to U15 each record here what was broken, when they are built.
 | S59 | R15, R34 | S60 | R32 |
 | S61 | R32 | S62 | R35 |
 | S63 | R32, R35 | S64 | R36 |
-| S65 | R32 | | |
+| S65 | R32 | S66 | R32 |
 
 S18 to S43 came from the change's review. S44 to S52 came with the emailed
 link's own page (owner, 2026-12-23), its review, and the checks of the
@@ -395,7 +396,7 @@ S64, U13 and U14 with naming the version under test, the same day.
 
 **Browser**, in `e2e/tests/`: S1 and S2 in `ui-state.spec.ts`, S3 to S10, S18
 to S27, S33, S34 and S36 to S40 in `stub-play.spec.ts`, and S11 to S17, S28 to
-S32, S35, S41 to S63 and S65 in `stub-seats.spec.ts`.
+S32, S35, S41 to S63, S65 and S66 in `stub-seats.spec.ts`.
 
 | ID | Test |
 | --- | --- |
@@ -464,6 +465,7 @@ S32, S35, S41 to S63 and S65 in `stub-seats.spec.ts`.
 | S63 | `an open seat or an email can be the first to create the game`, `a bot's name typed as a person's adds its seat and sends nothing` |
 | S64 | `a version under test is named, with the server's versions beside the client's`, in `client-version.spec.ts` |
 | S65 | `new games stay in the list while their player is logged in`, `a refused first invitation is still there to come back to` |
+| S66 | `new games come back after a reload, for the same player only`, `a new game reloaded before its answer may have been saved` |
 
 S13's thirteen tests are two with that name, one for logging in and one for
 registering; `a link is accepted as the player signed in`; four named
