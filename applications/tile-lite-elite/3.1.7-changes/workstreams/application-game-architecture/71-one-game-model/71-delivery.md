@@ -17,8 +17,9 @@ too wide to sit on `main` unshipped: once there, a smaller unrelated project
 could only release from a branch of its own. So `main` stays releasable for
 everybody else, and `main` is merged into `release/1.0.0` after every release
 ([4.3.13 §1.8](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.13-branches.md#18-keep-a-release-branch-current)),
-so the project does not drift. 1.0.0 ships as soon as Core and Core Client UI
-are proven, and `main` then fast-forwards to it.
+so the project does not drift. Once Core and Core Client UI are proven
+together, `main` fast-forwards to the release branch and 1.0.0 is made and
+ships.
 
 ## How the 1.0.0 line is built
 
@@ -34,8 +35,9 @@ flowchart LR
   F -->|"merge, once tested alone"| A
   A -->|"branch, once WP F is in"| B["WP B, #269"]
   A -.->|"later contract commits"| B
-  A -->|"cut, once WP A passes its tests"| R["release/1.0.0"]
-  B -->|"merge, once tested"| R
+  A -->|"cut, once WP A is tested and folded"| R["release/1.0.0"]
+  B -->|"merge, once tested and folded"| R
+  R -->|"fast-forward, once tested as a whole"| main
 ```
 
 - **WP A** branches off `main`. Its first commit makes `game-wire` from the
@@ -50,8 +52,20 @@ flowchart LR
   contract commits as they land. Until the two meet, it is built and tested
   against a stub server behind the client's link
   ([`71-test-approach.md`](71-test-approach.md)).
-- **`release/1.0.0`** is cut from WP A's branch once WP A passes its own tests.
-  WP B merges into it once tested, and the two are then tested together there.
+- **`release/1.0.0`** brings the packages together. `main` does not take WP A by
+  itself:
+  1. WP A passes its own tests, takes `main` in a last time and is folded onto
+     `main`'s tip
+     ([1.2](../../../../../../docs/1.2-change-lifecycle.md#when-main-moves-under-a-branch)).
+  2. `release/1.0.0` is cut from the folded commit.
+  3. WP B takes in WP A's last commits, is folded onto the same commit and,
+     once tested, is merged into `release/1.0.0`
+     ([4.3.13 §1.8.1](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.13-branches.md#181-merge-a-project-into-a-release-branch)).
+  4. The release branch, which is never folded, takes `main` in a last time.
+     CI, Preview and Rehearsal run at its tip, and `main` fast-forwards to it.
+
+  A fault found on the release branch is fixed on its package's branch and
+  merged in again.
 
 **#576 *sqlx 0.9 upgrade* merges straight to `main`**, at sqlx 0.9.1, and
 takes #596 *libsqlite3-sys 0.39 when sqlx allows it* in the same pull
