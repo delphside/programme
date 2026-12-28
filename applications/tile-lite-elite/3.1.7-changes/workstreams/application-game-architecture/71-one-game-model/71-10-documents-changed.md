@@ -160,11 +160,12 @@ gains what this settles:
   clears them
 - GAME-3 becomes (owner, 2026-12-28): *A game needs at least two occupied seats
   to start (`MINIMUM_SEATS`). Before that it may have any number, including none.
-  A game is saved once it starts, or once anyone other than its creator or a bot
-  has been invited.* The row for `MINIMUM_SEATS` in 4.4.1 takes over why it is
-  never below two: GAME-2 would end a one-seat game on its first turn, with that
-  seat the winner. `POST /games` in 4.4.3 says that a create with no seat is
-  refused ([*Setting up a game*](71-07-client.md#setting-up-a-game))
+  A game is saved, meaning it is still in its creator's games list after they
+  close the page and come back, once it starts, or once anyone other than its
+  creator or a bot has been invited.* The row for `MINIMUM_SEATS` in 4.4.1 takes
+  over why it is never below two: GAME-2 would end a one-seat game on its first
+  turn, with that seat the winner. `POST /games` in 4.4.3 says that a create with
+  no seat is refused ([*Setting up a game*](71-07-client.md#setting-up-a-game))
 - GAME-9 widens: a seat has one invitation, fixed when it is added, and never
   a second; inviting again takes a new seat, and a reminder of an unanswered
   invitation, were one built, is the same invitation on the same seat (owner,
