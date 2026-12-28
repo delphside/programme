@@ -594,9 +594,11 @@ once created stays, whatever becomes of its seats: where the only person invited
 declines, the creator sees it, and may invite somebody else or abort (owner,
 2026-12-28).
 
-A bot's account typed as a person's name creates the game with no invitation,
-because the client cannot tell it from a player's. The server gives the bot its
-seat at once (GAME-9).
+A bot's name typed as a person's invites nobody. The client knows it by its
+`(bot)` ending, which no player's name may have (ACC-7), so before the game exists
+it adds that bot's seat to the panel and sends nothing. The create then asks for
+the seat by the name typed, and the server gives it to the bot at once (GAME-9). A
+name that is no bot's is refused at that create, and nothing is created.
 
 ## Naming the version under test
 

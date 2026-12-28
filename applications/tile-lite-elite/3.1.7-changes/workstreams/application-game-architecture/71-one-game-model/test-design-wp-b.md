@@ -213,7 +213,7 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S60 | The creator types their own name as the first person: their own seat is added, and nothing is sent. Again with their own seat there, and the name typed in another case: it is a second one. Invite a player: one create is sent, with one seat by the creator's claim and one by their name | D12.1, D13.1, D13.2, D12.3 | O22, then O10 |
 | S61 | The first invitation is taken and its answer lost. What was typed stays, nothing is sent again, and the list, read again, shows the new game. Again, with the server busy (503): the page says so, the list shows no game, and pressing again creates it | D12.2, D10.4, D10.3, D10.1 | O23, O10, O22 |
 | S62 | Press Start on a game of bots. The create is taken and the start is refused as busy: the game is there with Start offered. Press it: one start is sent, and no second create | D13.4, D12.3, D10.3, D10.1 | O10, O6 |
-| S63 | *Play Stranger*, and send: one create with an open seat. Again, by email: one create with that address. Again, with a bot's name typed as a person's: the seat comes back held, as the bot's, and Start is offered | D12.1, D13.1, D8.2 to D8.4 | O10, O13, O6 |
+| S63 | *Play Stranger*, and send: one create with an open seat. Again, by email: one create with that address. Again, with a bot's name typed as a person's: the bot's seat is added and nothing is sent; Start then sends one create, with the creator's seat and the bot's, and one start | D12.1, D13.1, D13.3, D8.2 to D8.4 | O10, O13, O6, O22 |
 | S64 | `/health` carries `WP B-2`, and server versions that are not the client's: the top line shows all of them in order. This is in `client-version.spec.ts`, whose two cases without it take `test_version` out of the answer, so that they hold on a named Preview too | D14.1, D15.1, D15.2, D14.2 | O24, O25 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
@@ -313,7 +313,7 @@ S53 to S64 and U11 to U14 each record here what was broken, when they are built.
 | R29 | S31 | R30 | S9, U10 |
 | R31 | S37, S40, S41, S42, S45 | R32 | S53, S56, S57, S58, S60, S61, S63, U12 |
 | R33 | S53, S56, S57, S58 | R34 | S55, S59, U11 |
-| R35 | S54, S62, U12 | R36 | S64, U13, U14 |
+| R35 | S54, S62, S63, U12 | R36 | S64, U13, U14 |
 
 | Scenario | Rules | Scenario | Rules |
 | --- | --- | --- | --- |
@@ -355,7 +355,7 @@ S53 to S64 and U11 to U14 each record here what was broken, when they are built.
 | S57 | R32, R33 | S58 | R32, R33 |
 | S59 | R15, R34 | S60 | R32 |
 | S61 | R32 | S62 | R35 |
-| S63 | R32 | S64 | R36 |
+| S63 | R32, R35 | S64 | R36 |
 
 S18 to S43 came from the change's review. S44 to S52 came with the emailed
 link's own page (owner, 2026-12-23), its review, and the checks of the
@@ -455,7 +455,7 @@ S32, S35 and S41 to S63 in `stub-seats.spec.ts`.
 | S60 | `the creator's own name is their own seat` |
 | S61 | `a first invitation whose answer is lost is not sent again by itself`, `a first invitation the server was too busy for can be sent again` |
 | S62 | `a game created but not started is started by the next press` |
-| S63 | `an open seat, an email or a bot's name can be the first to create the game` |
+| S63 | `an open seat or an email can be the first to create the game`, `a bot's name typed as a person's adds its seat and sends nothing` |
 | S64 | `a version under test is named, with the server's versions beside the client's`, in `client-version.spec.ts` |
 
 S13's thirteen tests are two with that name, one for logging in and one for
