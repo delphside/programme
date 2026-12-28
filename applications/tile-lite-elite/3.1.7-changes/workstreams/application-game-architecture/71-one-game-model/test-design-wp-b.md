@@ -219,6 +219,7 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S64 | `/health` carries `WP B-2`, and server versions that are not the client's: the top line shows all of them in order. This is in `client-version.spec.ts`, whose two cases without it take `test_version` out of the answer, so that they hold on a named Preview too | D14.1, D15.1, D15.2, D14.2 | O24, O25 |
 | S65 | Set up two new games that differ in seats, edition, time limit and what is typed, and open a saved game: both are in the list, each marked *Not saved*, and stay through a refresh of the list and a lost connection. Choose each: it is as it was left. Invite a player from one: that one is created, and the other is still there. Again, a first invitation that is refused after another game was opened: the new game is still in the list, and choosing it shows the reason | D12.1, D12.2, D13.1, D13.3, D2.3, D10.2 | O22, O27, O10, O11 |
 | S66 | Set up two new games as in S65, one in the panel, and reload the page: both are there, each as it was, and that one in the panel. Again, with the session ended before the page is loaded again, and another player logging in: neither is there. Again, reload while the first invitation's answer is held: nothing is sent again, and the row says that it may have been saved. Again, with what was kept replaced by something unreadable: the page opens, with no new games | D12.1, D12.2, D13.1, D13.3, D10.4 | O27, O22, O23, O10 |
+| S67 | One player is logged in on two browsers, with a different new game set up in each: neither shows the other's. Invite a player from the first: that game is in both lists, once in each, and the second's own is still there. Log out of the second and in again: the saved game is there, its own is not, and the first is as it was | D12.1, D12.3 | O22, O27, O10 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
@@ -277,7 +278,7 @@ client:
 | S51 | client: accepting puts the invitation away before the answer |
 | S52 | client: the link is not read again after a refusal |
 
-S53 to S66 and U11 to U15 each record here what was broken, when they are built.
+S53 to S67 and U11 to U15 each record here what was broken, when they are built.
 
 ## 6. Refusals and successes
 
@@ -316,8 +317,8 @@ S53 to S66 and U11 to U15 each record here what was broken, when they are built.
 | R13 | S10, U2, S24 | R27 | S4, S5, U3 |
 | R14 | S10, U7 | R28 | U7 |
 | R29 | S31 | R30 | S9, U10 |
-| R31 | S37, S40, S41, S42, S45 | R32 | S53, S56, S57, S58, S60, S61, S63, S65, S66, U12 |
-| R33 | S53, S56, S57, S58 | R34 | S55, S59, U11 |
+| R31 | S37, S40, S41, S42, S45 | R32 | S53, S56, S57, S58, S60, S61, S63, S65, S66, S67, U12 |
+| R33 | S53, S56, S57, S58 | R34 | S55, S59, S67, U11 |
 | R35 | S54, S62, S63, U12, U15 | R36 | S64, U13, U14 |
 
 | Scenario | Rules | Scenario | Rules |
@@ -362,6 +363,7 @@ S53 to S66 and U11 to U15 each record here what was broken, when they are built.
 | S61 | R32 | S62 | R35 |
 | S63 | R32, R35 | S64 | R36 |
 | S65 | R32 | S66 | R32 |
+| S67 | R32, R34 | | |
 
 S18 to S43 came from the change's review. S44 to S52 came with the emailed
 link's own page (owner, 2026-12-23), its review, and the checks of the
@@ -396,7 +398,7 @@ S64, U13 and U14 with naming the version under test, the same day.
 
 **Browser**, in `e2e/tests/`: S1 and S2 in `ui-state.spec.ts`, S3 to S10, S18
 to S27, S33, S34 and S36 to S40 in `stub-play.spec.ts`, and S11 to S17, S28 to
-S32, S35, S41 to S63, S65 and S66 in `stub-seats.spec.ts`.
+S32, S35, S41 to S63 and S65 to S67 in `stub-seats.spec.ts`.
 
 | ID | Test |
 | --- | --- |
@@ -466,6 +468,7 @@ S32, S35, S41 to S63, S65 and S66 in `stub-seats.spec.ts`.
 | S64 | `a version under test is named, with the server's versions beside the client's`, in `client-version.spec.ts` |
 | S65 | `new games stay in the list while their player is logged in`, `a refused first invitation is still there to come back to` |
 | S66 | `new games come back after a reload, for the same player only`, `a new game reloaded before its answer may have been saved` |
+| S67 | `a player on two browsers has different new games and the same saved ones` |
 
 S13's thirteen tests are two with that name, one for logging in and one for
 registering; `a link is accepted as the player signed in`; four named
