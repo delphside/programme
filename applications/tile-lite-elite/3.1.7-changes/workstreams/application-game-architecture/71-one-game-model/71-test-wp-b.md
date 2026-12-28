@@ -6,8 +6,9 @@ in [`71-02-overview.md`](71-02-overview.md), *Work packages*.
 
 ## What it proves
 
-The client half: one writer of the server cache, and a composition that
-survives what it should and nothing else. The conditions and scenarios are in
+The client half: one writer of the server cache, a composition that survives
+what it should and nothing else, and one panel that sets up a game; with
+GAME-3's check at creation on the server. The conditions and scenarios are in
 [`test-design-wp-b.md`](test-design-wp-b.md).
 
 ## Which layers it uses
@@ -27,10 +28,11 @@ with WP A's server comes on `release/1.0.0`.
 ## The journeys and rules it covers
 
 *Take a turn*, the composing step, and *Abort a game*, from
-[`71-functional.md`](71-functional.md); GAME-4's client half; and the
-requirements #313 *The brand in the topbar is text only, so the icon does not
-appear where the product is named* and #88 *out-of-turn staging and rearranging
-tiles*.
+[`71-functional.md`](71-functional.md); GAME-4's client half; *Create and
+start a game* and *Arrange the seats*, with GAME-3's check at creation, which
+is a server change; and the requirements #313 *The brand in the topbar is text
+only, so the icon does not appear where the product is named* and #88
+*out-of-turn staging and rearranging tiles*.
 
 ## Its acceptance
 
@@ -45,4 +47,7 @@ tiles*.
 - [x] **Claude** — INV-2's page: following an unanswered link opens the invitation with no sign-in first and names the inviter and the invited address; signed out, Accept shows the sign-in dialog, and signing in or registering there takes the seat; signed in, Accept takes the seat for the account it names, and Accept as another account takes it for the one signed in to next; Decline spends the seat with no session; Decide later, and abandoning the sign-in, send nothing, and the link still works; an accept whose answer is lost or refused as busy leaves the visitor able to accept again, and the game then opens
 - [x] **Claude** — INV-8's page: following a spent link shows who sent the invitation and that it is no longer available, never the address or who answered it, and offers a signed-out visitor sign-in; followed by the account that accepted it and still has the seat, signed in, it opens the game (on WP A's answer); a link to a game that has started or was aborted says so at once, to anybody but that account
 - [x] **Claude** — GAME-10's page: a signed-in player sees the games with an open seat, can take one, and a game whose seat is taken or withdrawn, or which has started, is no longer listed (on WP A's list)
+- [ ] **Claude** — GAME-3 at creation, the server's half: a create with no seat is refused as `TOO_FEW_SEATS` and creates nothing; a create with one seat, whether the creator's own, a bot's or an invited one, succeeds and sends the invitation it asks for; and that game cannot start until two seats are held, however it came to have one
+- [ ] **Claude** — a new game's panel, before anybody is invited: it lists the creator's own seat and any bots, sends nothing, and is lost on Cancel or on opening another game; the first invitation sends one create with the seats in the order shown and the edition and time limit chosen, and later ones each add a seat; a refused first invitation creates nothing and keeps what was typed
+- [ ] **Claude** — a new game's panel, from the first invitation: it stays in the same place with the same rows, its edition and time limit no longer change, and each row says whether its seat is invited, held, declined or withdrawn; a creator who has removed their own seat can invite one person, and Start then waits for a second held seat; a game with only bots is created and started by one press of Start
 - [ ] **owner** — on Preview, deployed from `release/1.0.0` with WP A's server, a move made in one tab shows in another without a refresh, and the panes agree

@@ -52,6 +52,14 @@ flowchart LR
   contract commits as they land. Until the two meet, it is built and tested
   against a stub server behind the client's link
   ([`71-test-approach.md`](71-test-approach.md)).
+- **The owner tries internal versions on Preview first**, and several are
+  expected before 1.0.0 (owner, 2026-12-28). Each is a commit of WP B's branch,
+  which holds WP A, with the findings on the one before it. A fault in the server
+  is fixed on WP A's branch and merged into WP B's; the one check that
+  [*Setting up a game*](71-07-client.md#setting-up-a-game) changes is made on
+  WP B's. WP A's tests on Rehearsal need not wait for the last version: a test
+  whose code changes afterwards is run again. Folding, and each package's
+  approval at its final commit, wait until the owner is content with a version.
 - **`release/1.0.0`** brings the packages together. `main` does not take WP A by
   itself:
   1. WP A passes its own tests, takes `main` in a last time and is folded onto

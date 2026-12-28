@@ -43,6 +43,11 @@ rules without reading the client.
 | R30 | A finished game shows its player what it did to their rating, once its last move is drawn, and nothing where it changed none (design authority, 2026-12-23) |
 | R31 | The client says when the server is away, busy or failing, and asks again by itself only where 4.4.3 *What the web client does when the server is away, busy or failing* says |
 
+| R32 | A new game's panel lists real seats only. Adding a person's seat invites them, and the first invitation creates the game; before it nothing is sent, and leaving loses it (71-07 *Setting up a game*) |
+| R33 | The first invitation fixes the edition and the time limit; the panel keeps its place and layout through it, until the start or another game is opened (71-07) |
+| R34 | GAME-3 at creation: a game is created with at least one seat, and none is refused |
+| R35 | A game nobody was invited to, such as one against bots, is created and started by one press of Start (71-07) |
+
 ## 2. Conditions, grouped into dimensions
 
 **D1 *game status*** (complete): **D1.1** Waiting · **D1.2** Active · **D1.3** Finished · **D1.4** Aborted
@@ -67,6 +72,10 @@ rules without reading the client.
 
 **D11 *socket*** (complete): **D11.1** open · **D11.2** dropped then reopened · **D11.3** closed for good
 
+**D12 *new game's stage*** (complete): **D12.1** nobody invited · **D12.2** the first invitation sent, not answered by the server · **D12.3** created
+
+**D13 *seats before the first invitation*** (not complete): **D13.1** the creator's own · **D13.2** none · **D13.3** own and bots · **D13.4** bots only
+
 ## 3. Outcomes
 
 | ID | Outcome |
@@ -90,6 +99,10 @@ rules without reading the client.
 | O17 | The client opens no further socket for that game |
 | O18 | The rating before and after the game shows, with the difference |
 | O19 | The page says that the server is away or busy, and asks again until it answers |
+
+| O20 | The panel is the one it was, in the same place, with the seats in the same order |
+| O21 | The edition and the time limit can be changed, or not, as stated |
+| O22 | No game is created and nobody is invited |
 
 ## 4. Matrix
 
@@ -184,6 +197,14 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S50 | Follow a used link already signed in as the account that accepted it, whose latest game is another: the link's game opens, with nothing to press and nothing sent | D9.2, D2.3 | O3, O10 |
 | S51 | Accept a link, signed in and again by signing in from the page. The server is busy: the invitation stays, saying so, with Accept offered. Accept again: the game opens. Again signed in, with the accept taken and its answer lost | D9.1, D10.3, D10.1 | O3, O10 |
 | S52 | Accept a link that the same account has already accepted, in a game that has started since. The accept is refused, and the game opens with no error | D10.2, D9.2 | O3, O10 |
+| S53 | Choose *Play Friend*: the panel shows the creator's own seat only, and nothing is sent. Add a bot, move it first, and change the edition and the time limit. Invite a player by name: one create is sent, with the three seats in that order and those terms. The panel stays, and the terms are now text. Invite by email and offer an open seat: each is one more message | D12.1, D12.3, D13.1, D13.3, D8.1 to D8.3 | O10, O20, O21 |
+| S54 | *Bot Showdown!* shows two bots and sends nothing. Remove one: Start is not offered, and the page says a game needs two seats. Add it again and press Start: one create and one start are sent, and play begins | D13.4, D12.1, D7.2 | O6, O10 |
+| S55 | Remove the creator's own seat and invite one player: the game is created with that one seat. The player accepts: Start is not offered, and the page says a game needs two seats. Invite another, who accepts: Start works, and the creator watches | D13.2, D12.3, D8.4, D6.1 | O10, O6 |
+| S56 | The first invitation names nobody known: its sentence shows by the line, the name stays, and the edition can still be changed. Correct the name: the game is created | D12.2, D10.2, D10.1 | O11, O22, O21, O10 |
+| S57 | Before any invitation, Cancel; and again, open another game. The panel goes and nothing is sent. After one, Cancel is not offered and *Abort game* is | D12.1, D12.3, D2.3 | O22, O3 |
+| S58 | Send the first invitation with its answer held, and press again: one create is sent. Open another game, and the answer comes: the other game stays, and the new one is in the list | D12.2, D2.3, D10.1 | O10, O3 |
+| S59 | One invited player declines, and the creator removes the seat of another. The two rows say declined and withdrawn. Start waits for neither | D8.5, D12.3 | O13, O6 |
+| S60 | The creator types their own name as the first person: their own seat is added, and nothing is sent | D12.1, D13.2 | O22 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
@@ -242,12 +263,17 @@ client:
 | S51 | client: accepting puts the invitation away before the answer |
 | S52 | client: the link is not read again after a refusal |
 
+S53 to S60 and U11 each record here what was broken, when they are built.
+
 ## 6. Refusals and successes
 
 | Refused | Then succeeds |
 | --- | --- |
 | S4: Play not offered off turn | offered on turn, and accepted |
 | S6: `MOVE_REFUSED` | a changed word is accepted |
+| S54, S55: Start with one seat held | Start with two |
+| S56: a first invitation that names nobody | the same line, with a name that exists |
+| U11: a create with no seat | a create with one |
 | S8: staging while behind | staging once caught up |
 | S11: Start with a seat pending | Start once every seat is answered |
 | S12: a used link | the same link for the account that accepted it |
@@ -258,8 +284,8 @@ client:
 
 | Rule | Scenarios | Rule | Scenarios |
 | --- | --- | --- | --- |
-| R1 | S3, S4, S7, U1 | R15 | S11 |
-| R2 | S2, S3, S17, U2, S23, S26, S27, S29, S34, S35, S36, S38, S39 | R16 | S11, U6, S32 |
+| R1 | S3, S4, S7, U1 | R15 | S11, S53, S59 |
+| R2 | S2, S3, S17, U2, S23, S26, S27, S29, S34, S35, S36, S38, S39 | R16 | S11, U6, S32, S54, S55, U11 |
 | R3 | S1, S2, S3, S9, U3 | R17 | S13, S28, S30, S44, S45, S47, S51 |
 | R4 | S4, S5, U3, S19, S20, S21 | R18 | S11, U7 |
 | R5 | S4, S10, U6 | R19 | S12, S13, U8, S43, S46, S48, S49, S50, S52 |
@@ -273,7 +299,9 @@ client:
 | R13 | S10, U2, S24 | R27 | S4, S5, U3 |
 | R14 | S10, U7 | R28 | U7 |
 | R29 | S31 | R30 | S9, U10 |
-| R31 | S37, S40, S41, S42, S45 | | |
+| R31 | S37, S40, S41, S42, S45 | R32 | S53, S56, S57, S58, S60 |
+| R33 | S53, S56, S57 | R34 | S55, U11 |
+| R35 | S54 | | |
 
 | Scenario | Rules | Scenario | Rules |
 | --- | --- | --- | --- |
@@ -310,10 +338,15 @@ client:
 | S47 | R17 | S48 | R19 |
 | S49 | R19 | S50 | R19 |
 | S51 | R17 | S52 | R19 |
+| S53 | R15, R32, R33 | S54 | R16, R35 |
+| S55 | R16, R34 | S56 | R32, R33 |
+| S57 | R32, R33 | S58 | R32 |
+| S59 | R15 | S60 | R32 |
 
 S18 to S43 came from the change's review. S44 to S52 came with the emailed
 link's own page (owner, 2026-12-23), its review, and the checks of the
-test manager and the design authority.
+test manager and the design authority. S53 to S60 and U11 came with setting up a
+game in one panel (owner, 2026-12-28).
 
 ## 8. Approach
 
@@ -336,7 +369,7 @@ test manager and the design authority.
 
 **Browser**, in `e2e/tests/`: S1 and S2 in `ui-state.spec.ts`, S3 to S10, S18
 to S27, S33, S34 and S36 to S40 in `stub-play.spec.ts`, and S11 to S17, S28 to
-S32, S35 and S41 to S52 in `stub-seats.spec.ts`.
+S32, S35 and S41 to S60 in `stub-seats.spec.ts`.
 
 | ID | Test |
 | --- | --- |
@@ -392,6 +425,14 @@ S32, S35 and S41 to S52 in `stub-seats.spec.ts`.
 | S50 | `a link opens its game, and not the latest, for the player who accepted it` |
 | S51 | `a link whose accept fails … can be accepted again`, `a link whose accept is taken but not answered can be accepted again` |
 | S52 | `an accept refused because it was taken before the start opens the game` |
+| S53 | `inviting the first player creates the game in the same panel` |
+| S54 | `a game of bots exists only once it is started` |
+| S55 | `a creator with no seat invites one player and then waits for a second` |
+| S56 | `a first invitation that is refused creates nothing and keeps the name` |
+| S57 | `a new game nobody is invited to is dropped` |
+| S58 | `a first invitation is sent once, and answered late opens over nothing` |
+| S59 | `a declined seat and a withdrawn one are told apart` |
+| S60 | `the creator's own name is their own seat` |
 
 S13's thirteen tests are two with that name, one for logging in and one for
 registering; `a link is accepted as the player signed in`; four named
@@ -422,6 +463,13 @@ S43 is a test for each of the two statuses.
 
 `compose.rs` holds the composer's own tests: typing, the cursor, dragging,
 blanks and the preview.
+
+**Server**, in `crates/server-game/src/app/tests_lifecycle.rs`, against the real
+router and database:
+
+| ID | Covers | Test |
+| --- | --- | --- |
+| U11 | GAME-3 at creation and at the start | `a_create_with_no_seat_is_refused_and_one_seat_is_enough_until_the_start`, which replaces WP A's test of the earlier rule |
 
 ## 10. Gaps
 
