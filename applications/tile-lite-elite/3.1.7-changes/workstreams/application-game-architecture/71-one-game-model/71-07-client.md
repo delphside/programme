@@ -537,26 +537,39 @@ Lifecycle, so moves are never left unpaced.
 ## Setting up a game
 
 One panel serves a new game from the new-game button to the start (owner,
-2026-08-11 and 2026-12-28). It stays at the top of *Games*, and its layout does
-not change when the game is created, until the game starts or another is opened.
-After the page is loaded again, a waiting game is a row in *Your games* like any
-other.
-It is a roster whose rows change state, with one line below to add a seat.
+2026-08-11 and 2026-12-28): a roster whose rows change state, with one line below
+to add a seat. It stays at the top of *Games*, and its layout does not change when
+the game is created, until the game starts or another is opened. After the page is
+loaded again, a waiting game is a row in *Your games* like any other.
 
 - **The roster holds real seats only**: the creator's own, bots, and people
   invited. Adding a person's seat is the invitation, whether by name, by email or
   open to anyone, so no row waits to be sent and there is no *Invite* for the
-  whole game. The new-game button chosen sets only the seats and the kind of seat
-  that the line starts on.
+  whole game. The new-game button chosen sets only what the panel starts with:
+
+  | Button | Seats | Add line |
+  | --- | --- | --- |
+  | Play Friend | the creator's own | by name |
+  | Play Stranger | the creator's own | open |
+  | Play Greedy Bot | the creator's own, a bot | by name |
+  | Bot Showdown! | two bots | by name |
+  | New Custom Game... | the creator's own | by name |
+
 - **The first invitation creates the game.** The client sends one `POST /games`
   with the seats in the order shown and the one being invited. Later seats are
   each a `seat_added`. Refused, nothing is created, and what was typed stays with
   the reason beside the line.
 - **Before it, everything is in the page.** Cancelling, leaving the page or
   opening another game loses it, and nobody was told. Chat and *Abort game*
-  appear once the game exists, and *Cancel* goes. While the first invitation is
-  unanswered by the server, *Cancel* is disabled, as it may already have been
-  sent.
+  appear once the game exists, and *Cancel* goes. While the server's answer to
+  the first invitation is awaited, *Cancel*, the seats, the edition and the time
+  limit are disabled, as the invitation may already have been sent.
+- **A first invitation whose answer is lost is never sent again by itself**, as
+  the game may exist and the person have been told. What was typed stays, the page
+  says that the invitation may have been sent, and the games list is read again
+  once the server answers, so a game that was created shows there. Sending again
+  is the player's choice. Where the server answers that it is busy (503), the page
+  says to try again, and the list is read again there too.
 - **The edition and the time limit are fixed by the first invitation**, since
   they are the terms people were invited under. The panel says so beforehand, and
   shows them as text afterwards.
@@ -567,10 +580,11 @@ It is a roster whose rows change state, with one line below to add a seat.
   accepted: every seat answered, and `MINIMUM_SEATS` of them held (GAME-3). Where
   nobody was invited, it creates the game and starts it in one press. Opening
   another game meanwhile does not stop the start, and the started game is then
-  not opened over it.
+  not opened over it. Where the game is created and the start is refused, the game
+  is there, and *Start* then sends only the start.
 - **Each row says its own state**: invited, joined where the seat is held,
-  declined or withdrawn. The
-  wire does not say who withdrew a seat, so neither does the row.
+  declined or withdrawn. The wire does not say who withdrew a seat, so neither
+  does the row.
 
 A bot's account typed as a person's name creates the game with no invitation,
 because the client cannot tell it from a player's. The server gives the bot its
