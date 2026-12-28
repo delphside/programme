@@ -590,6 +590,31 @@ A bot's account typed as a person's name creates the game with no invitation,
 because the client cannot tell it from a player's. The server gives the bot its
 seat at once (GAME-9).
 
+## Naming the version under test
+
+A tester has to know which build is in front of them, and the image under test is
+the one later released, so its test name cannot be built into it (owner,
+2026-12-28):
+
+- **`TILE_LITE_ELITE_TEST_VERSION`** is a server setting, read at startup, such as
+  `WP B-2`. Unset, empty or only spaces means none. Only
+  `docker-compose.preview.yml` passes it on, so Rehearsal and Production cannot
+  set it.
+- **`/health` carries it as `test_version`**, a string that is absent where there
+  is none.
+- **The top line starts with it, and then names both halves**, on a release build
+  as on a development one:
+  `WP B-2 · client app 0.12.0+abc1234 · api 3.0 · server app 0.12.0+abc1234 · api 3.0`.
+  With none, a release build shows only its own half and a development build shows
+  both, as they do now. On a phone the longer line wraps.
+- **It is given on the deploy's command line**,
+  `TILE_LITE_ELITE_TEST_VERSION="WP B-2" turpin deploy preview SHA`, and never kept
+  in Preview's `.env`, where it would name the next build wrongly. A deploy that
+  leaves it out shows none.
+
+`test_version` is part of api 3.0, which has not been released, so the version
+does not move for it.
+
 ## The page behind an invitation link
 
 The link opens the invitation as its own dialog, with no sign-in first (owner,
