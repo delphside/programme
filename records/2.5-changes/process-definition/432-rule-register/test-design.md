@@ -275,8 +275,8 @@ removed, S10 fails.
 
 ## 10. Results of the live tests
 
-T1 to T7 ran on 2026-12-27 with Claude Code 2.1.358, as section 8 describes. T8
-is the local session's.
+T1 to T7 ran on 2026-12-27 with Claude Code 2.1.358, as section 8 describes, and
+T8 the same day in WSL with Claude Code 2.1.310.
 
 | ID | Result |
 | --- | --- |
@@ -286,6 +286,7 @@ is the local session's.
 | T5 | each path rule loads in the three applications. A document changed and committed by one command showed no document rules, because it had not changed when the hook looked: the hook now also reads the files that the command names, and the repeat passed |
 | T6 | as expected; of two calls for one trigger, one was refused and the other went through |
 | T7 | failed at first: Claude Code passes on the reason of only one of two hooks that refuse a call, so the rules were lost. It passes on the added context of both, so each hook now gives its message there, and the repeat passed |
+| T8 | as expected in all three repositories. It ran without the machine's user settings, which hold no hook on tool calls |
 
 The hook adds a median of 0.10 s to a quiet call through the cloud wrapper, and
 0.05 s alone, over 20 calls each.
