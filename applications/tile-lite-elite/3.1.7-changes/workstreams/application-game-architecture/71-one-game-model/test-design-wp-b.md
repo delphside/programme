@@ -46,6 +46,7 @@ rules without reading the client.
 | R33 | The first invitation fixes the edition and the time limit; the panel keeps its place and layout through it, until the start or another game is opened (71-07) |
 | R34 | GAME-3 at creation: a game is created with at least one seat, and none is refused |
 | R35 | A game nobody was invited to, such as one against bots, is created and started by one press of Start (71-07) |
+| R36 | Where the server was given the name of a version under test, the top line starts with it and names the client's and the server's versions; where it was not, nothing changes (71-07 *Naming the version under test*) |
 
 ## 2. Conditions, grouped into dimensions
 
@@ -75,6 +76,10 @@ rules without reading the client.
 
 **D13 *seats before the first invitation*** (not complete): **D13.1** the creator's own · **D13.2** none · **D13.3** own and bots · **D13.4** bots only
 
+**D14 *version under test*** (complete): **D14.1** set · **D14.2** unset · **D14.3** empty or only spaces
+
+**D15 *the page's build*** (complete): **D15.1** release · **D15.2** development
+
 ## 3. Outcomes
 
 | ID | Outcome |
@@ -102,6 +107,8 @@ rules without reading the client.
 | O21 | The edition and the time limit can be changed, or not, as stated |
 | O22 | No game is created and nobody is invited |
 | O23 | The page says that the invitation may have been sent, and never that nobody was invited |
+| O24 | The top line is the test version, then the client's app and api versions, then the server's, all of it within the page |
+| O25 | The top line is a release build's own versions only, or a development build's and the server's |
 
 ## 4. Matrix
 
@@ -207,6 +214,7 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S61 | The first invitation is taken and its answer lost. What was typed stays, nothing is sent again, and the list, read again, shows the new game. Again, with the server busy (503): the page says so, the list shows no game, and pressing again creates it | D12.2, D10.4, D10.3, D10.1 | O23, O10, O22 |
 | S62 | Press Start on a game of bots. The create is taken and the start is refused as busy: the game is there with Start offered. Press it: one start is sent, and no second create | D13.4, D12.3, D10.3, D10.1 | O10, O6 |
 | S63 | *Play Stranger*, and send: one create with an open seat. Again, by email: one create with that address. Again, with a bot's name typed as a person's: the seat comes back held, as the bot's, and Start is offered | D12.1, D13.1, D8.2 to D8.4 | O10, O13, O6 |
+| S64 | `/health` carries `WP B-2`, and server versions that are not the client's: the top line shows all of them in order. This is in `client-version.spec.ts`, whose two cases without it stay as they are | D14.1, D15.1, D15.2, D14.2 | O24, O25 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
@@ -265,7 +273,7 @@ client:
 | S51 | client: accepting puts the invitation away before the answer |
 | S52 | client: the link is not read again after a refusal |
 
-S53 to S63, U11 and U12 each record here what was broken, when they are built.
+S53 to S64 and U11 to U14 each record here what was broken, when they are built.
 
 ## 6. Refusals and successes
 
@@ -305,7 +313,7 @@ S53 to S63, U11 and U12 each record here what was broken, when they are built.
 | R29 | S31 | R30 | S9, U10 |
 | R31 | S37, S40, S41, S42, S45 | R32 | S53, S56, S57, S58, S60, S61, S63, U12 |
 | R33 | S53, S56, S57, S58 | R34 | S55, U11 |
-| R35 | S54, S62, U12 | | |
+| R35 | S54, S62, U12 | R36 | S64, U13, U14 |
 
 | Scenario | Rules | Scenario | Rules |
 | --- | --- | --- | --- |
@@ -347,23 +355,25 @@ S53 to S63, U11 and U12 each record here what was broken, when they are built.
 | S57 | R32, R33 | S58 | R32, R33 |
 | S59 | R15 | S60 | R32 |
 | S61 | R32 | S62 | R35 |
-| S63 | R32 | | |
+| S63 | R32 | S64 | R36 |
 
 S18 to S43 came from the change's review. S44 to S52 came with the emailed
 link's own page (owner, 2026-12-23), its review, and the checks of the
 test manager and the design authority. S53 to S63, U11 and U12 came with setting
-up a game in one panel (owner, 2026-12-28), and the test manager's check of it.
+up a game in one panel (owner, 2026-12-28), and the test manager's check of it;
+S64, U13 and U14 with naming the version under test, the same day.
 
 ## 8. Approach
 
 - **What runs, and where**: the unit tables run in `crates/ui`. The browser
   scenarios run in Playwright, each on a desktop and a phone form factor,
   locally and in CI against the preview images. S1 and S2 run against the real
-  server. So do the specs that press the old *Invite*, which change with the
-  panel: `add-seat.spec.ts`, `live.spec.ts` and the helper they share,
-  `helpers.ts`. `add-seat.spec.ts` also creates a game with one invited seat and
-  none for its creator (R34), and `Play Greedy Bot starts a game and renders the
-  board` in `smoke.spec.ts` covers R35 with the creator and a bot.
+  server, and S64 with only the answer of `/health` changed. So do the specs that
+  press the old *Invite*, which change with the panel: `add-seat.spec.ts`,
+  `live.spec.ts` and the helper they share, `helpers.ts`. `add-seat.spec.ts` also
+  creates a game with one invited seat and none for its creator (R34), and
+  `Play Greedy Bot starts a game and renders the board` in `smoke.spec.ts` covers
+  R35 with the creator and a bot.
 - **What is real, and what is stubbed**: the client is the built one, over real
   HTTP and WebSockets. The server is `crates/stub-server`, which says only what
   a test scripts, and builds each state through `game-wire`'s own conversions,
@@ -446,6 +456,7 @@ S32, S35 and S41 to S63 in `stub-seats.spec.ts`.
 | S61 | `a first invitation whose answer is lost is not sent again by itself`, `a first invitation the server was too busy for can be sent again` |
 | S62 | `a game created but not started is started by the next press` |
 | S63 | `an open seat, an email or a bot's name can be the first to create the game` |
+| S64 | `a version under test is named, with the server's versions beside the client's`, in `client-version.spec.ts` |
 
 S13's thirteen tests are two with that name, one for logging in and one for
 registering; `a link is accepted as the player signed in`; four named
@@ -474,6 +485,7 @@ S43 is a test for each of the two statuses.
 | U9 | each close code | `link.rs` | `a_close_code_says_whether_to_come_back` |
 | U10 | which rating change is shown | `views/home.rs` | `a_rating_change_is_this_games_and_says_both_ratings` |
 | U12 | what each new-game button starts with | `components/games_panel.rs` | `each_new_game_button_sets_its_seats_and_its_add_line` |
+| U14 | the top line, for each of D14 by D15 | `app.rs` | `the_top_line_names_the_version_under_test_and_then_both_halves` |
 
 `compose.rs` holds the composer's own tests: typing, the cursor, dragging,
 blanks and the preview.
@@ -484,6 +496,7 @@ router and database:
 | ID | Covers | Test |
 | --- | --- | --- |
 | U11 | GAME-3 at creation and at the start | `a_create_with_no_seat_is_refused_and_one_seat_is_enough_until_the_start`, which replaces both tests of the earlier rule: `creating_a_game_with_one_seat_is_rejected` in `tests.rs`, and WP A's at creation. It asserts the new refusal's sentence, which no longer asks for two seats. The `TOO_FEW_SEATS` example in `tests_errors.rs` becomes a create with none |
+| U13 | `/health`, for each of D14 | `health_names_the_version_under_test_only_where_one_was_given` |
 
 ## 10. Gaps
 

@@ -124,9 +124,9 @@ The Game service publishes each change to the Event stream.
 
 | Document | What changes |
 | --- | --- |
-| [4.4.1 Configuration](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.1-configuration.md) | `TILE_LITE_ELITE_BOTS` (proposed), the list of bots the server runs in-process |
+| [4.4.1 Configuration](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.1-configuration.md) | `TILE_LITE_ELITE_BOTS` (proposed), the list of bots the server runs in-process; `TILE_LITE_ELITE_TEST_VERSION`, the name of the version under test, and how a Preview deploy is given it |
 | [4.4.2 Database Schema](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.2-database-schema.md) | `game_invitations` reduced to the record of who was asked; `player_ratings.subject_kind` removed; `game_moves`; `game_events`, with `actor_id` holding a `players.id`, the literal `administrator` or null; the additive migrations after the rebuild ([71-08](71-08-storage.md#database)); foreign keys and the delete behaviour they enforce, with `rating_history.game_id` set null when its game goes |
-| [4.4.3 API Schema](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.3-api-schema.md) | the seat and rack DTOs, `ViewerAccess`, structured events, `RatingPointDto.game_id` optional, `edition` on `RatingPointDto` and `PlayerStatsDto`, `rating_before` on `RatingPointDto`, the `GameInPlay` reason, the api major version |
+| [4.4.3 API Schema](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.3-api-schema.md) | the seat and rack DTOs, `ViewerAccess`, structured events, `RatingPointDto.game_id` optional, `edition` on `RatingPointDto` and `PlayerStatsDto`, `rating_before` on `RatingPointDto`, the `GameInPlay` reason, `test_version` on `HealthDto`, the api major version |
 | [4.4.4 snapshot_json](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.4-snapshot-json-schema.md) | the schema version field, seat shape, the event log |
 | [4.4.5 Data Dictionary](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.5-data-dictionary.md) | every game field that moves between snapshot, DB and DTO |
 
