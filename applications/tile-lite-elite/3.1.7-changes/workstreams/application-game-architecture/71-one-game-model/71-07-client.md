@@ -539,6 +539,8 @@ Lifecycle, so moves are never left unpaced.
 One panel serves a new game from the new-game button to the start (owner,
 2026-08-11 and 2026-12-28). It stays at the top of *Games*, and its layout does
 not change when the game is created, until the game starts or another is opened.
+After the page is loaded again, a waiting game is a row in *Your games* like any
+other.
 It is a roster whose rows change state, with one line below to add a seat.
 
 - **The roster holds real seats only**: the creator's own, bots, and people
@@ -552,16 +554,22 @@ It is a roster whose rows change state, with one line below to add a seat.
   the reason beside the line.
 - **Before it, everything is in the page.** Cancelling, leaving the page or
   opening another game loses it, and nobody was told. Chat and *Abort game*
-  appear once the game exists, and *Cancel* goes.
+  appear once the game exists, and *Cancel* goes. While the first invitation is
+  unanswered by the server, *Cancel* is disabled, as it may already have been
+  sent.
 - **The edition and the time limit are fixed by the first invitation**, since
   they are the terms people were invited under. The panel says so beforehand, and
   shows them as text afterwards.
 - **The creator may remove their own seat at any time**, and still invite. A name
-  that is the creator's own adds their own seat, and invites nobody.
+  that is the creator's own adds their own seat, a second one where they already
+  hold one (GAME-4), and invites nobody.
 - **One *Start* button throughout**, disabled with its reason until it would be
   accepted: every seat answered, and `MINIMUM_SEATS` of them held (GAME-3). Where
-  nobody was invited, it creates the game and starts it in one press.
-- **Each row says its own state**, with declined and withdrawn told apart. The
+  nobody was invited, it creates the game and starts it in one press. Opening
+  another game meanwhile does not stop the start, and the started game is then
+  not opened over it.
+- **Each row says its own state**: invited, joined where the seat is held,
+  declined or withdrawn. The
   wire does not say who withdrew a seat, so neither does the row.
 
 A bot's account typed as a person's name creates the game with no invitation,

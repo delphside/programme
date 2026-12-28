@@ -42,7 +42,6 @@ rules without reading the client.
 | R29 | DEL-5: a player who has left a game may hide it before it ends |
 | R30 | A finished game shows its player what it did to their rating, once its last move is drawn, and nothing where it changed none (design authority, 2026-12-23) |
 | R31 | The client says when the server is away, busy or failing, and asks again by itself only where 4.4.3 *What the web client does when the server is away, busy or failing* says |
-
 | R32 | A new game's panel lists real seats only. Adding a person's seat invites them, and the first invitation creates the game; before it nothing is sent, and leaving loses it (71-07 *Setting up a game*) |
 | R33 | The first invitation fixes the edition and the time limit; the panel keeps its place and layout through it, until the start or another game is opened (71-07) |
 | R34 | GAME-3 at creation: a game is created with at least one seat, and none is refused |
@@ -99,7 +98,6 @@ rules without reading the client.
 | O17 | The client opens no further socket for that game |
 | O18 | The rating before and after the game shows, with the difference |
 | O19 | The page says that the server is away or busy, and asks again until it answers |
-
 | O20 | The panel is the one it was, in the same place, with the seats in the same order |
 | O21 | The edition and the time limit can be changed, or not, as stated |
 | O22 | No game is created and nobody is invited |
@@ -198,13 +196,13 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S51 | Accept a link, signed in and again by signing in from the page. The server is busy: the invitation stays, saying so, with Accept offered. Accept again: the game opens. Again signed in, with the accept taken and its answer lost | D9.1, D10.3, D10.1 | O3, O10 |
 | S52 | Accept a link that the same account has already accepted, in a game that has started since. The accept is refused, and the game opens with no error | D10.2, D9.2 | O3, O10 |
 | S53 | Choose *Play Friend*: the panel shows the creator's own seat only, and nothing is sent. Add a bot, move it first, and change the edition and the time limit. Invite a player by name: one create is sent, with the three seats in that order and those terms. The panel stays, and the terms are now text. Invite by email and offer an open seat: each is one more message | D12.1, D12.3, D13.1, D13.3, D8.1 to D8.3 | O10, O20, O21 |
-| S54 | *Bot Showdown!* shows two bots and sends nothing. Remove one: Start is not offered, and the page says a game needs two seats. Add it again and press Start: one create and one start are sent, and play begins | D13.4, D12.1, D7.2 | O6, O10 |
+| S54 | *Bot Showdown!* shows two bots and sends nothing. Remove one: Start is not offered, and the page says a game needs two seats. Add it again and press Start: one create and one start are sent, and play begins. Again, opening another game while the create is held: the start is still sent, and the other game stays | D13.4, D12.1, D7.2, D2.3 | O6, O10, O3 |
 | S55 | Remove the creator's own seat and invite one player: the game is created with that one seat. The player accepts: Start is not offered, and the page says a game needs two seats. Invite another, who accepts: Start works, and the creator watches | D13.2, D12.3, D8.4, D6.1 | O10, O6 |
 | S56 | The first invitation names nobody known: its sentence shows by the line, the name stays, and the edition can still be changed. Correct the name: the game is created | D12.2, D10.2, D10.1 | O11, O22, O21, O10 |
 | S57 | Before any invitation, Cancel; and again, open another game. The panel goes and nothing is sent. After one, Cancel is not offered and *Abort game* is | D12.1, D12.3, D2.3 | O22, O3 |
-| S58 | Send the first invitation with its answer held, and press again: one create is sent. Open another game, and the answer comes: the other game stays, and the new one is in the list | D12.2, D2.3, D10.1 | O10, O3 |
-| S59 | One invited player declines, and the creator removes the seat of another. The two rows say declined and withdrawn. Start waits for neither | D8.5, D12.3 | O13, O6 |
-| S60 | The creator types their own name as the first person: their own seat is added, and nothing is sent | D12.1, D13.2 | O22 |
+| S58 | Send the first invitation with its answer held, and press again: one create is sent, and Cancel is not offered. Open another game, and the answer comes: the other game stays, and the new one is in the list | D12.2, D2.3, D10.1 | O10, O3 |
+| S59 | One invited player declines, and the creator removes the seat of another. The two rows say declined and withdrawn, and a held seat says that it has joined. Start waits for neither | D8.5, D12.3 | O13, O6 |
+| S60 | The creator types their own name as the first person: their own seat is added, and nothing is sent. Again with their own seat there: it is a second one | D12.1, D13.2 | O22 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
@@ -469,7 +467,7 @@ router and database:
 
 | ID | Covers | Test |
 | --- | --- | --- |
-| U11 | GAME-3 at creation and at the start | `a_create_with_no_seat_is_refused_and_one_seat_is_enough_until_the_start`, which replaces WP A's test of the earlier rule |
+| U11 | GAME-3 at creation and at the start | `a_create_with_no_seat_is_refused_and_one_seat_is_enough_until_the_start`, which replaces both tests of the earlier rule: `creating_a_game_with_one_seat_is_rejected` in `tests.rs`, and WP A's at creation |
 
 ## 10. Gaps
 
