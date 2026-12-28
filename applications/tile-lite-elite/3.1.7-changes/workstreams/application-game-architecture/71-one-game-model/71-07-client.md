@@ -593,6 +593,9 @@ it there.
   be pressed again. Where the server is busy or the answer is lost, the list is
   read again, as for a first invitation, because the game may have been started;
   where it is lost, the page says so.
+- **A new game whose answer was lost is not marked *Not saved***, but *May have been
+  saved*. The list may then show the game as well, and *Cancel* removes the row
+  that the page kept.
 - **Each row says its own state**: invited, joined where the seat is held,
   declined or withdrawn. The wire does not say who withdrew a seat, so neither
   does the row.
@@ -600,7 +603,9 @@ it there.
 `start` is an optional field of `CreateGameRequest`, false where it is left out, in
 api 3.0, which has not been released. The server applies the start to the new game
 before it first saves it, under the start's own rules and refusals, so a refused
-one leaves no game, no invitation and no event. Without `start` it refuses only a
+one leaves no game, no invitation and no event. A started one is then as after any
+start: its bots play when their turn comes, which today only a message to an
+existing game sets going. Without `start` it refuses only a
 create with no seat. GAME-3 says when a game is saved, and it is the client that
 keeps to it: it creates a game only by inviting somebody or by starting it.
 
