@@ -567,7 +567,9 @@ game does, with the same roster, add line, *Start* and *Abort game*.
   saved*, with its seats, edition, time limit and what was typed. There may be
   several, each on its own. *Cancel* removes the one in the panel. All of them go
   on logging out, however the session ends, and on closing the tab. Nobody was told
-  of any.
+  of any. A player logged in on two browsers, or in two tabs, may have different
+  ones in each (owner, 2026-12-28); a saved game is in both, once each has read
+  its list again.
 - **They survive a reload**, by hand or by the client itself for a new build
   (owner, 2026-12-28), each as it was and in the panel if it was there. The web
   client keeps them in the tab's `sessionStorage` with the account they belong to,
