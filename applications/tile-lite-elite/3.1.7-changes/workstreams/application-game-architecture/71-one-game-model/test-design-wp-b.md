@@ -55,6 +55,7 @@ rules without reading the client.
 | R42 | Each way to add a seat has its own row, which keeps what is in it and shows its own refusal (71-07) |
 | R43 | GAME-11: an administrator may end a game before the start or in play; before it, the creator keeps the game listed (71-03) |
 | R44 | RET-3: a change of terms is activity (71-03) |
+| R45 | *New Game* and *Bot Showdown!* are the only buttons that begin a game (71-07) |
 
 ## 2. Conditions, grouped into dimensions
 
@@ -205,7 +206,7 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S28 | Decline a link, signed out and signed in. The first try fails, the second is taken, and neither says who declined | D9.1, D10.3, D10.1 | O10, O15 |
 | S29 | Take an open seat from the list, and sign out before the answer. The answer comes and opens nothing | D2.1, D8.3 | O3 |
 | S30 | Decline an invitation with its game open. The game closes with no error | D8.1, D10.1 | O4 |
-| S31 | A player who has left a game still being played removes it from their list | D8.7 | O10 |
+| S31 | A player who has left a game still being played removes it from their list, and is asked no question | D8.7 | O10 |
 | S32 | A waiting game with one seat held and one declined. Start is not offered, and the page says a game needs two seats | D1.1, D8.5 | O6 |
 | S33 | With a word staged, Enter on a letter for a blank chooses it, and Enter on the player's other rack shows that rack. The word is not played | D6.3, D7.1 | O1, O10 |
 | S34 | Play a word, open another game, and the play is refused. The refusal is not shown there, and the word still waits in its own game | D2.3, D10.2 | O1, O3 |
@@ -227,10 +228,10 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S50 | Follow a used link already signed in as the account that accepted it, whose latest game is another: the link's game opens, with nothing to press and nothing sent | D9.2, D2.3 | O3, O10 |
 | S51 | Accept a link, signed in and again by signing in from the page. The server is busy: the invitation stays, saying so, with Accept offered. Accept again: the game opens. Again signed in, with the accept taken and its answer lost | D9.1, D10.3, D10.1 | O3, O10 |
 | S52 | Accept a link that the same account has already accepted, in a game that has started since. The accept is refused, and the game opens with no error | D10.2, D9.2 | O3, O10 |
-| S53 | Choose *New Game*: the panel shows the creator's own seat only, and nothing is sent. Add a bot, move it first, and change the edition and the time limit. Invite a player by name: one create is sent, with the three seats in that order and those terms. The panel stays. Invite by email and offer an open seat: each is one more message. Swap two seats, and remove the creator's own: each is one message, and the panel stays | D12.1, D12.3, D13.1, D13.3, D8.1 to D8.3, D8.5 | O10, O20, O21 |
+| S53 | *New Game* and *Bot Showdown!* are the only buttons that begin a game. Choose *New Game*: the panel shows the creator's own seat only, and nothing is sent. Add a bot, move it first, and change the edition and the time limit. Invite a player by name: one create is sent, with the three seats in that order and those terms. The panel stays. Invite by email and offer an open seat: each is one more message. Swap two seats, and remove the creator's own: each is one message, and the panel stays | D12.1, D12.3, D13.1, D13.3, D8.1 to D8.3, D8.5 | O10, O20, O21 |
 | S54 | *Bot Showdown!* shows two bots and sends nothing. Remove one: Start is not offered, and the page says a game needs two seats. Add it again and press Start: one create that starts is sent and no other message, and play begins. Again, opening another game while the answer is held: the other game stays, and the new one is in the list once, and no longer marked as not saved | D13.4, D12.1, D7.2, D2.3 | O6, O10, O3 |
 | S55 | Remove the creator's own seat and invite one player: the game is created with that one seat. The player accepts: Start is not offered, and the page says a game needs two seats. Invite another, who accepts: Start works, and the creator watches | D13.2, D12.3, D8.4, D6.1 | O10, O6 |
-| S56 | The first invitation names nobody known: its sentence shows by the line, the name stays, and the edition can still be changed. Correct the name: the game is created | D12.2, D10.2, D10.1 | O11, O22, O21, O10 |
+| S56 | The first invitation names nobody known: its sentence shows on its row, the name stays, and the edition can still be changed. Correct the name: the game is created | D12.2, D10.2, D10.1 | O11, O22, O21, O10 |
 | S57 | Before any invitation, *Remove Game*: the new game goes from the panel and the list, and nothing is sent. Again, log out and in as the same player; and again, close the page and open it: no such game is in the list. *Start Game* and *Remove Game* are there before the invitation and after it, and *Abort Game* is not | D12.1, D12.3 | O22, O3 |
 | S58 | Send the first invitation with its answer held, and press again: one create is sent, and *Remove Game*, the seats, the edition and the time limit cannot be used. Open another game, and the answer comes: the other game stays, and the new one is in the list once, and no longer marked as not saved | D12.2, D2.3, D10.1 | O10, O21, O3 |
 | S59 | One invited player declines, and the creator removes the seat of another. The two rows say declined and withdrawn, and a held seat says that it has joined. Start waits for neither. Again, with one player invited, who declines: the game stays, in the list and in the panel, and another can be invited; close the page and open it, and the game is still in the list | D8.5, D12.3 | O13, O6 |
@@ -243,13 +244,13 @@ Sn is a browser scenario; Un is a table of cases in a unit test, listed in
 | S66 | Set up two new games as in S65, one in the panel, and reload the page: both are there, each as it was, and that one in the panel. Again, with the session ended before the page is loaded again, and another player logging in: neither is there. Again, reload while the first invitation's answer is held: nothing is sent again, and the row says that it may have been saved. Again, with what was kept replaced by something unreadable: the page opens, with no new games | D12.1, D12.2, D13.1, D13.3, D10.4 | O27, O22, O23, O10 |
 | S67 | One player is logged in on two browsers, with a different new game set up in each: neither shows the other's. Invite a player from the first: that game is in both lists, once in each, and the second's own is still there. Log out of the second and in again: the saved game is there, its own is not, and the first is as it was | D12.1, D12.3 | O22, O27, O10 |
 | S68 | In a saved game with one player joined, the creator chooses another edition: *Change* appears, nothing is sent, and Start is not offered, with the reason. Put it back: *Change* goes and Start is offered. Choose again and press *Change*: one `edition_changed` is sent, the player is still joined, the chat says the new edition, and the game is not marked unread. The same with the time limit. Choose one and open another game, then return: the game's own value shows, and nothing was sent | D16, D17.1, D8.4, D20.2, D20.3 | O6, O10, O21, O28 |
-| S69 | A joined player has the game open: its edition and time limit show, and cannot be changed. The creator changes one: the text changes and the chat says so. With another game open, the row of the first is marked unread | D18.3, D2.2, D2.3, D20.2, D20.3 | O21, O28 |
-| S70 | Press *Change*, and the server refuses it: its sentence shows by the control. Again, busy, and again with the answer lost: the control shows the game's value once it is read again, and pressing again sends one more message | D10.2 to D10.4 | O11, O10 |
-| S71 | *Remove Game* on a saved game, with nobody yet joined and again with one joined: a question names what will happen. No: nothing is sent. Yes: one `call_off` is sent, and the game goes from the panel and the list. Again, busy: the game stays, with the reason. Again, the answer lost after the server took it: the list is read again and the game is gone | D12.3, D18.1, D10.1, D10.3, D10.4 | O30, O10, O4 |
+| S69 | A joined player has the game open: its edition and time limit show, and cannot be changed. The creator changes one: the text changes and the chat says so. With another game open, the row of the first is marked unread. An invitee who has not answered sees the same. After the change the joined player withdraws: one message is sent, and the game leaves their list | D18.3, D18.4, D8.5, D2.2, D2.3, D20.2, D20.3 | O21, O28, O10 |
+| S70 | Press *Change*, and the server refuses it: its sentence shows by the control, which shows the game's value. Again, busy, and again with the answer lost before the server took it: the game is read again, the control shows its value, and choosing and pressing *Change* again sends one more message. Again, with the answer lost after the server took it: the control shows the new value with no *Change*, the chat has one entry, and nothing more is sent | D10.2 to D10.4, D20.2 | O11, O10, O21 |
+| S71 | *Remove Game* on a saved game, with nobody yet joined and again with one joined: a question names what will happen. No: nothing is sent. Yes: one `call_off` is sent, and the game goes from the panel and the list. Again, busy: the game stays, with the reason. Again, the answer lost after the server took it: the list is read again and the game is gone. Again, lost before the server took it: the game is still listed, and *Remove Game* works when pressed again | D12.3, D18.1, D10.1, D10.3, D10.4 | O30, O10, O4 |
 | S72 | The game has started in another tab when *Remove Game* is confirmed. The call-off is refused, the page says so, and the game shows in play with *Abort Game* offered | D1.2, D10.2 | O11, O3 |
 | S73 | A joined player's game is called off: their list and page say *Called off*, and Remove Game takes it off with no question and one `hide`. The same for the creator, of a game force-ended before the start. A game aborted in play says *Aborted* to both, whether its seats are playing or departed | D19, D8.4, D8.6, D8.7 | O29, O10 |
-| S74 | Type a name and an address, and press *Invite* by the name, which is refused: the sentence is on that row alone, and the address is as it was. Press Enter in the address: one invitation by email is sent and only that row is cleared. *Open a seat*, *Add* a bot and *Add* yourself each send their own seat. On the phone each row is on one line and the page does not scroll sideways | D8.1 to D8.4, D10.2 | O11, O10, O31 |
-| S75 | Against the real server, two players: one invites and the other joins. A change of edition, and of time limit, reaches the other without a refresh, in the terms and the chat. The game is called off: it is gone from the first's list, still gone after a reload, and the other sees *Called off* and removes it | D16.2, D19.1 | O28, O29, O3 |
+| S74 | Before the game is saved, type a name and an address, and press *Invite* by the name: the game is created, and the address is still in its row. Again, in the saved game, type a name and an address, and press *Invite* by the name, which is refused: the sentence is on that row alone, and the address is as it was. Press Enter in the address: one invitation by email is sent and only that row is cleared. *Open a seat*, *Add* a bot and *Add* yourself each send their own seat. On the phone each row is on one line and the page does not scroll sideways | D8.1 to D8.4, D10.2 | O11, O10, O31 |
+| S75 | Against the real server, two players: one invites and the other joins. A change of edition, and of time limit, reaches the other without a refresh, in the terms and the chat. The game is called off: it is gone from the first's list, still gone after a reload, and the other sees *Called off* and removes it. Again, with the second player invited and not answered, and the game open: when it is called off, it goes from their page and their list without a refresh, and no error shows | D16.2, D19.1, D18.4, D8.1 | O28, O29, O3 |
 
 S1 and S2 failed before this change, and were parked as `test.fixme` for it.
 Each of the others was shown to fail once, by changing the stub's script or the
@@ -374,9 +375,10 @@ client:
 | R33 | S53, S58 | R34 | S55, S59, S67, U11 |
 | R35 | S54, S62, S63, U12, U15 | R36 | S64, U13, U14 |
 | R37 | S68, S69, S70, S75, U18, U20 | R38 | S53, S68 |
-| R39 | S71, S72, S75, U16, U17 | R40 | S57, S71, S73 |
+| R39 | S71, S72, S75, U6, U16, U17 | R40 | S31, S57, S71, S73 |
 | R41 | S73, S75, U22 | R42 | S56, S74 |
 | R43 | S73, U17 | R44 | U18 |
+| R45 | S53, S54, U12 | | |
 
 | Scenario | Rules | Scenario | Rules |
 | --- | --- | --- | --- |
@@ -397,7 +399,7 @@ client:
 | S20 | R4 | S28 | R17 |
 | S21 | R4 | S29 | R2 |
 | S22 | R23 | S30 | R17 |
-| S23 | R2 | S31 | R29 |
+| S23 | R2 | S31 | R29, R40 |
 | S24 | R13 | S32 | R16 |
 | S25 | R23 | | |
 
@@ -413,7 +415,7 @@ client:
 | S47 | R17 | S48 | R19 |
 | S49 | R19 | S50 | R19 |
 | S51 | R17 | S52 | R19 |
-| S53 | R15, R32, R33, R38 | S54 | R16, R35 |
+| S53 | R15, R32, R33, R38, R45 | S54 | R16, R35, R45 |
 | S55 | R16, R34 | S56 | R32, R42 |
 | S57 | R32, R40 | S58 | R32, R33 |
 | S59 | R15, R34 | S60 | R32 |
@@ -553,12 +555,12 @@ S43 is a test for each of the two statuses.
 | U3 | which composition is live | `state.rs` | `a_composition_lives_while_its_game_cells_and_tiles_do`, `each_seat_and_game_keeps_its_own_composition` |
 | U4 | the playback step and its cap | `state.rs` | `playback_steps_one_move_at_a_time_within_the_cap`, `a_step_draws_one_move_and_a_rack_adjustment_is_one` |
 | U5 | what is drawn | `state.rs` | `the_board_and_scores_are_those_of_the_moves_shown`, `a_seat_leaving_keeps_the_mark_and_an_abort_shows_at_once` |
-| U6 | what is offered | `state.rs`, `seats.rs` | `a_screen_says_what_the_player_may_do`, `the_start_waits_for_every_seat_and_for_enough_of_them` |
+| U6 | what is offered; and the buttons of 71-07's table, for the creator, seated, with no seat and with a seat that has left, and for a joined player, an invitee and a player whose seat has left, in each of D1 | `state.rs`, `seats.rs` | `a_screen_says_what_the_player_may_do`, `the_start_waits_for_every_seat_and_for_enough_of_them` |
 | U7 | the seat line, and each move in words | `seats.rs` | `a_seat_shows_who_it_is_for_as_far_as_the_viewer_may_know`, `a_seat_in_play_shows_its_score_and_how_many_tiles_it_holds`, `every_kind_of_move_is_said_in_words` |
 | U8 | each kind of link | `views/invitation.rs` | `an_offer_names_the_inviter_and_the_invited_address`, `a_link_that_cannot_be_answered_says_why_and_never_who` |
 | U9 | each close code | `link.rs` | `a_close_code_says_whether_to_come_back` |
 | U10 | which rating change is shown | `views/home.rs` | `a_rating_change_is_this_games_and_says_both_ratings` |
-| U12 | what each of the two new-game buttons starts with | `components/games_panel.rs` | `each_new_game_button_sets_its_seats_and_its_add_line` |
+| U12 | what each of the two new-game buttons starts with | `components/games_panel.rs` | `each_new_game_button_sets_its_seats` |
 | U14 | the top line, for each of D14 by D15 | `app.rs` | `the_top_line_names_the_version_under_test_and_then_both_halves` |
 | U22 | how a game that ended is named, for each of D19 and a finished one, by the seats it has; and the words of each kind of chat entry | `seats.rs` | named when written |
 
@@ -575,7 +577,7 @@ router and database:
 | U15 | a create that also starts: accepted, refused by each of the start's rules, and not saved. Its log holds the creation and then the start, and with a bot on turn first, the bot plays | `a_create_that_starts_saves_a_started_game_or_none` |
 | U16 | a call-off, for each of D1 by D18: what it changes, who still has the game listed, its one log row and its actor, the answers to an invitation afterwards, and a save that fails | named when written |
 | U17 | an abort by the creator, and a force-end, for each of D1 | named when written |
-| U18 | each change of terms, for each of D1 by D18 and each of D17: what it changes and leaves, `last_activity_at`, and the game compared with one created with the new edition and the same seed | named when written |
+| U18 | each change of terms, for each of D1 by D18 and each of D17: what it changes and leaves, `last_activity_at`, the game compared with one created with the new edition and the same seed, and, once started, a seat timed out at the new limit and not the old | named when written |
 | U19 | the chat entry, for each of D20.1 to D20.4: who reads it, who has it as received, and that a stored one reads back the same | named when written |
 | U20 | a change sent with a start, and with an accept, in each order | named when written |
 
