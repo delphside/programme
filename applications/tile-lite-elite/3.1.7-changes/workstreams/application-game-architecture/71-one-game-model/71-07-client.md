@@ -594,7 +594,7 @@ own row, as any game does, with the same roster, seat rows, terms, *Start Game* 
 
   | The game | Shown to its creator | Shown to another player |
   | --- | --- | --- |
-  | not started, saved or not | *Start Game*, *Remove Game* | *Withdraw*, on their own seat |
+  | not started, saved or not | *Start Game*, *Remove Game* | *Withdraw*, on a seat they hold; *Accept* and *Decline*, on one they are invited to |
   | in play | *Abort Game* | *Remove Game*, once their seat has left |
   | over, called off included | *Remove Game* | *Remove Game* |
 
@@ -630,7 +630,8 @@ own row, as any game does, with the same roster, seat rows, terms, *Start Game* 
   it. While one is unsent, *Start Game* is disabled with that as its reason, so a
   game never starts under terms its creator thinks they have changed. Putting the
   value back takes the button away, and leaving the game drops the unsent choice.
-  The value shown after a refusal is the game's.
+  The value shown after a refusal is the game's. After a busy or lost answer the
+  game is read again, so the control shows whether the change was made.
 - **Every member sees the edition and the time limit** of a game that has not
   started, as text for all but the creator, and sees each change as it is made.
   Players who have joined stay in, and may withdraw (owner, 2026-12-29). The chat

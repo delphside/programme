@@ -402,10 +402,10 @@ that accepted it, signed in, it opens the game, unless that seat has since been
 withdrawn (GAME-9). Followed by an account that verifying the address made its
 addressee, it opens the invitation.
 
-**An invitation to an aborted game says the game was aborted** (owner,
-2026-11-16). Accepting or declining a seat of an `Aborted` game is
+**An invitation to an aborted game says the game was called off** (owner,
+2026-11-16 and 2026-12-29), since only a game that never started has one. Accepting or declining a seat of an `Aborted` game is
 refused with `GameAborted`, and the invitation's page and the accept answer tell
-the player the game was aborted. The abort is checked first: a seat already
+the player that the game was called off. The abort is checked first: a seat already
 declined or withdrawn, or a link already answered by someone else, still answers
 `GameAborted` once its game is aborted. Only the #71 *MAIN PROJECT: One Game
 Model* flow does this; today's code is not changed for it.
