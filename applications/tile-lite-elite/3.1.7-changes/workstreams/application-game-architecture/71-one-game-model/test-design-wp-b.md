@@ -277,8 +277,26 @@ client:
 | S50 | client: the page closes and opens no game |
 | S51 | client: accepting puts the invitation away before the answer |
 | S52 | client: the link is not read again after a refusal |
-
-S53 to S67 and U11 to U15 each record here what was broken, when they are built.
+| S53 | client: the create sent without the chosen edition; a creation that starts sent without `start` |
+| S54 | client: a game answered late left in the page as *Not saved*; `start` never sent |
+| S55 | client: the creator's seat always sent, though removed |
+| S56 | client: the typed name cleared by a refusal |
+| S57 | client: the tab's stored new games not cleared when the session ends |
+| S58 | client: a game answered late left in the page as *Not saved* |
+| S59 | client: a withdrawn seat labelled *Declined*; a game with a declined seat dropped from the list |
+| S60 | client: the player's own name not recognised |
+| S61 | client: a lost answer treated as a refusal; the list not read again after a busy answer |
+| S62 | client: a failed start drops the game; a lost answer treated as a refusal |
+| S63 | client: an open seat sent as the creator's claim; a bot's name not recognised |
+| S64 | client: the version under test left out of the top line |
+| S65 | client: putting a game away drops it; the typed name cleared by a refusal; the lines of saved games cleared on opening another |
+| S66 | client: another player's new games taken back; "may have been saved" never recorded |
+| S67 | client: the tab's stored new games not cleared when the session ends |
+| U11 | server: the server asks for two seats at creation |
+| U12 | client: *New Custom Game...* starts without the player's seat |
+| U13 | server: an empty name not left out |
+| U14 | client: the version under test left out of the line |
+| U15 | server: the game saved before its start is applied; the bot not started after a create that starts |
 
 ## 6. Refusals and successes
 
