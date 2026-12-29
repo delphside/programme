@@ -587,7 +587,8 @@ game does, with the same roster, add line, *Start* and *Abort game*.
   says that the invitation may have been sent, and the games list is read again
   once the server answers, so a game that was created shows there. Sending again
   is the player's choice. Where the server answers that it is busy (503), the page
-  says to try again, and the list is read again there too.
+  says to try again, and the list is read again there too. A server error (500) is
+  taken as a lost answer, since it does not say what was saved.
 - **The edition and the time limit are fixed by the first invitation**, since
   they are the terms people were invited under. The panel says so beforehand, and
   shows them as text afterwards.
@@ -607,6 +608,9 @@ game does, with the same roster, add line, *Start* and *Abort game*.
 - **A new game whose answer was lost is not marked *Not saved***, but *May have been
   saved*. The list may then show the game as well, and *Cancel* removes the row
   that the page kept.
+- **An invitation refused because the game has started meanwhile** says so on that
+  game's board, where it is still the one open. Otherwise the reason is not shown,
+  as the game shows that it has started.
 - **Each row says its own state**: invited, joined where the seat is held,
   declined or withdrawn. The wire does not say who withdrew a seat, so neither
   does the row.
@@ -615,10 +619,11 @@ game does, with the same roster, add line, *Start* and *Abort game*.
 api 3.0, which has not been released. The server applies the start to the new game
 before it first saves it, under the start's own rules and refusals, so a refused
 one leaves no game, no invitation and no event. A started one is then as after any
-start: its bots play when their turn comes, which today only a message to an
-existing game sets going. Without `start` it refuses only a
-create with no seat. GAME-3 says when a game is saved, and it is the client that
-keeps to it: it creates a game only by inviting somebody or by starting it.
+start: its bots play when their turn comes. Once asked for, a creation is finished
+on the server though the page that asked is reloaded or closed, so its invitations
+are sent and its bots play all the same. Without `start` it refuses only a create
+with no seat. GAME-3 says when a game is saved, and it is the client that keeps to
+it: it creates a game only by inviting somebody or by starting it.
 
 A game once created stays, whatever becomes of its seats: where the only person
 invited declines, the creator sees it, and may invite somebody else or abort
