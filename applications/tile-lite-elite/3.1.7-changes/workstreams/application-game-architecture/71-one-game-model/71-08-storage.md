@@ -313,7 +313,7 @@ last old blob has gone.
 | `players` | gains `stats_private integer not null default 0`: whether the player's stats and rating history are hidden from others (RATE-5); added after the rebuild |
 | `push_subscriptions` | new, for Web Push (WP C): `id`, `player_id`, `endpoint text not null unique`, `p256dh text not null`, `auth text not null`, `created_at`. One row per device a player has allowed; a send answered 404 or 410 deletes it. Added after the rebuild |
 | `notification_preferences` | new: `player_id`, `event_kind text not null`, `enabled integer not null`; primary key (`player_id`, `event_kind`). A missing row means the event kind's default, so a new kind needs no migration. Added after the rebuild |
-| `game_moves`, `game_messages` | drop `display_name` from messages; descriptions become structured. `game_moves` is no longer rewritten on every save: it is read from `game_events`, or dropped where nothing needs it as a table |
+| `game_moves`, `game_messages` | drop `display_name` from messages; descriptions become structured. `game_messages` holds players' messages alone: an entry the game adds itself is in the snapshot ([*Changing the terms*](71-03-version.md#changing-the-terms)). `game_moves` is no longer rewritten on every save: it is read from `game_events`, or dropped where nothing needs it as a table |
 
 **Foreign keys arrive with the rebuild (#253).** Every table it changes is
 rewritten anyway, so the constraints 4.2 says are missing are declared now,

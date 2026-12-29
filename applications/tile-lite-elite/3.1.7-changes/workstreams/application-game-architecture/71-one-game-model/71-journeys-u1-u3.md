@@ -124,21 +124,22 @@ flowchart TD
 
 The creator comes to the service to get a game under way with the people they
 want. Seats fill independently until the creator starts with the claimed ones
-(GAME-9); the invitees' side of it is [U3 Join a game](#u3-join-a-game), and
-aborting is in [U4 Play a game](71-journeys-u4-u6.md#u4-play-a-game), since it
-can happen before or after the start.
+(GAME-9); the invitees' side of it is [U3 Join a game](#u3-join-a-game).
 
 ```mermaid
 flowchart TD
   s0((start)) --> a1["U2.1 Create and start a game"]
   a1 -. "while seats fill" .-> a2["U2.2 Arrange the seats"]
   a2 -.-> a1
-  a1 -- "gives up" --> a4["U4.5 Abort a game"]
+  a1 -. "while seats fill" .-> a3["U2.3 Change the terms"]
+  a3 -.-> a1
+  a1 -- "gives up" --> a4["U2.4 Call off a game"]
 ```
 
 Journeys: [U2.1 Create and start a game](#u21-create-and-start-a-game),
-[U2.2 Arrange the seats](#u22-arrange-the-seats), and
-[U4.5 Abort a game](71-journeys-u4-u6.md#u45-abort-a-game) under Play a game.
+[U2.2 Arrange the seats](#u22-arrange-the-seats),
+[U2.3 Change the terms](#u23-change-the-terms) and
+[U2.4 Call off a game](#u24-call-off-a-game).
 
 ### U2.1 Create and start a game
 
@@ -150,14 +151,14 @@ the creator's own tab has it, until they log out or close the tab. The panel is 
 ```mermaid
 flowchart TD
   s0((start)) --> c0["Creator: keeps or removes their own seat, adds bots,<br/>chooses edition and time limit (client only)<br/>TIME-1, TIME-2"]
-  c0 -- "cancels, logs out or closes the tab" --> r0["nothing was created, nobody was told"]
+  c0 -- "removes it, logs out or closes the tab" --> r0["nothing was created, nobody was told"]
   c0 -- "nobody to invite: bots" --> c2["Creator: starts the game"]
   c2 --> v3{"two or more seats?<br/>GAME-3"}
   v3 -- no --> r3["not offered"]
   v3 -- "yes: created and started in one request, or neither" --> t4
   c0 -- "adds a seat for a person" --> v1{"Server: a named player exists?<br/>GAME-9"}
   v1 -- no --> r1["refused, nothing created"]
-  v1 -- yes --> t1["Server: game Not Started, its edition and time limit fixed<br/>own and bot seats Claimed;<br/>the person's seat Invited, its invitation sent"]
+  v1 -- yes --> t1["Server: game Not Started, under the edition and time limit chosen<br/>own and bot seats Claimed;<br/>the person's seat Invited, its invitation sent"]
   t1 --> i1["the creator arranges the seats, as in Arrange the seats;<br/>invitees answer, as in Accept or decline an invitation"]
   i1 --> c3["Creator: starts the game"]
   c3 --> v2{"Server: no seat Invited,<br/>two or more left once spent seats drop?<br/>GAME-3"}
@@ -192,6 +193,31 @@ flowchart TD
   t2 --> t4
   t3 --> t4
   t4 --> n0["a game left below two seats waits: it is checked again at the start<br/>GAME-3"]
+```
+
+### U2.3 Change the terms
+
+```mermaid
+flowchart TD
+  s0((start)) --> c1["Creator: changes the edition or the time limit<br/>GAME-19"]
+  c1 --> v1{"Server: the creator's game, still Not Started,<br/>and the value one a new game could have?<br/>TIME-2"}
+  v1 -- no --> r1["refused, nothing changes"]
+  v1 -- yes --> d1{"Server: different from the game's own?"}
+  d1 -- no --> r2["nothing changes"]
+  d1 -- yes --> t1["Server: terms changed, an entry added to the chat;<br/>every seat stays as it is; version bumps,<br/>everyone watching is told (no transition)<br/>GAME-12, GAME-19"]
+  t1 --> p1["a player who has joined: stays,<br/>or withdraws as in Withdraw from my seat"]
+```
+
+### U2.4 Call off a game
+
+```mermaid
+flowchart TD
+  s0((start)) --> c1["Creator: removes the game, and confirms<br/>GAME-1"]
+  c1 --> v1{"Server: the creator's game, still Not Started?"}
+  v1 -- no --> r1["refused, nothing changes:<br/>a game in play is aborted, as in Abort a game"]
+  v1 -- yes --> t1["Server: game Aborted, seats frozen as they stand,<br/>pending invitations cancelled,<br/>the game hidden from its creator's list<br/>GAME-1, DEL-5"]
+  t1 --> t2["Server: version bumps, everyone watching is told<br/>(no transition)"]
+  t2 --> p1["a player who had joined: sees it called off,<br/>until they remove it, as in Remove a game from my list<br/>DEL-5"]
 ```
 
 ## U3 Join a game

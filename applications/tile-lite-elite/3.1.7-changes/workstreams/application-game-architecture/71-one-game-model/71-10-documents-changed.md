@@ -126,8 +126,8 @@ The Game service publishes each change to the Event stream.
 | --- | --- |
 | [4.4.1 Configuration](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.1-configuration.md) | `TILE_LITE_ELITE_BOTS` (proposed), the list of bots the server runs in-process; `TILE_LITE_ELITE_TEST_VERSION`, the name of the version under test, and how a Preview deploy is given it |
 | [4.4.2 Database Schema](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.2-database-schema.md) | `game_invitations` reduced to the record of who was asked; `player_ratings.subject_kind` removed; `game_moves`; `game_events`, with `actor_id` holding a `players.id`, the literal `administrator` or null; the additive migrations after the rebuild ([71-08](71-08-storage.md#database)); foreign keys and the delete behaviour they enforce, with `rating_history.game_id` set null when its game goes |
-| [4.4.3 API Schema](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.3-api-schema.md) | the seat and rack DTOs, `ViewerAccess`, structured events, `RatingPointDto.game_id` optional, `edition` on `RatingPointDto` and `PlayerStatsDto`, `rating_before` on `RatingPointDto`, the `GameInPlay` reason, `test_version` on `HealthDto`, `start` on `CreateGameRequest`, the api major version |
-| [4.4.4 snapshot_json](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.4-snapshot-json-schema.md) | the schema version field, seat shape, the event log |
+| [4.4.3 API Schema](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.3-api-schema.md) | the seat and rack DTOs, `ViewerAccess`, structured events, the `call_off`, `edition_changed` and `move_time_limit_changed` messages with the refusals of each and of `abort`, the kinds of chat entry, `RatingPointDto.game_id` optional, `edition` on `RatingPointDto` and `PlayerStatsDto`, `rating_before` on `RatingPointDto`, the `GameInPlay` reason, `test_version` on `HealthDto`, `start` on `CreateGameRequest`, the api major version |
+| [4.4.4 snapshot_json](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.4-snapshot-json-schema.md) | the schema version field, seat shape, the kind of a chat entry, the event log |
 | [4.4.5 Data Dictionary](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.4.5-data-dictionary.md) | every game field that moves between snapshot, DB and DTO |
 
 Each carries a freshness stamp, so each needs re-verifying against the code
@@ -201,9 +201,24 @@ gains what this settles:
 - a seat by name that names a listed bot's account becomes that bot's seat, as
   naming yourself does (#106), and one naming an unlisted bot is refused
   (owner, 2026-12-17)
-- GAME-1's "whatever state" means Waiting or Active: an abort of a game already
-  over is refused, and the ratings it settled stand (owner, 2026-11-16)
-- GAME-12: a game's members may chat (owner, 2026-11-16 and 2026-12-20)
+- GAME-1 becomes (owner, 2026-11-16 and 2026-12-29): *The creator may call off a
+  game that has not started, and abort one that is in play. Either ends the game
+  at once, with every seat frozen as it stands (GAME-15), and cancels every
+  invitation still pending on its seats. A game already over can be neither called
+  off nor aborted, and the ratings it settled stand.*
+- DEL-5 gains (owner, 2026-12-29): *Calling off a game (GAME-1) also takes it off
+  its creator's list. A player who had joined keeps it, shown as called off, until
+  they hide it.*
+- GAME-5 and GAME-15 name a game called off with one aborted, and GAME-11 says
+  that the administrator's abort applies before the start as after it
+- GAME-12: a game's members may chat (owner, 2026-11-16 and 2026-12-20), and the
+  game itself adds an entry when its terms change (GAME-19)
+- GAME-19, new (owner, 2026-12-29): *Until the game starts its creator may change
+  its edition and its move time limit, within TIME-2. Players who have joined keep
+  their seats and may withdraw, and the chat says what each was changed to.*
+  GAME-16 to GAME-18 are [undo's](71-13-undo.md#the-rules-proposed)
+- RET-3 counts a change of edition or time limit as activity (design authority,
+  2026-12-29)
 - a display name that ends in `(bot)` or looks like one, by the test in
   [*A bot account's `players` row*](71-09-open-questions.md#open-questions-about-the-shapes),
   is a bot's: registration and a rename refuse one (owner, 2026-11-16;

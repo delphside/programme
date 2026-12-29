@@ -236,7 +236,10 @@ pub enum GameMessage {
     Exchange { seat: u8, tiles: Vec<Tile> },
     Resign { seat: u8 },
     ForceResign { seat: u8 },             // the creator's only (GAME-6)
-    Abort,
+    Abort,                                // a game in play only (GAME-1)
+    CallOff,                              // a game that has not started (GAME-1)
+    EditionChanged { variant: String },   // before the start (GAME-19)
+    MoveTimeLimitChanged { move_time_limit_seconds: u64 },  // before the start (GAME-19)
     SeatAdded { seat: NewSeat },          // own, bot, by name, by email or open; an invited seat's invitation is sent with it
     InvitationAccepted { seat: SeatId },  // also takes an open seat (GAME-10)
     InvitationDeclined { seat: SeatId },
@@ -345,9 +348,15 @@ after the start, and a second `Start`*):
 | Message | Game state | Answer |
 | --- | --- | --- |
 | keep, start, accept or decline | `Aborted` | 400 `GameAborted` |
+| call off | `Active` | 400 `GameNotWaiting` |
+| call off | `Finished` or `Aborted` | 400 `GameAlreadyEnded` |
+| change the edition or the time limit | `Active`, `Finished` or `Aborted` | 400 `GameNotWaiting` |
 | add, withdraw or swap | `Active`, `Finished` or `Aborted` | 400 `GameNotWaiting` (`SeatChangeAfterStart`) |
 | accept or decline | `Active` or `Finished` | 400 `GameNotWaiting` (`SeatChangeAfterStart`) |
 | keep or start | `Active` or `Finished` | 200 with `GameAlreadyStarted` |
+
+An abort needs a game in play, and a waiting game refuses it with 400
+`GameNotActive` ([*Calling off a game*](#calling-off-a-game)).
 
 `SeatChangeAfterStart` keeps the wire code `GameNotWaiting`; the built
 `ApplyError::GameNotWaiting`, which answered a start on an aborted game, goes.
@@ -490,7 +499,8 @@ not a description.
 | a rename (`UpdateUserDetails`) | ✓ | — |
 | a deleted account's seats released (`AccountDeleted`, logging `PlayerReleased`) | ✓ | — |
 | a resignation, force-resign, timeout | ✓ | — |
-| a start, an abort, an administrator's force-end | ✓ | — |
+| a start, a call-off, an abort, an administrator's force-end | ✓ | — |
+| the edition or the time limit changed before the start | ✓ | — |
 | an undo, a redo | ✓ | ✓ back or forward by the placements, passes and exchanges it moves; — for a departure alone |
 | a seat added, withdrawn or swapped | ✓ | — |
 | a seat hidden, a reminder sent | — | — |
@@ -504,8 +514,8 @@ leaves it alone, because the seat on turn is state of its own.
 | Category | What is in it | Changed by |
 | --- | --- | --- |
 | **board** | the tiles played on the board, and nothing else | a placement; undo or redo of one |
-| **the game** | the board, plus racks, scores, the turn, the seats and their invitations, resignations and timeouts | everything not in the other two rows: pass, exchange, resign, force-resign, timeout, start, abort, a finish, a seat or invitation change, a keep, a rename |
-| **periphery** | chat messages | posting a message |
+| **the game** | the board, plus racks, scores, the turn, the seats and their invitations, resignations and timeouts, the edition and the time limit | everything not in the other two rows: pass, exchange, resign, force-resign, timeout, start, call-off, abort, a finish, a seat or invitation change, a change of edition or time limit, a keep, a rename |
+| **periphery** | chat messages | posting a message; a change of edition or time limit adds one too, and is a game event |
 
 **A category says what to redraw; `version` alone says what is stale.**
 `version` moves for all three and answers *is what I hold stale*. What a
@@ -550,16 +560,68 @@ pub enum Finish {
 (GAME-11; owner, 2026-12-21). Its record is the `Aborted` event's log row with
 the administrator in `actor_id`, which tells it apart from the creator's own
 abort, whose row names the creator. An aborted game records no result and
-moves no rating (RATE-1), so `finished` stays `None`. Either abort cancels the
-pending invitations
+moves no rating (RATE-1), so `finished` stays `None`. Any abort or call-off
+cancels the pending invitations
 ([*The game and its seats*](71-functional.md#the-game-and-its-seats)).
+
+### Calling off a game
+
+`CallOff` is the creator's *Remove Game* before the start (owner, 2026-12-29). In
+one change it makes the game `Aborted` with its seats frozen, cancels the pending
+invitations and takes the game off its creator's list, as their hide of a game
+that is over does. So it cannot half succeed: an abort followed by a hide would
+leave the game listed where the second failed.
+
+- **Its event is `Aborted`**, logged once with the creator as actor. There is no
+  new status and no field for it: a game whose seats include none `Playing` or
+  `Departed` never started, which is how a client tells *Called off* from
+  *Aborted*.
+- **`Abort` is refused before the start and `CallOff` after it.** A creator's page
+  that has not yet heard of the start still shows *Remove Game*, and pressing it
+  must not end a game in play.
+- **An administrator's force-end works before the start and after it** (GAME-11).
+  Before the start it leaves the game on its creator's list, shown as *Called off*,
+  since they did not ask for it to go; they remove it as any game that is over.
+
+### Changing the terms
+
+`EditionChanged` and `MoveTimeLimitChanged` change the terms of a game that has
+not started (GAME-19; owner, 2026-12-29). They are two messages because each has
+its own refusal and its own entry in the chat.
+
+- **Each is checked as creation checks it**, with the same limits and the same
+  refusals: `UnknownVariant`, and `MoveTimeLimitOutOfRange` with its violation.
+- **The value the game already has changes nothing**, and like any command that
+  changes nothing it moves no version and adds no chat entry. An answer that was
+  lost can therefore be followed by the same message.
+- **A new edition leaves the game as if it had been created with it**: its rules,
+  board, language and full bag are built again from the game's own random seed. No
+  rack exists before the start, so nothing is lost. The seats, the invitations,
+  the chat and the time limit are untouched.
+- **Players who have joined stay joined.** An accept that crosses with a change
+  stands, under whichever terms the lock puts last, and its answer carries them. A
+  change that crosses with the start either comes first, and the game starts under
+  it, or is refused as `GameNotWaiting`.
+- **Each adds one entry to the chat, from the game and not from a player**, whose
+  content is the new value and not a sentence
+  ([*The chat's entries*](71-05b-wire-types.md#the-chats-entries)). Whoever may read
+  the chat sees it. It counts as a message received by every member but the
+  creator, who made the change. The entry's version is the change's own.
+- **Each counts as activity for RET-3**, since a creator setting the terms is still
+  setting the game up (design authority, 2026-12-29).
+
+The chat entry is part of the game's stored state. An entry stored with no kind
+is a player's message, so every game stored before this reads as it did, and
+`schema_version` stays 1, which has not been released. `game_messages` holds the
+players' messages alone, so no migration is needed.
 
 ```rust
 pub enum ApplyError {
     NotYourTurn { seat: u8 },
     SeatNotPlaying { seat: u8 },
     GameNotActive,
-    GameOver,                  // an abort or force-end of a game already Finished or Aborted (GAME-1, GAME-11)
+    GameNotWaiting,            // a call-off, or a change of edition or time limit, once the game has started; the change also once it is over
+    GameOver,                  // a call-off, abort or force-end of a game already Finished or Aborted (GAME-1, GAME-11); wire code `GameAlreadyEnded`
     SeatChangeAfterStart(SeatChange),  // a seat message once the game has left `Waiting`; `SeatChange`, an enum in `apply.rs`, names its kind: Add, Withdraw, Reorder (a swap) or Invitation (accept or decline, by message or by link); wire code `GameNotWaiting`
     GameAborted,               // an accept, decline, keep or start on an aborted game: the player is told why
     InvitationNotAvailable,    // a link answered after its seat was answered or found another addressee (INV-3)
@@ -603,7 +665,7 @@ checked where it is known:
 | --- | --- |
 | `Place`, `Pass`, `Exchange`, `Resign` | the seat's player |
 | `Hide` | the seat's player; with no seat, the creator (owner, 2026-11-16; U5.2, DEL-5). `apply` refuses it until the seat is `Withdrawn`, `Declined` or `Departed`, or the game is `Finished` or `Aborted` (with no seat, until the game is over): `GameNotOver` |
-| `ForceResign`, `Abort`, `SeatAdded`, `SeatsSwapped`, `Start`, `KeepRequested` | the creator (GAME-6, RET-3) |
+| `ForceResign`, `Abort`, `CallOff`, `EditionChanged`, `MoveTimeLimitChanged`, `SeatAdded`, `SeatsSwapped`, `Start`, `KeepRequested` | the creator (GAME-1, GAME-6, GAME-19, RET-3) |
 | `SeatWithdrawn` | the creator, or the seat's player (GAME-9) |
 | `InvitationAccepted` | the seat's addressee; on an `Open` seat, any signed-in player (GAME-10) |
 | `InvitationDeclined` | the seat's addressee only |

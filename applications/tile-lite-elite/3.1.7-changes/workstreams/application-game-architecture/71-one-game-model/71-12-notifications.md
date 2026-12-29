@@ -97,7 +97,7 @@ notice for each seat it made with an account as addressee.
 | --- | --- | --- |
 | `YourTurn` | any change that leaves a different seat on turn, the start included | the player of the seat now on turn |
 | `MoveReminder` | `ReminderSent` | the seat's player |
-| `ChatMessage` | `ChatPosted` | the game's other members (GAME-15) |
+| `ChatMessage` | `ChatPosted`, `EditionChanged`, `MoveTimeLimitChanged` | the game's other members (GAME-15) |
 | `KeepQuestion` | `KeepAsked` | the creator |
 | `Invited` | `SeatAdded` with an account as addressee | the addressee |
 | `OtherMove` | a place, pass or exchange | the players holding a *Playing* seat |
@@ -356,6 +356,9 @@ Product settings, held in `app/notifications/`, with proposed values:
 - **NOTE-1**, a question: whether a player is told that they lost a seat, by
   timing out or a forced resignation, while the game plays on. Recommended: yes,
   *On*, as an `EventKind` of its own.
+- **NOTE-1 and GAME-19**, a question: whether a change of edition or time limit
+  before the start is notified as a chat message is. Recommended: yes, under the
+  chat's own setting, since a player who has joined may want to withdraw.
 - **NOTE-1 and TIME-4**, a question: whether a move reminder is emailed to a
   player who has no subscribed device. Recommended: yes, unless they have turned
   the reminder off.

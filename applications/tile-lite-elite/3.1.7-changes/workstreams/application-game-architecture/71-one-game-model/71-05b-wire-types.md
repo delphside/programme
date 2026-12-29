@@ -89,6 +89,33 @@ dangling ID.
 `racks: Vec<RackDto>` disappears from the top level: a rack belongs to a seat,
 and hiding one is `SeatRackDto::Hidden`, not an empty rack.
 
+### The chat's entries
+
+```rust
+/// One entry of a game's chat, in `GameStateDto.messages`.
+pub struct ChatMessageDto {
+    pub id: String,
+    pub created_at: i64,
+    #[serde(flatten)]
+    pub content: ChatContentDto,
+}
+
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ChatContentDto {
+    Posted { player_id: String, body: String },   // a player's message
+    EditionChanged { variant: String },           // from the game itself, with no author
+    MoveTimeLimitChanged { move_time_limit_seconds: u64 },
+    #[serde(other)]
+    Unknown,                                      // an entry newer than this client: not shown
+}
+```
+
+An entry from the game names no player, because the game made it, and carries the
+value it changed to, because the client words it (GAME-12, GAME-19). The author
+moves into the content, so an entry without one cannot be written with a blank
+name. `last_message_received_at` counts such an entry for every member but the
+game's creator.
+
 ## Every score change is a move record
 
 The server decides every score, so the history carries every change to one
@@ -133,10 +160,12 @@ pub enum GameEventDto {
     SeatWithdrawn { seat: u32 },
     SeatAdded     { seat: u32 },
     SeatsSwapped  { a: u32, b: u32 },
+    EditionChanged { variant: String },                     // GAME-19
+    MoveTimeLimitChanged { move_time_limit_seconds: u64 },  // GAME-19
     KeepRequested,
     SeatHidden    { seat: Option<u32> },  // by id: a withdrawn seat may hide before the start; None: the creator's hide without a seat; a seated creator may also hide with their seat
     ReminderSent  { seat: u8 },
-    Started, Aborted,
+    Started, Aborted,                     // Aborted: a call-off before the start too
     UserDetailsUpdated { player: String },
     ChatPosted    { seat: Option<u32>, player: String },  // by id: chat is allowed in any state (GAME-12)
     #[serde(other)]
@@ -202,6 +231,9 @@ pub enum GameMessageDto {
     Resign { seat: u8 },
     ForceResign { seat: u8 },
     Abort,
+    CallOff,
+    EditionChanged { variant: String },
+    MoveTimeLimitChanged { move_time_limit_seconds: u64 },
     SeatAdded { seat: NewSeatDto },   // own, bot { player_id }, by_name { display_name }, by_email { email }, open
     InvitationAccepted { seat: u32 },
     InvitationDeclined { seat: u32 },

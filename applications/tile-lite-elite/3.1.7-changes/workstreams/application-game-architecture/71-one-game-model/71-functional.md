@@ -45,7 +45,7 @@ flowchart LR
   end
 
   player -- "U1.1 register and sign in, U1.2 change my details,<br/>U1.3 change my password, U1.4 reset my password" --- account
-  creator -- "U2.1 create and start a game,<br/>U2.2 arrange the seats" --- setup
+  creator -- "U2.1 create and start a game,<br/>U2.2 arrange the seats, U2.3 change the terms,<br/>U2.4 call off a game" --- setup
   player -- "U3.1 accept or decline an invitation,<br/>U3.2 take an open seat, U3.3 withdraw from my seat" --- join
   player -- "U4.1 take a turn, U4.2 ask for a suggested move,<br/>U4.3 chat in a game, U4.4 leave a game in play (resign)" --- play
   creator -- "U4.4 leave a game in play (force-resign a seat),<br/>U4.5 abort a game, U4.7 undo or redo a play" --- play
@@ -56,7 +56,7 @@ flowchart LR
 ```
 
 - [U1 Manage my account](71-journeys-u1-u3.md#u1-manage-my-account): [U1.1](71-journeys-u1-u3.md#u11-register-and-sign-in) Register and sign in, [U1.2](71-journeys-u1-u3.md#u12-change-my-details) Change my details, [U1.3](71-journeys-u1-u3.md#u13-change-my-password) Change my password, [U1.4](71-journeys-u1-u3.md#u14-reset-my-password) Reset my password
-- [U2 Set up a game](71-journeys-u1-u3.md#u2-set-up-a-game): [U2.1](71-journeys-u1-u3.md#u21-create-and-start-a-game) Create and start a game, [U2.2](71-journeys-u1-u3.md#u22-arrange-the-seats) Arrange the seats
+- [U2 Set up a game](71-journeys-u1-u3.md#u2-set-up-a-game): [U2.1](71-journeys-u1-u3.md#u21-create-and-start-a-game) Create and start a game, [U2.2](71-journeys-u1-u3.md#u22-arrange-the-seats) Arrange the seats, [U2.3](71-journeys-u1-u3.md#u23-change-the-terms) Change the terms, [U2.4](71-journeys-u1-u3.md#u24-call-off-a-game) Call off a game
 - [U3 Join a game](71-journeys-u1-u3.md#u3-join-a-game): [U3.1](71-journeys-u1-u3.md#u31-accept-or-decline-an-invitation) Accept or decline an invitation, [U3.2](71-journeys-u1-u3.md#u32-take-an-open-seat) Take an open seat, [U3.3](71-journeys-u1-u3.md#u33-withdraw-from-my-seat) Withdraw from my seat
 - [U4 Play a game](71-journeys-u4-u6.md#u4-play-a-game): [U4.1](71-journeys-u4-u6.md#u41-take-a-turn) Take a turn, [U4.2](71-journeys-u4-u6.md#u42-ask-for-a-suggested-move) Ask for a suggested move, [U4.3](71-journeys-u4-u6.md#u43-chat-in-a-game) Chat in a game, [U4.4](71-journeys-u4-u6.md#u44-leave-a-game-in-play) Leave a game in play, [U4.5](71-journeys-u4-u6.md#u45-abort-a-game) Abort a game, [U4.6](71-journeys-u4-u6.md#u46-remind-the-player-on-turn) Remind the player on turn, [U4.7](71-journeys-u4-u6.md#u47-undo-or-redo-a-play) Undo or redo a play
 - [U5 Follow my games](71-journeys-u4-u6.md#u5-follow-my-games): [U5.1](71-journeys-u4-u6.md#u51-see-my-games-ratings-and-history) See my games, ratings and history, [U5.2](71-journeys-u4-u6.md#u52-remove-a-game-from-my-list) Remove a game from my list
@@ -125,7 +125,9 @@ since they monitor and manage the game. A member is a participant or an
 invitee.
 
 **Aborting freezes the seats where they stand** (GAME-1), whoever aborts: the
-creator or an administrator, before the game is over (GAME-11). No seat moves
+creator or an administrator, before the game is over (GAME-11). The creator's
+abort before the start is called *calling off*: the game ends in the same state,
+and leaves its creator's list as it does (owner, 2026-12-29). No seat moves
 and no seat can act afterwards.[^d68] An aborted game records no result and moves no
 rating (RATE-1), so nothing is lost by leaving its seats where they were.
 Aborting also cancels every invitation still pending, so nobody can accept a
