@@ -323,11 +323,28 @@ client:
 | S65 | client: putting a game away drops it; the typed name cleared by a refusal; the lines of saved games cleared on opening another |
 | S66 | client: another player's new games taken back; "may have been saved" never recorded |
 | S67 | client: the tab's stored new games not cleared when the session ends |
+| S68 | client: Start offered with a term chosen and not sent |
+| S69 | client: the creator's controls shown to everybody |
+| S70 | client: the game not read again after a change that failed; the refusal put beside a control that has gone |
+| S71 | client: no question before the call-off; the list not used to tell whether the game went; after a reconnect, a game over and off the list left open, only a game still listed closed, any open game that is over and off the list closed, and the lost answer's error kept |
+| S72 | client: the game not read again after the refusal |
+| S73 | client: every game that was ended named *Aborted* |
+| S74 | client: the email row cleared when another row's seat is added |
+| S75 | client: the creator's controls shown to the joined player |
+| U6 | client: *Remove Game* left out before the start; the creator's own seat not removable; the creator not told apart |
 | U11 | server: the server asks for two seats at creation |
-| U12 | client: *New Custom Game...* starts without the player's seat |
+| U12 | client: *New Game* starts without the player's seat |
 | U13 | server: an empty name not left out |
 | U14 | client: the version under test left out of the line |
 | U15 | server: the game saved before its start is applied; the bot not started after a create that starts |
+| U16 | server: a call-off that does not hide the game; a link that gives the old sentence; anybody may change the edition; the game not read back after a save that failed |
+| U17 | server: an abort taken before the start; a force-end that hides the game from its creator |
+| U18 | server: the bag of the old edition kept; the other seats dropped by a change of edition; the time per move it already has taken as a change; the longest limit refused; a retired edition taken; the terms open during play; the new limit said in the chat and not kept |
+| U19 | server: a change counted as unread for its own creator; the text of an entry stored with no kind lost |
+| U20 | server: the terms open during play |
+| U21 | wire: a time limit altered in conversion; no catch-all for a new kind |
+| U22 | client: a game whose seats had all left named *Called off*; the wrong words for a time limit |
+| `terms.rs` | client: a space counted as a change; an answered choice kept |
 
 ## 6. Refusals and successes
 
@@ -462,7 +479,8 @@ and U16 to U22 came with version B-3 (owner, 2026-12-29).
 
 **Browser**, in `e2e/tests/`: S1 and S2 in `ui-state.spec.ts`, S3 to S10, S18
 to S27, S33, S34 and S36 to S40 in `stub-play.spec.ts`, and S11 to S17, S28 to
-S32, S35, S41 to S63 and S65 to S67 in `stub-seats.spec.ts`.
+S32, S35, S41 to S63, S65 to S67 and S68 to S74 in `stub-seats.spec.ts`. S75 is in
+`live.spec.ts`.
 
 | ID | Test |
 | --- | --- |
@@ -522,7 +540,7 @@ S32, S35, S41 to S63 and S65 to S67 in `stub-seats.spec.ts`.
 | S54 | `a game of bots exists only once it is started` |
 | S55 | `a creator with no seat invites one player and then waits for a second` |
 | S56 | `a first invitation that is refused creates nothing and keeps the name` |
-| S57 | `a new game nobody is invited to goes on cancel, logging out and closing the page` |
+| S57 | `a new game nobody is invited to goes on Remove Game, logging out and closing the page` |
 | S58 | `a first invitation is sent once, and answered late opens over nothing` |
 | S59 | `a declined seat and a withdrawn one are told apart`, `a game whose only invited player declines stays` |
 | S60 | `the creator's own name is their own seat` |
@@ -533,6 +551,14 @@ S32, S35, S41 to S63 and S65 to S67 in `stub-seats.spec.ts`.
 | S65 | `new games stay in the list while their player is logged in`, `a refused first invitation is still there to come back to` |
 | S66 | `new games come back after a reload, for the same player only`, `a new game reloaded before its answer may have been saved` |
 | S67 | `a player on two browsers has different new games and the same saved ones` |
+| S68 | `a creator changes the terms of a saved game by asking for it` |
+| S69 | `a joined player sees the terms and each change, and changes none`, `an invitee sees the terms and each change, and changes none` |
+| S70 | `a change of terms that is refused or lost shows what the game has`, `a change of terms sent after the game started elsewhere says so` |
+| S71 | `a creator calls off a saved game with nobody yet joined, once asked`, `a call-off whose answer is lost is looked up, with nobody yet joined`, both also `with a player who joined`; `a call-off whose answer is lost with the connection closes after the reconnect`, `a call-off whose answer is lost with the connection closes after the list`, `a removed game opened by its link stays open when the connection is back` |
+| S72 | `a call-off refused because the game has started shows it in play` |
+| S73 | `a game that never started is called off and one played is aborted, to alice`, and `to bob` |
+| S74 | `each row that adds a seat keeps its own text and refusal` |
+| S75 | `a change of terms and a call-off reach the other player at once` |
 
 S13's thirteen tests are two with that name, one for logging in and one for
 registering; `a link is accepted as the player signed in`; four named
@@ -555,36 +581,43 @@ S43 is a test for each of the two statuses.
 | U3 | which composition is live | `state.rs` | `a_composition_lives_while_its_game_cells_and_tiles_do`, `each_seat_and_game_keeps_its_own_composition` |
 | U4 | the playback step and its cap | `state.rs` | `playback_steps_one_move_at_a_time_within_the_cap`, `a_step_draws_one_move_and_a_rack_adjustment_is_one` |
 | U5 | what is drawn | `state.rs` | `the_board_and_scores_are_those_of_the_moves_shown`, `a_seat_leaving_keeps_the_mark_and_an_abort_shows_at_once` |
-| U6 | what is offered; and the buttons of 71-07's table, for the creator, seated, with no seat and with a seat that has left, and for a joined player, an invitee and a player whose seat has left, in each of D1 | `state.rs`, `seats.rs` | `a_screen_says_what_the_player_may_do`, `the_start_waits_for_every_seat_and_for_enough_of_them` |
+| U6 | what is offered; and the buttons of 71-07's table, for the creator, seated, with no seat and with a seat that has left, and for a joined player, an invitee and a player whose seat has left, in each of D1 | `state.rs`, `seats.rs` | `a_screen_says_what_the_player_may_do`, `the_start_waits_for_every_seat_and_for_enough_of_them`, `the_buttons_say_what_may_be_done_to_the_game_now`, `a_seat_is_offered_only_what_the_player_may_do_about_it`, `a_player_only_invited_holds_no_seat_and_did_not_make_the_game` |
 | U7 | the seat line, and each move in words | `seats.rs` | `a_seat_shows_who_it_is_for_as_far_as_the_viewer_may_know`, `a_seat_in_play_shows_its_score_and_how_many_tiles_it_holds`, `every_kind_of_move_is_said_in_words` |
 | U8 | each kind of link | `views/invitation.rs` | `an_offer_names_the_inviter_and_the_invited_address`, `a_link_that_cannot_be_answered_says_why_and_never_who` |
 | U9 | each close code | `link.rs` | `a_close_code_says_whether_to_come_back` |
 | U10 | which rating change is shown | `views/home.rs` | `a_rating_change_is_this_games_and_says_both_ratings` |
 | U12 | what each of the two new-game buttons starts with | `components/games_panel.rs` | `each_new_game_button_sets_its_seats` |
 | U14 | the top line, for each of D14 by D15 | `app.rs` | `the_top_line_names_the_version_under_test_and_then_both_halves` |
-| U22 | how a game that ended is named, for each of D19 and a finished one, by the seats it has; and the words of each kind of chat entry | `seats.rs` | named when written |
+| U22 | how a game that ended is named, for each of D19 and a finished one, by the seats it has; and the words of each kind of chat entry | `seats.rs` | `a_game_that_never_started_was_called_off_and_one_played_was_aborted`, `a_change_of_terms_is_said_in_words_and_nothing_else_is_the_games_own` |
+
+`terms.rs` holds the tests of a term chosen and not yet sent, or answered:
+`a_choice_is_unsent_until_it_is_the_games_own_value` and
+`an_answered_choice_shows_the_games_value_and_why_it_was_not_made`.
 
 `compose.rs` holds the composer's own tests: typing, the cursor, dragging,
 blanks and the preview.
 
-**Server**, in `crates/server-game/src/app/tests_lifecycle.rs`, against the real
-router and database:
+**Server**, in `crates/server-game/src/`. U11 to U15 are in
+`app/tests_lifecycle.rs`. Those of U16 to U20 are in `app/tests_terms.rs`, both
+against the real router and database, and in `game_state/terms_changes.rs`,
+on the game alone; one of U19's is in `game_state.rs`:
 
 | ID | Covers | Test |
 | --- | --- | --- |
 | U11 | GAME-3 at creation and at the start | `a_create_with_no_seat_is_refused_and_one_seat_is_enough_until_the_start`, which replaces both tests of the earlier rule: `creating_a_game_with_one_seat_is_rejected` in `tests.rs`, and WP A's at creation. It asserts the new refusal's sentence, which no longer asks for two seats. The `TOO_FEW_SEATS` example in `tests_errors.rs` becomes a create with none |
 | U13 | `/health`, for each of D14 | `health_names_the_version_under_test_only_where_one_was_given` |
 | U15 | a create that also starts: accepted, refused by each of the start's rules, and not saved. Its log holds the creation and then the start, and with a bot on turn first, the bot plays | `a_create_that_starts_saves_a_started_game_or_none` |
-| U16 | a call-off, for each of D1 by D18: what it changes, who still has the game listed, its one log row and its actor, the answers to an invitation afterwards, and a save that fails | named when written |
-| U17 | an abort by the creator, and a force-end, for each of D1 | named when written |
-| U18 | each change of terms, for each of D1 by D18 and each of D17: what it changes and leaves, `last_activity_at`, the game compared with one created with the new edition and the same seed, and, once started, a seat timed out at the new limit and not the old | named when written |
-| U19 | the chat entry, for each of D20.1 to D20.4: who reads it, who has it as received, and that a stored one reads back the same | named when written |
-| U20 | a change sent with a start, and with an accept, in each order | named when written |
+| U16 | a call-off, for each of D1 by D18: what it changes, who still has the game listed, its one log row and its actor, the answers to an invitation afterwards, and a save that fails | `calling_a_game_off_ends_it_and_takes_it_off_the_creators_list_alone`, `a_creator_with_no_seat_calls_a_game_off_their_list`, `a_game_called_off_leaves_its_creators_list_and_its_invitees_and_stays_on_the_players`, `an_emailed_link_to_a_game_called_off_says_so`, `the_creator_alone_changes_the_terms_and_calls_the_game_off`, `a_change_that_is_not_saved_leaves_the_game_and_its_chat_as_they_were` |
+| U17 | an abort by the creator, and a force-end, for each of D1 | `a_game_in_play_is_aborted_and_never_called_off`, `an_administrator_ends_a_waiting_game_and_leaves_it_on_the_creators_list`, `a_game_an_administrator_ends_before_its_start_stays_with_its_creator` |
+| U18 | each change of terms, for each of D1 by D18 and each of D17: what it changes and leaves, `last_activity_at`, the game compared with one created with the new edition and the same seed, and, once started, a seat timed out at the new limit and not the old | `a_game_changed_to_an_edition_is_the_game_created_in_it`, `a_change_of_terms_leaves_everybody_seated`, `the_same_value_changes_nothing`, `the_time_per_move_keeps_to_its_limits`, `an_edition_not_offered_is_refused`, `the_terms_are_fixed_once_the_game_starts_and_after_it`, `a_started_game_times_a_seat_out_at_the_limit_it_was_changed_to`, `a_change_of_terms_is_saved_logged_and_told_to_every_member`; and U16's last two |
+| U19 | the chat entry, for each of D20.1 to D20.4: who reads it, who has it as received, and that a stored one reads back the same | `a_stored_chat_entry_reads_back_with_its_kind_or_as_a_players_message`; and U18's last |
+| U20 | a change sent with a start, and with an accept, in each order | `a_change_of_terms_beside_a_start_or_an_accept_is_whole_in_either_order` |
 
 **The wire**, in `crates/game-wire`: U21 is each new message, event and kind of
 chat entry through the DTOs and back the same, and an unknown kind read as
-`Unknown`. The names of the tests from S68 and U16 on are added when they are
-written, with what each was shown to fail on.
+`Unknown`. Its tests are `a_view_survives_the_wire` and
+`a_frame_survives_the_wire`, in `tests/identity.rs`, and
+`a_chat_entry_of_an_unknown_kind_is_read_as_unknown`, in `crates/api`'s `game.rs`.
 
 ## 10. Gaps
 
