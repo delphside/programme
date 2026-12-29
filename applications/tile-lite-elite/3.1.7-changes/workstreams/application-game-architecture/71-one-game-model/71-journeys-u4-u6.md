@@ -94,9 +94,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  s0((start)) --> c1["Creator: aborts, before or after the start<br/>GAME-1"]
-  c1 --> t1["Server: pending invitations cancelled"]
-  t1 --> t2["Server: game Aborted, seats frozen as they stand<br/>GAME-1"]
+  s0((start)) --> c1["Creator: aborts a game in play<br/>GAME-1"]
+  c1 --> v1{"Server: the creator's game, and Active?"}
+  v1 -- no --> r1["refused, nothing changes: one not started<br/>is called off, as in Call off a game"]
+  v1 -- yes --> t2["Server: game Aborted, seats frozen as they stand<br/>GAME-1"]
   t2 --> t3["no rating changes<br/>GAME-5"]
 ```
 

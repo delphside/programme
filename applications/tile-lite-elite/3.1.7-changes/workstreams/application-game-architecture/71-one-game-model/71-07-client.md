@@ -537,35 +537,46 @@ Lifecycle, so moves are never left unpaced.
 ## Setting up a game
 
 One panel serves a new game from the new-game button to the start (owner,
-2026-08-11 and 2026-12-28): a roster whose rows change state, with one line below
-to add a seat. It stays at the top of *Games*, and its layout does not change when
-the game is created, until the game starts or another is opened. A new game
-that is not in the panel is a row in *Your games*. Choosing one not yet saved puts
-it back in the panel; choosing one that exists opens it under its own row, as any
-game does, with the same roster, add line, *Start* and *Abort game*.
+2026-08-11, 2026-12-28 and 2026-12-29): a roster whose rows change state, with a
+row below it for each way to add a seat. It stays at the top of *Games*, and its
+layout does not change when the game is created, until the game starts or another is
+opened. A new game that is not in the panel is a row in *Your games*. Choosing one
+not yet saved puts it back in the panel; choosing one that exists opens it under its
+own row, as any game does, with the same roster, seat rows, terms, *Start Game* and
+*Remove Game*.
 
 - **The roster holds real seats only**: the creator's own, bots, and people
   invited. Adding a person's seat is the invitation, whether by name, by email or
   open to anyone, so no row waits to be sent and there is no *Invite* for the
-  whole game. The new-game button chosen sets only what the panel starts with:
+  whole game.
+- **Two buttons begin a new game** (owner, 2026-12-29), side by side at the top of
+  *Games*: *New Game*, which starts with the creator's own seat, and *Bot
+  Showdown!*, which starts with two bots.
+- **Each way to add a seat has a row of its own** (owner, 2026-12-29), always
+  shown until the start:
 
-  | Button | Seats | Add line |
+  | Row | Its control | Its button |
   | --- | --- | --- |
-  | Play Friend | the creator's own | by name |
-  | Play Stranger | the creator's own | open |
-  | Play Greedy Bot | the creator's own, a bot | by name |
-  | Bot Showdown! | two bots | by name |
-  | New Custom Game... | the creator's own | by name |
+  | a player | a name | *Invite* |
+  | an email address | an address | *Invite* |
+  | anyone | none | *Open a seat* |
+  | a bot | the bots the server lists | *Add* |
+  | yourself | none | *Add* |
 
+  Each control keeps what was typed or chosen in it, and a refusal shows on the
+  row it answers. Enter in a control presses its own row's button. A row's control
+  is cleared once its seat is added. On a phone each row stays on one line, the
+  control taking the width its button leaves, and nothing scrolls sideways. What a
+  start is refused for shows beside *Start Game*.
 - **The first invitation creates the game.** The client sends one `POST /games`
   with the seats in the order shown and the one being invited. Later seats are
   each a `seat_added`. Refused, nothing is created, and what was typed stays with
-  the reason beside the line.
+  the reason on its row.
 - **Before it, the game is in the tab alone, and in the list.** Nothing leaves the
   list while its player stays logged in there (owner, 2026-12-28): opening another
   game, or pressing a new-game button again, leaves this one as a row marked *Not
   saved*, with its seats, edition, time limit and what was typed. There may be
-  several, each on its own. *Cancel* removes the one in the panel. All of them go
+  several, each on its own. *Remove Game* removes the one in the panel. All of them go
   on logging out, however the session ends, and on closing the tab. Nobody was told
   of any. A player logged in on two browsers, or in two tabs, may have different
   ones in each (owner, 2026-12-28); a saved game is in both, once each has read
@@ -578,10 +589,33 @@ game does, with the same roster, add line, *Start* and *Abort game*.
   invitation or start was unanswered at the reload comes back as one whose answer
   was lost. What a new build cannot read is dropped, and where the browser refuses
   storage they last until the reload.
-- **Chat and *Abort game* appear once the game exists**, and *Cancel* goes. While
-  the server's answer to the first invitation or to *Start* is awaited, *Cancel*,
-  the seats, the edition and the time limit are disabled, as the game may already
-  exist.
+- **The buttons say what may be done to the game now** (owner, 2026-12-29), and
+  creating the game changes neither of the first two:
+
+  | The game | Shown to its creator | Shown to another player |
+  | --- | --- | --- |
+  | not started, saved or not | *Start Game*, *Remove Game* | *Withdraw*, on their own seat |
+  | in play | *Abort Game* | *Remove Game*, once their seat has left |
+  | over, called off included | *Remove Game* | *Remove Game* |
+
+  *Remove Game* before the start takes a game not saved out of the page at once
+  and tells the server nothing. A saved one had somebody invited, so the page asks
+  first, saying that the game will be called off for everyone invited and that this
+  can't be undone, and then sends one `call_off`
+  ([*Calling off a game*](71-03-version.md#calling-off-a-game)). *Remove Game* of a
+  game that is over, or whose seat has left, is the hide of DEL-5 and asks nothing.
+- **A game called off is shown as *Called off***, in the list and on its page,
+  where one aborted in play is *Aborted*. The client reads which from the seats: an
+  `Aborted` game with no seat `Playing` or `Departed` never started. A player who
+  had joined keeps it, marked so, until they remove it (owner, 2026-12-29). An
+  invitation nobody had answered is cancelled, so its player's list loses the game
+  at once, and an emailed link's page says that the game was called off.
+- **Chat appears once the game exists.** While the server's answer to the first
+  invitation or to *Start Game* is awaited, *Remove Game*, the seats, the edition
+  and the time limit are disabled, as the game may already exist.
+- **Where the answer to a `call_off` is lost**, the list is read again and shows
+  whether the game went. Refused because the game has started meanwhile, in another
+  tab, the page says so and shows the game in play; nothing has ended it.
 - **A first invitation whose answer is lost is never sent again by itself**, as
   the game may exist and the person have been told. What was typed stays, the page
   says that the invitation may have been sent, and the games list is read again
@@ -589,25 +623,37 @@ game does, with the same roster, add line, *Start* and *Abort game*.
   is the player's choice. Where the server answers that it is busy (503), the page
   says to try again, and the list is read again there too. A server error (500) is
   taken as a lost answer, since it does not say what was saved.
-- **The edition and the time limit are fixed by the first invitation**, since
-  they are the terms people were invited under. The panel says so beforehand, and
-  shows them as text afterwards.
+- **The creator may change the edition and the time limit until the start**
+  (owner, 2026-12-29). Before the game is saved a change applies as it is chosen.
+  Afterwards the choice is sent only by the *Change* button that appears beside a
+  control whose value differs from the game's, because everyone invited is told of
+  it. While one is unsent, *Start Game* is disabled with that as its reason, so a
+  game never starts under terms its creator thinks they have changed. Putting the
+  value back takes the button away, and leaving the game drops the unsent choice.
+  The value shown after a refusal is the game's.
+- **Every member sees the edition and the time limit** of a game that has not
+  started, as text for all but the creator, and sees each change as it is made.
+  Players who have joined stay in, and may withdraw (owner, 2026-12-29). The chat
+  carries one entry from the game itself for each change, worded by the client:
+  *Edition changed to English (US)*, *Time limit changed to 2 days*
+  ([*Changing the terms*](71-03-version.md#changing-the-terms)). It is unread to
+  everyone but the creator, as a player's message is to everyone but its author.
 - **The creator may remove their own seat at any time**, and still invite. A name
   that is the creator's own adds their own seat, a second one where they already
   hold one (GAME-4), and invites nobody.
-- **One *Start* button throughout**, disabled with its reason until it would be
+- **One *Start Game* button throughout**, disabled with its reason until it would be
   accepted: every seat answered, and `MINIMUM_SEATS` of them held (GAME-3). Opening
   another game meanwhile does not stop the start, and the started game is then not
   opened over it.
-- **Where nobody was invited, *Start* creates and starts the game in one request**,
+- **Where nobody was invited, *Start Game* creates and starts the game in one request**,
   a `POST /games` with `start` true, which does both or neither. Where it fails,
-  nothing is saved: the new game stays as it was, with the reason, and *Start* may
-  be pressed again. Where the server is busy or the answer is lost, the list is
+  nothing is saved: the new game stays as it was, with the reason, and *Start Game*
+  may be pressed again. Where the server is busy or the answer is lost, the list is
   read again, as for a first invitation, because the game may have been started;
   where it is lost, the page says so.
 - **A new game whose answer was lost is not marked *Not saved***, but *May have been
-  saved*. The list may then show the game as well, and *Cancel* removes the row
-  that the page kept.
+  saved*. The list may then show the game as well, and *Remove Game* removes the
+  row that the page kept.
 - **An invitation refused because the game has started meanwhile** says so on that
   game's board, where it is still the one open. Otherwise the reason is not shown,
   as the game shows that it has started.
@@ -626,8 +672,8 @@ with no seat. GAME-3 says when a game is saved, and it is the client that keeps 
 it: it creates a game only by inviting somebody or by starting it.
 
 A game once created stays, whatever becomes of its seats: where the only person
-invited declines, the creator sees it, and may invite somebody else or abort
-(owner, 2026-12-28).
+invited declines, the creator sees it, and may invite somebody else or remove the
+game (owner, 2026-12-28).
 
 A bot's name typed as a person's invites nobody. The client knows it by its
 `(bot)` ending, which no player's name may have (ACC-7), so before the game exists
@@ -642,18 +688,19 @@ the one later released, so its test name cannot be built into it (owner,
 2026-12-28):
 
 - **`TILE_LITE_ELITE_TEST_VERSION`** is a server setting, read at startup, such as
-  `WP B-2`. Unset, empty or only spaces means none. Only
+  `#71 WP B-3`. It names the project as well as the package (owner, 2026-12-29).
+  Unset, empty or only spaces means none. Only
   `docker-compose.preview.yml` passes it on, so Rehearsal and Production cannot
   set it.
 - **`/health` carries it as `test_version`**, a string that is absent where there
   is none.
 - **The top line starts with it, and then names both halves**, on a release build
   as on a development one:
-  `WP B-2 · client app 0.12.0+abc1234 · api 3.0 · server app 0.12.0+abc1234 · api 3.0`.
+  `#71 WP B-3 · client app 0.12.0+abc1234 · api 3.0 · server app 0.12.0+abc1234 · api 3.0`.
   With none, a release build shows only its own half and a development build shows
   both, as they do now. On a phone the longer line wraps.
 - **It is given on the deploy's command line**,
-  `TILE_LITE_ELITE_TEST_VERSION="WP B-2" turpin deploy preview SHA`, and never kept
+  `TILE_LITE_ELITE_TEST_VERSION="#71 WP B-3" turpin deploy preview SHA`, and never kept
   in Preview's `.env`, where it would name the next build wrongly. A deploy that
   leaves it out shows none.
 

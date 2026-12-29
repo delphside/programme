@@ -153,9 +153,10 @@ seat, a person's or a bot's, can play a word on the mature list (#690
 
 ### Where the option lives
 
-`child_friendly: bool` is a rule of the game fixed at creation, as its edition
-is, and nothing changes it afterwards. Allowing a change while the game waits
-would alter the terms under which players had already accepted.
+`child_friendly: bool` is a rule of the game fixed at creation, and nothing
+changes it afterwards. The edition and the time limit may change until the start
+(GAME-19, owner, 2026-12-29); whether this option may too is a question for the
+owner ([*Rules the owner is asked to agree*](#rules-the-owner-is-asked-to-agree)).
 
 - `CreateGameRequest` gains `child_friendly`, false where a client leaves it
   out.
@@ -329,7 +330,9 @@ and is not built until agreed:
   outlast thirty days. Asking and deletion each happen at the job's next pass
   after they fall due, as RET-4 says of RET-1.
 - **WORD-6, new**: in a child-friendly game nobody plays a word on the mature
-  list. The creator chooses it at creation and it never changes. The refusal is
+  list. The creator chooses it at creation and it never changes; or, as a
+  question, they may change it until the start, as GAME-19 lets them change the
+  edition, with an entry in the chat. The refusal is
   the ordinary one. WORD-2, which lets a player play such a word, gains *except
   in a child-friendly game*.
 - **DEL-13, new**: an administrator may delete a set of accounts together with

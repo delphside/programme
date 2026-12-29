@@ -58,7 +58,7 @@ the life of any entity here and is left out.
 | E14 | a player's details change, sent once per game they are in | U1.2 |
 | E15 | a seat resigns, is force-resigned or times out, and the game goes on | U4.4 |
 | E16 | the game finishes | U4.1, U4.4 |
-| E17 | the creator aborts, or an administrator force-ends | U4.5, U6.1 |
+| E17 | the creator calls off or aborts, or an administrator force-ends | U2.4, U4.5, U6.1 |
 | E18 | a keep is asked for | RET-3 |
 | E19 | a player hides the game from their list | U5.2 |
 | E20 | a reminder is sent | U4.6 |
@@ -70,6 +70,7 @@ the life of any entity here and is left out.
 | E26 | a receiver falls behind | [How the Event stream uses watch](71-06-engine.md#how-the-event-stream-uses-watch) |
 | E27 | a bot's search ends: a move, a failure or the search time limit | [How the engine uses the blocking pool](71-06-engine.md#how-the-engine-uses-the-blocking-pool) |
 | E28 | an account is deleted | U6.2 |
+| E29 | the edition or the time limit changes before the start | U2.3 |
 
 ## The matrix
 
@@ -98,7 +99,7 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell, and
 | E14 | U, version only | — | — | C | — |
 | E15 | U | U `Playing → Departed` | — | C | — |
 | E16 | U `Finished` | — (frozen) | — | C | U, settled; a bot playing only against itself nets zero |
-| E17 | U `Aborted`, by the creator or an administrator's force-end; no result, no rating change | — (frozen) | U, pending ones cancelled | C | — |
+| E17 | U `Aborted`, by the creator or an administrator's force-end, and `removed_by_creator` too where the creator calls it off; no result, no rating change | — (frozen) | U, pending ones cancelled | C | — |
 | E18 | U, version and `last_activity_at` | — | — | C | — |
 | E19 | U, saved, version unchanged; `removed_by_creator` for the creator's hide once the game is over, seated or not; before the end, a creator's hide of a seat they have left sets only that seat's hide | U `hidden_by_player`, for a seat's player | — | C, keyed by `seq` (G5) | — |
 | E20 | U, saved, version unchanged | U `reminder_sent_turn` | — | C, keyed by `seq` (G5) | — |
@@ -110,6 +111,7 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell, and
 | E26 | — | — | — | — | — |
 | E27 | as E11, E22 or E23 | as E11, E22 or E23 | — | as E11, E22 or E23 | — |
 | E28 | R, refused if any game names it; U, by the `AccountDeleted` sweep, which releases a creator field still naming it | U, released by the sweep if it still names the account | D, sent and received | C, `PlayerReleased`, for each game the sweep changes | D, with its history |
+| E29 | U, terms, board and bag, a chat entry and `last_activity_at` | — | — | C | — |
 
 ### Runtime entities
 
@@ -143,6 +145,7 @@ code in brackets, (G1) to (G7), names the gap whose answer fills the cell, and
 | E26 | — | — | — | U, skips to the newest state, `because` dropped | U, sends the newest | — | U, from its subscription | — |
 | E27 | — | — | — | — | — | — | U, submits or stays on turn | C before the search, D when the engine returns |
 | E28 | — | — | — (DEL-2: no game names it, so its list is empty; the watch goes with its last subscriber) | — | — | — (refused while the account is listed, G4) | — | — |
+| E29 | U | U | — | U | U | — | — | — |
 
 The Seat-list watch column follows G3's answer, which is in
 [the Event stream](71-06-engine.md#how-the-event-stream-uses-watch). The watch
