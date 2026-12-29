@@ -560,7 +560,7 @@ own row, as any game does, with the same roster, seat rows, terms, *Start Game* 
   | a player | a name | *Invite* |
   | an email address | an address | *Invite* |
   | anyone | none | *Open a seat* |
-  | a bot | the bots the server lists | *Add* |
+  | a bot | the engines `GET /engines` lists | *Add* |
   | yourself | none | *Add* |
 
   Each control keeps what was typed or chosen in it, and a refusal shows on the
@@ -568,6 +568,11 @@ own row, as any game does, with the same roster, seat rows, terms, *Start Game* 
   is cleared once its seat is added. On a phone each row stays on one line, the
   control taking the width its button leaves, and nothing scrolls sideways. What a
   start is refused for shows beside *Start Game*.
+
+  The bots offered are the engines, which are
+  [the bots the server runs](71-06b-engine-bots.md#the-bots-the-server-runs)
+  while one engine is built and `TILE_LITE_ELITE_BOTS` is unset. The change that
+  adds a second engine or sets that list makes this row read the server's bots.
 - **The first invitation creates the game.** The client sends one `POST /games`
   with the seats in the order shown and the one being invited. Later seats are
   each a `seat_added`. Refused, nothing is created, and what was typed stays with
@@ -636,7 +641,7 @@ own row, as any game does, with the same roster, seat rows, terms, *Start Game* 
   started, as text for all but the creator, and sees each change as it is made.
   Players who have joined stay in, and may withdraw (owner, 2026-12-29). The chat
   carries one entry from the game itself for each change, worded by the client:
-  *Edition changed to English (US)*, *Time limit changed to 2 days*
+  *Edition changed to English (Americas)*, *Time limit changed to 2 days*
   ([*Changing the terms*](71-03-version.md#changing-the-terms)). It is unread to
   everyone but the creator, as a player's message is to everyone but its author.
 - **The creator may remove their own seat at any time**, and still invite. A name
