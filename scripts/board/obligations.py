@@ -518,7 +518,7 @@ OBLIGATIONS: tuple[Obligation, ...] = (
     # ---- Pull request, by PR State --------------------------------------
     Obligation(
         "pr-linked", (PullRequest,), ANY_STEP,
-        "a linked issue — `Refs #N` or `Closes #N` — or `Activity: <id>` for BAU",
+        "a linked issue — `Refs #N` or `Delivers #N` — or `Activity: <id>` for BAU",
         "a change with no issue has no requirement; BAU work names its docs/1.4 "
         "activity instead, and a bot's pull request (Dependabot's) owes neither: "
         "its pull request is the record, or a row in a dependency update project "

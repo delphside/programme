@@ -7,8 +7,8 @@
 # three calls that set an issue field (the field list, the issue's id, the
 # mutation), so the board model reads over REST, as it does where GraphQL is
 # refused. The issues are one fixture, repos_<owner>_<name>_issues.json, an array in
-# REST's shape; a closed issue, a cleared milestone and a Project State set by a
-# call overlay it.
+# REST's shape; a closed issue, a cleared or renamed milestone and a Project
+# State set by a call overlay it.
 set -uo pipefail
 G="${STUB_GH:?}"; mkdir -p "$G/fix" "$G/state"
 echo "gh $*" >> "$G/calls"
@@ -80,7 +80,8 @@ if [[ "$method" != GET ]]; then
       echo "{\"number\":$n}" ;;
     "POST repos/"*"/issues")
       jq -nc --arg t "$(fkv title)" --arg b "$(fkv body)" '{title:$t,body:$b,state:"open"}' >> "$G/state/issues-new"; echo '{}' ;;
-    "PATCH repos/"*"/milestones/"*) : > "$G/state/ms-closed-${path##*/}" ;;
+    "PATCH repos/"*"/milestones/"*)
+      if [[ -n "$(fkv title)" ]]; then fkv title > "$G/state/ms-title-${path##*/}"; else : > "$G/state/ms-closed-${path##*/}"; fi ;;
     "PATCH repos/"*"/issues/"*)
       [[ "$(fkv state)" == closed ]] && : > "$G/state/closed-${path##*/}"
       [[ "$(fkv milestone)" == null ]] && : > "$G/state/ms-cleared-${path##*/}"
@@ -94,6 +95,11 @@ fi
 
 fail_if "GET $path"
 f="$G/fix/$(printf '%s' "$path" | tr '/' '_')"
+
+# {"number": "title"} for each milestone a call renamed
+renamed() {
+  local t; for t in "$G"/state/ms-title-*; do [[ -e "$t" ]] && jq -nc --arg n "${t##*-}" --rawfile t "$t" '{($n): $t}'; done | jq -sc 'add // {}'
+}
 
 # the issues fixture with what earlier calls changed laid over it
 issues_now() {
@@ -121,7 +127,8 @@ case "$path" in
     base='[]'; [[ -f "$f.json" ]] && base="$(cat "$f.json")"
     new="$(cat "$G"/state/ms-new-* 2>/dev/null | jq -sc '.')"; [[ -n "$new" ]] || new='[]'
     closed="$(ls "$G/state" | sed -n 's/^ms-closed-//p' | jq -Rsc 'split("\n") | map(select(length>0) | tonumber)')"
-    jq -c --argjson new "$new" --argjson closed "$closed" '(. + $new) | map(if (.number | IN($closed[])) then .state = "closed" else . end)' <<< "$base" ;;
+    jq -c --argjson new "$new" --argjson closed "$closed" '(. + $new) | map(if (.number | IN($closed[])) then .state = "closed" else . end)' <<< "$base" \
+      | jq -c --argjson titles "$(renamed)" 'map(.title = ($titles[.number | tostring] // .title))' ;;
   repos/*/issues)
     page="$(param page)"; page="${page:-1}"; state="$(param state)"; state="${state:-open}"
     if [[ "$page" -gt 1 ]]; then

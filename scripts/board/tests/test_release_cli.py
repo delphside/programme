@@ -2,7 +2,7 @@
 status that says which of done, refused, partly done and broken it was.
 
 From the rules (design §4 *The board model*): exit 0 passed, 1 refused,
-3 partly done (settle, next, publish), 70 a profile error, never read as
+3 partly done (settle, name, publish), 70 a profile error, never read as
 refused; and a board or git that cannot be read refuses."""
 
 import importlib.util
@@ -35,7 +35,7 @@ def run(*argv, stdin=""):
     return code, out.getvalue(), err.getvalue()
 
 
-GATE = {"version": "0.10.2", "sha": "a" * 40, "range": "a", "main_range": "b", "prefixes": ["v"]}
+GATE = {"version": "0.10.2", "sha": "a" * 40, "range": "a", "prefixes": ["v"]}
 
 
 class TheCommand(Cases):
@@ -71,7 +71,7 @@ class TheCommand(Cases):
         self.expect("a request without its fields", (70, True), (code, "malformed" in err))
 
     def test_the_partial_commands_exit_3(self):
-        """settle, next and publish: 0 when done, 3 when some is left, named"""
+        """settle, name and publish: 0 when done, 3 when some is left, named"""
         record = {"version": "0.10.2", "carries": {"work_packages": [], "issues": [], "releases": []}}
         for settled, want in ((True, 0), (False, 3)):
             with mock.patch.object(release, "settle", return_value={"settled": settled, "done": [], "left": ["#1"]}) as m:
@@ -80,18 +80,24 @@ class TheCommand(Cases):
         self.expect("settle is given the record, the announcement and the tag", (record, "Released in v", "v0.10.2"), m.call_args.args)
         code, _, err = run("settle", stdin=json.dumps(record))
         self.expect("settle without its words is an error", 70, code)
-        for failed, want in (([], 0), (["next milestone"], 3)):
-            done = {"milestone": "0.10.3", "created": True, "moved": [], "failed": failed}
-            with mock.patch.object(release, "open_next", return_value=done) as m:
-                code, _, _ = run("next", "0.10.2", "--move", "9", "10")
-            self.expect(f"next failed={failed}", want, code)
-        self.expect("next is given the version and the numbers", ("0.10.2", [9, 10]), m.call_args.args)
+        for failed, want in (([], 0), (["milestone plan-3 to 0.10.2"], 3)):
+            with mock.patch.object(release, "name_plan", return_value={"named": not failed, "failed": failed}) as m:
+                code, _, _ = run("name", "plan-3", "0.10.2")
+            self.expect(f"name failed={failed}", want, code)
+        self.expect("name is given the plan and the version", ("plan-3", "0.10.2"), m.call_args.args)
         for failed, want in (([], 0), (["GitHub Release"], 3)):
             with mock.patch.object(release, "publish", return_value={"release": "created", "failed": failed}) as m:
                 code, _, _ = run("publish", "v0.10.2", "--notes-start-tag", "v0.10.1", "--retrospective", "why",
                                  "--version", "0.10.2", "--commit", "abc")
             self.expect(f"publish failed={failed}", want, code)
         self.expect("publish is given every flag", ("v0.10.2", "v0.10.1", "why", "0.10.2", "abc"), m.call_args.args)
+
+    def test_the_planned_releases_are_for_a_person(self):
+        """plan-new prints the name it opened; plans prints what it found and exits 0; both refuse unread"""
+        with mock.patch.object(release, "open_plan", return_value="plan-4"):
+            self.expect("plan-new", (0, "plan-4\n"), run("plan-new")[:2])
+        with mock.patch.object(cli.sources, "fetch", side_effect=Unavailable("GitHub did not answer")):
+            self.expect("plans, unread", 1, run("plans")[0])
 
     def test_checks_pass_only_when_every_required_check_is_green(self):
         """checks: 0 green, 1 not, the failures named"""

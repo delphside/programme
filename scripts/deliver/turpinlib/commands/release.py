@@ -6,7 +6,7 @@ The gates, in order (§9): the commit rehearsal ran and passed (`rehearsal-passe
 `origin/main` (`on-main`) or, with `--emergency`, cut from the release production runs
 (`emergency-descent`), containing every valid release before it (`contains-releases`; an emergency
 aside), CI green (`ci-passed`), the version new and higher (`version-spent-once`), then the board
-model's, called in-process: the tests ticked (`tests-passed`) and the milestone a shipping list
+model's, called in-process: the tests ticked (`tests-passed`) and the planned release what ships
 (`milestone`), and the application's `release-check` hook. Then the owner types the
 version, or `--expect` gives it. `--check` stops there.
 
@@ -18,7 +18,7 @@ The steps (§10), what cannot be undone last:
    spent. Before it an error stops the run, exit by its type, with nothing spent;
 3. after it, each step that fails is an error and the others still run, exit 3, rerun by
    `turpin release`, which resumes: the retrospective issue and the GitHub Release, the bump of
-   `main` to the next patch, the next milestone (and the issues an emergency left out moved to it).
+   `main` to the next patch, the planned release's milestone renamed to the version.
 
 The record is made once, at the gates, and kept in the controller's state, so a rerun after a failure
 before the tag has the same `made`; a `VERSION-record` in releases is the record when it is for this
@@ -46,28 +46,34 @@ from ..runlog import PASSED, REFUSED, REPORTED, SET_ASIDE, RunLog, expected_gate
 from .build import gate_failed, now_utc
 
 USAGE = ("usage: turpin release [--expect VERSION] [--commit REF] [--emergency REASON]\n"
-         "                      [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N]... [--check]\n")
+         "                      [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N=REASON]...\n"
+         "                      [--plan PLAN] [--check]\n")
 MIN_ARGS = MAX_ARGS = 0
 
 
-def confirm_numbers(texts) -> list[int]:
-    """The issue numbers `--confirm` named. A value that is not a number is a usage error."""
+def confirmations(texts) -> dict[int, str]:
+    """What `--confirm N=REASON` gave: each package and why its difference may stand. A value without a
+    number or a reason is a usage error."""
     from ..cli import UsageError
-    found = []
+    found = {}
     for text in texts:
+        number, _, reason = text.partition("=")
         try:
-            found.append(int(text.lstrip("#")))
+            n = int(number.strip().lstrip("#"))
         except ValueError:
-            raise UsageError(f"--confirm {text}: name an issue by its number") from None
+            raise UsageError(f"--confirm {text}: name a work package by its number, N=REASON") from None
+        if not reason.strip():
+            raise UsageError(f"--confirm {text}: say why, N=REASON")
+        found[n] = reason.strip()
     return found
 
 
 def check_args(args) -> None:
     """Refuse, as a usage error, what the flags cannot say before anything runs."""
-    confirm_numbers(args.repeated.get("--confirm", []))
+    confirmations(args.repeated.get("--confirm", []))
 
 
-FLAGS = {"--expect": "value", "--commit": "value", "--confirm": "repeat", "--check": "switch"}
+FLAGS = {"--expect": "value", "--commit": "value", "--plan": "value", "--confirm": "repeat", "--check": "switch"}
 GATE_FLAGS = ("--emergency", "--skip-rehearsal", "--set-aside")
 
 RELEASE_CHECK = "release-check"      # the application's hook that is a gate here
@@ -119,9 +125,8 @@ class Plan:
     prev: str | None = None            # the tag the GitHub notes start from
     carry_from: str | None = None
     range: str = ""
-    main_range: str = ""
     carries: dict[str, Any] = field(default_factory=lambda: {"work_packages": [], "issues": [], "releases": []})
-    left_out: list[int] = field(default_factory=list)
+    planned: str | None = None         # the planned release this makes
     set_aside: list[dict[str, str]] = field(default_factory=list)
     resuming: ReleaseRecord | None = None    # the record of the tag that exists
     old_record: ReleaseRecord | None = None  # a `VERSION-record` a failed run left in releases
@@ -242,7 +247,6 @@ class Release:
         tags = gitrepo.release_tags(self.repo, self.prefixes)
         plan.prev = gitrepo.nearest_release_tag(self.repo, plan.sha, self.prefixes, below=plan.version)
         plan.range = f"{plan.prev}..{plan.sha}" if plan.prev else plan.sha
-        plan.main_range = f"{plan.prev}..origin/main" if plan.prev else "origin/main"
         if not self.emergency:
             if not gitrepo.is_ancestor(self.repo, plan.sha, "origin/main"):
                 raise refused(log, "on-main", f"{plan.sha[:12]} is not on origin/main (a commit off main needs "
@@ -260,7 +264,7 @@ class Release:
                 if start is None:
                     raise refused(log, "milestone", f"no tag for production's release {running[0]}: the carried "
                                   f"range starts there")
-                plan.carry_from, plan.range, plan.main_range = start, f"{start}..{plan.sha}", f"{start}..origin/main"
+                plan.carry_from, plan.range = start, f"{start}..{plan.sha}"
             return
         running = production_runs(prof, log)
         if running is None:
@@ -279,7 +283,7 @@ class Release:
         log.gate("on-main", PASSED, "emergency: not required")
         log.gate("emergency-descent", PASSED, f"cut from {start}")
         plan.carry_from = plan.prev = start
-        plan.range, plan.main_range = f"{start}..{plan.sha}", f"{start}..origin/main"
+        plan.range = f"{start}..{plan.sha}"
 
     def contains_releases(self) -> None:
         """Every valid release with a lower version is behind this one (§9, *Valid releases*), so none is lost
@@ -378,7 +382,7 @@ class Release:
         """The tests and the milestone: the board model's gates, called in-process."""
         plan, log = self.plan, self.log
         if plan.resuming is not None:
-            plan.carries = dict(plan.resuming.carries)
+            plan.carries, plan.planned = dict(plan.resuming.carries), plan.resuming.plan
             for gate, detail in (("tests-passed", "resuming"), ("milestone", "resuming: carried as recorded"),
                                  ("release-check", "resuming")):
                 log.gate(gate, PASSED, detail)
@@ -388,16 +392,20 @@ class Release:
             if self.overridable("milestone") is None:
                 raise refused(log, "milestone", "the profile does not list milestone in [release].overridable")
             aside = True
-        confirmed = self.confirmed
+        confirmed = dict(self.confirmed)
         result = self.board_gate(aside, confirmed)
-        # an issue no commit names is a question, asked of a person at the terminal, outside the
+        said = list(result.notes)          # before any question, because a note can explain one
+        for note in said:
+            print(f"note: {note}")
+        # a difference a person can say is right is a question, asked at the terminal, outside the
         # board call (`--expect` and `--check` are the scripted forms, which have `--confirm`)
         if result.unconfirmed and "--expect" not in self.args.values and "--check" not in self.args.switches:
-            yes = [n for n in result.unconfirmed if self.ask_to_confirm(n)]
-            if yes:
-                result = self.board_gate(aside, confirmed + yes)
+            answers = {n: why for n, text in result.unconfirmed if (why := self.ask_to_confirm(n, text))}
+            if answers:
+                result = self.board_gate(aside, {**confirmed, **answers})
         for note in result.notes:
-            print(f"note: {note}")
+            if note not in said:
+                print(f"note: {note}")
         for verdict in result.gates:
             if not verdict.passed:
                 raise refused(log, verdict.name, verdict.message)
@@ -408,30 +416,39 @@ class Release:
                 print(f"check {verdict.name}: {verdict.message}")
             else:
                 log.gate(verdict.name, PASSED, verdict.message)
-        plan.carries, plan.left_out = result.carries, list(result.left_out)
+        plan.carries, plan.planned = result.carries, result.plan
 
-    def board_gate(self, aside: bool, confirmed: list[int]):
-        """The board model's gates, with the issues confirmed so far."""
+    def board_gate(self, aside: bool, confirmed: dict[int, str]):
+        """The board model's gates, with the packages confirmed so far."""
         plan = self.plan
         with board.working(self.repo, "the release's milestone gate", self.log,
                            "interrupted before the release began: nothing was changed") as model:
             return model.gate(model.GateRequest(
-                version=str(plan.version), sha=plan.sha, range=plan.range, main_range=plan.main_range,
+                version=str(plan.version), sha=plan.sha, range=plan.range,
                 carry_from=plan.carry_from, prefixes=tuple(p for p in self.prefixes if p),
-                emergency=bool(self.emergency), milestone_set_aside=aside, confirmed=tuple(confirmed)))
+                emergency=bool(self.emergency), milestone_set_aside=aside,
+                plan=self.args.values.get("--plan"), valid=self.valid_tags(), confirmed=tuple(confirmed.items())))
 
-    def confirmed_by_flags(self) -> list[int]:
-        """The issues `--confirm N` named, each a number (a leading # allowed); `check_args` has
-        already refused any that is not."""
-        return confirm_numbers(self.args.repeated.get("--confirm", []))
+    def confirmed_by_flags(self) -> dict[int, str]:
+        """What `--confirm N=REASON` gave; `check_args` has already refused what it cannot read."""
+        return confirmations(self.args.repeated.get("--confirm", []))
 
-    def ask_to_confirm(self, number: int) -> bool:
-        """Ask whether an issue in the milestone, which no commit names, is in this build."""
-        print(f"Issue {self.prof.application}#{number} has this milestone but is not explicitly mentioned in a "
-              f"commit. Confirm that #{number} is in this build [y/N] ", end="", file=sys.stderr, flush=True)
-        yes = sys.stdin.readline().strip().lower() in ("y", "yes")
-        self.log.event("confirm-issue", issue=number, answer="yes" if yes else "no")
-        return yes
+    def valid_tags(self) -> tuple[str, ...]:
+        """The tags of the valid releases that this commit contains (§9, *Valid releases*): what they
+        deliver is theirs and not this release's. A withdrawn one's is this release's."""
+        running = f"{self.plan.carry_from}^{{commit}}" if self.plan.carry_from else None
+        good = validity.valid(self.repo, self.prof, running) & validity.contained(self.repo, self.prof, self.plan.sha)
+        return tuple(t for t in gitrepo.release_tags(self.repo, self.prefixes)
+                     if gitrepo.tag_version(t, self.prefixes) in good
+                     and gitrepo.is_ancestor(self.repo, f"{t}^{{commit}}", self.plan.sha))
+
+    def ask_to_confirm(self, number: int, finding: str) -> str:
+        """Ask why a difference between the plan and the commits may stand. An empty answer leaves it."""
+        print(f"{self.prof.application}: {finding}. To confirm #{number}, give the reason (empty: do not) ",
+              end="", file=sys.stderr, flush=True)
+        reason = sys.stdin.readline().strip()
+        self.log.event("confirm-issue", issue=number, answer="yes" if reason else "no")
+        return reason
 
     def release_check(self) -> None:
         """The application's `release-check` hook, from the commit, on the controller: a gate that
@@ -452,7 +469,8 @@ class Release:
             state = runlog.state_folder(self.prof.application)
             env = hooks.HookEnv(app=self.prof.application, env="release", role="controller", sha=plan.sha,
                                 version=str(plan.version), state=str(state),
-                                images={k: str(v) for k, v in plan.images.items()})
+                                images={k: str(v) for k, v in plan.images.items()},
+                                extra={"TURPIN_PLAN": plan.planned or ""})
             done = hooks.run_hook(path, env, cwd=self.repo)
         if done.passed:
             log.gate(RELEASE_CHECK, PASSED, "")
@@ -472,7 +490,8 @@ class Release:
         plan, app = self.plan, self.prof.application
         if plan.resuming is not None:
             return plan.resuming
-        if plan.old_record is not None:         # a record already pushed is the record
+        if plan.old_record is not None:         # a record already pushed is the record, if the gates still find it
+            self.same_contents(plan.old_record)
             return plan.old_record
         made = now_utc()
         saved = runlog.state_folder(app) / f"release-{plan.version}.json"
@@ -491,7 +510,21 @@ class Release:
         return ReleaseRecord(
             application=app, version=plan.version, commit=plan.sha, images=plan.images, made=made,
             rehearsal=plan.rehearsal, emergency=self.emergency, rehearsal_skipped=self.skip,
-            set_aside=tuple(plan.set_aside), tool={"programme": programme}, carries=plan.carries)
+            set_aside=tuple(plan.set_aside), tool={"programme": programme}, carries=plan.carries,
+            plan=plan.planned)
+
+    def same_contents(self, old: ReleaseRecord) -> None:
+        """Refuse where the record an earlier run left lists something else than the gates have just found: the
+        plan or the board changed in between."""
+        def contents(plan: str | None, carries: dict) -> str:
+            numbers = lambda key: [i["number"] if isinstance(i, dict) else i for i in carries.get(key) or ()]  # noqa: E731
+            return " ".join([plan or "no plan", *(f"{key} {numbers(key)}" for key in
+                                                  ("work_packages", "issues", "confirmed", "parts") if numbers(key)),
+                             *(r["version"] for r in carries.get("releases") or ())])
+        was, now = contents(old.plan, old.carries), contents(self.plan.planned, self.plan.carries)
+        if was != now:
+            raise refused(self.log, "version-spent-once", f"releases holds a {old.version}-record that lists {was}, and "
+                          f"this run finds {now}: put the plan back as it was, or release the next version")
 
     def show(self, record: ReleaseRecord) -> None:
         print(f"release {record.version} of {record.application}")
@@ -501,9 +534,12 @@ class Release:
         rehearsal = record.rehearsal or {}
         print(f"  rehearsal: {rehearsal.get('environment')} deployed {rehearsal.get('deployed') or 'never'}, "
               f"smoke {rehearsal.get('smoke') or 'none'}")
-        if record.carries.get("confirmed"):
-            print("  confirmed as in this build, though no commit names them: "
-                  + " ".join(f"#{n}" for n in record.carries["confirmed"]))
+        print(f"  carries:  {' '.join(f'#{n}' for n in record.carries.get('work_packages') or ()) or 'no work package'}"
+              + (f" ({record.plan})" if record.plan else ""))
+        for key, what in (("confirmed", "confirmed as delivered"), ("parts", "ships in part")):
+            for item in record.carries.get(key) or ():
+                if isinstance(item, dict):          # an older record lists the numbers alone
+                    print(f"  {what}: #{item['number']}: {item['reason']}")
         if self.emergency:
             print(f"  EMERGENCY: {self.emergency}")
         if self.skip:
@@ -576,26 +612,20 @@ class Release:
                 failed.append(left)
                 errors.append(TechnicalError.make(Reason.RELEASE_STEP_FAILED, f"{left} failed", blip=False))
             changed.append(bool(done) and (done.get("created") is True or done.get("release") == "created"
-                                           or done.get("retrospective") == "raised"))
+                                           or done.get("retrospective") == "raised"
+                                           or done.get("named") is True))
 
         try:
             step("GitHub Release", lambda: self.publish(record))             # 5
             step("bump main", lambda: self.bump(record))                     # 6
-            step("next milestone", lambda: self.next_milestone(record))      # 7
+            step("name the milestone", lambda: self.name_plan(record))       # 7
         except KeyboardInterrupt as exc:
             raise KeyboardInterrupt(interrupted) from exc
         if failed:
-            by_hand = ""
-            to_move = [n for n in (f.removeprefix("move ") for f in failed if f.startswith("move #"))]
-            if "next milestone" in failed and self.emergency:
-                to_move = [f"#{n}" for n in self.plan.left_out]
-            if to_move:
-                by_hand = (f"; move {' '.join(to_move)} into the next milestone by hand, which "
-                           f"{self.rerun()} does not do")
             return remote.done_with_errors(
                 Reason.RELEASE_STEPS_FAILED,
                 f"{self.tag} is made and pushed, but these steps failed: {', '.join(failed)}; run {self.rerun()} "
-                f"again to resume{by_hand}", errors)
+                f"again to resume", errors)
         print(f"released {record.version}" if any(changed) else f"every step of {record.version} is already done")
         return Result.ok()
 
@@ -613,11 +643,12 @@ class Release:
                                    str(runlog.state_folder(self.prof.application)))
         return {"created": bumped}
 
-    def next_milestone(self, record: ReleaseRecord) -> dict[str, Any]:
-        """Step 7: the next milestone, and the open issues an emergency left out moved into it."""
-        move = list(self.plan.left_out) if self.emergency else []
-        with board.working(self.repo, "the next milestone", self.log, "interrupted") as model:
-            return model.open_next(str(record.version), move)
+    def name_plan(self, record: ReleaseRecord) -> dict[str, Any]:
+        """Step 7: the planned release takes the version. A release with no plan has nothing to name."""
+        if record.plan is None:
+            return {}
+        with board.working(self.repo, "the planned release's milestone", self.log, "interrupted") as model:
+            return model.name_plan(record.plan, str(record.version))
 
     # ------------------------------------------------------------------ run
 
@@ -692,6 +723,11 @@ class Release:
             parts.append(f"{flag} {shlex.quote(reason)}")
         for gate, reason in self.args.set_aside:
             parts.append(f"--set-aside {gate} {shlex.quote(reason)}")
+        if self.plan.planned:
+            parts.append(f"--plan {self.plan.planned}")
+        for item in [*(self.plan.carries.get("confirmed") or ()), *(self.plan.carries.get("parts") or ())]:
+            if isinstance(item, dict):
+                parts.append(f"--confirm {shlex.quote(str(item['number']) + '=' + item['reason'])}")
         return " ".join(parts)
 
 

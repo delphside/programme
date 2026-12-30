@@ -14,14 +14,20 @@ history because the answer is git's:
   unreadable a range git cannot list raises, and is never read as empty"""
 
 import json
+from collections import Counter
 from unittest import mock
 
-from board import repo
+from board import refs, repo
 from board.sources import Unavailable
 
 from .cases import Cases
 from .gitrepo import History
 from .profiles import inside
+
+
+def named(commits):
+    """How many of `commits` name each issue."""
+    return dict(Counter(n for _, body in commits for n in refs.named(body)))
 
 
 class TheEvidence(Cases):
@@ -31,45 +37,68 @@ class TheEvidence(Cases):
         with History() as h, inside(h.path):
             h.commit("base\n\nRefs #1")
             a = h.commit("feature\n\nRefs #12")
-            h.revert(a, "Refs #13")
+            h.revert(a, trailer="Refs #13")
             h.commit("other\n\nRefs #14")
             self.expect("all of it, reverts counted", {1: 1, 12: 1, 13: 1, 14: 1},
-                        dict(repo.named_in_range("main", effective=False)))
+                        named(repo.range_messages("main")))
             self.expect("the reverted commit and the revert name nothing", {1: 1, 14: 1},
-                        dict(repo.named_in_range("main")))
+                        named(repo.effective_messages("main")))
 
     def test_reverts_count_by_parity(self):
         """a revert of a revert keeps the change, a third leaves it out"""
         with History() as h, inside(h.path):
             a = h.commit("feature\n\nRefs #12")
             r1 = h.revert(a)
-            self.expect("one revert: out", {}, dict(repo.named_in_range("main")))
+            self.expect("one revert: out", {}, named(repo.effective_messages("main")))
             r2 = h.revert(r1)
             self.expect("a revert of the revert: the change stands", {12: 1},
-                        dict(repo.named_in_range("main")))
+                        named(repo.effective_messages("main")))
             h.revert(r2)
-            self.expect("a third: out again", {}, dict(repo.named_in_range("main")))
+            self.expect("a third: out again", {}, named(repo.effective_messages("main")))
 
     def test_a_revert_of_a_commit_outside_the_range_has_no_effect(self):
         """a revert of a commit outside the range has no effect"""
         with History() as h, inside(h.path):
             old = h.commit("old\n\nRefs #5")
             h.tag("v1", at=old)
-            h.revert(old, "Refs #6")
+            h.revert(old, trailer="Refs #6")
             h.commit("new\n\nRefs #7")
             self.expect("the revert is counted for what it says", {6: 1, 7: 1},
-                        dict(repo.named_in_range("v1..main")))
+                        named(repo.effective_messages("v1..main")))
 
     def test_a_short_sha_is_matched_and_prose_is_not(self):
         """a short sha is matched, and prose naming a sha is not a revert"""
         with History() as h, inside(h.path):
             a = h.commit("feature\n\nRefs #12")
             h.commit(f"Revert\n\nRefs #13\nThis reverts commit {a[:9]}.")
-            self.expect("the short sha reverts it", {}, dict(repo.named_in_range("main")))
+            self.expect("the short sha reverts it", {}, named(repo.effective_messages("main")))
         with History() as h, inside(h.path):
             a = h.commit("feature\n\nRefs #12")
             h.commit(f"talks about {a} in prose\n\nRefs #13")
-            self.expect("prose is not a revert", {12: 1, 13: 1}, dict(repo.named_in_range("main")))
+            self.expect("prose is not a revert", {12: 1, 13: 1}, named(repo.effective_messages("main")))
+
+    def test_one_commit_can_revert_several(self):
+        with History() as h, inside(h.path):
+            a, b = h.commit("a\n\nRefs #12"), h.commit("b\n\nRefs #13")
+            r = h.revert(a, b)
+            self.expect("both are out", {}, named(repo.effective_messages("main")))
+            h.revert(r)
+            self.expect("and both back", {12: 1, 13: 1}, named(repo.effective_messages("main")))
+
+    def test_the_revert_of_a_merge_takes_out_what_it_brought(self):
+        with History() as h, inside(h.path):
+            h.commit("base\n\nRefs #1")
+            h.branch("work")
+            h.ship("one\n\nRefs #12")
+            h.ship("two\n\nRefs #12")
+            h.git("checkout", "-q", "main")
+            h.commit("meanwhile\n\nRefs #2")
+            r = h.revert_merge(h.merge("work", "merge\n\nRefs #13"))
+            self.expect("the merge and its branch are out, and main's own stay", {1: 1, 2: 1},
+                        named(repo.effective_messages("main")))
+            h.git("revert", "--no-edit", r)
+            self.expect("the revert reverted: all of it is back", {1: 1, 2: 1, 12: 2, 13: 1},
+                        named(repo.effective_messages("main")))
 
     def test_a_prefix_is_matched_against_the_range_without_git(self):
         """a revert's sha is matched as a prefix of the range's own, with no question to git"""
@@ -99,7 +128,7 @@ class TheEvidence(Cases):
         with History() as h, inside(h.path):
             h.commit("one\n\nRefs #1")
             with self.assertRaises(Unavailable):
-                repo.named_in_range("no-such-tag..main")
+                repo.effective_messages("no-such-tag..main")
 
 
 class TheTags(Cases):

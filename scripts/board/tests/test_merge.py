@@ -26,8 +26,9 @@ PARENT = issue(400, "Scope", subs=[RawSubIssue(414, "Project"), RawSubIssue(415,
 
 class WhatAMergeMoves(Cases):
     def test_which_issue_a_merge_delivered(self):
-        self.expect("the pull request names the package the branch does not",
-                    [400, 414], named("400-scheduler-mechanism", "#414 Scheduler core", "Refs #414, `#400 WP A`."))
+        self.expect("the pull request says which packages it delivers, whatever its branch is named",
+                    [414, 415], named("400-scheduler-mechanism", "Delivers #415\nDelivers #414\n\nRefs #400"))
+        self.expect("one that lands part of a package delivers none", [], named("414-x", "Refs #414"))
         self.expect("a branch with no pull request still names itself", [415], named("415-x"))
 
     def test_where_its_phase_goes(self):

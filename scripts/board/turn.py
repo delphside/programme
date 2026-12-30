@@ -13,7 +13,7 @@ is a report that gets skimmed, and then the one line that mattered is missed.
 | source | how it is read |
 | --- | --- |
 | a decision asked of him | `Decision State` is one the owner holds (`model.DECISION_TURNS`) |
-| a pull request awaiting review | `PR State` is `Awaiting review`; shown on each issue it `Refs` |
+| a pull request awaiting review | `PR State` is `Awaiting review`; shown on each issue it `Refs` or `Delivers` |
 | an owner recurrence | its date has come |
 | an unticked **owner** box | due by `DUE_AT`, and only once every box before it in its section is ticked |
 | an unanswered **owner** row of the post-deployment checks | the row's check starts `**owner:**` and its last cell is empty |

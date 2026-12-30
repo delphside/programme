@@ -40,8 +40,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from board import profile, shipping  # noqa: E402
 from board.cli import EX_DATAERR  # noqa: E402
-from board.repo import (changed_paths, changed_paths_between,  # noqa: E402
-                        is_commit, staged, version_lines)
+from board.repo import (base_of, changed_paths, changed_paths_between,  # noqa: E402
+                        is_commit, staged)
 
 
 def _unknown(*revs: str) -> str | None:
@@ -65,15 +65,14 @@ def main(argv: list[str]) -> int:
               file=sys.stderr)
         return EX_DATAERR
     if cmd == "commit" and len(args) == 1:
-        return 0 if shipping.touches_image(changed_paths(args[0]), shipping.pin_move_ships(args[0] + "^", args[0]),
-                                                  shipping.profile_ships(args[0] + "^", args[0])) else 1
+        base = base_of(args[0])
+        return 0 if shipping.touches_image(changed_paths(args[0]), shipping.pin_move_ships(base, args[0]),
+                                           shipping.profile_ships(base, args[0])) else 1
     if cmd == "range" and len(args) == 2:
         return 0 if shipping.touches_image(changed_paths_between(*args), shipping.pin_move_ships(*args),
                                                   shipping.profile_ships(*args)) else 1
     if cmd == "ships" and len(args) == 1:
-        return 0 if shipping.ships(changed_paths(args[0]), version_lines(args[0]),
-                                   shipping.pin_move_ships(args[0] + "^", args[0]),
-                                   shipping.profile_ships(args[0] + "^", args[0])) else 1
+        return 0 if shipping.commit_ships(args[0]) else 1
     if cmd == "version-bump" and args == ["--staged"]:
         return 0 if shipping.version_bump_only(*staged()) else 1
     if cmd == "check" and not args:

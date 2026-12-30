@@ -58,10 +58,10 @@ rest_timeout_seconds = 120
 # over two minutes read one at a time (measured 2026-11-15); GitHub's limit on
 # concurrent requests is well above this.
 read_workers = 8
-# How far back a merged pull request is read for the `Refs #N` it carries, to
-# catch a merge whose work package was not moved: a pull request counts when it
-# merged within this many days. A missed week of sweeps is tolerated; the figure
-# has no measurement behind it (chosen 2026-11-15).
+# How far back a merged pull request is read for the `Refs #N` or `Delivers #N` it
+# carries, to catch a merge whose work package was not moved: a pull request
+# counts when it merged within this many days. A missed week of sweeps is
+# tolerated; the figure has no measurement behind it (chosen 2026-11-15).
 merged_lookback_days = 30
 
 [flow.field_ids]

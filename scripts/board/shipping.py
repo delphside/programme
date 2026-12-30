@@ -207,3 +207,12 @@ def ships(files: Sequence[str], changed_lines: Sequence[str], pin_moved_the_step
     version's bump and nothing else, which ships nothing."""
     return touches_image(files, pin_moved_the_steps, host_reads_changed) and not version_bump_only(files, changed_lines)
 
+
+def commit_ships(sha: str) -> bool:
+    """`ships` for one commit, against its first parent. Raises `Unavailable` where git cannot say."""
+    paths = repo.changed_paths(sha)
+    if not touches_image(paths, True, True):          # whatever the pin and the profile say
+        return False
+    base = repo.base_of(sha)
+    return ships(paths, repo.version_lines(sha), PIN in paths and pin_move_ships(base, sha),
+                 profile.TECHNICAL_FILE in paths and profile_ships(base, sha))

@@ -11,6 +11,7 @@ repository in a temporary folder with a real bare remote, so a tag and the bump 
 
 import contextlib
 import io
+import dataclasses
 import json
 import os
 import signal
@@ -83,7 +84,7 @@ PROFILE = textwrap.dedent('''\
     url = "http://prod.test"
     ''')
 
-HOOK = '#!/bin/sh\necho "$TURPIN_ROLE $TURPIN_ENV $TURPIN_VERSION $TURPIN_SHA" >> "$HOOK_LOG"\nexit "$(cat "$HOOK_EXIT" 2>/dev/null || echo 0)"\n'
+HOOK = '#!/bin/sh\necho "$TURPIN_ROLE $TURPIN_ENV $TURPIN_VERSION $TURPIN_SHA $TURPIN_PLAN" >> "$HOOK_LOG"\nexit "$(cat "$HOOK_EXIT" 2>/dev/null || echo 0)"\n'
 BUMP_HOOK = '#!/bin/sh\necho "$TURPIN_VERSION" >> "$HOOK_LOG.bump"\n'
 GIT_ENV = {"GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@e.test",
            "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@e.test"}
@@ -135,7 +136,7 @@ class World(Isolated):
         self.gate_result = self.passing_gate()
         self.gate_for = None          # a function of the request, where a test needs the board to answer it
         self.publish_result = {"retrospective": "not asked", "release": "created", "failed": []}
-        self.next_result = {"milestone": "0.10.3", "created": True, "moved": [], "failed": []}
+        self.name_result = {"named": True, "failed": []}
         self.board_error: dict[str, Exception] = {}       # a call of the model to the error it raises
         for patcher in (
                 mock.patch.object(connect, "connect", side_effect=lambda app, component, log, bind=True: self.port),
@@ -227,11 +228,11 @@ class World(Isolated):
         return bool(self.remote_tag(tag))
 
     def passing_gate(self, **carries):
-        carried = {"work_packages": [], "issues": [12], "releases": [], **carries}
+        carried = {"work_packages": [12], "issues": [], "releases": [], **carries}
         return model_release.GateResult(
             gates=[model_release.Verdict("tests-passed", True, "every work package has its tests ticked"),
-                   model_release.Verdict("milestone", True, "carries issues [12]")],
-            carries=carried, left_out=[])
+                   model_release.Verdict("milestone", True, "plan-1 is what ships: work packages [12]")],
+            carries=carried, plan="plan-1")
 
     def board_model(self):
         def guarded(name, answer):
@@ -246,7 +247,7 @@ class World(Isolated):
             gate=guarded("gate", lambda: self.gate_for(self.events[-1][1][0]) if self.gate_for else self.gate_result),
             checks=guarded("checks", lambda: self.checks),
             publish=guarded("publish", lambda: self.publish_result),
-            open_next=guarded("open_next", lambda: self.next_result))
+            name_plan=guarded("name_plan", lambda: self.name_result))
 
     # ------------------------------------------------------------- running
 
@@ -270,7 +271,7 @@ class World(Isolated):
         self.assertEqual("", self.remote_tag("v0.10.2"))
         self.assertEqual("0.10.2", self.remote_version())
         self.assertEqual([], self.called("publish"))
-        self.assertEqual([], self.called("open_next"))
+        self.assertEqual([], self.called("name_plan"))
 
 
 # ---------------------------------------------------------------- the command line
@@ -620,22 +621,22 @@ class Gates(World):
     def test_the_board_models_gates_refuse_or_report_by_their_verdicts(self):                       # S23, S53, S53b, R20, R20a
         self.gate_result = model_release.GateResult(
             gates=[model_release.Verdict("tests-passed", True, "ok"),
-                   model_release.Verdict("milestone", False, "open in milestone 0.10.2 but no commit says Refs: #50")])
+                   model_release.Verdict("milestone", False, "#50 is planned and no commit says Delivers #50")])
         code, _, err = self.release("--expect", "0.10.2")
         self.assertEqual(1, code)
-        self.assertIn("refused at gate milestone: open in milestone 0.10.2 but no commit says Refs: #50", err)
+        self.assertIn("refused at gate milestone: #50 is planned and no commit says Delivers #50", err)
         self.assertEqual({"tests-passed": "passed", "milestone": "refused"},
                          {k: v for k, v in self.gates().items() if k in ("tests-passed", "milestone")})
         self.nothing_changed()
         self.gate_result = model_release.GateResult(
-            gates=[model_release.Verdict("tests-passed", False, "tests not passed in milestone 0.10.2: #40")])
+            gates=[model_release.Verdict("tests-passed", False, "tests not passed in plan-1: #40")])
         code, _, err = self.release("--expect", "0.10.2")
         self.assertEqual((1, True), (code, "refused at gate tests-passed" in err))
         self.nothing_changed()
         # a check with --emergency: reported, shown, and the release goes ahead
         self.gate_result = model_release.GateResult(
             gates=[model_release.Verdict("tests-passed", True, "emergency: not every test is ticked: #40", reported=True),
-                   model_release.Verdict("milestone", True, "carries issues [12]")], carries=self.passing_gate().carries)
+                   model_release.Verdict("milestone", True, "plan-1 is what ships")], carries=self.passing_gate().carries)
         code, out, err = self.release("--check")
         self.assertEqual(0, code, err)
         self.assertIn("check tests-passed: emergency: not every test is ticked: #40", out)
@@ -645,9 +646,28 @@ class Gates(World):
         self.assertEqual(0, self.release("--expect", "0.10.2")[0])
         (event,) = self.called("gate")
         request = event[1][0]
-        self.assertEqual(("0.10.2", self.sha, self.sha, "origin/main", None, ("v", "prod-"), False, False),
-                         (request.version, request.sha, request.range, request.main_range, request.carry_from,
-                          request.prefixes, request.emergency, request.milestone_set_aside))
+        self.assertEqual(("0.10.2", self.sha, self.sha, None, ("v", "prod-"), False, False, None, (), ()),
+                         (request.version, request.sha, request.range, request.carry_from, request.prefixes,
+                          request.emergency, request.milestone_set_aside, request.plan, request.valid, request.confirmed))
+
+    def test_the_plan_named_is_asked_for_and_the_one_made_is_recorded_and_given_to_the_hook(self):
+        self.assertEqual(0, self.release("--expect", "0.10.2", "--plan", "plan-1")[0])
+        self.assertEqual("plan-1", self.called("gate")[0][1][0].plan)
+        self.assertEqual("plan-1", json.loads(self.tag_message("v0.10.2"))["plan"])
+        self.assertIn(f"{self.sha} plan-1", self.hook_log.read_text())
+
+    def test_the_valid_releases_the_commit_contains_are_named_and_a_withdrawn_one_is_not(self):
+        self.text_tag("v0.10.0", self.sha)
+        for version in ("0.10.1", "0.10.2"):
+            self.text_tag(f"v{version}", self.commit(version, version=version))
+        sha = self.commit("0.10.3 work", version="0.10.3")
+        self.rehearse(sha)
+        self.production_runs("0.10.0", self.sha)
+        self.git("tag", "-a", "-m", "abandoned", "withdrawn/0.10.1", "v0.10.1^{commit}", cwd=self.work)
+        self.git("push", "-q", "origin", "refs/tags/withdrawn/0.10.1", cwd=self.work)
+        code, _, err = self.release("--expect", "0.10.3")
+        self.assertEqual(0, code, err)
+        self.assertEqual({"v0.10.0", "v0.10.2"}, set(self.called("gate")[0][1][0].valid))
 
     def test_the_range_starts_at_the_release_production_runs_not_the_nearest_tag(self):              # R42, S60
         self.text_tag("v0.10.0", self.sha)
@@ -659,8 +679,7 @@ class Gates(World):
         self.production_runs("0.10.0", self.sha)             # 0.10.1 is made, not deployed
         self.assertEqual(0, self.release("--expect", "0.10.2")[0])
         request = self.called("gate")[0][1][0]
-        self.assertEqual(("v0.10.0", f"v0.10.0..{sha}", "v0.10.0..origin/main"),
-                         (request.carry_from, request.range, request.main_range))
+        self.assertEqual(("v0.10.0", f"v0.10.0..{sha}"), (request.carry_from, request.range))
         self.assertEqual("v0.10.1", self.called("publish")[0][1][1])                          # notes run from the nearest
 
     def test_a_production_release_with_no_tag_refuses_the_range(self):                              # R42, S63
@@ -682,26 +701,25 @@ class Gates(World):
     def test_milestone_is_set_aside_only_where_the_profile_lists_it_and_the_record_says_so(self):    # S53, R20
         self.gate_result = model_release.GateResult(
             gates=[model_release.Verdict("tests-passed", True, "ok"), model_release.Verdict("milestone", True, "set aside")],
-            carries={"work_packages": [], "issues": [12, 50], "releases": []})
+            carries={"work_packages": [12, 50], "issues": [], "releases": []})
         code, _, err = self.release("--expect", "0.10.2", "--set-aside", "milestone", "the extra issue is a notes issue")
         self.assertEqual(0, code, err)
         record = json.loads(self.tag_message("v0.10.2"))
         self.assertEqual([{"gate": "milestone", "reason": "the extra issue is a notes issue"}], record["set_aside"])
-        self.assertEqual([12, 50], record["carries"]["issues"])
+        self.assertEqual([12, 50], record["carries"]["work_packages"])
         request = self.called("gate")[0][1][0]
         self.assertTrue(request.milestone_set_aside)
         self.assertEqual("set-aside", self.gates()["milestone"])
 
     def board_asks_about_13(self):
-        """The board's gate with issue #13 open in the milestone and named by no commit."""
+        """The board's gate with #13 in the plan and delivered by no commit."""
         def answer(request):
-            if 13 in request.confirmed:
-                return self.passing_gate(issues=[12, 13], confirmed=[13])
+            if why := dict(request.confirmed).get(13):
+                return self.passing_gate(work_packages=[12, 13], confirmed=[{"number": 13, "reason": why}])
             return model_release.GateResult(
                 gates=[model_release.Verdict("tests-passed", True, "ok"),
-                       model_release.Verdict("milestone", False, "open in milestone 0.10.2, no commit in the release "
-                                             "says Refs, and not confirmed as in this build: #13")],
-                unconfirmed=[13])
+                       model_release.Verdict("milestone", False, "#13 is planned and no commit says Delivers #13")],
+                unconfirmed=[(13, "#13 is planned and no commit says Delivers #13")])
         self.gate_for = answer
 
     def test_an_unconfirmed_issue_refuses_naming_it_and_asks_nobody_under_expect(self):               # T9
@@ -710,39 +728,39 @@ class Gates(World):
         self.assertEqual(1, code)
         self.assertIn("refused at gate milestone", err)
         self.assertIn("#13", err)
-        self.assertNotIn("Confirm that", err)
+        self.assertNotIn("give the reason", err)
         self.nothing_changed()
 
     def test_confirm_answers_the_question_without_a_terminal_and_the_record_keeps_it(self):          # T9
         self.board_asks_about_13()
-        code, _, err = self.release("--expect", "0.10.2", "--confirm", "13")
+        code, _, err = self.release("--expect", "0.10.2", "--confirm", "13=landed early")
         self.assertEqual(0, code, err)
-        self.assertEqual((13,), self.called("gate")[0][1][0].confirmed)
+        self.assertEqual(((13, "landed early"),), self.called("gate")[0][1][0].confirmed)
         record = json.loads(self.tag_message("v0.10.2"))
-        self.assertEqual([13], record["carries"]["confirmed"])
-        self.assertEqual([12, 13], record["carries"]["issues"])
+        self.assertEqual([{"number": 13, "reason": "landed early"}], record["carries"]["confirmed"])
+        self.assertEqual([12, 13], record["carries"]["work_packages"])
 
-    def test_confirm_is_repeatable_and_takes_a_number(self):                                          # T9
-        code, _, err = self.release("--expect", "0.10.2", "--confirm", "#13", "--confirm", "14")
+    def test_confirm_is_repeatable_and_takes_a_number_and_a_reason(self):                                          # T9
+        code, _, err = self.release("--expect", "0.10.2", "--confirm", "#13=a = b", "--confirm", "14=c")
         self.assertEqual(0, code, err)
-        self.assertEqual((13, 14), self.called("gate")[0][1][0].confirmed)
-        code, _, err = self.release("--expect", "0.10.2", "--confirm", "thirteen")
-        self.assertEqual(64, code)
-        self.assertIn("name an issue by its number", err)
-        self.assertIn("[--confirm N]...", err)
+        self.assertEqual(((13, "a = b"), (14, "c")), self.called("gate")[0][1][0].confirmed)
+        for value, says in (("thirteen=x", "by its number"), ("13", "say why"), ("13= ", "say why")):
+            code, _, err = self.release("--expect", "0.10.2", "--confirm", value)
+            self.assertEqual(64, code)
+            self.assertIn(says, err)
+            self.assertIn("[--confirm N=REASON]...", err)
 
-    def test_without_expect_each_unconfirmed_issue_is_asked_about_and_yes_confirms_it(self):        # T9
+    def test_without_expect_each_difference_is_asked_about_and_a_reason_confirms_it(self):        # T9
         self.board_asks_about_13()
-        code, _, err = self.release(stdin="y\n0.10.2\n")
+        code, _, err = self.release(stdin="landed early\n0.10.2\n")
         self.assertEqual(0, code, err)
-        self.assertIn("Issue acme#13 has this milestone but is not explicitly mentioned in a commit. "
-                      "Confirm that #13 is in this build [y/N]", err)
-        self.assertEqual([(), (13,)], [call[1][0].confirmed for call in self.called("gate")])
-        self.assertEqual([13], json.loads(self.tag_message("v0.10.2"))["carries"]["confirmed"])
+        self.assertIn("acme: #13 is planned and no commit says Delivers #13. To confirm #13, give the reason", err)
+        self.assertEqual([(), ((13, "landed early"),)], [call[1][0].confirmed for call in self.called("gate")])
+        self.assertEqual([{"number": 13, "reason": "landed early"}], json.loads(self.tag_message("v0.10.2"))["carries"]["confirmed"])
 
-    def test_without_expect_anything_but_yes_leaves_the_issue_unconfirmed_and_refuses(self):         # T9
+    def test_without_expect_no_reason_leaves_it_unconfirmed_and_refuses(self):         # T9
         self.board_asks_about_13()
-        for answer in ("\n", "n\n", ""):
+        for answer in ("\n", "  \n", ""):
             with self.subTest(answer):
                 code, _, err = self.release(stdin=answer)
                 self.assertEqual(1, code)
@@ -780,7 +798,7 @@ class Gates(World):
 
     def test_release_check_passing_runs_on_the_controller_from_the_commit(self):                      # S24
         self.assertEqual(0, self.release("--expect", "0.10.2")[0])
-        self.assertEqual([f"controller release 0.10.2 {self.sha}"], self.hook_log.read_text().splitlines())
+        self.assertEqual([f"controller release 0.10.2 {self.sha} plan-1"], self.hook_log.read_text().splitlines())
         self.assertEqual([], json.loads(self.tag_message("v0.10.2"))["set_aside"])
 
     def test_a_required_release_check_that_is_missing_refuses(self):                                    # §8, §9
@@ -827,8 +845,8 @@ class Steps(World):
         code, out, err = self.release("--expect", "0.10.2")
         self.assertEqual(0, code, err)
         self.assertIn("released 0.10.2", out)
-        names = [e[0] for e in self.events if e[0] in ("promote", "publish", "open_next")]
-        self.assertEqual(["promote", "publish", "open_next"], names)
+        names = [e[0] for e in self.events if e[0] in ("promote", "publish", "name_plan")]
+        self.assertEqual(["promote", "publish", "name_plan"], names)
         (promote,) = self.called("promote")
         machine, argv, request, tagged_at_promote = promote[1:]
         self.assertEqual(("copier", ["promote", "acme"]), (machine, argv))
@@ -839,20 +857,20 @@ class Steps(World):
         record = json.loads(self.tag_message("v0.10.2"))
         self.assertEqual(request["record"], record)
         self.assertEqual(["record", "application", "version", "commit", "images", "made", "rehearsal", "emergency",
-                          "rehearsal_skipped", "set_aside", "tool", "carries"], list(record))
+                          "rehearsal_skipped", "set_aside", "tool", "plan", "carries"], list(record))
         self.assertEqual((1, "acme", "0.10.2", self.sha, None, None, []),
                          (record["record"], record["application"], record["version"], record["commit"],
                           record["emergency"], record["rehearsal_skipped"], record["set_aside"]))
         self.assertEqual({"environment": "rehearsal", "deployed": SMOKE_PASSED, "smoke": "passed"}, record["rehearsal"])
-        self.assertEqual({"work_packages": [], "issues": [12], "releases": []}, record["carries"])
+        self.assertEqual({"work_packages": [12], "issues": [], "releases": []}, record["carries"])
         self.assertRegex(record["tool"]["programme"], r"^[0-9a-f]{40}$|^$")
         (publish,) = self.called("publish")
         self.assertEqual(("v0.10.2", None, None, None, None), publish[1])
         self.assertTrue(publish[2])                                              # the tag was pushed by then
         self.assertEqual("0.10.2", publish[3])                                   # and main is bumped only after (§10)
-        (nxt,) = self.called("open_next")
-        self.assertEqual(("0.10.2", []), nxt[1])
-        self.assertEqual("0.10.3", nxt[3])                                       # main was bumped before the milestone
+        (nxt,) = self.called("name_plan")
+        self.assertEqual(("plan-1", "0.10.2"), nxt[1])
+        self.assertEqual("0.10.3", nxt[3])                                       # main was bumped before the plan was named
 
     def test_main_is_bumped_by_the_version_only_change_with_the_stamped_subject(self):             # R24, §10 step 6
         self.assertEqual(0, self.release("--expect", "0.10.2")[0])
@@ -908,7 +926,7 @@ class Steps(World):
         self.assertIn("these steps failed: bump main", err)
         self.assertNotEqual("", self.remote_tag("v0.10.2"))                    # the release is made
         self.assertEqual("0.10.2", self.remote_version())                       # main is not bumped with a guess
-        self.assertEqual(1, len(self.called("open_next")))                      # the other steps ran
+        self.assertEqual(1, len(self.called("name_plan")))                      # the other steps ran
 
     def test_the_bump_hook_runs_in_the_bumping_tree_with_the_new_version(self):                     # §8
         self.hook("bump", BUMP_HOOK)
@@ -926,11 +944,11 @@ class Steps(World):
                 self.promote_error = error
                 code, _, err = self.release("--expect", "0.10.2")
                 self.assertEqual(expected, code)
-                self.assertIn(f"nothing is spent: run turpin release --expect 0.10.2 --commit {self.sha} again", err)
+                self.assertIn(f"nothing is spent: run turpin release --expect 0.10.2 --commit {self.sha} --plan plan-1 again", err)
                 self.assertEqual("", self.remote_tag("v0.10.2"))
                 self.assertEqual([], self.called("publish"))
                 self.assertEqual("0.10.2", self.remote_version())
-                self.assertEqual([], self.called("open_next"))
+                self.assertEqual([], self.called("name_plan"))
         self.promote_error = None
         self.events.clear()
         self.assertEqual(0, self.release("--expect", "0.10.2")[0])             # the rerun makes the release
@@ -943,6 +961,20 @@ class Steps(World):
         self.events.clear()
         self.assertEqual(0, self.release("--expect", "0.10.2")[0])
         self.assertEqual(first, self.called("promote")[0][3]["record"])        # the same record, the same `made`
+
+    def test_a_record_left_by_another_plan_is_not_reused(self):                                      # R52, R109
+        self.assertEqual(0, self.release("--expect", "0.10.2")[0])
+        self.git("tag", "-d", "v0.10.2", cwd=self.work)                    # as if the tag push had not happened
+        self.git("push", "-q", "origin", ":refs/tags/v0.10.2", cwd=self.work)
+        made = self.gate_result
+        for gate in (dataclasses.replace(made, plan="plan-2"), self.passing_gate(work_packages=[12, 14])):
+            self.events.clear()
+            self.gate_result = gate
+            code, _, err = self.release("--expect", "0.10.2")
+            self.assertEqual(1, code)
+            self.assertIn("version-spent-once", err)
+            self.assertEqual("", self.remote_tag("v0.10.2"))
+            self.assertEqual([], self.called("promote"))
 
     def test_a_tag_that_cannot_be_pushed_is_not_left_behind(self):                                   # R22
         self.git("config", "remote.origin.pushurl", str(self.dir / "nowhere.git"), cwd=self.work)
@@ -997,16 +1029,15 @@ class Steps(World):
         self.assertEqual(("v0.10.2", "v0.10.1"), first[:2])
         self.assertEqual(("v0.10.2", "v0.10.1"), second[:2])                          # not its own tag
 
-    def test_the_exit_3_message_names_the_rerun_with_the_flags_of_the_run_and_the_issues_to_move(self):  # R55, S86
+    def test_the_exit_3_message_names_the_rerun_with_the_flags_of_the_run(self):  # R55, S86
         emergency, *_ = Gates.emergency_history(self)
         self.rehearse(emergency)
-        self.gate_result = model_release.GateResult(gates=self.passing_gate().gates, carries=self.passing_gate().carries,
-                                                    left_out=[9])
-        self.next_result = {"milestone": "0.10.3", "created": False, "moved": [], "failed": ["next milestone", "move #9"]}
+        self.gate_result = self.passing_gate(confirmed=[{"number": 12, "reason": "it is"}])
+        self.name_result = {"named": False, "failed": ["milestone plan-1 to 0.10.2"]}
         code, _, err = self.release("--expect", "0.10.2", "--commit", emergency, "--emergency", "outage")
         self.assertEqual(3, code)
-        self.assertIn(f"run turpin release --expect 0.10.2 --commit {emergency} --emergency outage again", err)
-        self.assertIn("move #9 into the next milestone by hand", err)
+        self.assertIn(f"run turpin release --expect 0.10.2 --commit {emergency} --emergency outage --plan plan-1 "
+                      "--confirm '12=it is' again", err)
 
     def release_in_a_session_of_its_own_and_press_ctrl_c(self, after, *argv):
         """A child process, its own session and process group, runs the release; a SIGINT goes to the
@@ -1088,18 +1119,18 @@ class Steps(World):
         code, _, err = self.release("--expect", "0.10.2")
         self.assertEqual(3, code)
         self.assertIn("these steps failed: GitHub Release", err)
-        self.assertIn(f"run turpin release --expect 0.10.2 --commit {self.sha} again", err)
+        self.assertIn(f"run turpin release --expect 0.10.2 --commit {self.sha} --plan plan-1 again", err)
         self.assertNotEqual("", self.remote_tag("v0.10.2"))
         self.assertEqual("0.10.3", self.remote_version())                       # the later steps still ran
-        self.assertEqual(1, len(self.called("open_next")))
+        self.assertEqual(1, len(self.called("name_plan")))
 
     def test_each_step_after_the_tag_that_fails_is_named_and_the_others_run(self):                    # R55
-        self.next_result = {"milestone": "0.10.3", "created": False, "moved": [], "failed": ["next milestone", "move #9"]}
+        self.name_result = {"named": False, "failed": ["milestone plan-1 to 0.10.2"]}
         with mock.patch.object(gitrepo, "bump_main", side_effect=TechnicalError.make(Reason.GIT_UNREACHABLE,
                                                                                     "no", blip=True)):
             code, _, err = self.release("--expect", "0.10.2")
         self.assertEqual(3, code)
-        self.assertIn("bump main, next milestone, move #9", err)
+        self.assertIn("bump main, milestone plan-1 to 0.10.2", err)
         self.assertEqual(1, len(self.called("publish")))
 
     def test_a_rerun_resumes_after_the_tag_without_repeating_and_says_when_all_is_done(self):         # S26, R22
@@ -1108,7 +1139,7 @@ class Steps(World):
         tag_commit = self.git("rev-parse", "v0.10.2", cwd=self.remote)
         self.events.clear()
         self.publish_result = {"retrospective": "not asked", "release": "created", "failed": []}
-        self.next_result = {"milestone": "0.10.3", "created": False, "moved": [], "failed": []}
+        self.name_result = {"named": False, "failed": []}
         code, out, err = self.release("--expect", "0.10.2")
         self.assertEqual(0, code, err)
         self.assertEqual(tag_commit, self.git("rev-parse", "v0.10.2", cwd=self.remote))
@@ -1136,16 +1167,11 @@ class Steps(World):
         self.assertEqual([{"version": "0.10.1", "work_packages": [], "issues": [1], "dropped": []}],
                          json.loads(self.tag_message("v0.10.2"))["carries"]["releases"])
 
-    def test_an_emergency_moves_the_left_out_issues_to_the_next_milestone(self):                       # S27, S52, R24
-        emergency, *_ = Gates.emergency_history(self)
-        self.rehearse(emergency)
-        self.gate_result = model_release.GateResult(gates=self.passing_gate().gates, carries=self.passing_gate().carries,
-                                                    left_out=[9])
-        self.assertEqual(0, self.release("--expect", "0.10.2", "--commit", emergency, "--emergency", "outage")[0])
-        (nxt,) = self.called("open_next")
-        self.assertEqual(("0.10.2", [9]), nxt[1])
-        # without an emergency nothing is moved
-        self.assertEqual([], [m for m in self.called("open_next") if m[1][1] and not self.called("gate")[0][1][0].emergency])
+    def test_a_release_with_no_plan_names_no_milestone(self):
+        self.gate_result = model_release.GateResult(gates=self.passing_gate().gates, plan=None)
+        self.assertEqual(0, self.release("--expect", "0.10.2", "--set-aside", "milestone", "the board is wrong")[0])
+        self.assertEqual([], self.called("name_plan"))
+        self.assertIsNone(json.loads(self.tag_message("v0.10.2"))["plan"])
 
     def test_the_retrospective_is_not_raised_by_an_emergency(self):                                        # §10
         emergency, *_ = Gates.emergency_history(self)

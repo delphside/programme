@@ -37,9 +37,9 @@ prunable_world() {
 roles_of() { awk -v t="$1" -v o="$2" '$1 == t && $2 == o {print $4}' "$W/logs/auth.log" | sort -u | tr '\n' ' '; }
 
 @test "each component uses its own login: builder pushes, copier writes releases, controller reads, host pulls; DOCKER_CONFIG is never set (R44, S65)" {
-  ref_commit "a feature" 12
+  land_commit "a feature" 12
   : > "$W/logs/auth.log"
-  release_ready "12|Requirement||0|"
+  release_ready "12|Project||0|Production Release"
   run d release --expect 0.10.2; assert_success
   run d deploy production 0.10.2; assert_success
   assert_equal "$(roles_of skopeo push-layout)" "builder "
@@ -71,14 +71,14 @@ roles_of() { awk -v t="$1" -v o="$2" '$1 == t && $2 == o {print $4}' "$W/logs/au
   run grep 'DOCKER_CONFIG=.' "$W/logs/login-dirs.log"; assert_failure
   assert_equal "$(jq -r .user "$W/hosts/local/.docker/login.json")" tle-builder
   # and the whole route works with them
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   run d release --expect 0.10.2; assert_success
 }
 
 @test "the controller's reads use the controller's login, and refuse without one (R45, S67)" {
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   mv "$AUTH/controller.json" "$AUTH/controller.away"
   run d release --expect 0.10.2
   assert_failure 2
@@ -240,8 +240,8 @@ roles_of() { awk -v t="$1" -v o="$2" '$1 == t && $2 == o {print $4}' "$W/logs/au
 }
 
 @test "a revoked login is told apart and named: the registry refuses the copier, and the message says turpin login copier (R44, S66)" {
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   seed_login "$AUTH/copier.json" builder
   run d release --expect 0.10.2
   assert_failure 2

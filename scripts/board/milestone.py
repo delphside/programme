@@ -1,162 +1,227 @@
-"""Whether the milestone being built carries only work that exists.
+"""Whether a planned release and the commits agree on what ships.
 
-Moved from `verify.sh`'s `check_milestone`, the last of that script's direct
-GitHub calls. It asked GitHub for the milestone's open issues, then per issue
-for its sub-issues to tell a parent from a package, then again for its parent
--- three questions for one row, all of them in the snapshot already.
+**It joins the board to git.** The plan, an open milestone `plan-N`, says what
+should ship. The commits say what did, by two facts each: the package they name
+(`Delivers #N` where they land it finished, `Refs #N` otherwise, `refs.py`) and
+whether they change a file that reaches the image (`shipping.py`). Neither half
+is evidence on its own: a package is *referred to* for weeks while it is
+designed, its code can ship before it is finished, and a trailer can be
+forgotten. So the finding is always a disagreement.
 
-**It joins the board to git, which is what makes it different from the other
-two moved on 2026-09-21.** The board says what is meant to ship; `Refs #N` in
-the history says what was written. Neither half is evidence on its own, and the
-finding is the disagreement between them.
+**One comparison, asked by the gate and by the pre-flights** (`release.py`'s
+milestone gate, `board-release.py plans`, `board-check.py`, `board-refs.py
+landing`). A pre-flight that passes where the gate refuses is worse than none:
+the release stops anyway, where stopping costs most.
 
-**The parent's commits are reported as a fact, never as credit.** A package
-split out after its commits landed carries the parent's number and cannot be
-made to carry its own -- #373 was split from #297 the day after `1036e1c` said
-`Refs #297`, and no rewrite can fix that, because the commit is the one being
-deployed. Crediting the parent was tried on 2026-09-10 and was wrong: #363 is
-delivery 2 of #301 and unstarted, and #301's delivery-1 commits made it read as
-merged. A parent with two packages cannot say which of them a commit belongs
-to, so claiming is a guess, and the guess exonerates the very case the check
-exists for. So the package stays unbuilt and the reader is given the one fact
-that settles it in a second. #375.
+**A parent's commits are never credit for its package.** Crediting the parent
+was tried on 2026-09-10 and was wrong: a parent with two packages cannot say
+which of them a commit belongs to (#375). A commit that ships and names only a
+parent is said as a note.
 
-**Gate-adjacent, so it matches the gate deliberately.** The release gate
-(`release.milestone_gate`) refuses; this is the pre-flight that says so first,
-and `repo.mentions_on` counts as the gate does: the same trailers, merges
-included, and with reverts counted by `repo.reverted_in`, so a `Refs` that was
-reverted reads as unbuilt in both. It counts the whole of `main`, where the gate
-counts from the release production runs. A pre-flight that passes
-where the gate refuses is worse than no pre-flight: the release stops anyway,
-at the point where stopping costs most.
+Pure but for what it is handed: reading git and the board is the caller's.
 
-Design: programme/records/2.5-changes/programme-tooling/383-one-board-model/
+Rules: docs/1.2 *What a release contains*. Design:
+programme/records/2.5-changes/programme-tooling/117-generic-deliver-tool/
+(§9 *The milestone gate*).
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
-from typing import Callable, Collection, Sequence
+from typing import Callable, Iterable, Mapping, Sequence
 
-from .model import Issue, ParentProject, PullRequest
+from . import refs
+from .model import (RELEASE, Issue, ParentProject, PullRequest, StandaloneProject,
+                    WorkPackage, route_of)
+from .vocabulary import ROUTE
+
+_PLAN = re.compile(r"^plan-(\d+)$")
+_PLANNED_AS = re.compile(r"\bPlanned as plan-(\d+)\b")
+
+NOT_A_PACKAGE = "not-a-package"
+NOT_DELIVERED = "not-delivered"
+NOT_PLANNED = "not-planned"
+SHIPS_NOTHING = "ships-nothing"
+PART = "part"
+NO_ROUTE = "no-route"
+CONFIRMABLE = (NOT_DELIVERED, SHIPS_NOTHING, PART)
+
+
+# --------------------------------------------------------------------------
+# planned releases
+# --------------------------------------------------------------------------
+
+
+def is_plan(title: str | None) -> bool:
+    return bool(_PLAN.match(title or ""))
+
+
+def open_plans(milestones: Iterable[Mapping]) -> list[str]:
+    """The open planned releases' titles, lowest number first."""
+    return sorted((m["title"] for m in milestones if m.get("state") == "open" and is_plan(m["title"])),
+                  key=lambda t: int(_PLAN.match(t).group(1)))
+
+
+def planned_as(plan: str) -> str:
+    """What a milestone's description says once it is renamed, so that its number is not used again."""
+    return f"Planned as {plan}"
+
+
+def next_plan(milestones: Iterable[Mapping]) -> str:
+    """The next planned release's title: one more than every number used, in a title or, for one since
+    renamed to its version, in its description."""
+    used = [0]
+    for m in milestones:
+        if found := _PLAN.match(m["title"]):
+            used.append(int(found.group(1)))
+        used += [int(n) for n in _PLANNED_AS.findall(m.get("description") or "")]
+    return f"plan-{max(used) + 1}"
+
+
+# --------------------------------------------------------------------------
+# what the commits say
+# --------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
-class Carried:
-    """One issue in the milestone, and what the history says about it."""
+class Said:
+    """What a set of commits says about the issues it names."""
 
-    number: int
-    title: str
-    kind: str
-    mentions: int
-    a_parent: bool
-    parent: int | None = None
-    parent_mentions: int = 0
+    delivered: frozenset[int]
+    shipped: frozenset[int]                       # named by a commit that reaches the image
+    ship_only: tuple[tuple[str, frozenset[int]], ...] = ()   # each shipping commit, and what it names
+    misread: tuple[tuple[str, str], ...] = ()     # a commit, and its line that is nearly `Delivers #N`
 
     @property
-    def unbuilt(self) -> bool:
-        """Nothing in the history names it, and it is not a parent.
-
-        A parent is never unbuilt here because it is never built here: it owns
-        the requirements and the design while its packages carry the commits
-        (D51), so a rule that asked it for its own would be a finding nobody
-        can clear. The owner, 2026-09-08: *"as with Route a parent does not
-        need a milestone, but one can be set. It should be ignored."*
-        """
-        return not self.a_parent and self.mentions == 0
+    def named(self) -> frozenset[int]:
+        return self.delivered | self.shipped
 
 
-def carried(issues: Sequence[Issue], milestone: str,
-            mentions: Callable[[int], int]) -> tuple[Carried, ...]:
-    """Every open issue in `milestone`, with its commit count and its parent's.
+def said_by(commits: Iterable[tuple[str, str]], ships: Callable[[str], bool]) -> Said:
+    """Read `commits` ((sha, message), those that count). `ships` is asked only of a commit that
+    names an issue. A line that is nearly `Delivers #N` names its issue and does not deliver it, so that
+    what it ships is found."""
+    delivered: set[int] = set()
+    shipped: set[int] = set()
+    each, misread = [], []
+    for sha, body in commits:
+        misread += [(sha, line) for line in refs.misread(body)]
+        named = refs.meant(body)
+        if not named:
+            continue
+        delivered |= refs.delivers(body)
+        if ships(sha):
+            shipped |= named
+            each.append((sha, frozenset(named)))
+    return Said(frozenset(delivered), frozenset(shipped), tuple(each), tuple(misread))
 
-    `mentions` is passed in rather than read here: this module decides what the
-    counts *mean*, `repo.mentions_on` decides what counts. Keeping the two
-    apart is what lets the meaning be tested without a git history to build.
 
-    Every type is included, not only deliveries. A Requirement or a Decision
-    sitting in a release milestone with no commit behind it is precisely the
-    thing this catches -- #380 and #379 shipped in 0.8.1 through a warning --
-    and filtering to Projects would make the check blind to it.
+# --------------------------------------------------------------------------
+# the comparison
+# --------------------------------------------------------------------------
 
-    **Pull requests are not issues**, though the snapshot holds them and they
-    can carry a milestone. `gh issue list --milestone` never returned one, so
-    including them now would invent findings for a review surface that ships
-    nothing of its own.
-    """
+
+@dataclass(frozen=True)
+class Finding:
+    """One disagreement, and whether a person can say that it is right as it stands."""
+
+    kind: str
+    number: int
+    text: str
+
+    @property
+    def confirmable(self) -> bool:
+        return self.kind in CONFIRMABLE
+
+
+def is_release_package(issue: Issue | None) -> bool:
+    """A work package that a release delivers: a project that delivers, by Production Release."""
+    return isinstance(issue, (StandaloneProject, WorkPackage)) and route_of(issue.field(ROUTE)) == RELEASE
+
+
+def _no_route(issue: Issue | None) -> bool:
+    """A project that delivers and does not say by which route."""
+    return isinstance(issue, (StandaloneProject, WorkPackage)) and not route_of(issue.field(ROUTE))
+
+
+def planned(issues: Sequence[Issue], plan: str) -> list[Issue]:
+    """The open issues in the plan. A pull request can carry a milestone and ships nothing of its own."""
+    return sorted((i for i in issues if i.raw.milestone == plan and i.raw.state == "OPEN"
+                   and not isinstance(i, PullRequest)), key=lambda i: i.number)
+
+
+def compare(plan: str, holds: Sequence[Issue], said: Said,
+            board: Mapping[int, Issue]) -> list[Finding]:
+    """Every disagreement between the plan's issues (`holds`) and what the commits say. `board` has each
+    issue the commits name; a number that is no release package is another route's, or an issue the commit
+    is only about, and is passed over."""
     out = []
-    for issue in issues:
-        if isinstance(issue, PullRequest):
+    inside = {i.number for i in holds}
+    for issue in holds:
+        n = issue.number
+        if _no_route(issue):
+            out.append(Finding(NO_ROUTE, n, f"#{n} is in {plan} and has no Route: set its Route, or take it out"))
+        elif not is_release_package(issue):
+            what = ("a parent project: plan its work packages" if isinstance(issue, ParentProject)
+                    else "not a Production Release work package")
+            out.append(Finding(NOT_A_PACKAGE, n, f"#{n} is in {plan} and is {what}; take it out"))
+        elif n not in said.delivered:
+            some = "part of it ships, but no commit" if n in said.shipped else "no commit"
+            out.append(Finding(NOT_DELIVERED, n, f"#{n} is planned and {some} says Delivers #{n}: move it to "
+                                                 "another plan, or confirm that this build delivers it"))
+        elif n not in said.shipped:
+            out.append(Finding(SHIPS_NOTHING, n, f"#{n} is delivered and none of its commits changes a file that "
+                                                 "ships: correct its route, or confirm it"))
+    packages = {n for n in said.named if is_release_package(board.get(n))}
+    for n in sorted((said.delivered & packages) - inside):
+        where = board[n].raw.milestone
+        if where == plan:                             # the plan holds open issues, so this one is closed
+            out.append(Finding(NOT_PLANNED, n, f"#{n} is delivered by this build and is in {plan}, but it is closed: "
+                                               "reopen it, as the production deploy settles it"))
             continue
-        if issue.raw.milestone != milestone:
-            continue
-        # An untyped issue is classified as a Requirement so that some rule
-        # owns it (#361), but the report says `untyped`: the type is the thing
-        # to fix, and printing the default would hide it.
-        kind = "untyped" if issue.type_was_defaulted else issue.kind
-        if isinstance(issue, ParentProject):
-            out.append(Carried(issue.number, issue.title, kind,
-                               mentions(issue.number), a_parent=True))
-            continue
-        count = mentions(issue.number)
-        parent = issue.parent if count == 0 else None
-        out.append(Carried(issue.number, issue.title, kind, count,
-                           a_parent=False, parent=parent,
-                           parent_mentions=mentions(parent) if parent else 0))
-    return tuple(sorted(out, key=lambda c: c.number))
+        out.append(Finding(NOT_PLANNED, n, f"#{n} is delivered by this build and is not in {plan}"
+                                           + (f" but in {where}" if where else "")
+                                           + ": add it to the plan, or leave it out by a revert or an earlier commit"))
+    for n in sorted((said.delivered & said.shipped) - packages - inside):
+        issue = board.get(n)
+        if _no_route(issue):
+            out.append(Finding(NO_ROUTE, n, f"#{n} is delivered by this build and has no Route, so nothing says "
+                                            "whether this release carries it: set its Route"))
+    for n in sorted((said.shipped & packages) - said.delivered - inside):
+        out.append(Finding(PART, n, f"part of #{n} ships, no commit delivers it and it is not in {plan}: deliver "
+                                    "it, or confirm that the part may ship"))
+    return out
 
 
-def unmilestoned(issues: Sequence[Issue], named: Collection[int]) -> tuple[int, ...]:
-    """The open issues a commit in the release names that carry no milestone, by number.
-
-    The release's milestone gate reads only the milestone's own issues, so an issue the release
-    mentions and the board never put in it would pass unseen. A parent is left out, as everywhere
-    here (it owns no delivery, D51), and so is a pull request. Only an open issue is reported, whatever
-    the list holds. A check, not a gate: the release goes ahead.
-    """
-    return tuple(sorted(i.number for i in issues
-                        if i.number in named and i.raw.state == "OPEN" and not i.raw.milestone
-                        and not isinstance(i, (ParentProject, PullRequest))))
+def misread(said: Said) -> list[str]:
+    """The lines a `Delivers #N` was meant by and that deliver nothing, as notes."""
+    return [f"{sha[:12]}: `{line}` is not read: only `Delivers #N` alone on its line is" for sha, line in said.misread]
 
 
-def unbuilt(rows: Sequence[Carried]) -> tuple[Carried, ...]:
-    return tuple(r for r in rows if r.unbuilt)
+def parent_only(said: Said, board: Mapping[int, Issue]) -> list[str]:
+    """The shipping commits that name a parent project and nothing else, as notes."""
+    return [f"{sha[:12]} ships and names only {' '.join(f'#{n}' for n in sorted(named))}, a parent project"
+            for sha, named in said.ship_only
+            if all(isinstance(board.get(n), ParentProject) for n in named)]
 
 
-def unconfirmed(rows: Sequence[Carried], confirmed: Collection[int]) -> tuple[Carried, ...]:
-    """The issues the release must ask about: open in the milestone, named by no commit (a parent
-    never is), and not confirmed by a person as in the build. Such an issue is a question, not a
-    block (owner, 2026-11-04); the release gate and anything that asks the question use this one rule."""
-    return tuple(r for r in unbuilt(rows) if r.number not in confirmed)
-
-
-def render(rows: Sequence[Carried], milestone: str, colour: bool = True) -> str:
+def render(plan: str, holds: Sequence[Issue], said: Said, findings: Sequence[Finding],
+           colour: bool = True) -> str:
+    """One planned release against the commits: each package and whether it is delivered, then the
+    disagreements. A plan is allowed to disagree until its release is made."""
     bold = (lambda s: f"\033[1m{s}\033[0m") if colour else (lambda s: s)
     dim = (lambda s: f"\033[2m{s}\033[0m") if colour else (lambda s: s)
-    red = (lambda s: f"\033[31m{s}\033[0m") if colour else (lambda s: s)
     green = (lambda s: f"\033[32m{s}\033[0m") if colour else (lambda s: s)
-
-    out = [f"{bold('MILESTONE')}  {dim(f'{milestone} carries only built work')}"]
-    if not rows:
-        out.append(f"  {green('ok')} {dim(f'milestone {milestone} has no open issues')}")
-        return "\n".join(out)
-    for row in rows:
-        head = f"{bold(f'#{row.number}')} {dim(row.kind[:11])} {row.title[:46]}"
-        if row.a_parent:
-            out.append(f"  {green('ok')} {head}  "
-                       f"{dim('a parent — its packages carry the commits')}")
-        elif row.mentions:
-            out.append(f"  {green('ok')} {head}  "
-                       f"{dim(f'{row.mentions} commits')}")
-        elif row.parent and row.parent_mentions:
-            # The fact, not the credit. It still reads as unbuilt.
-            where = (f"no commit mentions this "
-                     f"(parent #{row.parent} has {row.parent_mentions})")
-            out.append(f"  {red('!!')} {head}  {dim(where)}")
-        else:
-            out.append(f"  {red('!!')} {head}  {dim('no commit mentions this')}")
-    missing = unbuilt(rows)
-    if missing:
-        out.append(f"  {red('!!')} {dim('unbuilt:')} "
-                   + " ".join(f"#{r.number}" for r in missing))
+    out = [f"{bold('PLAN')}  {dim(f'{plan} against main')}"]
+    if not holds:
+        out.append(f"  {dim('nothing is planned in it')}")
+    for issue in holds:
+        there = issue.number in said.delivered
+        out.append(f"  {green('ok') if there else '--'} {bold(f'#{issue.number}')} {issue.title[:60]}  "
+                   f"{dim('delivered' if there else 'not delivered yet')}")
+    for f in findings:
+        if f.kind != NOT_DELIVERED or f.number in said.shipped:
+            out.append(f"  !! {f.text}")
+    out += [f"  !! {line}" for line in misread(said)]
     return "\n".join(out)

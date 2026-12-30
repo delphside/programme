@@ -5,7 +5,8 @@ reports, `deploy.sh`'s gate through `issue-mentions.sh`, and the commit-msg
 hook through `programme/scripts/board/board-refs.py`. Until 2026-09-26 there were six copies,
 and they disagreed (#421).
 
-**The trailer is `Refs #N` or `Closes #N`, capitalised, one space.** Not
+**The trailer is `Refs #N` or `Closes #N`, capitalised, one space**, or a line
+`Delivers #N`, which says that the commit lands finished work for N. Not
 GitHub's closing keywords, which close an issue in any case: this answers a
 different question, and the case-sensitive form is what keeps prose out.
 `issue-mentions.sh` measured it at `9293893` — it drops exactly the prose
@@ -21,6 +22,9 @@ from __future__ import annotations
 import re
 
 _TRAILER = re.compile(r"\b(Refs|Closes) #(\d+)\b")
+# A line of its own for each package, so that prose about a delivery declares none.
+_DELIVERS = re.compile(r"^Delivers #(\d+)[ \t\r]*$", re.MULTILINE)
+_NEARLY = re.compile(r"^[ \t]*delivers:?[ \t]+(#\d+(?:(?:,| and|[ \t])+#\d+)*).*$", re.MULTILINE | re.IGNORECASE)
 # docs/1.4's register ids are lower-case words joined by hyphens.
 _ACTIVITY = re.compile(r"^Activity: ([a-z0-9]+(?:-[a-z0-9]+)*)\.?[ \t\r]*$", re.MULTILINE)
 _TITLE_LEAD = re.compile(r"^#(\d+)\b")
@@ -32,9 +36,32 @@ def closes(text: str) -> set[int]:
     return {int(n) for kind, n in _TRAILER.findall(text) if kind == "Closes"}
 
 
+def delivers(text: str) -> set[int]:
+    """The work packages a commit lands finished on `main`: its `Delivers #N` lines
+    (docs/1.2 §2.5, owner, 2026-12-28)."""
+    return {int(n) for n in _DELIVERS.findall(text)}
+
+
+def misread(text: str) -> list[str]:
+    """The lines that look like a `Delivers #N` line and are not read as one: a title, a full stop or a second
+    number after the number, a colon, or another capitalisation."""
+    return [m[0].strip() for m in _NEARLY.finditer(text) if not _DELIVERS.match(m[0])]
+
+
+def misnamed(text: str) -> set[int]:
+    """The issues that `misread` lines mean to deliver. They are named and not delivered."""
+    return {int(n) for m in _NEARLY.finditer(text) if not _DELIVERS.match(m[0]) for n in re.findall(r"#(\d+)", m[1])}
+
+
+def meant(text: str) -> set[int]:
+    """The numbers a message names, a line that is nearly `Delivers #N` included: what a release
+    counts, so that what ships for a package is found whatever its line looks like."""
+    return named(text) | misnamed(text)
+
+
 def named(text: str) -> set[int]:
-    """Issues a message names at all: `Refs #N` or `Closes #N`."""
-    return {int(n) for _, n in _TRAILER.findall(text)}
+    """Issues a message names at all: `Refs #N`, `Delivers #N` or `Closes #N`."""
+    return {int(n) for _, n in _TRAILER.findall(text)} | delivers(text)
 
 
 def activity(text: str) -> str | None:

@@ -97,6 +97,10 @@ pattern = '^api = "([^"]+)"'
 [versions.bump]
 files = ["app.toml"]
 required = ["app.toml"]
+line = '^[-+]version = "[0-9.]+"$'
+
+[ships]
+non_shipping = ['docs/']
 
 [versions.deployed]
 path = "/health"
@@ -336,9 +340,10 @@ gh_issue_extra() {
   local f; f="$(gh_issues_file)"; [[ -f "$f" ]] || echo '[]' > "$f"
   jq -c --argjson x "$1" '. + [$x]' "$f" > "$f.new" && mv "$f.new" "$f"
 }
-# gh_milestone VERSION "number|type|parent|subs|route" ...: the open issues of the milestone are these
+# gh_milestone TITLE "number|type|parent|subs|route" ...: the only milestone, open, and its open issues are these
 gh_milestone() {
   local version="$1"; shift
+  rm -f "$W"/gh/state/ms-*
   local f row n t p s r; f="$(gh_issues_file)"; [[ -f "$f" ]] || echo '[]' > "$f"
   jq -c --arg v "$version" 'map(select(.milestone.title != $v or .state != "open"))' "$f" > "$f.new" && mv "$f.new" "$f"
   for row in "$@"; do
@@ -434,23 +439,26 @@ text_tag() {
   git -C "$W/work" tag -a -m "Release ${1#v}" "$1" "$2" && git -C "$W/work" push -q origin "refs/tags/$1"
 }
 
-# a commit with a Refs trailer: ref_commit "subject" 12 14
-ref_commit() {
-  local subject="$1"; shift
+# a commit with a Refs trailer for each number: ref_commit "subject" 12 14
+ref_commit() { trailer_commit Refs "$@"; }
+# a commit that lands each number finished: land_commit "subject" 12 14
+land_commit() { trailer_commit Delivers "$@"; }
+trailer_commit() {
+  local word="$1" subject="$2"; shift 2
   local trailer="" n
-  for n in "$@"; do trailer+="Refs #$n"$'\n'; done
+  for n in "$@"; do trailer+="$word #$n"$'\n'; done
   commit_change "$subject"$'\n\n'"$trailer"
 }
 
 # release_ready [issues...]: the current SHA built, deployed to rehearsal (off level),
-# CI green, and a milestone 0.10.2 holding the open issues given as "n|type|parent|subs|route".
+# CI green, and a planned release plan-1 holding the open issues given as "n|type|parent|subs|route".
 release_ready() {
   build_ok "$SHA" || return 1
   RSHA="$SHA"
   deploy_rehearsal "$RSHA"
   [ "$status" -eq 0 ] || { echo "deploy failed: $output" >&2; return 1; }
   gh_checks "$RSHA" e2e=success
-  gh_milestone 0.10.2 "$@"
+  gh_milestone plan-1 "$@"
 }
 
 # contract_hooks: save-state, migrate and restore-state that do what design §8 says of

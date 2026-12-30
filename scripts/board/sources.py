@@ -1713,12 +1713,16 @@ def status_conclusions(sha: str, poster: str) -> dict[str, str]:
 
 
 def milestones() -> list[dict]:
-    """Every milestone, open and closed: {number, title, state}."""
+    """Every milestone, open and closed: {number, title, state, description}."""
     return _Rest().list(_repo_path("milestones?state=all"))
 
 
 def create_milestone(title: str) -> None:
     _rest_write("POST", _repo_path("milestones"), title=title)
+
+
+def rename_milestone(number: int, title: str, description: str) -> None:
+    _rest_write("PATCH", _repo_path(f"milestones/{number}"), title=title, description=description)
 
 
 def close_milestone(number: int) -> None:

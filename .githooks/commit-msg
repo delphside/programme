@@ -135,8 +135,8 @@ if [[ -n "$BRANCH_ISSUE" ]]; then
     exit 1
   fi
   if [[ -z "$MENTIONED" ]]; then
-    echo "commit-msg: on branch $BRANCH with no Refs/Closes — assuming #$BRANCH_ISSUE." >&2
-    echo "            Add 'Refs #N' if it belongs to something else." >&2
+    echo "commit-msg: on branch $BRANCH with no Refs or Delivers — assuming #$BRANCH_ISSUE." >&2
+    echo "            Add 'Refs #N' or 'Delivers #N' if it belongs to something else." >&2
   fi
 fi
 

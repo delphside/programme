@@ -1,5 +1,5 @@
-"""What happens after the gates: settling the board from the record, the next
-milestone, the GitHub Release and the retrospective issue, and the CI read.
+"""What happens after the gates: settling the board from the record, naming
+the planned release, the GitHub Release and the retrospective issue, and the CI read.
 
 From the rules (design §10 and §12), not the code. GitHub is an in-memory
 fixture with the same calls as `sources.py`; a call can be made to fail.
@@ -10,8 +10,8 @@ fixture with the same calls as `sources.py`; a call can be made to fail.
              its milestone with its state alone; the milestones close
   rerun      every action checks first, so a second run does nothing and a run
              that failed finishes what was left
-  next       the next patch's milestone is opened if it is not, and the left-out
-             issues move into it
+  plans      a planned release's number is never used again; when the release is
+             made its milestone is renamed to the version, once
   publish    the Release and the retrospective issue are each skipped where they
              exist, and a failure of either is named
   checks     each required check's conclusion on the commit; a missing run is
@@ -98,6 +98,12 @@ class GitHub:
             gh._w("create milestone", title)
             gh.milestones_.append({"number": 100 + len(gh.milestones_), "title": title, "state": "open"})
 
+        def rename_milestone(number, title, description):
+            gh._w("rename milestone", number, title)
+            for m in gh.milestones_:
+                if m["number"] == number:
+                    m.update(title=title, description=description)
+
         def close_milestone(number):
             gh._w("close milestone", number)
             for m in gh.milestones_:
@@ -124,7 +130,7 @@ class GitHub:
         names = dict(issues_in_full=in_full, set_field=set_field, comment_bodies=comment_bodies,
                      add_comment=add_comment, close_issue=close_issue, set_milestone=set_milestone,
                      milestones=milestones, create_milestone=create_milestone,
-                     close_milestone=close_milestone, issue_titled=issue_titled,
+                     rename_milestone=rename_milestone, close_milestone=close_milestone, issue_titled=issue_titled,
                      create_issue=create_issue, release_exists=release_exists,
                      create_release=create_release,
                      )
@@ -212,6 +218,58 @@ class SettlingFromTheRecord(Cases):
             self.expect("left", ["#555 state"], out["left"])
             self.expect("no comment", {}, gh.comments)
 
+    def test_a_plan_the_release_could_not_rename_is_renamed_and_closed(self):
+        made = dict(record(wps=[]), plan="plan-3")
+        for fails, want in ((False, (True, [], "0.10.2", "closed")), (True, (False, ["milestone plan-3 to 0.10.2"], "plan-3", "open"))):
+            with GitHub(milestones=[{"number": 7, "title": "plan-3", "state": "open"}]) as gh:
+                if fails:
+                    gh.fail.add("rename milestone")
+                out = settle(gh, made)
+                m = gh.milestones_[0]
+                self.expect(f"renaming fails: {fails}", want, (out["settled"], out["left"], m["title"], m["state"]))
+
+    def test_a_plan_left_open_is_never_settled_in_silence(self):
+        with GitHub(milestones=[{"number": 7, "title": "plan-3", "state": "open"}, {"number": 8, "title": "0.10.2", "state": "open"}]) as gh:
+            out = settle(gh, dict(record(), plan="plan-3"))
+            self.expect("the version's name is taken", (False, ["milestone plan-3 to 0.10.2"]), (out["settled"], out["left"]))
+        earlier = {"version": "0.10.2", "work_packages": [], "issues": [], "dropped": [], "plan": "plan-3"}
+        with GitHub(milestones=[{"number": 7, "title": "plan-3", "state": "open"}, {"number": 8, "title": "0.10.3", "state": "open"}]) as gh:
+            out = settle(gh, dict(record("0.10.3", releases=[earlier]), plan="plan-4"))
+            self.expect("an earlier release's plan is renamed and closed too", (True, [("0.10.2", "closed"), ("0.10.3", "closed")]),
+                        (out["settled"], [(m["title"], m["state"]) for m in gh.milestones_]))
+
+    def test_two_releases_made_from_one_plan_settle_at_once(self):
+        earlier = {"version": "0.10.2", "work_packages": [], "issues": [], "dropped": [], "plan": "plan-3"}
+        with GitHub(milestones=[{"number": 7, "title": "plan-3", "state": "open"}]) as gh:
+            out = settle(gh, dict(record("0.10.3", releases=[earlier]), plan="plan-3"))
+            self.expect("renamed once", (True, [("0.10.3", "closed")]),
+                        (out["settled"], [(m["title"], m["state"]) for m in gh.milestones_]))
+
+    def test_a_dropped_item_of_the_same_plan_leaves_this_version_s_milestone(self):
+        earlier = {"version": "0.10.2", "work_packages": [], "issues": [], "dropped": [9], "plan": "plan-3"}
+        with GitHub([raw(9, "Project", "0.10.3")], [{"number": 7, "title": "0.10.3", "state": "open"}]) as gh:
+            settle(gh, dict(record("0.10.3", releases=[earlier]), plan="plan-3"))
+            self.expect("out", None, gh.issues[9].milestone)
+            gh.issues[9] = raw(9, "Project", "0.10.3")
+            settle(gh, dict(record("0.10.3", releases=[earlier]), plan="plan-4"))
+            self.expect("from another plan, it stays", "0.10.3", gh.issues[9].milestone)
+
+    def test_a_dropped_item_is_told_once_whatever_its_milestone_is_called(self):
+        """a run that failed to take it out comes again after the plan was renamed"""
+        earlier = {"version": "0.10.2", "work_packages": [], "issues": [], "dropped": [9], "plan": "plan-3"}
+        with GitHub([raw(9, "Project", "plan-3")], [{"number": 7, "title": "0.10.3", "state": "open"}]) as gh:
+            for milestone in ("plan-3", "0.10.2"):
+                gh.issues[9] = raw(9, "Project", milestone)
+                settle(gh, dict(record("0.10.3", releases=[earlier]), plan="plan-4"))
+            self.expect("one comment", 1, len(gh.comments[9]))
+
+    def test_a_dropped_item_leaves_a_plan_not_yet_renamed(self):
+        earlier = {"version": "0.10.2", "work_packages": [], "issues": [], "dropped": [9], "plan": "plan-3"}
+        with GitHub([raw(9, "Project", "plan-3")], [{"number": 7, "title": "plan-3", "state": "open"},
+                                                    {"number": 8, "title": "0.10.3", "state": "open"}]) as gh:
+            out = settle(gh, dict(record("0.10.3", releases=[earlier]), plan="plan-4"))
+            self.expect("out of the milestone", (True, None), (out["settled"], gh.issues[9].milestone))
+
     def test_the_worked_example(self):
         """design §12: items of an undeployed release are settled with its words, the dropped one is taken out"""
         earlier = {"version": "0.10.2", "work_packages": [], "issues": [1, 3], "dropped": [2]}
@@ -231,29 +289,41 @@ class SettlingFromTheRecord(Cases):
             self.expect("and a rerun writes nothing", before, gh.log)
 
 
-class TheNextMilestone(Cases):
+class ThePlannedReleases(Cases):
 
-    def test_it_is_opened_and_the_left_out_move_into_it(self):
-        """the next patch's milestone is opened and the left-out issues move"""
-        with GitHub([raw(9), raw(30)]) as gh:
-            out = release.open_next("0.10.2", [9])
-            self.expect("0.10.3 created", ("0.10.3", True, [9], []), (out["milestone"], out["created"], out["moved"], out["failed"]))
-            self.expect("the issue is in it", "0.10.3", gh.issues[9].milestone)
-            self.expect("the other is untouched", "0.10.2", gh.issues[30].milestone)
-            out = release.open_next("0.10.2", [])
-            self.expect("a rerun creates nothing", (False, 1), (out["created"], sum("create milestone" in l for l in gh.log)))
+    def test_a_number_is_never_used_again(self):
+        """one more than every plan in a title or, once renamed, a description, open or closed"""
+        for name, held, want in (
+                ("none yet", [], "plan-1"),
+                ("the highest, not the newest", [("plan-10", None), ("plan-9", None)], "plan-11"),
+                ("one renamed since", [("plan-3", ""), ("0.12.0", "Out first.\n\nPlanned as plan-7")], "plan-8"),
+                ("no look-alike", [("plan-x", None), ("my plan-40", None), ("0.1.0", "explain-50")], "plan-1")):
+            with GitHub(milestones=[{"number": i, "title": t, "state": "closed", "description": d}
+                                    for i, (t, d) in enumerate(held)]) as gh:
+                self.expect(name, (want, [f"create milestone {want}"]), (release.open_plan(), gh.log))
 
-    def test_what_fails_is_named(self):
-        """a milestone that cannot be opened is named, with the moves it blocked"""
-        with GitHub([raw(9)]) as gh:
-            gh.fail.add("create milestone")
-            out = release.open_next("0.10.2", [9])
-            self.expect("named", ["next milestone", "move #9"], out["failed"])
-        with GitHub([raw(9), raw(10)]) as gh:
-            gh.fail.add(("milestone", 9, 101))
-            out = release.open_next("0.10.2", [9, 10])
-            self.expect("one move fails and the other is made", (["move #9"], [10]), (out["failed"], out["moved"]))
-        self.expect("the next patch", "1.0.1", release.next_patch("1.0.0"))
+    def test_the_plan_takes_the_version_and_keeps_its_name_in_the_description(self):
+        for before, after in ((None, "Planned as plan-3"), ("Why.", "Why.\n\nPlanned as plan-3")):
+            with GitHub(milestones=[{"number": 7, "title": "plan-3", "state": "open", "description": before}]) as gh:
+                self.expect("named", {"named": True, "failed": []}, release.name_plan("plan-3", "0.10.2"))
+                self.expect("renamed, the plan kept", ("0.10.2", after),
+                            (gh.milestones_[0]["title"], gh.milestones_[0]["description"]))
+                log = list(gh.log)
+                self.expect("a rerun does nothing", ({"named": False, "failed": []}, log),
+                            (release.name_plan("plan-3", "0.10.2"), gh.log))
+
+    def test_what_cannot_be_named_is_said(self):
+        step = ["milestone plan-3 to 0.10.2"]
+        both = [{"number": 7, "title": "plan-3", "state": "open"}, {"number": 8, "title": "0.10.2", "state": "open"}]
+        with GitHub(milestones=both) as gh:
+            self.expect("the version is taken by another", (step, []), (release.name_plan("plan-3", "0.10.2")["failed"], gh.log))
+        with GitHub(milestones=[]):
+            self.expect("the plan is gone", step, release.name_plan("plan-3", "0.10.2")["failed"])
+        with GitHub(milestones=both[:1]) as gh:
+            gh.fail.add("rename milestone")
+            self.expect("GitHub refuses", step, release.name_plan("plan-3", "0.10.2")["failed"])
+            gh.unreadable.add("milestones")
+            self.expect("or cannot be read", step, release.name_plan("plan-3", "0.10.2")["failed"])
 
 
 class ThePublishedRelease(Cases):

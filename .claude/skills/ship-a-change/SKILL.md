@@ -14,7 +14,7 @@ traps.
 
 <!-- rules when: ship-a-change -->
 - **The route decides whether a delivery takes a milestone, a branch, a pull request and a row in the delivery log.** ([1.2](../../../docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery))
-  - Production Release always takes all four, and its milestone is a semver.
+  - Production Release always takes all four, and its milestone is a planned release, which becomes a semver when the release is made.
   - Application Tooling takes all four, and its milestone is a date.
   - Other takes a date and a row, with no branch or pull request, and host maintenance takes them in the infrastructure application.
   - Docs and Programme Tooling takes none of them, and goes straight to `main`.
@@ -34,10 +34,13 @@ traps.
   - A Production Release one, whoever raised it, is a row in the release's dependency update project, with no project of its own.
   - A host change the owner decides on is host maintenance.
 - **Host maintenance (a host package, the container runtime, a kernel, a reboot or hand-set host configuration) is the infrastructure application's delivery, numbered by date.** What an application installs on its host (its scripts, its systemd units and the packages it needs) is part of the application's next release. ([1.2](../../../docs/1.2-change-lifecycle.md#host-maintenance-is-the-infrastructure-applications))
-- **A release milestone is a shipping list: what is not shipping is moved out before the release is made.** ([1.2](../../../docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
+- **A release contains the work packages delivered by those of its commits that no earlier valid release contains.** The commits decide this, not the plan: a package that has landed is left out only by reverting it, or by releasing an earlier commit. ([1.2](../../../docs/1.2-change-lifecycle.md#what-a-release-contains))
+- **A release is made only when its plan, its commits' `Delivers` lines and the files that ship agree.** ([1.2](../../../docs/1.2-change-lifecycle.md#what-a-release-contains))
+  - A package planned and not delivered is moved to another planned release, and one delivered and not planned is added to this one.
+  - Where a difference is right as it stands, such as a forgotten `Delivers` line, whoever makes the release confirms it with a reason. A package delivered and not planned cannot be confirmed.
 - **A release is made once, at the end of regression, and deploying it is choosing a version.** ([1.2](../../../docs/1.2-change-lifecycle.md#making-a-release-then-deploying-it))
   - It is made after the test manager has checked the regression results and the owner, or Claude for an application only he uses, judges rehearsal passed.
-  - Making it checks the milestone, writes its record, tags the version and bumps `main` to the next patch.
+  - Making it checks its plan, writes its record, tags the version, renames the plan's milestone to the version and bumps `main` to the next patch.
   - A deploy checks only the release's validity, its record, the schema and a smoke test.
 - **After a deploy, run the application's verification and trust its exit status, not its output.** The application's `CLAUDE.md` names the verification and says what a deploy does. ([1.2](../../../docs/1.2-change-lifecycle.md#making-a-release-then-deploying-it))
 <!-- /rules -->
@@ -86,11 +89,11 @@ steps, numbered by the steps of its 4.3.3 pipeline, with steps 1.9 and 1.10 in
 | 1.9 step 1 | merge `main` in, then fold onto `main` | Claude |
 | 1.3 | `turpin build SHA`, then `turpin deploy preview SHA` | Claude |
 | 1.4 | user testing, on preview | the owner |
-| 1.2.4 | at the release build, set and check the version, and rename the milestone and each open title carrying the version to it | the owner |
+| 1.2.4 | at the release build, set and check the version, and rename the dependency update project for it | the owner |
 | 1.5 | rehearse the release on rehearsal, and run the technical tests | Claude |
 | 1.5.3 | regression on rehearsal | Claude runs the suite, the test manager checks the results and the owner judges whether rehearsal passed |
 | 1.9 step 3 | fast-forward `main` to the proven branch | Claude |
-| 1.6 | read the milestone, then `turpin release`, from the `main` tree | the owner |
+| 1.6 | compare the plan with `main`, then `turpin release`, with `--plan plan-N` where several plans are open, from the `main` tree | the owner |
 | 1.6 | write the release's delivery-log row (`3.n.1`), saying *released, not deployed* ([1.2 §2.14](../../../docs/1.2-change-lifecycle.md#the-delivery-log-row-is-part-of-the-delivery)) | Claude |
 | 1.6 | `turpin deploy production VERSION`, from the `main` tree | the owner |
 | 1.7 | verify what is live with `verify.sh` | Claude or the owner |
@@ -109,21 +112,21 @@ regression, the lap starts again from 1.1 and the owner redoes 1.2.4 from its
 step 4
 ([4.3.3 §1.2.4](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#124-set-the-version-at-the-release-build)).
 
-**Read the milestone before `turpin release`**
+**Compare the plan with `main` before `turpin release`**
 ([4.3.3 §1.6](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#16-ship-it)):
 
 ```bash
-gh issue list --milestone X.Y.Z --state open --json number,title,issueType
+programme/scripts/board/board-release.py plans
 ```
 
-The owner's local `gh` has `issueType` in `--json`. On the cloud session's `gh`
-2.89.0, which refuses the field, leave `issueType` out of `--json`.
-
-Making the release checks that the milestone holds only what ships
-([1.2 *Making the release*](../../../docs/1.2-change-lifecycle.md#making-the-release)).
-When `turpin release` asks about an open issue that no commit names and that
-is not a project, the owner chooses among the three options of
-[4.3.3 §1.6](https://github.com/delphside/tile-lite-elite/blob/main/docs/4.3.3-testing-ci-and-release.md#16-ship-it).
+It prints each open planned release and each difference between the plan and
+the commits that would stop `turpin release`, such as a package planned and not
+delivered, or shipping in part
+([1.2 *What a release contains*](../../../docs/1.2-change-lifecycle.md#what-a-release-contains)).
+Correct the plan first. For each difference left that can be right as it stands,
+`turpin release` asks for a reason, and `--confirm N=REASON` gives one ahead, as
+`turpin release --check` needs. `turpin release` refuses every other difference,
+such as a package delivered and not planned.
 
 **Regression runs with one worker and the rate limits relaxed, then restored.**
 Restore the limits always, even when the suite fails. The commands, the

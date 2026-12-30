@@ -5,9 +5,9 @@ Both feed the same model, because *where is this change* is answered by
 commits and *what is live* by the machines, and neither is on the board.
 
 **Everything here is derived, nothing is recorded.** A change's state comes
-from whether a `Refs #N` commit exists and where it sits, so there is no field
+from whether a `Refs #N` or `Delivers #N` commit exists and where it sits, so there is no field
 to keep up to date and nothing that can drift. The cost is that the view is
-only as good as the convention: a change with neither a `Refs #N` trailer nor
+only as good as the convention: a change with neither such a trailer nor
 an `<N>-*` branch reads as not started. That is deliberate — papering over a
 missing trailer would remove the one signal that the convention had slipped.
 """
@@ -19,17 +19,20 @@ import re
 import subprocess
 import urllib.error
 import urllib.request
-from collections import Counter
 from dataclasses import dataclass, field
+from typing import Callable, Sequence
 
 from . import profile, refs, verdict
 from .sources import Unavailable, _blip, run_detached
 
 # **`Refs #N` does not imply anything specific; `Closes #N` does.** Owner,
-# 2026-09-18. Commits and pull requests say `Refs #N`, never `Closes #N` (the
-# programme's CLAUDE.md and docs/1.2 §2.5, owner 2026-10-26): no merge closes
-# an issue, and the deploy settles its milestone. Older commits still carry
-# `Closes`, which `state_of` reads as the stronger evidence.
+# 2026-09-18. The commit that lands a finished work package says `Delivers #N`,
+# every other one `Refs #N`, and none `Closes #N` (docs/1.2 §2.5): no merge
+# closes an issue, and the deploy settles its milestone. Older commits still
+# carry `Closes`, which `state_of` reads as the stronger evidence. It reads
+# `Delivers` as it does `Refs`: the package's milestone, renamed when its
+# release is made, says that it is released, and a delivery can be reverted or
+# its package reopened.
 #
 # So a `Refs` is evidence that work touched an issue and nothing more. Reading
 # the two as the same thing made an incidental mention of #10 in an old commit
@@ -154,8 +157,8 @@ class Commits:
         """Milestones a release tag (`release.tag_prefix`) exists for: demonstrably released.
 
         A release is tagged when it is made (the programme's docs/1.2 *Making the
-        release*), and making it checks its milestone against what its record
-        lists, so the milestone, not the commit, is the delivery evidence for
+        release*), and making it checks its plan against its commits and names
+        the plan's milestone for it, so the milestone, not the commit, is the delivery evidence for
         anything taking the release route. A tag means made, which may be before
         it is deployed.
         """
@@ -195,8 +198,8 @@ class Commits:
         if number in self.released.closes:
             return "released"
         # **The milestone is the delivery evidence, with or without commits.**
-        # Making a release tags it and checks its milestone against what its record
-        # lists (the programme's docs/1.2 *Making the release*). A package split out
+        # Making a release checks its plan against its commits, tags it and names the
+        # plan's milestone for it (the programme's docs/1.2 *Making the release*). A package split out
         # of its parent after the work landed has no commits of its own and is still
         # shipped -- #362 read as `not started` at Post-deployment on milestone 0.8.0,
         # which R7 caught by disagreeing with `status.sh`.
@@ -248,45 +251,22 @@ NOTES = "docs/changes/"
 def _delivers(paths: list[str]) -> bool:
     """Did this commit change a programme asset, or only a project's notes?
 
-    An empty list is *unknown*, not *nothing*: `--name-only` prints no paths
-    for a merge commit, and the milestone check counts merges on purpose.
+    An empty list is *unknown*, not *nothing*.
     """
     return not paths or any(not p.startswith(NOTES) for p in paths)
 
 
-def _scope(rev: list[str], no_merges: bool = True,
-           notes_count: bool = True, effective: bool = False) -> Scope:
-    """What the commits in `rev` say about each issue.
+def _scope(rev: list[str], notes_count: bool = True) -> Scope:
+    """What the commits in `rev` say about each issue, merges aside: a merge is
+    not work, and counting it would report the branch's commits twice.
 
-    `no_merges` is a caller's decision rather than this function's, because the
-    two callers want opposite answers and both are right. `commits()` counts
-    work, and a merge commit is not work -- counting it would report the
-    branch's commits twice. The milestone check asks *does anything on main
-    claim this issue*, and a merge is a trailer somebody wrote: #362's only
-    `Refs` in the whole history is on `1cac857`, a merge into a release branch,
-    and dropping it would call a shipped package unbuilt.
-
-    `notes_count` is the same shape of decision. *Where has this change got to*
-    must not count a change document; *does anything on main claim this issue*
-    must, because that is the question `issue-mentions.sh` answers for
-    `deploy.sh`'s gate and the two disagreeing is worse than either being
-    wrong.
-
-    `effective` leaves out the commits `reverted_in` finds, as the release gate
-    does (`named_in_range`), so a `Refs` that was reverted reads as unbuilt in
-    the pre-flight exactly as it does at the gate.
+    `notes_count` is the caller's decision: *where has this change got to* must
+    not count a change document.
     """
     scope = Scope()
-    args = ["log", "--format=%x1e%H%x1f%B%x1f", "--name-only"]
-    if no_merges:
-        args.insert(1, "--no-merges")
-    text = _git(*args, *rev)
+    text = _git("log", "--no-merges", "--format=%x1e%H%x1f%B%x1f", "--name-only", *rev)
     entries = [e.split("\x1f", 2) for e in text.split("\x1e") if e.count("\x1f") >= 2]
-    skip = (reverted_in([(sha.strip(), body) for sha, body, _ in entries])
-            if effective else frozenset())
     for sha, body, names in entries:
-        if sha.strip() in skip:
-            continue
         if not notes_count:
             paths = [line for line in names.splitlines() if line.strip()]
             if not _delivers(paths):
@@ -305,19 +285,27 @@ def is_commit(rev: str) -> bool:
     return bool(_git("rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}").strip())
 
 
-def changed_paths(sha: str) -> list[str]:
-    """The paths one commit changed, against its first parent for a merge.
+# What one commit changed decides whether it ships, and so what a release contains: these reads
+# raise `Unavailable` where git does not answer, which is never read as *nothing changed*.
 
-    An unknown commit gives an empty list; a command that answers a question asks `is_commit` first.
-    """
-    return [p for p in _git("show", "--name-only", "--format=", sha).splitlines() if p.strip()]
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+
+def base_of(sha: str) -> str:
+    """What a commit is compared with: its first parent, a merge's included, or for a root commit the empty tree."""
+    return (_git_must("rev-list", "--parents", "-n", "1", sha).split() + [EMPTY_TREE])[1]
+
+
+def changed_paths(sha: str) -> list[str]:
+    """The paths one commit changed, against its first parent: a renamed file's old path and its new one."""
+    return [p for p in _git_must("diff", "--no-renames", "--name-only", base_of(sha), sha).splitlines() if p.strip()]
 
 
 def pin_move(base: str, head: str, path: str = "programme") -> tuple[str, str] | None:
     """The programme pin (the submodule at `path`) as it was at `base` and `head`, where the two
     differ and both hold one; None otherwise (not moved, added or removed)."""
     def pinned(rev: str) -> str:
-        found = _git("ls-tree", rev, path).split()
+        found = _git_must("ls-tree", "--full-tree", rev, path).split()
         return found[2] if len(found) >= 3 and found[0] == "160000" else ""
     old, new = pinned(base), pinned(head)
     return (old, new) if old and new and old != new else None
@@ -333,8 +321,9 @@ def staged_pin_move(path: str = "programme") -> tuple[str, str] | None:
 
 
 def file_at(rev: str, path: str) -> str | None:
-    """A file as it was at commit `rev`, or None where it cannot be read there."""
-    return _git("show", f"{rev}:{path}") if _git("cat-file", "-t", f"{rev}:{path}").strip() == "blob" else None
+    """A file as it was at commit `rev`, or None where there is none."""
+    held = _git_must("ls-tree", "--full-tree", rev, path).split()
+    return _git_must("show", f"{rev}:{path}") if len(held) >= 3 and held[1] == "blob" else None
 
 
 def staged_file(path: str) -> str | None:
@@ -346,7 +335,7 @@ def programme_paths_between(old: str, new: str, path: str = "programme") -> list
     """The paths that differ between two commits of the submodule at `path`, or None where it cannot
     say (the submodule is not checked out, or lacks one of the commits)."""
     try:
-        out = run_detached(["git", "-C", path, "diff", "--name-only", old, new],
+        out = run_detached(["git", "-C", path, "diff", "--no-renames", "--name-only", old, new],
                            capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -355,14 +344,14 @@ def programme_paths_between(old: str, new: str, path: str = "programme") -> list
 
 def version_lines(sha: str) -> list[str]:
     """One commit's changed lines in the version files (`versions.bump.files`), `+`/`-` only."""
-    return [line for line in _git("show", "-U0", "--format=", sha, "--",
-                                  *_bump_files()).splitlines()
+    return [line for line in _git_must("diff", "-U0", base_of(sha), sha, "--",
+                                       *_bump_files()).splitlines()
             if line[:1] in "+-" and not line.startswith(("+++", "---"))]
 
 
 def staged() -> tuple[list[str], list[str]]:
     """The staged paths, and the staged changed lines in the version files."""
-    files = [p for p in _git("diff", "--cached", "--name-only").splitlines() if p.strip()]
+    files = [p for p in _git("diff", "--cached", "--no-renames", "--name-only").splitlines() if p.strip()]
     lines = [line for line in _git("diff", "--cached", "-U0", "--",
                                    *_bump_files()).splitlines()
              if line[:1] in "+-" and not line.startswith(("+++", "---"))]
@@ -371,7 +360,7 @@ def staged() -> tuple[list[str], list[str]]:
 
 def changed_paths_between(base: str, head: str) -> list[str]:
     """The paths that differ between two commits, as one change."""
-    return [p for p in _git("diff", "--name-only", base, head).splitlines() if p.strip()]
+    return [p for p in _git("diff", "--no-renames", "--name-only", base, head).splitlines() if p.strip()]
 
 
 def messages(rev: str) -> list[tuple[str, str]]:
@@ -388,27 +377,6 @@ def messages(rev: str) -> list[tuple[str, str]]:
             sha, body = entry.split("\x1f", 1)
             out.append((sha.strip(), body))
     return out
-
-
-def mentions_on(ref: str = "origin/main") -> Scope:
-    """Every trailer reachable from `ref`, merges included.
-
-    The milestone check's question, and the same one `issue-mentions.sh`
-    answers for `deploy.sh`'s gate: both read `board/refs.py`, so the trailers
-    and their case are one definition rather than two kept equal (#421). Merges
-    are counted by both. The pre-flight and the gate disagreeing
-    is worse than either being wrong on its own -- the pre-flight would pass
-    and the deploy would then refuse, with nothing saying why.
-
-    **Reverts count as the gate counts them** (`reverted_in`): a commit a later
-    one reverts, and the revert, name nothing.
-
-    **`origin/main`, where `verify.sh` asked `HEAD`.** Built means built on
-    main; a commit sitting on a branch is `in progress`, which is a different
-    row of the same report. `verify.sh` asserts the two are equal anyway, one
-    check earlier.
-    """
-    return _scope([ref], no_merges=False, effective=True)
 
 
 def commits(main: str = "origin/main") -> Commits:
@@ -429,11 +397,11 @@ def commits(main: str = "origin/main") -> Commits:
         got.released = _scope([got.last_tag], notes_count=False)
         got.unreleased = _scope([f"{got.last_tag}..{main}"],
                                 notes_count=False)
-    else:
-        got.unreleased = _scope([main], notes_count=False)
         count = _git("rev-list", "--no-merges", "--count",
                      f"{got.last_tag}..{main}").strip()
         got.unreleased_total = int(count) if count.isdigit() else 0
+    else:
+        got.unreleased = _scope([main], notes_count=False)
     return got
 
 
@@ -564,7 +532,9 @@ def live_version(url: str, timeout: float = 5.0) -> str | None:
 # "no commit names anything" refuses by accident, and read as "nothing is
 # reverted" it would pass by accident.
 
-_REVERT = re.compile(r"This reverts commit ([0-9a-f]{7,40})")
+# `git revert` writes one line for each commit; for a merge the line goes on `, reversing changes made to Y`,
+# where Y is the parent that was kept.
+_REVERT = re.compile(r"This reverts commit ([0-9a-f]{7,40})(?:,\s+reversing\s+changes\s+made\s+to\s+([0-9a-f]{7,40}))?")
 
 
 def _git_must(*args: str) -> str:
@@ -579,9 +549,9 @@ def _git_must(*args: str) -> str:
 
 
 def range_messages(rev: str) -> list[tuple[str, str]]:
-    """(sha, message) of every commit in `rev` (a ref or `A..B`), newest first,
-    merges included. Raises `Unavailable` if git cannot list it."""
-    text = _git_must("log", "--format=%x1e%H%x1f%B", rev)
+    """(sha, message) of every commit in `rev` (a ref or `A..B`), each before its
+    parents, merges included. Raises `Unavailable` if git cannot list it."""
+    text = _git_must("log", "--topo-order", "--format=%x1e%H%x1f%B", rev)
     out = []
     for entry in text.split("\x1e"):
         if "\x1f" in entry:
@@ -594,56 +564,65 @@ def reverted_in(commits: list[tuple[str, str]]) -> frozenset[str]:
     """The commits of a range that count for nothing: those a later commit in
     the range reverts, and the reverting commits themselves.
 
-    A revert says `This reverts commit <sha>.` (a short sha too). Reverts count
+    A revert says `This reverts commit <sha>.` (a short sha too), once for each
+    commit it reverts. The revert of a merge also reverts the commits the merge
+    brought in, which git is asked for. Reverts count
     by parity: a revert that is itself reverted is undone, so a revert of a
     revert keeps the change and a third leaves it out. A revert of a commit
     outside the range has no effect. The sha, or a prefix of it, is matched against
     the range's own shas. A cherry-picked revert names the
     original's sha, which is not in the range, so it is not matched (design
-    §7's stated limit). `commits` is newest first.
+    §7's stated limit). `commits` has each commit before its parents.
     """
     in_range = {sha for sha, _ in commits}
-    revert_of: dict[str, str] = {}
+    reverters: dict[str, list[str]] = {}      # a commit, and the commits that revert it
+    reverts: set[str] = set()
     for sha, body in commits:
-        m = _REVERT.search(body)
-        if not m:
-            continue
-        named = m.group(1)
-        # The sha a revert names, or a prefix of it, against the range's own
-        # shas: no question to git, and a commit outside the range matches
-        # nothing. A prefix that fits two commits cannot be told apart, so the
-        # range is refused rather than read as not-a-revert.
-        hits = [c for c in in_range if c.startswith(named)]
-        if len(hits) > 1:
-            raise Unavailable(f"a revert names {named}, which is the start of {len(hits)} commits "
-                              f"in the range ({', '.join(sorted(h[:12] for h in hits))}); "
-                              "cannot tell which it reverts")
-        if hits:
-            revert_of[sha] = hits[0]
-    # Newest first, so every reverting commit is decided before what it reverts.
+        for named, kept in _REVERT.findall(body):
+            # The sha a revert names, or a prefix of it, against the range's own
+            # shas: a commit outside the range matches nothing. A prefix that fits
+            # two commits cannot be told apart, so the range is refused rather
+            # than read as not-a-revert.
+            hits = [c for c in in_range if c.startswith(named)]
+            if len(hits) > 1:
+                raise Unavailable(f"a revert names {named}, which is the start of {len(hits)} commits "
+                                  f"in the range ({', '.join(sorted(h[:12] for h in hits))}); "
+                                  "cannot tell which it reverts")
+            if not hits:
+                continue
+            reverts.add(sha)
+            brought = _git_must("rev-list", hits[0], "--not", kept).split() if kept else hits
+            for undone_by_it in in_range.intersection(brought):
+                reverters.setdefault(undone_by_it, []).append(sha)
+    # Children first, so every reverting commit is decided before what it reverts.
     undone: dict[str, bool] = {}
     for sha, _ in commits:
-        undone[sha] = any(not undone.get(r, False) for r, t in revert_of.items() if t == sha)
-    skip = {sha for sha, _ in commits
-            if undone[sha] or (sha in revert_of and not undone[sha])}
-    return frozenset(skip)
+        undone[sha] = any(not undone[r] for r in reverters.get(sha, ()) if r in undone)
+    return frozenset(reverts | {sha for sha, gone in undone.items() if gone})
 
 
-def named_in_range(rev: str, effective: bool = True) -> Counter:
-    """How many commits in `rev` name each issue (`Refs #N` or `Closes #N`).
-
-    `effective` leaves out the commits `reverted_in` finds, so a change that was
-    undone is not evidence. Merges are counted: a trailer on a merge is one
-    somebody wrote.
-    """
+def effective_messages(rev: str, without: Sequence[str] = (),
+                       ships: Callable[[str], bool] = lambda sha: True) -> list[tuple[str, str]]:
+    """(sha, message) of the commits in `rev` that count: neither reverted in it nor
+    a revert in it (`reverted_in`), and not in the history of any of `without`.
+    The reverts are judged over the whole of `rev`, then the rest is left out. So is
+    a merge that brings released work and nothing new that `ships`, such as the merge of
+    a released emergency back into `main`: its message is about work already released.
+    One whose every commit is reverted says nothing either.
+    The merges it brings are not judged, because what they brought is."""
     commits = range_messages(rev)
-    skip = reverted_in(commits) if effective else frozenset()
-    count: Counter = Counter()
-    for sha, body in commits:
-        if sha in skip:
-            continue
-        count.update(refs.named(body))
-    return count
+    skip = set(reverted_in(commits))
+    unreleased = {sha for sha, _ in commits}
+    if without:
+        unreleased &= set(_git_must("rev-list", rev, "--not", *(f"{r}^{{commit}}" for r in without)).split())
+    skip |= {sha for sha, _ in commits} - unreleased
+    new = unreleased - skip
+    for merge in new.intersection(_git_must("rev-list", "--merges", rev).split()):
+        brought = set(_git_must("rev-list", "--no-merges", merge, "--not", f"{merge}^1").split())
+        fresh = brought & new
+        if brought and (not fresh or (brought - unreleased and not any(map(ships, fresh)))):
+            skip.add(merge)
+    return [(sha, body) for sha, body in commits if sha not in skip]
 
 
 def tags_in_range(rev: str, prefixes: list[str]) -> list[str]:
@@ -655,6 +634,30 @@ def tags_in_range(rev: str, prefixes: list[str]) -> list[str]:
             if _git_must("rev-parse", f"{tag}^{{commit}}").strip() in inside:
                 found.append(tag)
     return found
+
+
+def tags_containing(rev: str) -> frozenset[str]:
+    """The tags whose history holds the commit `rev` names."""
+    return frozenset(_git_must("tag", "--contains", f"{rev}^{{commit}}").split())
+
+
+def release_prefixes() -> list[str]:
+    """The prefixes a release tag can have: the profile's own, then the history's."""
+    return [_tag_prefix(), *_history_prefixes()]
+
+
+def is_withdrawn(version: str) -> bool:
+    """Whether the release is recorded as withdrawn (`withdrawn/VERSION`, turpin's tag)."""
+    return bool(_git_must("tag", "--list", f"withdrawn/{version}").strip())
+
+
+def production_start() -> str | None:
+    """Where production's history ends, as this checkout knows it: the tag that follows production, else the
+    newest release tag; None before the first release."""
+    if _git_must("tag", "--list", DEPLOYED_TAG).strip():
+        return DEPLOYED_TAG
+    tags = release_tags()
+    return tags[0] if tags else None
 
 
 def tag_version(tag: str, prefixes: list[str]) -> str:

@@ -12,7 +12,7 @@ setup() {
 }
 
 @test "every_run_log_names_each_gate_it_ran (S32, R31)" {
-  ref_commit "a feature" 12
+  land_commit "a feature" 12
   commit_change one
   run d build "$SHA"; assert_success
   assert_equal "$(run_log_gates build)" "build-commit build-labels store-immutable store-query "
@@ -21,7 +21,7 @@ setup() {
   for g in ref rehearsal-level lock state digests hooks-present allowed-host-files pre-deploy smoke; do
     assert_regex "$gates" "(^| )$g( |$)"
   done
-  gh_checks "$SHA" e2e=success; gh_milestone 0.10.2
+  gh_checks "$SHA" e2e=success; gh_milestone plan-1 "12|Project||0|Production Release"
   # a refusal is in the log too
   hook_exit release-check 1
   run d release --expect 0.10.2
@@ -40,8 +40,8 @@ setup() {
 }
 
 @test "only_the_release_copier_can_write_releases (S40, R33, R4)" {
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   # the builder's credential writes candidates only
   STUB_WRITE_ONLY='/candidates$' run d release --expect 0.10.2
   assert_failure 2
@@ -71,8 +71,8 @@ setup() {
   printf '%s\n' "$lines" >> "$(host_state_dir prod production)/.env"
   sed -i 's/"docker-config"/"oci-api-key"/' "$W/work/app-profile.toml"
   : > "$W/logs/login.log"
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   run d release --expect 0.10.2
   assert_success
   local all="$output"
@@ -216,7 +216,7 @@ env-destroy"
   for h in rehearsal prod local; do mv "$W/hosts/$h/var/lib/turpin/acme" "$W/hosts/$h/var/lib/turpin/widget"; done
   export TURPIN_GH_REPO=widget/widget
   local e; for e in preview rehearsal production; do run d host-install "$e"; assert_success; done
-  ref_commit "a feature" 12
+  land_commit "a feature" 12
   run d build "$SHA"
   assert_success
   assert_line --regexp '^api sha256:'
@@ -226,7 +226,9 @@ env-destroy"
   assert_success
   [ "$(jq -r .current "$W/hosts/rehearsal/var/lib/turpin/widget/rehearsal/state.json")" = 1 ]
   gh_fixture "repos_widget_widget_commits_${SHA}_statuses" '[{"context":"e2e","state":"success","creator":{"login":"ci-runner"}}]'
-  jq -nc '[{number:12,title:"issue 12",state:"open",type:{name:"Requirement"},milestone:{title:"0.10.2"},
+  gh_fixture repos_widget_widget_milestones '[{"number":7,"title":"plan-1","state":"open"}]'
+  jq -nc --arg b "$TESTS_TICKED" '[{number:12,title:"issue 12",state:"open",type:{name:"Project"},milestone:{title:"plan-1"},
+    body:$b,issue_field_values:[{issue_field_name:"Route",single_select_option:{name:"Production Release"}}],
     sub_issues_summary:{total:0},issue_dependencies_summary:{},labels:[]}]' > "$W/gh/fix/repos_widget_widget_issues.json"
   run d release --expect 0.10.2
   assert_success

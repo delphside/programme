@@ -113,7 +113,7 @@ cases = [
   "A commit body uses `#N \"title\"`; a commit subject or pull request title stays as it is.",
   "Another repository's number, and any in the chat, takes its repository: `delphside/programme#N`.",
   "A project's or work package's title drops its own leading `#N`.",
-  "A line the tooling reads keeps its parsed form: a `Refs #N` trailer takes no title, and a dependency is one line, `**waits on #N** *title*: why` or `**is needed by #N** *title*: why`, its repository first where another's.",
+  "A line the tooling reads keeps its parsed form: a `Refs #N` or `Delivers #N` trailer takes no title, and a dependency is one line, `**waits on #N** *title*: why` or `**is needed by #N** *title*: why`, its repository first where another's.",
   "Text written before 2026-11-16 takes the form when next edited; records, closed issues and posted comments stay as they are.",
 ]
 when = "name-an-issue"
@@ -427,17 +427,25 @@ when = "commit"
 level = "reminder"
 
 [refs-never-closes]
-rule = "Commits and pull requests say `Refs #N`, never `Closes #N`."
+rule = "Commits and pull requests say `Refs #N` or `Delivers #N`, never `Closes #N`."
 cases = ["No merge closes an issue: the deploy settles its milestone, and any other issue is closed by hand."]
 when = "commit"
 level = "reminder"
 agreed = 2026-10-26
 
-[refs-names-the-work-package]
-rule = "A commit on a project's branch says `Refs` for the work package it delivers, and need not name the requirements folded into it."
-cases = ["Where the branch lands by rebase, the author rewords a commit written before its work package was raised, ahead of the branch's first test deployment, or of its merge if it has none."]
+[delivers-names-the-delivery]
+rule = "The commit that lands a finished work package on `main` says `Delivers #N`, and every other commit about the package says `Refs #N`."
+cases = [
+  "The commit that finishes an emergency's package, or one that a release branch carries, says it on that branch, where the release is made.",
+  "The line holds the number and nothing after it, and a commit that lands several packages has a line for each.",
+  "Neither line needs to name the requirements folded into the package, and no commit delivers a parent project.",
+  "A dependency update's commit says `Delivers` for the release's dependency update project, because each update is finished when it lands.",
+  "Where the branch lands by rebase, the author rewords a commit written before its work package was raised, ahead of the branch's first test deployment, or of its merge if it has none.",
+]
 when = "commit"
 level = "reminder"
+agreed = 2026-12-28
+replaces = ["refs-names-the-work-package"]
 
 [bau-names-its-activity]
 rule = "Programme business-as-usual (BAU) work needs no issue: its commits say `Activity: <id>`, from the activity register of 1.4, and `Initiative: <id>` where there is one."
@@ -515,7 +523,7 @@ agreed = 2026-12-23
 [route-decides-the-shape]
 rule = "The route decides whether a delivery takes a milestone, a branch, a pull request and a row in the delivery log."
 cases = [
-  "Production Release always takes all four, and its milestone is a semver.",
+  "Production Release always takes all four, and its milestone is a planned release, which becomes a semver when the release is made.",
   "Application Tooling takes all four, and its milestone is a date.",
   "Other takes a date and a row, with no branch or pull request, and host maintenance takes them in the infrastructure application.",
   "Docs and Programme Tooling takes none of them, and goes straight to `main`.",
@@ -587,16 +595,29 @@ cases = ["What an application installs on its host (its scripts, its systemd uni
 when = "ship-a-change"
 level = "reminder"
 
-[release-milestone-ships-whole]
-rule = "A release milestone is a shipping list: what is not shipping is moved out before the release is made."
+[release-contains-what-its-commits-deliver]
+rule = "A release contains the work packages delivered by those of its commits that no earlier valid release contains."
+cases = ["The commits decide this, not the plan: a package that has landed is left out only by reverting it, or by releasing an earlier commit."]
 when = "ship-a-change"
 level = "reminder"
+agreed = 2026-12-28
+
+[release-agrees-with-its-plan]
+rule = "A release is made only when its plan, its commits' `Delivers` lines and the files that ship agree."
+cases = [
+  "A package planned and not delivered is moved to another planned release, and one delivered and not planned is added to this one.",
+  "Where a difference is right as it stands, such as a forgotten `Delivers` line, whoever makes the release confirms it with a reason. A package delivered and not planned cannot be confirmed.",
+]
+when = "ship-a-change"
+level = "reminder"
+agreed = 2026-12-28
+replaces = ["release-milestone-ships-whole"]
 
 [release-made-once]
 rule = "A release is made once, at the end of regression, and deploying it is choosing a version."
 cases = [
   "It is made after the test manager has checked the regression results and the owner, or Claude for an application only he uses, judges rehearsal passed.",
-  "Making it checks the milestone, writes its record, tags the version and bumps `main` to the next patch.",
+  "Making it checks its plan, writes its record, tags the version, renames the plan's milestone to the version and bumps `main` to the next patch.",
   "A deploy checks only the release's validity, its record, the schema and a smoke test.",
 ]
 when = "ship-a-change"
@@ -683,20 +704,32 @@ when = "write-a-test-or-check"
 level = "reminder"
 
 [merge-moves-the-phase]
-rule = "A merge moves a Production Release package to `Deployment`, and a package on a tooling route to `Post-deployment`."
+rule = "The merge that delivers a work package moves a Production Release one to `Deployment`, and one on a tooling route to `Post-deployment`."
 when = "set-a-field-or-milestone"
 level = "reminder"
 
 [milestone-marks-a-delivery]
 rule = "A milestone marks a delivery made at one point in time: the semver where it includes a release, otherwise the day it lands, `YYYY.MM.DD-n`."
 cases = [
+  "A release not yet made has the milestone of its planned release, `plan-N`.",
   "A date is set on the day the delivery lands and never renamed.",
-  "The two are independent sequences: a release's semver is fixed when the release is made, and a date says only when.",
+  "Semvers and dates are independent sequences: a release's semver is fixed when the release is made, and a date says only when.",
   "No other kind of milestone is used: `pre-approved`, `no-release`, `patch`, `minor` and `major` are retired.",
 ]
 when = "set-a-field-or-milestone"
 level = "reminder"
-agreed = 2026-11-03
+agreed = 2026-12-28
+
+[planned-release-lists-packages]
+rule = "A planned release lists the work packages it should ship, under a name of its own, `plan-N`, and no semver."
+cases = [
+  "Several can be open at once, and a number is never used again.",
+  "A project adds, moves or removes its packages at any time until the release is made, packages raised during development included.",
+  "Only Production Release packages go in one.",
+]
+when = "set-a-field-or-milestone"
+level = "reminder"
+agreed = 2026-12-28
 
 [requirement-has-no-milestone]
 rule = "A requirement never carries a milestone."

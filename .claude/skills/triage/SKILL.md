@@ -153,7 +153,7 @@ short:
 | a requirement | none: it delivers by a project's work package, or straight to `main` |
 | a parent project | none: it has no delivery role |
 | a change done straight on `main` | none: no single point in time |
-| a work package shipping in a release | the semver |
+| a work package shipping in a release | its planned release, `plan-N`, which becomes the semver when the release is made |
 | a work package on the `Application Tooling` or `Other` route | none until it lands, then the day it landed, `YYYY.MM.DD-n`; host maintenance takes the infrastructure application's milestones |
 | work packages delivered together | the same milestone |
 | a decision | none: it routes work |

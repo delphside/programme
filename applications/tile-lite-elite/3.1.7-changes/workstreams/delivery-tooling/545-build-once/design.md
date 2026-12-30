@@ -318,7 +318,7 @@ order).
 At rehearsal pass the owner runs `turpin release` in the `main` worktree. It
 runs the gates, writes the record, has the copier copy the images to releases,
 tags `vVERSION`, publishes the GitHub Release, bumps `main` to the next patch
-with the `bump` hook, and opens the next milestone. Claude writes the
+with the `bump` hook, and renames the plan's milestone to the version. Claude writes the
 delivery-log row
 ([1.2](../../../../../../docs/1.2-change-lifecycle.md#making-the-release)).
 
@@ -385,8 +385,8 @@ down -v`, then `up -d`.
 | R6 | 1.2's emergency row: a branch from production's tag, through rehearsal |
 | R7 | the payload in the server image; Turpin refuses to reuse a version and pulls by digest, since the registry cannot make a tag immutable (#554) |
 | R8 | host files in #556, `verify.sh`'s `deploys` check in #555 (Q1) |
-| R9 | `turpin release` asks per issue, `[y/N]`, or `--confirm N`; the record keeps `carries.confirmed`; parents skipped (Q2) |
-| R10 | #555 (Q1); `turpin release` reports it (T14) |
+| R9 | `turpin release` asks for a reason per difference between its plan and its commits, or `--confirm N=REASON` gives it; the record keeps `carries.confirmed` |
+| R10 | #555 (Q1) |
 
 ## 3. Non-functional design
 

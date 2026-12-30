@@ -36,10 +36,10 @@ released() {
   commit_change earlier; build_ok "$SHA"; EARLIER="$SHA"
   run d deploy production "$EARLIER" --unrecorded "a build from before the tool"
   [ "$status" -eq 0 ] || { echo "first production deploy failed: $output" >&2; return 1; }
-  ref_commit "a feature" 12 555
-  gh_issue 12 Requirement "" 0.10.2 0 ""
+  land_commit "a feature" 12 555
+  gh_issue 12 Project "" 0.10.2 0 "Production Release"
   gh_issue 555 Project "" 0.10.2 0 "Production Release"
-  release_ready "12|Requirement||0|" "555|Project||0|Production Release"
+  release_ready "12|Project||0|Production Release" "555|Project||0|Production Release"
   gh_project 555 Development
   run d release --expect 0.10.2 --set-aside release-check "none"
   [ "$status" -eq 0 ] || { echo "release failed: $output" >&2; return 1; }
