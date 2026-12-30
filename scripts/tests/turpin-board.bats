@@ -23,10 +23,10 @@ UNTICKED='## Test approach
 - [x] **Claude** — ran it
 '
 
-# a release ready to make, whose milestone holds #12 and a work package #40
+# a release ready to make, whose milestone holds the packages #12 and #40
 ready_with_package() {
-  ref_commit "a feature and a package" 12 40
-  release_ready "12|Requirement||0|" "40|Project||0|Production Release"
+  land_commit "a feature and a package" 12 40
+  release_ready "12|Project||0|Production Release" "40|Project||0|Production Release"
 }
 
 set_body() {   # N BODY: the issue's body in the fixture
@@ -53,7 +53,7 @@ set_body() {   # N BODY: the issue's body in the fixture
   set_body 40 "$(printf '## Test approach\n\n### Functional user tests — Preview\n\n- [x] **Claude** — a\n\n### Technical tests — Rehearsal\n\n- [x] **Claude** — b\n')"
   run d release --expect 0.10.2
   assert_success
-  assert_equal "$(jq -c .carries.work_packages <<< "$(tag_record v0.10.2)")" '[40]'
+  assert_equal "$(jq -c .carries.work_packages <<< "$(tag_record v0.10.2)")" '[12,40]'
 }
 
 @test "the tests-passed gate is a check under --emergency: the release is made and says what was not ticked (S53b, R20a)" {
@@ -61,12 +61,12 @@ set_body() {   # N BODY: the issue's body in the fixture
   STUB_HEALTH_JSON='{"app_version":"0.10.0"}'; export STUB_HEALTH_JSON
   git -C "$W/work" checkout -q -b emergency "$C0"
   set_version 0.10.2; printf 'emergency fix\n' > "$W/work/src.txt"
-  git -C "$W/work" commit -qam "emergency fix"$'\n\nRefs #40'; git -C "$W/work" push -q origin emergency
+  git -C "$W/work" commit -qam "emergency fix"$'\n\nDelivers #40'; git -C "$W/work" push -q origin emergency
   local E; E="$(git -C "$W/work" rev-parse HEAD)"
   build_ok "$E"; deploy_rehearsal "$E"; assert_success
   gh_checks "$E" e2e=success
   git -C "$W/work" checkout -q -f main
-  gh_milestone 0.10.2 "40|Project||0|Production Release"
+  gh_milestone plan-1 "40|Project||0|Production Release"
   set_body 40 "$UNTICKED"
   run d release --expect 0.10.2 --commit "$E" --emergency "outage"
   assert_success
@@ -76,8 +76,8 @@ set_body() {   # N BODY: the issue's body in the fixture
 }
 
 @test "a board that cannot be read refuses the release, and changes nothing (R20)" {
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   local before; before="$(snapshot)"
   STUB_GH_FAIL='GET repos/acme/acme/issues$' run d release --expect 0.10.2
   assert_failure 2
@@ -88,8 +88,8 @@ set_body() {   # N BODY: the issue's body in the fixture
 }
 
 @test "checks that cannot be read refuse; they are not read as missing (R18)" {
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   STUB_GH_FAIL='statuses' run d release --expect 0.10.2
   assert_failure 2
   assert_output --partial "the CI checks could not be read"
@@ -100,11 +100,10 @@ set_body() {   # N BODY: the issue's body in the fixture
 }
 
 @test "settle that cannot read the board leaves everything and exits 3; a rerun settles (R27)" {
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   run d release --expect 0.10.2
   assert_success
-  gh_issue 12 Requirement "" 0.10.2 0 ""
   local before; before="$(gh_log)"
   STUB_GH_FAIL='GET repos/acme/acme/issues/12$' run d settle 0.10.2
   assert_failure 3
@@ -113,12 +112,12 @@ set_body() {   # N BODY: the issue's body in the fixture
   assert_equal "$(gh_log | grep -c 'issues/12')" 0
   run d settle 0.10.2
   assert_success
-  assert_regex "$(gh_log)" "PATCH repos/acme/acme/issues/12 state=closed"
+  assert_regex "$(gh_log)" "GRAPHQL setIssueFieldValue issue=I_12 option=opt-post"
 }
 
 @test "a GitHub Release that already exists is not made again (R22)" {
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   mkdir -p "$W/gh/state/releases"; : > "$W/gh/state/releases/v0.10.2"
   run d release --expect 0.10.2
   assert_success

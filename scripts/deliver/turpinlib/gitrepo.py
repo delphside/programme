@@ -499,9 +499,9 @@ def _api_version(tree: Path) -> str:
     return found
 
 
-# a `Refs #N` or `Refs: #N` line, anywhere in the message: what follows the keyword
-_REFS = re.compile(r"^Refs:? +((?:[\w.-]+/[\w.-]+)?#\d.*)$", re.MULTILINE)
-# An issue a `Refs` trailer names: `#N`, or `OWNER/REPO#N`.
+# a `Refs #N`, `Refs: #N` or `Delivers #N` line, anywhere in the message: what follows the keyword
+_REFS = re.compile(r"^(?:Refs:?|Delivers) +((?:[\w.-]+/[\w.-]+)?#\d.*)$", re.MULTILINE)
+# An issue such a line names: `#N`, or `OWNER/REPO#N`.
 _ISSUE = re.compile(r"(?<![\w/.#-])(?:[\w.-]+/[\w.-]+)?#\d+")
 
 
@@ -528,7 +528,7 @@ def _branches_of(repo: Path | str, commit: str) -> list[str]:
 
 
 def _work_packages_of(repo: Path | str, commit: str) -> list[str]:
-    """The issues the `Refs` lines of `origin/main..commit`'s messages name, oldest commit first, each once, as
+    """The issues the `Refs` and `Delivers` lines of `origin/main..commit`'s messages name, oldest commit first, each once, as
     written. The lines are read here, as `Refs #N` has no colon for git's own trailer parser, and from the whole
     message, as an attribution paragraph may follow them."""
     text = git(repo, "log", "--reverse", "--format=%B%x00", f"origin/main..{commit}")

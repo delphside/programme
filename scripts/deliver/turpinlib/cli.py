@@ -30,7 +30,8 @@ usage: turpin build [REF] [--local]
        turpin deploy ENV REF [--wait[=MIN]] [--check] [--set-aside GATE REASON]
                              [--unrecorded REASON] [--off-level REASON] [--downgrade REASON]
        turpin release [--expect VERSION] [--commit REF] [--emergency REASON]
-                      [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N]... [--check]
+                      [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N=REASON]...
+                      [--plan PLAN] [--check]
        turpin settle VERSION       turpin rollback ENV      turpin status ENV
        turpin withdraw VERSION REASON
        turpin list [ENV]           turpin prune [--dry-run]

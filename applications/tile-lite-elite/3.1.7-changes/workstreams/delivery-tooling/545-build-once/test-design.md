@@ -40,9 +40,9 @@ Every test runs on rehearsal before the merge unless it says otherwise.
 - **Resetting rehearsal**: `deploy-rehearsal.sh reset` runs
   `turpin-host compose ... down -v` then `up -d`, and the server starts
   empty.
-- **R9's question**: `turpin release` asks `[y/N]` for an open issue in the
-  milestone that no commit names, and skips a parent; `--confirm N` answers
-  ahead and the record's `carries.confirmed` holds it. In CI, with Turpin's
+- **R9's question**: `turpin release` asks for a reason for a package in its
+  plan that no commit delivers, and refuses a parent there; `--confirm
+  N=REASON` answers ahead and the record's `carries.confirmed` holds it. In CI, with Turpin's
   release scenarios.
 - **The first deploy on an adopted host**: it runs before rehearsal's first
   Turpin deploy (design §4 step 4.3), on a rehearsal made to look like

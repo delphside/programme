@@ -83,7 +83,7 @@ def open_prs(board: Mapping[int, Issue]) -> dict[int, list[int]]:
     """Issue number to the open pull requests that name it.
 
     A pull request names its issue in its title (`#414 Scheduler core`) or with
-    a `Refs`/`Closes` line in its body; either counts.
+    a `Refs`/`Delivers`/`Closes` line in its body; either counts.
     """
     out: dict[int, list[int]] = {}
     for pr in board.values():

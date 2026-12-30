@@ -15,11 +15,24 @@ from pathlib import Path
 from board import refs
 
 from .cli import run
+from .gitrepo import History
 
 
 class AMessage(unittest.TestCase):
     def test_refs_and_closes_both_name(self):
         self.assertEqual({12, 34}, refs.named("fix it\n\nRefs #12\nCloses #34"))
+
+    def test_delivers_names_and_only_it_delivers(self):
+        text = "land it\n\nDelivers #12\nDelivers #13\nRefs #14\nCloses #15\nThis Delivers #16 in prose\nDelivers #17 mostly"
+        self.assertEqual({12, 13, 14, 15}, refs.named(text))
+        self.assertEqual({12, 13}, refs.delivers(text))
+        self.assertEqual({12}, refs.delivers("saved by the browser\r\n\r\nDelivers #12\r\n"))
+
+    def test_a_line_meant_as_delivers_and_not_read_is_found(self):
+        wrong = ["Delivers #1, #2", 'Delivers #3 "a title"', "Delivers #4.", "delivers #5", "Delivers: #6", "  Delivers #7"]
+        self.assertEqual([w.strip() for w in wrong], refs.misread("\n".join(wrong)))
+        self.assertEqual({9, 10, 11}, refs.misnamed("Delivers #9, #10\ndelivers: #11, as #7 asked\nDelivers #12"))
+        self.assertEqual([], refs.misread("Delivers #1\nthe commit that Delivers #2, in prose\nDelivers the core"))
 
     def test_only_closes_closes(self):
         self.assertEqual({34}, refs.closes("Refs #12\nCloses #34"))
@@ -160,6 +173,29 @@ class TheCommandAgainstARealHistory(unittest.TestCase):
 
     def test_an_unknown_command_is_refused(self):
         self.assertEqual(2, run("board/board-refs.py", "frobnicate").returncode)
+
+
+class TheLanding(unittest.TestCase):
+    """What a branch ships and does not deliver, and the reverse, before it lands."""
+
+    def test_each_finding_has_a_line_and_the_exit_is_0(self):
+        with History() as h:
+            base = h.commit("base")
+            for work, message, says in (
+                    (h.ship, "part\n\nRefs #7", ["#7 ships and no commit delivers it"]),
+                    (h.commit, "a document\n\nDelivers #8", ["#7 ships", "#8 is delivered and ships nothing"]),
+                    (h.commit, "land\n\nDelivers #7", ["#8 is delivered"]),
+                    (h.ship, "and ship\n\nDelivers #8", ["ok landing"])):
+                work(message)
+                result = run("board/board-refs.py", "-C", str(h.path), "landing", base, "main")
+                lines = result.stdout.splitlines()
+                self.assertEqual((0, len(says)), (result.returncode, len(lines)), lines)
+                for line, start in zip(lines, says):
+                    self.assertTrue(line.startswith(start), line)
+            h.ship("half\n\nDelivers #9, #10")
+            self.assertIn("is not read", run("board/board-refs.py", "-C", str(h.path), "landing", "main~1", "main").stdout)
+            unknown = run("board/board-refs.py", "-C", str(h.path), "landing", "nosuch", "main")
+            self.assertEqual((1, False), (unknown.returncode, "Traceback" in unknown.stderr))
 
 
 if __name__ == "__main__":

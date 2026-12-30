@@ -3,17 +3,20 @@
 
     board-release.py gate < request            # the release's board gates and what it carries
     board-release.py settle --announcement TEXT --tag TAG < record
-    board-release.py next VERSION [--move N...]
+    board-release.py plans                     # each open planned release against main: what the gate would find
+    board-release.py plan-new                  # open the next planned release, and print its name
+    board-release.py name PLAN VERSION         # rename a planned release's milestone to its version
     board-release.py checks SHA [--require NAME...]
     board-release.py publish TAG [--notes-start-tag PREV]
                        [--retrospective REASON --version V --commit SHA]
 
 Run by `turpin` (delphside/programme#117) in the application's checkout, which is
-where git is read. JSON in on standard input, JSON out on standard output. Exit:
+where git is read. JSON in on standard input, JSON out on standard output, but for
+`plans` and `plan-new`, which print text for a person. `plans` reports and exits 0. Exit:
 
     0   passed, or done
     1   refused (`gate`, `checks`), or the board or git could not be read
-    3   some of it is done and some is left (`settle`, `next`, `publish`): named
+    3   some of it is done and some is left (`settle`, `name`, `publish`): named
     70  a profile error or a crash, which no caller reads as an answer
 
 The repository is `TURPIN_GH_REPO` or the origin URL's; the rules are the board
@@ -34,7 +37,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from board import profile, release, repo  # noqa: E402
+from board import profile, release, repo, sources  # noqa: E402
+from board.model import classify  # noqa: E402
 from board.sources import Unavailable  # noqa: E402
 
 EXIT_REFUSED = 1
@@ -97,8 +101,16 @@ def main(argv: list[str]) -> int:
             done = release.settle(json.load(sys.stdin), announcement, tag)
             _out(done)
             return 0 if done["settled"] else EXIT_PARTIAL
-        if cmd == "next" and args:
-            done = release.open_next(args[0], [int(n) for n in _after(args, "--move")])
+        if cmd == "plans" and not args:
+            issues = [classify(raw) for raw in
+                      sources.fetch("OPEN", with_bodies=False, with_pull_requests=False).issues]
+            print(release.render_plans(release.against_main(issues), colour=sys.stdout.isatty()))
+            return 0
+        if cmd == "plan-new" and not args:
+            print(release.open_plan())
+            return 0
+        if cmd == "name" and len(args) == 2:
+            done = release.name_plan(*args)
             _out(done)
             return EXIT_PARTIAL if done["failed"] else 0
         if cmd == "checks" and args:

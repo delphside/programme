@@ -414,7 +414,7 @@ class Context:
 
     def pulls_naming(self, repo: str, number: int) -> list[Observed]:
         """The open pull requests of `repo` for issue `number`: by the `Refs`
-        in the title or body, or by the branch's name."""
+        or `Delivers` in the title or body, or by the branch's name."""
         found = []
         for p in self.pulls.get(repo, ()):
             if number in refs.pull_names(p.raw.title, p.raw.body, p.raw.head_ref):
@@ -549,7 +549,7 @@ def missed_move(obs: Observed, issue: Issue) -> str | None:
 
 
 def merged_naming(obs: Observed, issue: Issue, ctx: Context) -> list[int]:
-    """The pull requests merged within the lookback whose `Refs #N` names a
+    """The pull requests merged within the lookback whose `Refs #N` or `Delivers #N` names a
     package that is still before its merge phase (`merge.next_phase` decides
     which, by route). They are reported and the package is not moved: a merge
     may be one of several, and a person says whether this one delivered it. A

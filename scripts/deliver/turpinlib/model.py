@@ -435,6 +435,7 @@ class ReleaseRecord:
     set_aside: tuple[Mapping[str, str], ...] = ()
     tool: Mapping[str, str] = field(default_factory=dict)
     carries: Mapping[str, Any] = field(default_factory=dict)
+    plan: str | None = None             # the planned release it was made from; none in a record made before them
 
     def __post_init__(self) -> None:
         check_commit(self.commit)
@@ -447,7 +448,7 @@ class ReleaseRecord:
             made=data["made"], rehearsal=data.get("rehearsal"), emergency=data.get("emergency"),
             rehearsal_skipped=data.get("rehearsal_skipped"),
             set_aside=tuple(data.get("set_aside") or ()), tool=data.get("tool") or {},
-            carries=data.get("carries") or {})
+            carries=data.get("carries") or {}, plan=data.get("plan"))
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -455,7 +456,7 @@ class ReleaseRecord:
             "commit": self.commit, "images": {k: str(v) for k, v in self.images.items()},
             "made": self.made, "rehearsal": self.rehearsal, "emergency": self.emergency,
             "rehearsal_skipped": self.rehearsal_skipped, "set_aside": list(self.set_aside),
-            "tool": dict(self.tool), "carries": dict(self.carries)}
+            "tool": dict(self.tool), "plan": self.plan, "carries": dict(self.carries)}
 
 
 class Role(enum.Enum):

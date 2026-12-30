@@ -200,7 +200,8 @@ dependency update project is created from
 [`dependency-update-project.md`](../../../docs/templates/dependency-update-project.md).
 
 **A branch is named `<N>-…` for the work package's number, not the parent's**,
-and its commits say `Refs` the work package, as
+and its commits name the work package, `Delivers` where one lands it finished
+and `Refs` otherwise, as
 [1.2 §2.5](../../../docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production)
 sets out. Splitting a project that already has a branch means renaming the
 branch to the package it now carries before the next commit, or

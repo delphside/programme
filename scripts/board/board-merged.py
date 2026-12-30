@@ -5,8 +5,9 @@
     programme/scripts/board/board-merged.py <branch> --dry-run  # say what it would do
 
 Run by the post-merge hook when a project branch fast-forwards into `main`.
-Finds the work package the branch delivered, from its pull request as well as
-the branch's own number, and moves its Project State from Development or User testing
+Finds the work packages the branch delivered, from its pull request's
+`Delivers #N` lines, or with no pull request from the branch's own number, and
+moves each Project State from Development or User testing
 to Deployment (a Production Release, which waits for its release) or
 Post-deployment (a repository route, which the merge delivered).
 
@@ -36,7 +37,7 @@ def main(argv: list[str]) -> int:
     branch, dry = argv[0], "--dry-run" in argv[1:]
     try:
         pr = pull_request_for(branch)
-        candidates = named(branch, *(pr[1:] if pr else ()))
+        candidates = named(branch, pr[2] if pr else None)
         issues = {n: classify(r) for n, r in issues_in_full(candidates).items()}
         todo = moves(candidates, issues)
     except Unavailable as exc:
@@ -44,7 +45,8 @@ def main(argv: list[str]) -> int:
               f"set the work package's Project State by hand")
         return 0
     if not todo:
-        print(f"post-merge: {branch} moves no work package's Project State")
+        why = "" if candidates else ": its pull request has no `Delivers #N` line"
+        print(f"post-merge: {branch} moves no work package's Project State{why}")
         return 0
     for number, was, to in todo:
         title = issues[number].title

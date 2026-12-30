@@ -13,14 +13,12 @@ setup() {
 
 # a release made and its work packages and issues on the board
 released() {
-  ref_commit "a feature" 12 555 560 570
-  gh_issue 12 Requirement "" 0.10.2 0 ""
-  gh_issue 555 Project "" 0.10.2 0 "Production Release"
-  gh_issue 560 Task "" 0.10.2 0 ""
+  land_commit "a feature" 12 555 560 570
   gh_issue 570 Project "" 2026.11.03-1 0 "Application Tooling"
-  release_ready "12|Requirement||0|" "555|Project||0|Production Release" "560|Task||0|"
+  release_ready "12|Project||0|Production Release" "555|Project||0|Production Release" "560|Project||0|Production Release"
   # the commits also reference an Application Tooling package in its own date milestone
   gh_project 555 Development
+  gh_project 560 Development
   gh_project 570 Development
   run d release --expect 0.10.2
   [ "$status" -eq 0 ] || { echo "release failed: $output" >&2; return 1; }
@@ -50,7 +48,7 @@ released() {
 
 @test "unrecorded_override_copies_without_spending_a_version (S29, R26, R30)" {
   commit_change one; build_ok "$SHA"
-  gh_milestone 0.10.2 "12|Requirement||0|"
+  gh_milestone plan-1 "12|Project||0|Production Release"
   run d deploy production "$SHA" --unrecorded "the record tooling is down"
   assert_success
   assert_equal "$(rel "$SHA-server")" "$(cand "$SHA-server")"
@@ -83,41 +81,34 @@ released() {
   refute_regex "$(gh_log)" "issues/570"
   assert_regex "$(gh_log)" "POST repos/acme/acme/issues/555/comments body=Released in v0.10.2"
   assert_regex "$(gh_log)" "POST repos/acme/acme/issues/12/comments body=Released in v0.10.2"
-  assert_regex "$(gh_log)" "PATCH repos/acme/acme/issues/12 state=closed state_reason=completed"
-  assert_regex "$(gh_log)" "PATCH repos/acme/acme/issues/560 state=closed state_reason=completed"
-  refute_regex "$(gh_log)" "PATCH repos/acme/acme/issues/555 "          # a work package is moved, not closed
+  refute_regex "$(gh_log)" "PATCH repos/acme/acme/issues/"          # a work package is moved, not closed
   assert_regex "$(gh_log)" "PATCH repos/acme/acme/milestones/7 state=closed"
 }
 
-@test "settle_advances_a_carried_work_package_of_any_route (R27, docs/1.2 section 2.5)" {
-  ref_commit "a feature" 12 590
-  gh_issue 590 Project "" 0.10.2 0 "Application Tooling"
-  release_ready "12|Requirement||0|" "590|Project||0|Application Tooling"
-  gh_project 590 Development
+@test "a package of another route in the plan refuses: its own merge delivers it (R20, docs/1.2 section 2.5)" {
+  land_commit "a feature" 12 590
+  release_ready "12|Project||0|Production Release" "590|Project||0|Application Tooling"
   run d release --expect 0.10.2
-  assert_success
-  assert_equal "$(jq -c .carries.work_packages <<< "$(tag_record v0.10.2)")" '[590]'
-  run d settle 0.10.2
-  assert_success
-  assert_regex "$(gh_log)" "GRAPHQL setIssueFieldValue issue=I_590 option=opt-post"
+  assert_failure 1
+  assert_output --partial "#590 is in plan-1 and is not a Production Release work package; take it out"
 }
 
 @test "settle_failure_exits_3_and_the_deploy_stands; settle_rerun_changes_nothing (S30, R27)" {
   released
-  STUB_GH_FAIL='PATCH repos/acme/acme/issues/560' run d deploy production 0.10.2
+  STUB_GH_FAIL='POST repos/acme/acme/issues/560/comments' run d deploy production 0.10.2
   assert_failure 3
-  assert_output --partial "settle of 0.10.2 failed; left to do: #560 close"
+  assert_output --partial "settle of 0.10.2 failed; left to do: #560 comment"
   # O15: the deploy stands
   assert_equal "$(host_state prod production)" finished
   assert_equal "$(running_digests_of prod acme-production)" "$(digests_of "$RSHA")"
   # the rerun finishes it
   run d settle 0.10.2
   assert_success
-  assert_regex "$(gh_log)" "PATCH repos/acme/acme/issues/560 state=closed"
+  assert_regex "$(gh_log)" "POST repos/acme/acme/issues/560/comments body=Released in v0.10.2"
   assert_regex "$(gh_log)" "PATCH repos/acme/acme/milestones/7 state=closed"
   refute_regex "$(gh_log)" "570"
   # nothing is done twice
-  assert_equal "$(grep -c 'setIssueFieldValue' "$W/gh/log")" 1
+  assert_equal "$(grep -c 'setIssueFieldValue' "$W/gh/log")" 3
   assert_equal "$(grep -c 'issues/555/comments' "$W/gh/log")" 1
   # and again: no new mutation
   local before; before="$(gh_log)"
@@ -129,7 +120,7 @@ released() {
 @test "a post-deploy check failing after a deploy that is otherwise exit 3 leaves 3 (S59, R29)" {
   released
   hook_exit post-deploy 1
-  STUB_GH_FAIL='PATCH repos/acme/acme/issues/560' run d deploy production 0.10.2
+  STUB_GH_FAIL='POST repos/acme/acme/issues/560/comments' run d deploy production 0.10.2
   assert_failure 3
   assert_output --partial "check post-deploy reported exit 1"
   hook_clear post-deploy
@@ -145,8 +136,8 @@ released() {
 }
 
 @test "check_mode_changes_nothing, on deploy and on release (S32, R32, O20)" {
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   local before; before="$(snapshot)"
   run d release --check
   assert_success

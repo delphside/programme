@@ -149,8 +149,8 @@ the Artifacts API makes no registry login and has no kind: the builder's
 | `Repository` | one of the application's two repositories | `kind` (candidates or releases), `name` (`APP/candidates`) |
 | `Deployed` | what an environment runs (for `jobs`, has in place), as `turpin-host status` reports it | `state`, with the run folder's `state`, `pending` and the last request's `request_id` and outcome, from the host's `state.json`; for `current` and `previous`, the `Build`, the `ReleaseRecord` where there is one and when it was deployed |
 | `Profile` | the application's profile at a commit or in the working tree | the keys of [§8](#8-profile-and-hooks), with `environments` as `Environment`s |
-| `GateRequest` | what the release gate needs that the board does not hold; the [board model](#the-board-model)'s own type | `version`, `sha`, `range`, `main_range`, `carry_from`, `prefixes`, `emergency`, `milestone_set_aside` |
-| `GateResult` | the release gate's answer; the board model's own type | `gates` (each a verdict: `name`, `passed`, `message`, `reported`), `notes`, `carries`, `left_out` |
+| `GateRequest` | what the release gate needs that the board does not hold; the [board model](#the-board-model)'s own type | `plan`, `version`, `sha`, `range`, `carry_from`, `prefixes`, `valid` (the tags of the valid releases in the range), `emergency`, `milestone_set_aside`, `confirmed` (each with its reason) |
+| `GateResult` | the release gate's answer; the board model's own type | `gates` (each a verdict: `name`, `passed`, `message`, `reported`), `notes`, `carries`, `plan`, `unconfirmed` (each finding a person could confirm) |
 | `Result` | how an operation or a command ended, as [docs/1.10](../../../../docs/1.10-development-standards.md#what-a-scripts-exit-status-means)'s result object ([§6](#errors-results-and-the-pivot)) | `outcome` (ok, warning, error or fatal); for an error or a fatal one, `type` (business, technical or unexpected) and, for a technical one, `blip`; `reason`, `domain`, `message`, `metadata`, `violations` (each a refused value's `field`, `value`, `limit` and `reason`), `cause` (the `Result` from below, or none) |
 
 **An error is raised as a `ProgrammeError`**: a `BusinessError`, a
@@ -192,7 +192,7 @@ flowchart TB
   end
   GH["<i>GitHub</i><br>[Software System]<br>tags, Releases, milestones, board"]
   BM["<i>board model</i><br>[Container: Python]<br>GitHub adapter, reused"]
-  CTL -->|"gate, checks, next, settle, publish"| BM
+  CTL -->|"gate, checks, name, settle, publish"| BM
   BM -->|"milestones, issues, Project State,<br>workflow runs or commit statuses, Release"| GH
   BLD -->|"image set SHA-IMAGE, payload inside"| CAND
   GH -->|"fetch the commit (git)"| BLD
@@ -336,7 +336,7 @@ sequenceDiagram
   CN->>RC: turpin promote: digests, record
   C-->>RC: image set, by digest
   RC-->>R: image set as VERSION-IMAGE, and VERSION-record
-  CN-->>GH: tag vVERSION (the record), GitHub Release, bump main, next milestone
+  CN-->>GH: tag vVERSION (the record), GitHub Release, bump main, name the milestone
   Note over DEV,P: 6. Deploy
   GH-->>CN: the record, from tag vVERSION
   CN->>P: turpin deploy production VERSION, the record
@@ -1164,7 +1164,7 @@ controller, under the [credentials](#credentials-used) set out below.
 
 Release and settle assume the programme's board: issue types
 (projects, with sub-issues as work packages), the `Route` and `Project State`
-fields and `Refs #N` in commits; field names are the board model's. Build,
+fields and `Delivers #N` and `Refs #N` in commits; field names are the board model's. Build,
 deploy and rollback use none. An application without it sets the milestone gate
 aside through `[release].overridable`; settle reports its board steps as not
 done (exit 3).
@@ -1174,10 +1174,10 @@ done (exit 3).
 flowchart LR
   CTL["<i>controller</i><br>[Component: Python]<br>turpin release, deploy, settle"]
   subgraph MODEL["Container: board model"]
-    RL["<i>release.py</i><br>[Component: Python]<br>gate, checks, next, settle, publish"]
+    RL["<i>release.py</i><br>[Component: Python]<br>gate, checks, name, settle, publish"]
     M["<i>model.py</i><br>[Component]<br>classify: work package, parent, ..."]
-    MS["<i>milestone.py</i><br>[Component]<br>carried, unbuilt"]
-    RF["<i>refs.py, repo.py</i><br>[Component]<br>Refs in a range, reverts"]
+    MS["<i>milestone.py</i><br>[Component]<br>planned, delivered, shipped"]
+    RF["<i>refs.py, repo.py</i><br>[Component]<br>trailers in a range, reverts"]
     SRC["<i>sources.py</i><br>[Component]<br>GitHub reads and writes"]
   end
   GH["<i>GitHub</i><br>[Software System]<br>issues, milestones, the board"]
@@ -1198,9 +1198,9 @@ flowchart LR
 
 | Function | Rule it holds | Answers |
 | --- | --- | --- |
-| `gate(request)` | the tests-passed and milestone gates: `Refs` in the range, reverts, the work-package classification | passed or refused, with each finding and note (an issue a commit names that has no milestone); what the release carries (`work_packages`, `issues`, and `releases` with `dropped`), which goes into the record; with `--emergency`, the items left out |
+| `gate(request)` | the tests-passed and milestone gates: the planned release, `Delivers` and `Refs` in the range, the files that ship, reverts, the work-package classification | passed or refused, with each finding and note; what the release carries, which goes into the record |
 | `settle(record, announcement, tag)` | [§12](#12-settling)'s table | does the table, skipping what is done; returns what is left, with a reason where the issues could not be read |
-| `open_next(version, move)` | step 7 of [§10](#10-the-release-and-its-record) | opens the next milestone and moves the left-out items into it |
+| `name_plan(plan, version)` | step 7 of [§10](#10-the-release-and-its-record) | renames the planned release to the version |
 | `checks(sha, required)` | the `ci-passed` gate's read | each `required_checks` check's conclusion on the commit, from the one source `[release.verdict]` names (`verdict.py`): for `actions`, the jobs of each workflow's newest run of the named event on a branch or tag the profile's patterns match, at its latest attempt, and where one job name has several results (a matrix, two workflows) the worst stands: a failure, then pending, then success; for `status`, the newest status of each context set by the login `poster` names (a CI runner the application runs itself). Only those count: a pull request's run tests the commit merged into its base, not the commit |
 | `publish(tag, notes_start_tag, retrospective, version, commit)` | step 5 of [§10](#10-the-release-and-its-record), and `--skip-rehearsal`'s issue | the GitHub Release, and the retrospective issue, each skipped where it exists; `notes_start_tag` is none for a first release, and `version` and `commit` go with `retrospective` |
 
@@ -1219,7 +1219,7 @@ never read as refused or as empty:
 | a `GateResult` that refuses | 1 |
 | a read of the board or git that cannot be made | 75 for a blip, 2 for a fundamental one |
 | a setting missing or malformed ([§8](#8-profile-and-hooks)) | 2 |
-| work left undone in `settle`, `open_next` or `publish`, named | 3, after the [pivot](#errors-results-and-the-pivot) |
+| work left undone in `settle`, `name_plan` or `publish`, named | 3, after the [pivot](#errors-results-and-the-pivot) |
 | a crash, or anything else unexpected | 70 |
 
 `turpin` catches the board model's `ProfileError`, otherwise unexpected (70),
@@ -1258,7 +1258,7 @@ repository is `TURPIN_GH_REPO` or the origin URL's.
 | --- | --- | --- |
 | every open issue, with type, parent, sub-issues, `Route` and `Project State`, plus the issues the commits name, open or closed | GraphQL; REST where refused | the milestone and tests-passed gates, carries |
 | the workflow runs on a commit and their jobs, or its commit statuses | REST | the `required_checks` gate |
-| milestones: find, open, close; an issue's milestone set or cleared | REST | step 7, settle |
+| milestones: find, open, rename, close; an issue's milestone set or cleared | REST | step 7, settle |
 | an issue's comments: read, add; close as completed | REST | settle |
 | `Project State` set to Post-deployment | GraphQL only | settle |
 | an issue found by title, raised | REST | the retrospective issue |
@@ -1554,7 +1554,7 @@ message naming the command that reruns what failed.
 | --- | --- | --- | --- |
 | `deploy` | step 10 ([§11](#11-on-the-host)), once `smoke` has passed: one write of `state.json` moves `current` and `previous` and marks the state `finished`, after writing `current.env`. `compose up` from `pending` (a `jobs` workload's check of its images instead) comes before it, so a `smoke` failure still restores | a failure from `save-state` on restores `current`, the last finished deploy; one earlier has changed nothing that runs | the host's prune of images and folders, which the next deploy repeats; on production, `settle` ([§12](#12-settling)), rerun by `turpin settle VERSION`; on production, the record of each [withdrawn](#valid-releases) release, a warning on failure; `post-deploy`, a check, whose failure is a warning; on production, the move of the production tag, a warning on failure ([§9](#the-production-tag)); the run folder's `state` write ([The run folder](#the-run-folder)) |
 | `rollback` | the write that ends it ([§11](#11-on-the-host)): at step 5, after writing `current.env`, one write of `state.json` makes `previous` current, clears `pending` and `target` and marks the state `restored`; at the end of a restore it runs, one write clears `pending` and `target`, keeps `current` and marks the state `restored`, or marks a first deploy's `failed, no previous deploy` | its earlier steps are not undone, an exception to [docs/1.10](../../../../docs/1.10-development-standards.md#when-an-error-stops-the-run)'s rule: a failure leaves `changing: rollback STEP`, which `turpin rollback` resumes at STEP, except: `restore-state`'s exit 1 undoes step 1's write by writing the state back and ends `refused`; a failed restore ends `failed: the restore did not complete`; a failure of step 1's write of `state` leaves the state as found | the run folder's `state` write at the pivot, from a state that holds jobs off to one that lets jobs run ([The run folder](#the-run-folder)); on production, the record of each [withdrawn](#valid-releases) release, then the move of the production tag, a warning on failure ([§9](#the-production-tag)) |
-| `release` | the push of the tag `vVERSION` ([§10](#10-the-release-and-its-record), step 4), where the version is spent | the images and `VERSION-record` already copied stay in releases, which nothing deletes from, for the rerun to reuse | the GitHub Release, the bump of `main` and the next milestone, rerun by `turpin release`, which resumes |
+| `release` | the push of the tag `vVERSION` ([§10](#10-the-release-and-its-record), step 4), where the version is spent | the images and `VERSION-record` already copied stay in releases, which nothing deletes from, for the rerun to reuse | the GitHub Release, the bump of `main` and the renaming of the milestone, rerun by `turpin release`, which resumes |
 | `settle` | none: each action skips what is done, so a rerun retries only what failed | a failure before any action, such as the record unread, stops, exit by type | each failed action an error, the others carried on, rerun by `turpin settle VERSION` |
 | `prune` | none: each delete is independent of the others | a failure while choosing (a host's state or the registry unread) stops, exit by type, nothing removed | each failed delete an error, the others carried on, rerun by `turpin prune` |
 | `list` with no ENV | none: it changes nothing, and each environment's read is independent of the others | a failure reading the release tags stops, exit by type | each environment whose host cannot be read an error, listed after the releases with the others, rerun by `turpin list`, or `turpin status ENV` for one |
@@ -1723,7 +1723,7 @@ JSON request on standard input.
 | --- | --- | --- | --- | --- |
 | `turpin build [REF] [--local]` | builder | owner; timer; controller by `ssh` | builds REF (default `HEAD`) once, pushes to candidates; non-interactive. The `build` hook writes each image as an OCI image layout ([§8](#8-profile-and-hooks); the default runs `docker buildx bake` with OCI output per target), and the [registry adapter](#the-registry-adapter) pushes it, once its labels `org.opencontainers.image.revision` (SHA), `.version` (from the version file) and `.created`, which the hook sets, are checked; prints digests (an index digest for a multi-arch build). `--local` (preview only): the hook, given `TURPIN_LOCAL=1`, loads the images into local Docker (the default with `--load`), no push; identified by image id and revision label, not `RepoDigests` | builder: its `skopeo` login (read and push candidates), the machine's git login (fetch) |
 | `turpin deploy ENV REF [--wait[=MIN]] [--check] [--set-aside GATE REASON] [--unrecorded REASON] [--off-level REASON] [--downgrade REASON]` | controller | owner | preview, test, rehearsal: REF is a SHA (full or short; ambiguous refuses) or version, resolved to candidates' digests. Production: a version with a record | controller: its `skopeo` login (read), the owner's `ssh` key and on production the owner's git login (the production tag and the `withdrawn/` tags). Deployer: the machine user's `docker` login (pull candidates, or releases for production); the deploy user and *root-ops* |
-| `turpin release [--expect VERSION] [--commit REF] [--emergency REASON] [--skip-rehearsal REASON] [--set-aside GATE REASON] [--confirm N]... [--check]` | controller; `turpin promote` on the copier | owner | releases the commit rehearsal runs; `--commit REF` names another commit instead, as `--skip-rehearsal` needs. Shows version (from the version file at that commit), commit, digests, last passing rehearsal deploy; the owner types the version to confirm (`--expect` if non-interactive), and, without `--expect`, answers for each open issue in the milestone that no commit names (`--confirm N`, repeatable, answers it without a terminal). Gates [§9](#9-gates-and-checks), steps [§10](#10-the-release-and-its-record) | controller: its `skopeo` login (read), the owner's `gh` login (through the board model), the owner's git login (push `main`, by admin bypass, and the tag), the owner's `ssh` key to the copier's machine. Copier: its `skopeo` login (write releases) |
+| `turpin release [--expect VERSION] [--commit REF] [--emergency REASON] [--skip-rehearsal REASON] [--plan PLAN] [--set-aside GATE REASON] [--confirm N=REASON]... [--check]` | controller; `turpin promote` on the copier | owner | releases the commit rehearsal runs; `--commit REF` names another commit instead, as `--skip-rehearsal` needs. Shows version (from the version file at that commit), commit, digests, last passing rehearsal deploy; the owner types the version to confirm (`--expect` if non-interactive), and, without `--expect`, gives a reason for each difference between the plan and the commits that may stand (`--confirm N=REASON`, repeatable, gives it without a terminal). `--plan PLAN` names the planned release where several are open. Gates [§9](#9-gates-and-checks), steps [§10](#10-the-release-and-its-record) | controller: its `skopeo` login (read), the owner's `gh` login (through the board model), the owner's git login (push `main`, by admin bypass, and the tag), the owner's `ssh` key to the copier's machine. Copier: its `skopeo` login (write releases) |
 | `turpin settle VERSION` | controller | owner | the board to what the record says shipped ([§12](#12-settling)); safe to rerun | controller: the owner's `gh` login, through the board model |
 | `turpin rollback ENV` | controller | owner | `turpin-host rollback`: ENV's previous deploy ([§11](#11-on-the-host)) | controller: the owner's `ssh` key, and on production the owner's git login (the production tag and the `withdrawn/` tags). Deployer: as for `deploy` |
 | `turpin withdraw VERSION REASON` | controller | owner | records a release that is to be replaced or abandoned as [withdrawn](#valid-releases); refuses a version with no tag and an empty reason; safe to rerun | controller: the owner's git login (push the tag) |
@@ -1911,7 +1911,7 @@ is one and always in the run log:
 | `--downgrade REASON` (production deploy) | the release containing what production runs, and so its being [valid](#valid-releases); a withdrawn release that contains it is refused all the same |
 | `--off-level REASON` (rehearsal deploy) | a cycle starting from production's level |
 | `--set-aside GATE REASON` | a gate in `[release].overridable`: a hook's name, or `milestone` |
-| `--confirm N` (release; repeatable) | not a gate set aside: answers, for issue N, the question the milestone gate asks of an open issue that no commit names; the record keeps N as confirmed |
+| `--confirm N=REASON` (release; repeatable) | not a gate set aside: says why, for package N, a difference [the milestone gate](#the-milestone-gate) finds may stand; the record keeps N and the reason |
 
 `--check` runs every gate and stops before anything changes (Tile Lite Elite's
 `verify.sh` uses it). `deploy --wait[=MIN]` waits for the lock and for a hook
@@ -1937,13 +1937,13 @@ so it follows a deploy through a rollback.
   where `main` is among those, `main` alone, since every branch made from
   `main` after the commit holds it too.
 - **Work packages**: the issues named on the lines that begin `Refs #N` or
-  `Refs: #N` in the messages of the commits in `origin/main..COMMIT`, oldest
+  `Delivers #N` (`Refs` alone may take a colon, `Refs: #N`) in the messages of the commits in `origin/main..COMMIT`, oldest
   first, each once, as written (`#N` or `OWNER/REPO#N`), since a commit on a
   project's branch names the work package it delivers
   ([docs/1.2](../../../../docs/1.2-change-lifecycle.md) §2.5). None for a
   commit on `main`. Turpin reads the lines from the whole message: git's
   trailer parser needs a colon, which `Refs #N` lacks, and an attribution
-  paragraph follows the `Refs` line.
+  paragraph follows the line.
 
 `source` is `{"branches": [...], "work_packages": [...]}`. Either list is empty
 where:
@@ -2047,7 +2047,7 @@ flowchart TB
     DEPX["<i>deployer</i><br>[Component: docker compose, flock,<br>sudo, systemd, oci CLI]<br>instance principal (dynamic group tle-prod)"]
   end
   GH -->|"fetch the commit<br>[git]<br>the machine's git login"| BLD
-  CTL -->|"gate, checks, next, settle, publish<br>[Python call, in-process]"| BM
+  CTL -->|"gate, checks, name, settle, publish<br>[Python call, in-process]"| BM
   BM -->|"checks, milestones, Release, settle<br>[GraphQL or REST, HTTPS]<br>owner's gh token"| GH
   CTL -->|"tag, bump main<br>[git]<br>owner's git login, admin bypass"| GH
   BLD -->|"push SHA-IMAGE<br>[registry v2]<br>tle-builder token"| CAND
@@ -2103,7 +2103,7 @@ flowchart TB
     DEPX["<i>deployer</i><br>[Component: docker, flock,<br>sudo, systemd, oci CLI]<br>the VM's instance principal"]
   end
   GH -->|"fetch the commit<br>[git]<br>the machine's git login"| BLD
-  CTL -->|"gate, checks, next, settle, publish<br>[Python call, in-process]"| BM
+  CTL -->|"gate, checks, name, settle, publish<br>[Python call, in-process]"| BM
   BM -->|"checks, milestones, Release, settle<br>[GraphQL or REST, HTTPS]<br>owner's gh token"| GH
   CTL -->|"tag, bump main<br>[git]<br>owner's git login, admin bypass"| GH
   BLD -->|"push SHA-IMAGE<br>[registry v2]<br>the VM's instance principal"| CAND
@@ -2318,8 +2318,10 @@ Each hook gets `TURPIN_APP`, `TURPIN_ENV`, `TURPIN_ROLE` (`controller` for
 the release step, `ephemeral` for create and destroy), `TURPIN_SHA`,
 `TURPIN_VERSION`, `TURPIN_STATE` (state folder), `TURPIN_URL` (the
 environment's `url`, empty where it has none), `TURPIN_IMAGE_<NAME>`
-(each image by digest), for `build` `TURPIN_CREATED`, `TURPIN_SHORT_SHA` and, under `--local`
-only, `TURPIN_LOCAL=1`. A hook that cannot judge answers refused.
+(each image by digest), for `build` `TURPIN_CREATED`, `TURPIN_SHORT_SHA` and,
+under `--local` only, `TURPIN_LOCAL=1`, and for `release-check` `TURPIN_PLAN`:
+the planned release, whose milestone does not have the version's name until
+[§10](#10-the-release-and-its-record) step 7, empty where there is none. A hook that cannot judge answers refused.
 
 **A deploy's hooks on the host** (`save-state`, `migrate`, `smoke` and
 `restore-state`) are also told their deploy ([§11](#11-on-the-host)), so a hook
@@ -2510,11 +2512,11 @@ production deploy, an error after the deploy's
 | release | ships `main` | commit on `origin/main` | gate | `--emergency` |
 | release | emergency ships nothing unreleased | with `--emergency`, commit descends from the tag of the release production runs ([Which release production runs](#which-release-production-runs)), none of its later commits on `main` | gate | — |
 | release | contains releases | commit contains every [valid release](#valid-releases) with a lower version, and the release production runs | gate | `--emergency`; `turpin withdraw` for a release to be replaced or abandoned, other than the one production runs |
-| release | tests passed | every work package in milestone VERSION has a *Functional user tests* or a *Technical tests* heading, and every box under the headings it has is ticked (`release.outstanding`); a package with neither heading refuses | gate; a check with `--emergency` | `--emergency` |
+| release | tests passed | every work package in the planned release has a *Functional user tests* or a *Technical tests* heading, and every box under the headings it has is ticked (`release.outstanding`); a package with neither heading refuses | gate; a check with `--emergency` | `--emergency` |
 | release | CI passed | every `required_checks` check concludes `success` on the commit in the source `[release.verdict]` names (the `checks` row) | gate | — |
 | release | version spent once | no tag for it; a `VERSION-record` in releases is reused if it has this commit and digests; above the newest release tag of any prefix | gate | — |
-| release | shipping list | open issues in milestone VERSION evidenced by commits in the release or confirmed by a person; Production Release work packages the commits name in it or an undeployed release's ([The milestone gate](#the-milestone-gate)) | gate | `--set-aside milestone REASON` |
-| release | no unmilestoned mention | an open issue with no milestone that a commit in the range names, parents aside, is reported as a note ([The milestone gate](#the-milestone-gate)) | check | — |
+| release | the plan is what ships | the planned release, the `Delivers` lines and the files that ship agree, or each difference is confirmed with a reason ([The milestone gate](#the-milestone-gate)) | gate | `--set-aside milestone REASON` |
+| release | no parent named for a delivery | a new commit that ships and names only a parent project is reported as a note ([The milestone gate](#the-milestone-gate)) | check | — |
 | release | no silent drop | an item an earlier release in the range carried and this drops: `#N is in X but not carried by Y` ([§10](#10-the-release-and-its-record)) | check | — |
 | production deploy | valid release | VERSION contains the commit production runs, and is not withdrawn ([Valid releases](#valid-releases)). Runs before `--unrecorded` copies anything | gate | `--downgrade`, to go back to a release that does not contain it, withdrawn or not |
 | production deploy | made releases only | a record exists for VERSION; digests pulled from releases | gate | `--unrecorded` |
@@ -2526,41 +2528,146 @@ production deploy, an error after the deploy's
 
 ### The milestone gate
 
-- Parents are left aside.
-- Every open issue in milestone VERSION has a `Refs #N` commit since the release
-  production runs, the carried range's start
-  ([§10](#10-the-release-and-its-record)), or is confirmed by a person as in this
-  build (owner, 2026-11-04): an issue no commit names is a question, not a block.
-  - Which issues need confirming is the board model's rule (`milestone.py`'s
-    `unconfirmed`), the one copy every gate shares; `turpin` only asks and passes
-    the answers in.
-  - Without `--expect`, `turpin release` asks for each: *Issue APP#N has this
-    milestone but is not explicitly mentioned in a commit. Confirm that #N is in
-    this build [y/N]*. Only `y` or `yes` confirms; anything else, an end of input
-    included, leaves it unconfirmed.
-  - `--confirm N`, repeatable, answers it without a terminal. With `--expect`, or
-    `--check`, nothing is asked: an issue not confirmed by a flag refuses.
-  - An issue left unconfirmed refuses, naming it. A `--confirm` for an issue that
-    needs none is noted and changes nothing.
-  - A confirmed issue is carried and settled like a named one, and the record
-    keeps it in `carries.confirmed` ([§10](#10-the-release-and-its-record)).
-  - `--set-aside milestone REASON` stays: it carries the milestone's open items as
-    they stand and asks nothing.
-  - A commit a later commit in the range reverts, and that revert, name nothing.
-  - A parent's `Refs` is shown beside its work package, never counted for it
-    ([the board model](#the-board-model)).
-- Every work package the commits name with `Route` Production Release is in the
-  milestone, or that of a release made but not deployed whose tag is in the
-  range. Other routes are left out: they deliver on date milestones (docs/1.2
-  §2.15).
-- A check, not a gate: each open issue, parents aside, that a commit in the range
-  names (reverted ones excepted) and that has no milestone is reported as a note
-  in the release's output, and the release goes ahead. The rule is the board
-  model's (`milestone.py`'s `unmilestoned`); `turpin` only prints the notes. It is
-  not recorded, and it runs under `--set-aside milestone` too.
-- With `--emergency`, open issues evidenced only by commits on `main` are left
-  out, and moved to the next milestone by [§10](#10-the-release-and-its-record)
-  step 7.
+The rules are
+[docs/1.2 *What a release contains*](../../../../docs/1.2-change-lifecycle.md#what-a-release-contains):
+the plan says what should ship, the commits say what did, and the release is
+made only where the two and the files that ship agree.
+
+**The planned release.** It is an open milestone titled `plan-N`, and its open
+issues are the plan.
+
+- `N` is one more than the highest `plan-N` in any milestone's title or
+  description, open or closed, so it is never reused. When the release is made,
+  the milestone is renamed to the version and its description gains
+  `Planned as plan-N` ([§10](#10-the-release-and-its-record) step 7).
+- `board-release.py plan-new` opens the next one. An emergency has a planned
+  release of its own, so it takes nothing from another plan and leaves nothing
+  to move.
+- `turpin release` makes the plan `--plan plan-N` names, or the only one open.
+  Where several are open and none is named, or none is open, it refuses and
+  lists those open.
+- `board-release.py plans` is the pre-flight: for each open plan, each package,
+  whether `main` delivers it, and each disagreement the gate would find at
+  `main`'s tip. It leaves out a milestone that has the version's name already,
+  because the version is known only to the gate, which `turpin release --check`
+  runs. `board-check.py`'s milestone section prints the same. Neither
+  reads a host, so for the range they take the `deployed/production` tag, or the
+  newest release where there is none, and count as valid each release that
+  contains that commit and is not withdrawn.
+
+**What the commits say.** `refs.py` reads two trailers in a commit's message:
+
+| Trailer | Meaning |
+| --- | --- |
+| `Delivers #N` | the commit lands finished work for package N |
+| `Refs #N` | the commit is about N |
+
+One commit can carry several of each, a line for each package. A merge commit's
+trailers count as any other's. Everything that asks which issue a commit names
+(the branch check, progress on the board) counts both. A commit that a later
+commit in the range reverts, and that revert, say nothing. A line that is nearly
+`Delivers #N`, because it says more (a title), has a colon, starts with a small
+letter or is indented, delivers nothing. The gate and the pre-flights show it
+and count it as naming its package. A revert may name several commits, and the
+revert of a merge covers every commit the merge brought in.
+
+**The sets the gate compares.** The *range* starts at the release production
+runs ([§10](#10-the-release-and-its-record)). A *new* commit is one in the range
+that no other valid release contains. What a commit ships is its difference from
+its first parent, so a merge ships what it brings in. A merge that brings in
+commits of production's release or another valid one, and no other commit that
+ships, says nothing: an emergency's back into `main` is one. Neither does one
+whose every commit has been reverted. A merge that takes `main` into a branch
+ships `main`'s work, which is why docs/1.2 has it name no package. Only a work
+package whose `Route` is Production Release counts; one of another route was
+delivered by its own merge.
+
+| Set | What is in it |
+| --- | --- |
+| planned | the open issues in the planned release. A closed one is ignored, unless a new commit delivers it: the gate then refuses, saying to reopen it |
+| delivered | the packages that a new commit `Delivers` |
+| shipped | the packages that a new commit names, by either trailer, where that commit changes a file that reaches the image (`shipping.py`, from the profile's `ships`; a version bump alone does not) |
+
+| What the gate finds | Answer |
+| --- | --- |
+| planned, delivered and shipped | carried |
+| planned, not delivered | refuses: move it to another plan; or confirm that this build delivers it |
+| delivered, not planned | refuses: add it to this plan, or leave it out by a revert or an earlier commit. It cannot be confirmed, because the release contains it |
+| planned, or delivered and shipped, with no `Route` | refuses: set its route |
+| a milestone has the version's name already | refuses: move what is in it elsewhere and delete it. No reason is asked for the other findings |
+| shipped, neither delivered nor planned | refuses: the release holds part of a package. Deliver it, or confirm that the part may ship |
+| planned and delivered, not shipped | refuses: correct the trailer or the package's route, or confirm |
+| planned, open and not a Production Release work package (a parent, a requirement, another route) | refuses: take it out of the plan |
+| named only by `Refs`, in commits that ship nothing | nothing: the commits are its design or its documents |
+| a new commit that ships and names no package | nothing: programme business as usual names its activity instead |
+
+- The gate lists every finding at once, not the first only.
+- **A confirmation has a reason.** `--confirm N=REASON`, repeatable, gives one
+  without a terminal. Without `--expect`, `turpin release` asks for each finding
+  that can be confirmed, and an empty reason leaves it unconfirmed. With
+  `--expect` or `--check` nothing is asked. A confirmation that nothing needs is
+  noted and changes nothing.
+- **What is carried is the plan, exactly**: a confirmed package that is planned
+  is carried and settled like any other. One that is not planned is recorded
+  as a part that shipped, and is not settled.
+- `--set-aside milestone REASON` stays: it carries the plan's work packages as
+  they stand, with what the earlier releases in the range carried, and compares
+  nothing. Where there is a plan to make the release from, a milestone
+  that has the version's name still refuses. With no plan open it carries nothing of its own; with several open
+  and none named it refuses, because it cannot tell which to carry.
+- The *tests passed* gate reads the same planned release.
+
+| Case | What happens |
+| --- | --- |
+| a package lands in several commits | the last says `Delivers`, the others `Refs`. A release cut between them refuses, because it holds part of the package |
+| a release branch, or a fold, carries several packages | each package has its own `Delivers` line, in one commit or in several |
+| a package lands before the plan that was to hold it | the next release from `main` contains it, so its gate refuses until the package is in that plan |
+| the dependency update project | each update's commit says `Delivers`, because each is finished when it lands; the project is in the plan of the release the updates ride |
+| a fix after the landing, before the release | says `Refs`: the package is delivered already |
+| a fix in a later release, of a package reopened | says `Delivers` again, because the earlier delivery is in an earlier release |
+| an emergency | its package is in its own plan. The commits after production's release are its own, so nothing on `main` is compared |
+| a revert before the release | the package is planned and no longer delivered: move it. A revert of the revert delivers it again |
+| a revert of a package that production runs | the revert is a change of its own, under its own package |
+| a parent project | never planned. A commit that ships and names only a parent names no package, and is reported as a note |
+| a release made and never deployed | its packages stay its own, and production's record lists them ([§10](#10-the-release-and-its-record)) |
+| that release is overtaken by an emergency that stays live | it is not valid, so its commits are new again: its packages are delivered here and must be in this plan. The release manager moves them and closes its milestone |
+| that release is then withdrawn | its commits are new again, so its packages are delivered here and must be in this plan; the finding names the withdrawn release whose milestone they are in |
+| a commit from before `Delivers` existed | says `Refs` only, so its package is planned and not delivered: confirm it |
+| a `Delivers` line was forgotten | the same. `main` is not rewritten |
+| a `Delivers` line is wrong: too early, or another number | the commit is reverted and its change landed again with the right line. Neither the commit nor its revert says anything |
+| one of a package's several deliveries is reverted | the others still deliver it, as with one update of a dependency update project |
+
+**Before the landing.** `board-refs.py landing BASE HEAD` compares the same
+sets for one branch, and reports a package that the branch's commits ship and
+none delivers, and one delivered that ships nothing. It is a check, because a
+package can land in parts. docs/1.2's fold runs it after the fold's commit.
+
+**Moving an application to it.** The move is made between releases, with the
+pin:
+
+1. open a planned release for each release being planned, and move into it the
+   open Production Release packages of the open semver milestone. Take anything
+   else out of that milestone and delete it, because step 7 of
+   [§10](#10-the-release-and-its-record) cannot give a plan a version whose name
+   is taken;
+2. change what the application has that reads a milestone by its version. Dark
+   Portal has nothing that does. Tile Lite Elite has:
+   - `check-release-version.sh`, run by its `release-check` hook, which is to read
+     the milestone `TURPIN_PLAN` names;
+   - the fallback `scripts/deliver/deploy.sh`, which reads, closes and opens
+     milestones by version;
+   - the documents that name a release's milestone by its version: 4.3.3 §1.2.4
+     and §1.6, 4.3.6 §1 and §3 to §5, 4.3.7 §4.2, 4.3.12 §2, 4.3.13 §1.8, the
+     diagrams `flavour-c-single-delivery-release.mmd` and
+     `flavour-d-multi-delivery-release.mmd`, and its `CLAUDE.md`;
+3. give each application's pull request template the `Delivers` line, which the
+   post-merge hook reads to move the package on;
+4. confirm, at the first release, each package that landed before the move.
+
+The version is still set at the release build
+([docs/1.2 *Scheduling a release*](../../../../docs/1.2-change-lifecycle.md#scheduling-a-release)).
+delphside/tile-lite-elite#701 *App version set only at release* changes that
+later, and allocates the version from the packages this gate carries.
 
 ### Which release production runs
 
@@ -2967,8 +3074,11 @@ The release step ([stages](#stages), stage 5) puts what cannot be undone last:
    `versions.api`, and push, committing in a worktree of `origin/main` with
    its submodules initialised, so the application's hooks run as in the
    owner's checkout;
-7. open the next milestone and, after an emergency, move into it the issues the
-   milestone gate left out.
+7. rename the planned release's milestone to VERSION, its description gaining
+   `Planned as plan-N`; skipped where that is done already. The milestone gate
+   refuses at step 1 where a milestone titled VERSION exists beside the plan. One
+   made since makes this step fail, exit 3, until a person empties and deletes it
+   and reruns.
 
 The record is made once, at step 1, and kept in the controller's state (the file
 `release-VERSION.json` beside the run logs, which keeps `made` across a rerun). Steps
@@ -2978,15 +3088,17 @@ after a failure:
 
 | Failure point | Outcome |
 | --- | --- |
-| before step 4 | the run stops, exit by type, and nothing is spent; a rerun reuses the images and any `VERSION-record` whose commit and digests match, else refuses |
-| after step 4 | an error; the later steps still run, exit 3, the message naming the rerun, `turpin release` with the flags of the run (`--expect`, `--commit`, `--emergency`, `--skip-rehearsal`, `--set-aside`), which resumes |
+| before step 4 | the run stops, exit by type, and nothing is spent; a rerun reuses the images and any `VERSION-record` whose commit, digests, plan and carried packages match, else refuses |
+| after step 4 | an error; the later steps still run, exit 3, the message naming the rerun, `turpin release` with the flags of the run (`--expect`, `--commit`, `--emergency`, `--skip-rehearsal`, `--plan`, `--set-aside`, `--confirm`), which resumes |
 | a tag with a different record | refuses |
 | all steps done | exits 0, saying every step is already done |
 
+Where step 7 could not rename the plan, production's settle does, as
+[§12](#12-settling) says.
+
 A rerun that resumes passes the rehearsal gate on the tag's record, even where
-rehearsal has since deployed another commit, and does not run the milestone gate again, so the issues an
-emergency left out are not known to it: the first run's step 7 moves them, and one
-that failed is moved by hand, each named in the exit-3 message.
+rehearsal has since deployed another commit, and does not run the milestone gate
+again: the record names the planned release that step 7 renames.
 
 **The retrospective issue.** Once the tag is pushed, `--skip-rehearsal` raises
 `Retrospective: VERSION released with rehearsal skipped`, which names the reason
@@ -3045,28 +3157,44 @@ the images.
   "rehearsal_skipped": null,
   "set_aside": [{"gate": "milestone", "reason": "..."}],
   "tool": {"programme": "the programme commit the application pins"},
-  "carries": {"work_packages": [555, 556], "issues": [560], "confirmed": [560],
+  "plan": "plan-12",
+  "carries": {"work_packages": [555, 556], "issues": [],
+              "confirmed": [{"number": 556, "reason": "..."}], "parts": [{"number": 560, "reason": "..."}],
               "releases": [{"version": "0.10.1", "work_packages": [555], "issues": [], "dropped": []}]}
 }
 ```
 
-`carries` lists what production gains: the milestone's open items once the gate
-passed or was set aside, less any an emergency left out (work packages and open
-non-project issues, parents aside), and the items of `releases`. `confirmed`
-(present only where there are any) lists the issues a person confirmed as in the
-build, though no commit names them; they are in `work_packages` or `issues` as well,
-and carried and settled as the others are. `Refs` are
-evidence, never the list: an issue only referenced is never carried. The range:
+`carries` lists what production gains:
+
+- `work_packages`: the planned release's packages once the gate passed or was
+  set aside, and those of `releases`;
+- `confirmed`: the planned packages a person confirmed, with the reason. They are
+  in `work_packages` as well;
+- `parts`: the packages a person confirmed may ship in part, with the reason.
+  They are not settled as this release's. One is in `work_packages` too where it
+  is a fix to a package that an earlier release here carries, and the list holds
+  the earlier releases' parts that no release has since delivered;
+- `issues`: those of `releases`, which older releases carried. This release adds
+  none, because a plan holds work packages only.
+
+`plan`, `parts` and the form of `confirmed` are additions a reader of record
+version 1 passes over; a `confirmed` that lists numbers is an older record's.
+
+The range:
 
 - It starts at the release production runs
   ([Which release production runs](#which-release-production-runs)), not the
   nearest tag, so an undeployed earlier release is carried too. If that cannot
   be read or has no tag the milestone gate refuses; a first release takes the
   whole history.
-- `releases` has one entry per other release tag in the range: the items its
-  record carried, less any named only by a commit a later commit in the range
-  reverts (`This reverts commit <sha>.`, short SHA too; both commits are left
-  out). `dropped` lists those.
+- `releases` has one entry per other valid release in the range: the items its
+  record carried, less those that later commits in the range revert (`This
+  reverts commit <sha>.`, short SHA too; both commits are left out). `dropped`
+  lists those: an item that a commit of that release delivered, or named, where
+  that commit is reverted since and no commit delivers, or names, it now. One
+  that this release carries itself, or another in the range does, is not dropped. A
+  commit made after that release and reverted takes nothing from it. Each entry also has the `plan` its
+  release was made from, where its record has one.
   - Reverts count by parity: a revert of a revert keeps the change, a third
     leaves it out; a revert of a commit outside the range has no effect.
   - A cherry-picked revert, naming the original's SHA, is not matched: a stated
@@ -3592,9 +3720,9 @@ docs/1.2 §2.5 says, parents aside:
 | --- | --- |
 | a carried work package (a release milestone holds only Production Release ones) | `Project State` Post-deployment, with a comment starting with `[release].announcement` and the version, so the board recognises it |
 | a carried non-project issue | closed as completed, same comment |
-| milestone VERSION, and each release's in `carries.releases` | closed |
+| milestone VERSION, and each release's in `carries.releases` | closed. Where the plan any of them was made from still has its own name, it is first renamed, as [§10](#10-the-release-and-its-record) step 7 does, and is listed as left where it cannot be |
 | an item of a release in `carries.releases` | the same as a carried item of its kind, with the comment `<announcement><its version>, deployed with v<VERSION>`, unless it has that release's own |
-| a `dropped` item still in its release's milestone | comment `<announcement><VERSION> without this (not shipped): ...` then removed from that milestone; state and openness left alone |
+| a `dropped` item still in its release's milestone, which has the plan's name where it was not renamed, and this version's where both releases were made from one plan | comment `<announcement><VERSION> without this (not shipped): ...` then removed from that milestone; state and openness left alone |
 
 **Worked example.** Production runs 0.10.1. 0.10.2 is made with #1 #2 #3 and
 never deployed; #2 is reverted on `main`. 0.10.3 carries #1 #3 #4 and `releases`

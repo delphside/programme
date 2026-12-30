@@ -43,18 +43,16 @@ from board.branches import render as render_branches
 from board.branches import named_numbers
 from board.context import render_findings as render_context
 from board.context import missing_members, stale, undeclared_links, wanted_titles
-from board.milestone import carried
-from board.milestone import render as render_milestone
-from board.milestone import unbuilt
 from board.model import PROJECT_STATE, classify
 from board.overtaken import candidates
 from board.overtaken import check as check_overtaken
 from board.overtaken import render as render_overtaken
+from board.release import against_main, render_plans
 from board.release import outstanding as tests_outstanding
 from board.release import render as render_tests
 from board.size import oversized, size_of
 from board.size import render as render_size
-from board.repo import last_release_at, mentions_on
+from board.repo import last_release_at
 from board.vocabcheck import check as check_vocabulary
 from board.vocabcheck import render as render_vocabulary
 from board.sources import (Unavailable, fetch, issue_field_names, issues_by_number,
@@ -64,10 +62,9 @@ from board.vocabulary import (PROJ_POST_DEPLOYMENT, TYPE_PULL_REQUEST)  # noqa: 
 
 
 def _app_version() -> str | None:
-    """The version being built, which names the milestone under construction:
-    read where the technical profile's `versions.app` says. An application whose profile
-    has no `versions.app` table has no milestone under construction: the sections
-    that name one are left out."""
+    """The version being built, read where the technical profile's
+    `versions.app` says. An application whose profile has no `versions.app`
+    table makes no releases: the sections about one are left out."""
     if not profile.technical().has_table("versions.app"):
         return None
     return profile.current_version("app")
@@ -168,31 +165,23 @@ def main(argv=None) -> int:
         # `check_approach`, which asked GitHub for the milestone's projects,
         # then each body, then each one's sub-issues to tell a parent from a
         # package -- all of it in the snapshot already.
-        version = _app_version()
-        if version:
-            promised = tests_outstanding(typed, version)
-            text += "\n\n" + render_tests(promised, version)
-            failing = failing or bool(promised)
-
-            # Whether the milestone carries only work that exists. Moved from
-            # `verify.sh`'s `check_milestone`, which asked GitHub for the
-            # milestone, then per issue for its sub-issues and its parent.
-            #
+        # Only for an application that has a version, and so releases.
+        if _app_version():
             # **The one section here that joins the board to git**, so it is
-            # the one whose answer can be wrong without looking wrong: an
-            # issue with no commit reads exactly like an issue whose commits
-            # were not counted. `repo.mentions_on` therefore counts as the
-            # release gate does (`release.milestone_gate`): the same trailers,
-            # merges included, and reverts through `repo.reverted_in`.
-            # Over the whole of `main`, where the gate counts from the release
-            # production runs. A revert naming an ambiguous prefix cannot be
-            # read, so the section says it cannot say.
+            # the one whose answer can be wrong without looking wrong. It asks
+            # the release gate's own comparison (`milestone.compare`), at
+            # `main`'s tip. A plan may disagree until its release is made, so
+            # it is said and never fails the report; the tests a package says
+            # it will run are owed only once it is delivered.
             try:
-                rows = carried(typed, version, mentions_on().count)
-                text += "\n\n" + render_milestone(rows, version)
-                failing = failing or bool(unbuilt(rows))
+                found = against_main(typed)
+                text += "\n\n" + render_plans(found)
+                for plan, _, said, _ in found:
+                    promised = [o for o in tests_outstanding(typed, plan) if o.number in said.delivered]
+                    text += "\n\n" + render_tests(promised, plan)
+                    failing = failing or bool(promised)
             except Unavailable as exc:
-                text += f"\n\n  milestone: cannot say — {exc}"
+                text += f"\n\n  planned releases: cannot say — {exc}"
 
         # R10 and R11: the generated header, and the dependencies it shows.
         # Titles outside the open board are fetched only for the numbers a

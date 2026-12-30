@@ -1,7 +1,7 @@
 """R9 — a branch is checked against the project it names.
 
 Folded in from #342. `.githooks/commit-msg` compares the branch name against the
-`Refs`/`Closes` trailer — **two local strings** — so it can say they agree and
+`Refs`/`Delivers`/`Closes` trailer — **two local strings** — so it can say they agree and
 never whether what they agree on is real. Owner, 2026-09-06: *"We have found
 before that it is easy to go wrong with branches. We need to track these
 relationships and check them."*

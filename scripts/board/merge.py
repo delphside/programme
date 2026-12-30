@@ -27,19 +27,17 @@ from .vocabulary import (
 BEFORE_MERGE = (PROJ_DEVELOPMENT, PROJ_USER_TESTING)
 
 
-def named(branch: str, pr_title: str = "", pr_body: str = "") -> list[int]:
-    """Every issue the merge could be delivering.
+def named(branch: str, pr_body: str | None = None) -> list[int]:
+    """The work packages the merge delivers: the pull request's `Delivers #N` lines.
 
-    **The pull request first.** A branch cut before its project was split
-    names the parent -- `400-scheduler-mechanism` carried Scheduler core
-    (#414) -- while its pull request names the package. The branch's own
-    number is kept too, for a branch merged with no pull request.
+    One that only `Refs` a package lands part of it, so moves nothing
+    (docs/1.2 §2.5, owner, 2026-12-28). A branch merged with no pull request
+    delivers the issue its name gives.
     """
-    found = refs.pull_request_names(pr_title, pr_body)
+    if pr_body is not None:
+        return sorted(refs.delivers(pr_body))
     issue = refs.branch_issue(branch)
-    if issue is not None:
-        found.add(issue)
-    return sorted(set(found))
+    return [] if issue is None else [issue]
 
 
 def next_phase(issue: Issue) -> str | None:

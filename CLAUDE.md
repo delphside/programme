@@ -117,11 +117,16 @@ them on (Tile Lite Elite's does).
 - **A project moves through the `Project State` field, in the field's own words: `Scope`, `Q3`, `Q2`, `Q1`, `Design and Test Approach`, `Development`, `User testing`, `Deployment`, `Post-deployment`, `Project Closedown`.** Whoever holds a phase moves the project on where no tool does: the design authority at `Scope` and `Design and Test Approach`, the technical lead from `Development` to closing (for a parent, its design authority). ([1.2](docs/1.2-change-lifecycle.md#a-projects-phases-and-who-moves-it-on))
 - **The test manager approves the test approach before a project or work package moves to `Development`.** A release's dependency update project is the exception: the test manager approves its template, on each pull request that changes the template. ([1.9](docs/1.9-testing-standards.md#the-test-policy))
 - **At each `board-sweep`, Claude proposes moving a workstream's `Q1` project to `Design and Test Approach` where the workstream has none there, and the owner agrees it.** ([1.2](docs/1.2-change-lifecycle.md#222-triage-and-planning-are-separate-steps))
-- **A merge moves a Production Release package to `Deployment`, and a package on a tooling route to `Post-deployment`.** ([1.2](docs/1.2-change-lifecycle.md#a-problem-found-before-the-merge-and-one-found-after))
+- **The merge that delivers a work package moves a Production Release one to `Deployment`, and one on a tooling route to `Post-deployment`.** ([1.2](docs/1.2-change-lifecycle.md#a-problem-found-before-the-merge-and-one-found-after))
 - **A milestone marks a delivery made at one point in time: the semver where it includes a release, otherwise the day it lands, `YYYY.MM.DD-n`.** ([1.2](docs/1.2-change-lifecycle.md#11-what-a-milestone-says))
+  - A release not yet made has the milestone of its planned release, `plan-N`.
   - A date is set on the day the delivery lands and never renamed.
-  - The two are independent sequences: a release's semver is fixed when the release is made, and a date says only when.
+  - Semvers and dates are independent sequences: a release's semver is fixed when the release is made, and a date says only when.
   - No other kind of milestone is used: `pre-approved`, `no-release`, `patch`, `minor` and `major` are retired.
+- **A planned release lists the work packages it should ship, under a name of its own, `plan-N`, and no semver.** ([1.2](docs/1.2-change-lifecycle.md#11-what-a-milestone-says))
+  - Several can be open at once, and a number is never used again.
+  - A project adds, moves or removes its packages at any time until the release is made, packages raised during development included.
+  - Only Production Release packages go in one.
 - **A requirement never carries a milestone.** It delivers by folding into a project, whose work package carries the milestone, or straight to `main` with none. ([1.2](docs/1.2-change-lifecycle.md#11-what-a-milestone-says))
 - **A parent with sub-projects carries no milestone and no `Route`.** Settling a milestone leaves a parent out, and `board-check.py` reports a `Route` on one. ([1.2](docs/1.2-change-lifecycle.md#why-the-parent-carries-no-delivery-fields))
 - **A parent runs `Scope`, the queue and `Design and Test Approach`, then stops.** It reaches `Post-deployment` only for a requirement no single delivery satisfies, and `Project Closedown` to close. ([1.2](docs/1.2-change-lifecycle.md#the-parents-lifecycle-is-shorter))
@@ -156,8 +161,13 @@ them on (Tile Lite Elite's does).
 
 <!-- rules when: commit -->
 - **Every commit subject starts with the application's stamp, from its `CLAUDE.md`, and a space.** ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
-- **Commits and pull requests say `Refs #N`, never `Closes #N`.** No merge closes an issue: the deploy settles its milestone, and any other issue is closed by hand. ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
-- **A commit on a project's branch says `Refs` for the work package it delivers, and need not name the requirements folded into it.** Where the branch lands by rebase, the author rewords a commit written before its work package was raised, ahead of the branch's first test deployment, or of its merge if it has none. ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
+- **Commits and pull requests say `Refs #N` or `Delivers #N`, never `Closes #N`.** No merge closes an issue: the deploy settles its milestone, and any other issue is closed by hand. ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
+- **The commit that lands a finished work package on `main` says `Delivers #N`, and every other commit about the package says `Refs #N`.** ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
+  - The commit that finishes an emergency's package, or one that a release branch carries, says it on that branch, where the release is made.
+  - The line holds the number and nothing after it, and a commit that lands several packages has a line for each.
+  - Neither line needs to name the requirements folded into the package, and no commit delivers a parent project.
+  - A dependency update's commit says `Delivers` for the release's dependency update project, because each update is finished when it lands.
+  - Where the branch lands by rebase, the author rewords a commit written before its work package was raised, ahead of the branch's first test deployment, or of its merge if it has none.
 - **Programme business-as-usual (BAU) work needs no issue: its commits say `Activity: <id>`, from the activity register of 1.4, and `Initiative: <id>` where there is one.** A change that would benefit from a project's controls, or that touches an asset BAU does not own, becomes a project, never a requirement. ([1.11](docs/1.11-continual-improvement.md#bau-is-its-own-triage))
 - **Push immediately after committing: until a change is pushed, it does not exist.** An unpushed script is run only to test it. ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
 <!-- /rules -->
@@ -187,7 +197,7 @@ them on (Tile Lite Elite's does).
 
 <!-- rules when: ship-a-change -->
 - **The route decides whether a delivery takes a milestone, a branch, a pull request and a row in the delivery log.** ([1.2](docs/1.2-change-lifecycle.md#10-the-shape-of-a-delivery))
-  - Production Release always takes all four, and its milestone is a semver.
+  - Production Release always takes all four, and its milestone is a planned release, which becomes a semver when the release is made.
   - Application Tooling takes all four, and its milestone is a date.
   - Other takes a date and a row, with no branch or pull request, and host maintenance takes them in the infrastructure application.
   - Docs and Programme Tooling takes none of them, and goes straight to `main`.
@@ -207,10 +217,13 @@ them on (Tile Lite Elite's does).
   - A Production Release one, whoever raised it, is a row in the release's dependency update project, with no project of its own.
   - A host change the owner decides on is host maintenance.
 - **Host maintenance (a host package, the container runtime, a kernel, a reboot or hand-set host configuration) is the infrastructure application's delivery, numbered by date.** What an application installs on its host (its scripts, its systemd units and the packages it needs) is part of the application's next release. ([1.2](docs/1.2-change-lifecycle.md#host-maintenance-is-the-infrastructure-applications))
-- **A release milestone is a shipping list: what is not shipping is moved out before the release is made.** ([1.2](docs/1.2-change-lifecycle.md#25-tracking-a-change-to-production))
+- **A release contains the work packages delivered by those of its commits that no earlier valid release contains.** The commits decide this, not the plan: a package that has landed is left out only by reverting it, or by releasing an earlier commit. ([1.2](docs/1.2-change-lifecycle.md#what-a-release-contains))
+- **A release is made only when its plan, its commits' `Delivers` lines and the files that ship agree.** ([1.2](docs/1.2-change-lifecycle.md#what-a-release-contains))
+  - A package planned and not delivered is moved to another planned release, and one delivered and not planned is added to this one.
+  - Where a difference is right as it stands, such as a forgotten `Delivers` line, whoever makes the release confirms it with a reason. A package delivered and not planned cannot be confirmed.
 - **A release is made once, at the end of regression, and deploying it is choosing a version.** ([1.2](docs/1.2-change-lifecycle.md#making-a-release-then-deploying-it))
   - It is made after the test manager has checked the regression results and the owner, or Claude for an application only he uses, judges rehearsal passed.
-  - Making it checks the milestone, writes its record, tags the version and bumps `main` to the next patch.
+  - Making it checks its plan, writes its record, tags the version, renames the plan's milestone to the version and bumps `main` to the next patch.
   - A deploy checks only the release's validity, its record, the schema and a smoke test.
 - **After a deploy, run the application's verification and trust its exit status, not its output.** The application's `CLAUDE.md` names the verification and says what a deploy does. ([1.2](docs/1.2-change-lifecycle.md#making-a-release-then-deploying-it))
 <!-- /rules -->
@@ -286,7 +299,7 @@ them on (Tile Lite Elite's does).
   - A commit body uses `#N "title"`; a commit subject or pull request title stays as it is.
   - Another repository's number, and any in the chat, takes its repository: `delphside/programme#N`.
   - A project's or work package's title drops its own leading `#N`.
-  - A line the tooling reads keeps its parsed form: a `Refs #N` trailer takes no title, and a dependency is one line, `**waits on #N** *title*: why` or `**is needed by #N** *title*: why`, its repository first where another's.
+  - A line the tooling reads keeps its parsed form: a `Refs #N` or `Delivers #N` trailer takes no title, and a dependency is one line, `**waits on #N** *title*: why` or `**is needed by #N** *title*: why`, its repository first where another's.
   - Text written before 2026-11-16 takes the form when next edited; records, closed issues and posted comments stay as they are.
 <!-- /rules -->
 

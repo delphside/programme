@@ -12,8 +12,8 @@ setup() {
 
 # F1 --------------------------------------------------------------------------
 @test "F1 the release copier makes the copies and pushes the record, on its own machine (S40, R33)" {
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   : > "$W/logs/where.log"
   run d release --expect 0.10.2
   assert_success
@@ -88,8 +88,8 @@ setup() {
 
 # F4 --------------------------------------------------------------------------
 @test "F4 the gates read the commit's profile, not the working tree's" {
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   gh_checks "$RSHA" e2e=failure
   sed -i 's/^required_checks = .*/required_checks = []/' "$W/work/app-profile.toml"     # uncommitted
   run d release --check
@@ -101,8 +101,8 @@ setup() {
 
 # F5 --------------------------------------------------------------------------
 @test "F5 a resumed release does not raise the retrospective issue again (S26)" {
-  ref_commit "a feature" 12
-  build_ok "$SHA"; gh_checks "$SHA" e2e=success; gh_milestone 0.10.2 "12|Requirement||0|"
+  land_commit "a feature" 12
+  build_ok "$SHA"; gh_checks "$SHA" e2e=success; gh_milestone plan-1 "12|Project||0|Production Release"
   STUB_GH_FAIL=release run d release --expect 0.10.2 --commit "$SHA" --skip-rehearsal "host down"
   assert_failure 3
   run d release --expect 0.10.2 --commit "$SHA" --skip-rehearsal "host down"
@@ -118,8 +118,8 @@ setup() {
   git -C "$W/work/programme" init -q -b main
   git -C "$W/work/programme" add -A && git -C "$W/work/programme" commit -q -m pinned
   local pinned; pinned="$(git -C "$W/work/programme" rev-parse HEAD)"
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   local payload="$W/registry/reg.test/ns/acme/candidates/payload/$(cand "$RSHA-server" | sed 's/^sha256://')"
   grep -q PINNED-MARKER "$payload/deploy"
   ! grep -q PINNED-MARKER "$TURPIN_SRC/payload/deploy"
@@ -185,8 +185,8 @@ setup() {
   assert_output --partial "the registry did not answer in time or is busy"
   refute_output --partial "dial tcp"
   refute_output --partial "reg.test"
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   STUB_WRITE_ONLY='/candidates$' run d release --expect 0.10.2
   assert_failure 2
   assert_output --partial "the registry refused"
@@ -226,8 +226,8 @@ setup() {
 
 # F14 -------------------------------------------------------------------------
 @test "F14 a record pushed by an earlier run is the record the tag carries (O10)" {
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   printf '#!/bin/sh\necho "tags rejected" >&2\nwhile read -r old new ref; do case "$ref" in refs/tags/*) exit 1;; esac; done\n' > "$W/remote.git/hooks/pre-receive"
   chmod +x "$W/remote.git/hooks/pre-receive"
   run d release --expect 0.10.2
@@ -245,8 +245,8 @@ setup() {
 # F15 -------------------------------------------------------------------------
 @test "F15 a release with rehearsal skipped does not describe another commit's rehearsal" {
   commit_change a; build_ok "$SHA"; deploy_rehearsal "$SHA"; assert_success
-  ref_commit "a feature" 12
-  build_ok "$SHA"; gh_checks "$SHA" e2e=success; gh_milestone 0.10.2 "12|Requirement||0|"
+  land_commit "a feature" 12
+  build_ok "$SHA"; gh_checks "$SHA" e2e=success; gh_milestone plan-1 "12|Project||0|Production Release"
   run d release --expect 0.10.2 --commit "$SHA" --skip-rehearsal "rehearsal host down"
   assert_success
   assert_equal "$(jq -c .rehearsal <<< "$(tag_record v0.10.2)")" '{"environment":"rehearsal","deployed":null,"smoke":null}'
@@ -312,8 +312,8 @@ setup() {
 
 # round 2 ---------------------------------------------------------------------
 @test "R2-2 a retrospective issue on a later page of the listing is found, and a pull request is not one" {
-  ref_commit "a feature" 12
-  build_ok "$SHA"; gh_checks "$SHA" e2e=success; gh_milestone 0.10.2 "12|Requirement||0|"
+  land_commit "a feature" 12
+  build_ok "$SHA"; gh_checks "$SHA" e2e=success; gh_milestone plan-1 "12|Project||0|Production Release"
   local title="Retrospective: 0.10.2 released with rehearsal skipped"
   gh_issue_extra "{\"number\":900,\"title\":\"$title\",\"state\":\"open\",\"pull_request\":{}}"
   run d release --expect 0.10.2 --commit "$SHA" --skip-rehearsal "host down"
@@ -322,7 +322,7 @@ setup() {
   # another release: the issue is on page 2
   git -C "$W/work" pull -q --ff-only origin main
   fake_production 0.10.2 "$(git -C "$W/work" rev-parse "v0.10.2^{commit}")"
-  ref_commit two 12; build_ok "$SHA"; gh_checks "$SHA" e2e=success; gh_milestone 0.10.3 "12|Requirement||0|"
+  land_commit two 12; build_ok "$SHA"; gh_checks "$SHA" e2e=success; gh_milestone plan-1 "12|Project||0|Production Release"
   rm -f "$W/gh/state/issues-new"
   gh_issue_extra '{"number":901,"title":"filler","state":"closed"}'
   jq -c '. + [range(100) | {number:(2000 + .), title:"filler", state:"closed"}]' "$(gh_issues_file)" > "$W/i.json" && mv "$W/i.json" "$(gh_issues_file)"
@@ -457,12 +457,12 @@ EOF
 }
 
 @test "R4 settle matches the exact version: a 0.10.20 comment is not 0.10.2's" {
-  ref_commit "a feature" 12
-  release_ready "12|Requirement||0|"
+  land_commit "a feature" 12
+  release_ready "12|Project||0|Production Release"
   run d release --expect 0.10.2
   assert_success
   gh_fixture repos_acme_acme_issues_12_comments '[{"body":"Released in v0.10.20 (deployed to production)"}]'
-  gh_issue 12 Requirement "" 0.10.2 0 ""
+  gh_issue 12 Project "" 0.10.2 0 "Production Release"
   run d settle 0.10.2
   assert_success
   assert_regex "$(gh_log)" "POST repos/acme/acme/issues/12/comments body=Released in v0.10.2 \(deployed"
@@ -470,7 +470,7 @@ EOF
 
 @test "R4 the rehearsal environment's name is data in the record, not part of a jq program" {
   sed -i 's/^\[environments.rehearsal\]/[environments."re-hearsal"]/' "$W/work/app-profile.toml"
-  commit_change a; build_ok "$SHA"; gh_checks "$SHA" e2e=success; gh_milestone 0.10.2
+  land_commit a 12; build_ok "$SHA"; gh_checks "$SHA" e2e=success; gh_milestone plan-1 "12|Project||0|Production Release"
   run d release --check --expect 0.10.2 --commit "$SHA" --skip-rehearsal "no host"
   assert_success
   run d release --expect 0.10.2 --commit "$SHA" --skip-rehearsal "no host"
