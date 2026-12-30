@@ -180,8 +180,12 @@ time. Users, ratings and rating history are kept: they belong to the player and
 not the game, and they are what makes deleting games acceptable at all. The risk
 is entirely in what the migration must *not* delete (`players`,
 `player_ratings`, `rating_history`, `sessions`). The rating tables are rekeyed
-to `(player_id, edition)`, so the migration copies every row of the four
-unfiltered, and a row whose player is missing fails its foreign key.
+to `(player_id, edition)`. The migration copies every row of the four, and a row
+whose player is missing fails its foreign key, with one exception: a `player`
+row of `player_ratings` or `rating_history` whose account is gone is left out.
+Deleting an account did not remove its ratings before 0.4.11, and DEL-7 says
+they go with it. Production holds four such ratings and one such history row
+(a copy read on 2026-12-30).
 
 Before the migration runs, the owner checks on production that nobody else is
 mid-game:
@@ -232,7 +236,8 @@ so every copy is checked as it happens. In this order:
    (`persistence.rs`), and 0008's `game_events`. Of the rest, only
    `rating_history` holds a game's ID (`sessions.game_id` went in migration
    0003). `rating_history` is copied into the new nullable table with `select …,
-   null as game_id, …`, which is every row, because every game is deleted.
+   null as game_id, …`, because every game is deleted. The two rating tables leave
+   out the rows of deleted players, as above.
    Before the rating tables are copied, one `players` row is inserted for each
    engine that has rating rows (each distinct `subject_id` whose `subject_kind`
    is `engine`), and that engine's rows are copied to the new account's ID;
