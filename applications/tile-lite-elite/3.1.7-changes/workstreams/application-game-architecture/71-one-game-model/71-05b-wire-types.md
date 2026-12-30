@@ -82,9 +82,9 @@ pub struct PlayerRefDto {
 
 **`players` is what makes the lookup rule renderable.** The game holds IDs; the
 client needs names; resolving at DTO-build time is what makes a rename arrive
-without anything being copied into game data. It carries every player the game
-mentions — seats, chat authors, event subjects — so a client never has a
-dangling ID.
+without anything being copied into game data. It carries every player that
+the game mentions (seats, chat authors, event subjects) and this viewer may know
+of, so a client never has a dangling ID.
 
 `racks: Vec<RackDto>` disappears from the top level: a rack belongs to a seat,
 and hiding one is `SeatRackDto::Hidden`, not an empty rack.
