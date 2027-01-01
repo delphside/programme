@@ -213,11 +213,11 @@ gains what this settles:
   that the administrator's abort applies before the start as after it
 - GAME-12: a game's members may chat (owner, 2026-11-16 and 2026-12-20), and the
   game itself adds an entry when its terms change (GAME-19); undo's rules add
-  the pause
+  the pause and the turn reset
 - GAME-19, new (owner, 2026-12-29): *Until the game starts its creator may change
   its edition and its move time limit, within TIME-2. Players who have joined keep
   their seats and may withdraw, and the chat says what each was changed to.*
-  GAME-16 to GAME-18 and GAME-20 are [undo's](71-13-undo.md#the-rules-proposed)
+  GAME-16 to GAME-18, GAME-20 and GAME-21 are [undo's](71-13-undo.md#the-rules-proposed)
 - RET-3 counts a change of edition or time limit as activity (design authority,
   2026-12-29)
 - a display name that ends in `(bot)` or looks like one, by the test in
