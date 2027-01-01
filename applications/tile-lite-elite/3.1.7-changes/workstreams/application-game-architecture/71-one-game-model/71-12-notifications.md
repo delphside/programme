@@ -85,7 +85,8 @@ fn notices(before: Option<SeatId>, game: &GameSession, applied: &Applied,
            actor: Option<&PlayerId>) -> Vec<Notice>;
 ```
 
-`before` is the seat on turn before the change. A `Notice` names a player, an
+`before` is the seat on turn before the change, and none where the game was not
+in play or was paused. A `Notice` names a player, an
 `EventKind` and the game, and carries the few facts its text needs (who acted,
 the score, the seat's deadline). A later reading of the game could be of a
 different turn.
@@ -97,7 +98,7 @@ notice for each seat it made with an account as addressee.
 | --- | --- | --- |
 | `YourTurn` | any change that leaves a different seat on turn, the start included | the player of the seat now on turn |
 | `MoveReminder` | `ReminderSent` | the seat's player |
-| `ChatMessage` | `ChatPosted`, `EditionChanged`, `MoveTimeLimitChanged` | the game's other members (GAME-15) |
+| `ChatMessage` | `ChatPosted`, `EditionChanged`, `MoveTimeLimitChanged`, and any change of WP E's that [adds an entry to the chat](71-13-undo.md#the-chat) | the game's other members (GAME-15); for an entry about a pause, all but the creator, even when it ends by itself |
 | `KeepQuestion` | `KeepAsked` | the creator |
 | `Invited` | `SeatAdded` with an account as addressee | the addressee |
 | `OtherMove` | a place, pass or exchange | the players holding a *Playing* seat |
@@ -109,16 +110,18 @@ Three rules apply to every row:
 - **Nobody is told of what they did themselves.** With no actor, as for a
   timeout, nobody is left out.
 - **A player gets one notification for one change**: of `GameEnded`, `YourTurn`,
-  `GameStarted` and `OtherMove`, in that order, the first that applies and that
-  they have on.
+  `GameStarted`, `OtherMove` and `ChatMessage`, in that order, the first that
+  applies and that they have on.
 - **A bot is never told**, nor a player who has hidden the game.
 
 A player who holds two seats is told when a timeout passes the turn from one to
 the other, and not when their own move does.
 
-`YourTurn` follows the seat on turn and not the event, so an undo or a redo
-(WP E) needs no code here. Either one tells the player who is newly on
-turn, and is never an `OtherMove`.
+`YourTurn` follows the seat on turn and not the event. A game that its creator
+has [paused](71-13-undo.md#the-pause) (WP E) has no seat on turn, so a pause, an
+undo and a redo tell nobody that it is their turn, and the restart tells the
+player whose turn it is.
+None of them is an `OtherMove`.
 
 NOTE-1's row for an invitation associated while signed out waits for #439
 *Player interactions*, which verifies addresses, and so do the two emails about

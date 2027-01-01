@@ -22,7 +22,7 @@ flowchart TD
   s0 --> a4["U4.6 Remind the player on turn"]
   s0 --> a5["U4.4 Leave a game in play"]
   s0 --> a6["U4.5 Abort a game"]
-  a1 --> a7["U4.7 Undo or redo a play"]
+  a1 --> a7["U4.7 Pause a game,<br/>undo or redo a play"]
   a5 --> a7
 ```
 
@@ -31,7 +31,7 @@ Journeys: [U4.1 Take a turn](#u41-take-a-turn),
 [U4.3 Chat in a game](#u43-chat-in-a-game),
 [U4.4 Leave a game in play](#u44-leave-a-game-in-play), [U4.5 Abort a game](#u45-abort-a-game),
 [U4.6 Remind the player on turn](#u46-remind-the-player-on-turn),
-[U4.7 Undo or redo a play](#u47-undo-or-redo-a-play).
+[U4.7 Pause a game, undo or redo a play](#u47-pause-a-game-undo-or-redo-a-play).
 
 ### U4.1 Take a turn
 
@@ -111,27 +111,37 @@ flowchart TD
   t1 --> t2["Server: notifies the player on turn, once, on their devices<br/>TIME-4, NOTE-1"]
 ```
 
-### U4.7 Undo or redo a play
+### U4.7 Pause a game, undo or redo a play
 
-Built by WP E, designed in [`71-13-undo.md`](71-13-undo.md). GAME-16 to GAME-18
-and RATE-6 are that file's proposed rules.
+Built by WP E, designed in [`71-13-undo.md`](71-13-undo.md). GAME-16 to
+GAME-18, GAME-20 and RATE-6 are that file's proposed rules.
 
 ```mermaid
 flowchart TD
-  s0((start)) --> d0{"Creator: undoes or redoes?"}
+  s0((start)) --> g0{"Client: the game in play,<br/>or finished and unrated? (reads)"}
+  g0 -- in play --> c1["Creator: pauses it, to undo a play<br/>or because a player is away,<br/>for a day or until a time they choose"]
+  c1 --> t0["Server: the game paused,<br/>the chat says until when<br/>GAME-20"]
+  t0 --> w0["paused: nobody plays and no time limit runs<br/>GAME-20"]
+  w0 --> d0{"Creator: undoes, redoes, restarts<br/>or changes the end of the pause?"}
+  d0 -- changes the end --> t0
+  w0 -- "the pause reaches its end" --> t4
+  g0 -- finished and unrated --> u0["Creator: undoes"]
+  u0 --> v1
   d0 -- undo --> v0{"Client: is the game still rated? (reads)"}
   v0 -- yes --> c0{"Creator: told the game becomes unrated for good,<br/>goes on?<br/>RATE-6"}
-  c0 -- no --> r0["nothing changes"]
+  c0 -- no --> w0
   v0 -- no --> v1
-  c0 -- yes --> v1{"Server: the game Active, and the play named<br/>still the last one?<br/>GAME-16"}
+  c0 -- yes --> v1{"Server: the play named still the last one,<br/>and the game still paused, or finished?<br/>GAME-16"}
   v1 -- no --> r1["refused, nothing changes,<br/>the newer board shown"]
-  v1 -- yes --> t1["Server: a person's last play undone, with any bot's since<br/>a seat that left on it: Departed → Playing<br/>the game unrated for good<br/>GAME-16, GAME-17, RATE-6"]
-  d0 -- redo --> v2{"Server: the game Active, and the play named<br/>still the next to redo?<br/>GAME-18"}
+  v1 -- yes --> t1["Server: the last play undone<br/>a seat that left on it: Departed → Playing<br/>a game it finished: Finished → Active, paused<br/>the game unrated for good<br/>GAME-16, GAME-17, RATE-6"]
+  d0 -- redo --> v2{"Server: the play named still the next to redo,<br/>and the game still paused?<br/>GAME-18"}
   v2 -- no --> r1
-  v2 -- yes --> t2["Server: the same plays made again<br/>a seat that left on one: Playing → Departed<br/>GAME-18"]
+  v2 -- yes --> t2["Server: the same play made again<br/>a seat that left on it: Playing → Departed<br/>a game it finished: Active → Finished, not paused<br/>GAME-18"]
   t1 --> t3["Server: version bumps, every client told what was<br/>undone or redone (no transition)"]
   t2 --> t3
-  t3 --> p4["the seat now on turn has its whole time limit,<br/>and is told if the turn moved to it; a bot's turn runs<br/>GAME-18, NOTE-1"]
+  t3 --> w0
+  d0 -- restart --> t4["Server: the game restarts, and the chat says<br/>how many plays were taken back<br/>GAME-18, GAME-20"]
+  t4 --> p4["the seat on turn has the time it had left,<br/>or its whole limit after an undo or a redo,<br/>and its player is told; a bot's turn runs<br/>GAME-20, NOTE-1"]
   p4 --> p5["Player: plays on, as in Take a turn,<br/>which discards what is left to redo<br/>GAME-18"]
 ```
 
