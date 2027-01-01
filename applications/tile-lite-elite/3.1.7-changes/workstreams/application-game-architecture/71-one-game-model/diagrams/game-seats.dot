@@ -62,6 +62,8 @@ digraph game_seats {
   Departed -> AI_Playing  [ltail=cluster_act, lhead=cluster_ai, label="aborted by\l• the creator\l• an administrator\l"];
   Departed -> W_Defeated    [ltail=cluster_act, lhead=cluster_won, label="played to the end\l• a player goes out\l• the scoreless-turn limit\l• one seat left playing (GAME-2)\l"];
 
+  W_Winner -> Playing [ltail=cluster_won, lhead=cluster_act, label="an undo returns an\lunrated game to play\l(WP E, GAME-16)\l", constraint=false];
+
   Declined -> end [ltail=cluster_ns, headport=w, label="RET-3 retention"];
   AB_Spent -> end [ltail=cluster_ab, headport=e, label="RET-1 retention"];
   AI_Departed -> end [ltail=cluster_ai, label="RET-1 retention"];

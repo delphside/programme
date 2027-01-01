@@ -269,7 +269,7 @@ built together they agree that file's order. Its tests:
 
 **Takes**: undo and redo, server and client, designed in
 [`71-13-undo.md`](71-13-undo.md): a new, higher version whose content is an
-earlier state, with `turn` walking back.
+earlier state, with `turn` walking back, and a pause in which the creator undoes.
 
 **Schema needs**: no table or column. The snapshot gains
 [what each play changed](71-13-undo.md#where-the-steps-are-kept), a new schema
