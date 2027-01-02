@@ -44,6 +44,9 @@ the slice. The test manager's rulings of 2026-12-24 on delphside/dark-portal#7
 changed TT10 from its reboot on, TT2, C6's rate, and TT3's memory criterion and
 its session's memory limit. The ruling of 2026-12-26 replaced TT3's limit on
 how far the session slows the hourly run with the checks of R12, H1 and H10.
+The design documents at a676584 (app 0.1.1), for delphside/dark-portal#105
+*#5 WP G Del 7 of 7: snapshot expiry by real time* (the release after 0.1.0),
+changed K1, D24 and TT12.
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -149,7 +152,7 @@ how far the session slows the hourly run with the checks of R12, H1 and H10.
 | X5 | *changed*: exit `3`: under `dp hourly`, an item lookup (401 included, 404 not), the transform or the export failed after the pivot; run alone, `dp items` where an item lookup fails or DuckDB fails to write the item responses after its first request, and `dp export` where it carried on past an error, out of memory in reading the committed hours, rewriting `item_day` or `item`, or writing an hour included. | 5.2.1 |
 | X6 | Before the pivot a failure leaves no temporary or partial file. Usage errors exit `64`; a signal is unexpected; errors are 1.10's result object; a business error is logged at `INFO`, a technical one at `WARN`. | 1.10 |
 | DX | *changed*: `dp daily`'s pivot is the day's commit. It exits `75` where the lock is held past the wait, the day before cannot yet be closed or too little time is left before the daily deadline to close; `2` where a technical, fundamental error stops it before the pivot, such as `LAKE_UNAVAILABLE`, a full disk, or DuckDB out of memory in opening the lake, migrating it, loading the profiles or the close; `70` on an unexpected error there; `3` where the export, a push, a deletion, the clearing of temporary files or an item retry fails after it, or is left because the daily deadline passed, which the next run repeats; otherwise `0`, an item answering 404 again included. | 5.1.1 *Restarts and recovery*; 5.2.8 *The daily deadline* |
-| K1 | *changed*: `dp daily` deletes lake rows older than their keep (hourly gold 4 weeks; daily, silver and `meta` kept), then their files by DuckLake's snapshot expiry and file clean-up, every night whether or not a row was deleted, so a clean-up that failed is repeated. The expiry removes the snapshots older than the lake snapshot keep (7 days), so a past state is queryable for that time; the clean-up then deletes the files no remaining snapshot holds. A keep deletes what is older than it, by the hour or day the row or file is for. | 5.4.2 *Expiry*; 5.4.1 |
+| K1 | *changed*: `dp daily` deletes lake rows older than their keep (hourly gold 4 weeks; daily, silver and `meta` kept), then their files by DuckLake's snapshot expiry and file clean-up, every night whether or not a row was deleted, so a clean-up that failed is repeated. The expiry removes, by ID, every snapshot whose time is before *the bound* (the run's start less the lake snapshot keep, 7 days, compared as timestamps), except the latest snapshot, so a past state is queryable for that time; the clean-up then deletes the files no remaining snapshot holds. The run's report names the bound and the IDs expired. A keep deletes what is older than it, by the hour or day the row or file is for. | 5.4.2 *Expiry*; 5.2.8 *Expiry*; 5.4.1 |
 | K2 | *changed*: `dp daily` pushes bronze to the bucket under its host paths, and `daily/item_day.parquet`, `daily/item.parquet` and `daily/refresh_move.parquet`, copies of the export's, every run; one object refused is that object's error, and the rest are pushed. It deletes host bronze *snapshot* files older than 7 days once the bucket holds them (K5), or with no bucket (`DP_BUCKET` empty) once past the keep; item files are kept. The bucket keeps `bronze/` a year by its lifecycle rule, and `daily/` indefinitely. | 5.1.1; 5.4.2 *The bucket*, *Expiry*; 5.2.8 *The bucket's failures*; 5.4.1 |
 | K3 | `dp daily` deletes export hour files older than the hourly keep. | 5.4.2 *Expiry* |
 | K4 | `dp daily` asks again for each item whose latest response is a 404. | 5.1.1; 5.2.1 *Item data* |
@@ -366,11 +369,13 @@ The shell's `.open` starts a fresh database without DuckDB's bounds, and
   every item, with a body that has a `purchase_price` and one that has none ·
   D23.5 the profile shows `vendor_sell_price` and neither `purchase_price` nor
   `vendor_sells` · D23.6 `sell_price` absent: `vendor_sell_price` 0.
-- **D24, age against keep, by the row's or file's hour or day** (complete):
-  D24.1 within · D24.2 exactly the keep · D24.3 older · D24.4 at 00:50, the hour
-  4 weeks before that day's 00:00, and the hour after it · D24.5 a lake snapshot
-  exactly 7 days old, and one older · D24.6 a file clean-up that failed the
-  night before, with and without a row deleted tonight.
+- **D24, age against keep, by the row's or file's hour or day, or the snapshot's
+  time** *changed* (complete): D24.1 within · D24.2 exactly the keep · D24.3
+  older · D24.4 at 00:50, the hour 4 weeks before that day's 00:00, and the hour
+  after it · D24.5 a lake snapshot exactly 7 days old, and one older; snapshots
+  on the bound's date either side of the bound's time; the latest snapshot,
+  itself older than the bound · D24.6 a file clean-up that failed the night
+  before, with and without a row deleted tonight.
 - **D25, bucket** (complete): D25.1 set, holds the file · D25.2 set, not yet
   holding it · D25.3 empty · D25.4 the daily history pushed · D25.5 host item
   files past 7 days · D25.6 `DP_BUCKET` set, so `DP_BUCKET_ACCESS_FILE` is read
@@ -1371,7 +1376,7 @@ The datasets are in part 8.
 - **[AUTO] component**: `profiles.sql` and the transform's SQL, on an in-process
   DuckDB in a temporary directory, fed bronze Parquet written from the
   constructed snapshots. The lake there is a plain DuckDB file, not DuckLake:
-  the tests install no extension, so what only DuckLake shows is TT12.
+  the tests CI runs install no extension, so what only DuckLake shows is TT12.
 - **[AUTO] integration**: the `dp` subcommands against a local stub of Blizzard
   (token, commodities, item), with a temporary `DP_DATA_DIR`, lock file, secret
   file and bucket.
@@ -1404,8 +1409,9 @@ The datasets are in part 8.
 **What is real, and what is stubbed.**
 
 - Real: DuckDB, Parquet, the filesystem and the lock file. DuckLake is real
-  only on E5 (TT12).
-- Stubbed: Blizzard, the clock, the bucket, and a failed write for a full disk.
+  in TT12.
+- Stubbed: Blizzard, the clock, the bucket, a failed write for a full disk, and
+  DuckLake's snapshot and clean-up functions in the run's expiry tests.
 - The timers' schedule and persistence are systemd's, so they are tested as
   [TT] on E5. `dp daily`'s own retries, deadline and close gate run on the
   injected clock, so they are [AUTO]; so is a test that reads the units'
@@ -1873,14 +1879,19 @@ rules:
   shows `failed` and the next timer start repeats what it left, a daily export
   stopped part-way included (D32.10); `DP_ENV_FILE` naming no environment exits
   2.
-- TT12 (E5), DuckLake over its SQLite catalog, which [AUTO] does not run: the
-  lake attaches and its migrations run, from empty and from the previous
-  version; an hour commits across every table it writes, and a failure part-way
-  rolls back whole (O23); a `DELETE` with no `WHERE` empties a table; snapshot
-  expiry removes the snapshots older than the lake snapshot keep and the file
-  clean-up then deletes the files no remaining snapshot holds (K1, D24.5,
+- TT12 (E5) *changed*, DuckLake over its SQLite catalog, which [AUTO] does not
+  run: the lake attaches and its migrations run, from empty and from the
+  previous version; an hour commits across every table it writes, and a failure
+  part-way rolls back whole (O23); a `DELETE` with no `WHERE` empties a table;
+  snapshot expiry removes exactly the snapshots whose time is before the bound,
+  except the latest, so those on the bound's date after its time stay, and the
+  file clean-up then deletes the files no remaining snapshot holds (K1, D24.5,
   D24.6); a file clean-up that failed is repeated by the next night's run,
-  whether or not that run deletes a row (K1, D24.6).
+  whether or not that run deletes a row (K1, D24.6). With TT12, Claude runs
+  the Rust test
+  `daily::expiry::tests::a_ducklake_on_sqlite_expires_only_the_snapshots_older_than_the_keep`
+  (K1, D24.5) by hand, where `examples/install_extensions.rs` has installed
+  DuckDB's extensions, as CI skips it.
 - TT13 (E5): `dp probe` against Blizzard, from delphside/dark-portal#7's
   checkbox. It records whether the conditional request is answered `304` or a
   full `200`. Either, with nothing newer, is a run with no warning and exit `0`.
@@ -1961,7 +1972,7 @@ reads are his; one per row of delphside/dark-portal#7's post-deployment checks:
 
 ## 9. Test names
 
-All of these are **[AUTO]**.
+All of these are **[AUTO]**, except where an entry says otherwise.
 
 ### Events and lifecycle
 
@@ -2594,6 +2605,15 @@ titles, in `deploy/tests/dp-adhoc.bats`. D62 is TT15's alone.
 - `daily_keeps_a_running_jobs_spill_folder`
 - `each_duckdb_connection_spills_to_its_own_folder_removed_at_close`
 - `daily_expires_lake_snapshots_older_than_7_days`
+- `the_latest_snapshot_is_never_expired`
+- `nothing_old_enough_makes_no_expire_call`
+- `the_snapshots_are_expired_by_their_ids`
+- `a_ducklake_on_sqlite_expires_only_the_snapshots_older_than_the_keep`
+  (K1, D24.5; not [AUTO]: TT12's hand-run test)
+- `the_report_names_the_expiry_bound_and_the_snapshots_expired`
+- `the_clean_up_runs_on_a_night_with_nothing_to_expire`
+- `the_report_carries_a_failed_snapshot_expiry`
+- `the_report_carries_a_failed_clean_up_and_still_names_what_expired`
 - `daily_repeats_a_failed_file_clean_up_whether_or_not_a_row_was_deleted`
   (D24.6, K1; not built: TT12 only)
 - `daily_exits_75_when_the_lock_wait_runs_out`
