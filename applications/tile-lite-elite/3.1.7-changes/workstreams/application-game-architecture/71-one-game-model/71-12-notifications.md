@@ -98,7 +98,7 @@ notice for each seat it made with an account as addressee.
 | --- | --- | --- |
 | `YourTurn` | any change that leaves a different seat on turn, the start included | the player of the seat now on turn |
 | `MoveReminder` | `ReminderSent` | the seat's player |
-| `ChatMessage` | `ChatPosted`, `EditionChanged`, `MoveTimeLimitChanged`, and any change of WP E's that [adds an entry to the chat](71-13-undo.md#the-chat) | the game's other members (GAME-15); for an entry about a pause, all but the creator, even when it ends by itself |
+| `ChatMessage` | `ChatPosted`, `EditionChanged`, `MoveTimeLimitChanged`, and any change of WP E's that [adds an entry to the chat](71-13-undo.md#the-chat) | the game's other members (GAME-15); for an entry about a pause or a turn reset, all but the creator, even when it ends by itself |
 | `KeepQuestion` | `KeepAsked` | the creator |
 | `Invited` | `SeatAdded` with an account as addressee | the addressee |
 | `OtherMove` | a place, pass or exchange | the players holding a *Playing* seat |

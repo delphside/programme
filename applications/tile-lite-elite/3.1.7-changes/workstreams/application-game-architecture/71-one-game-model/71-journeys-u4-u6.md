@@ -114,12 +114,14 @@ flowchart TD
 ### U4.7 Pause a game, undo or redo a play
 
 Built by WP E, designed in [`71-13-undo.md`](71-13-undo.md). GAME-16 to
-GAME-18, GAME-20 and RATE-6 are that file's proposed rules.
+GAME-18, GAME-20, GAME-21 and RATE-6 are that file's proposed rules.
 
 ```mermaid
 flowchart TD
   s0((start)) --> g0{"Client: the game in play,<br/>or finished and unrated? (reads)"}
   g0 -- in play --> c1["Creator: pauses it, to undo a play<br/>or because a player is away,<br/>for a day or until a time they choose"]
+  g0 -- in play --> k1["Creator: resets the clock of the turn, in play or paused,<br/>once told that the game becomes unrated<br/>GAME-21"]
+  k1 --> k2["Server: the seat on turn has its whole limit again,<br/>the game unrated for good, and the chat says so<br/>GAME-21, RATE-6"]
   c1 --> t0["Server: the game paused,<br/>the chat says until when<br/>GAME-20"]
   t0 --> w0["paused: nobody plays and no time limit runs<br/>GAME-20"]
   w0 --> d0{"Creator: undoes, redoes, restarts<br/>or changes the end of the pause?"}
@@ -127,22 +129,22 @@ flowchart TD
   w0 -- "the pause reaches its end" --> t4
   g0 -- finished and unrated --> u0["Creator: undoes"]
   u0 --> v1
-  d0 -- undo --> v0{"Client: is the game still rated? (reads)"}
-  v0 -- yes --> c0{"Creator: told the game becomes unrated for good,<br/>goes on?<br/>RATE-6"}
-  c0 -- no --> w0
-  v0 -- no --> v1
-  c0 -- yes --> v1{"Server: the play named still the last one,<br/>and the game still paused, or finished?<br/>GAME-16"}
+  d0 -- undo --> v1{"Server: the play named still the last one,<br/>and the game still paused, or finished?<br/>GAME-16"}
   v1 -- no --> r1["refused, nothing changes,<br/>the newer board shown"]
-  v1 -- yes --> t1["Server: the last play undone<br/>a seat that left on it: Departed → Playing<br/>a game it finished: Finished → Active, paused<br/>the game unrated for good<br/>GAME-16, GAME-17, RATE-6"]
+  v1 -- yes --> t1["Server: the last play undone<br/>a seat that left on it: Departed → Playing<br/>a game it finished: Finished → Active, paused<br/>GAME-16, GAME-17"]
   d0 -- redo --> v2{"Server: the play named still the next to redo,<br/>and the game still paused?<br/>GAME-18"}
   v2 -- no --> r1
   v2 -- yes --> t2["Server: the same play made again<br/>a seat that left on it: Playing → Departed<br/>a game it finished: Active → Finished, not paused<br/>GAME-18"]
   t1 --> t3["Server: version bumps, every client told what was<br/>undone or redone (no transition)"]
   t2 --> t3
   t3 --> w0
-  d0 -- restart --> t4["Server: the game restarts, and the chat says<br/>how many plays were taken back<br/>GAME-18, GAME-20"]
-  t4 --> p4["the seat on turn has the time it had left,<br/>or its whole limit after an undo or a redo,<br/>and its player is told; a bot's turn runs<br/>GAME-20, NOTE-1"]
-  p4 --> p5["Player: plays on, as in Take a turn,<br/>which discards what is left to redo<br/>GAME-18"]
+  d0 -- restart --> v0{"Client: plays left to redo, and the game<br/>still rated? (reads)"}
+  v0 -- yes --> c0{"Creator: told the next play makes the game<br/>unrated for good, goes on?<br/>RATE-6"}
+  c0 -- no --> w0
+  v0 -- no --> t4
+  c0 -- yes --> t4["Server: the game restarts, and the chat says<br/>how many plays are undone<br/>GAME-18, GAME-20"]
+  t4 --> p4["the seat on turn has the time it had left at this<br/>position, a whole limit if an undo returned to it,<br/>and its player is told; a bot's turn runs<br/>GAME-20, NOTE-1"]
+  p4 --> p5["Player: plays on, as in Take a turn,<br/>which discards what is left to redo and then<br/>makes the game unrated; until then the creator<br/>can pause again and redo<br/>GAME-18, RATE-6"]
 ```
 
 ## U5 Follow my games

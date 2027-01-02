@@ -502,7 +502,7 @@ not a description.
 | a start, a call-off, an abort, an administrator's force-end | ✓ | — |
 | the edition or the time limit changed before the start | ✓ | — |
 | an undo, a redo | ✓ | ✓ back or forward by the placements, passes and exchanges it moves; — for a departure |
-| a pause, a restart | ✓ | — |
+| a pause, a restart, a turn reset | ✓ | — |
 | a seat added, withdrawn or swapped | ✓ | — |
 | a seat hidden, a reminder sent | — | — |
 
